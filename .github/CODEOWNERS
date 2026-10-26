@@ -1,0 +1,13 @@
+# Owners per area. See docs/WORKFLOW.md.
+# A = agatek, Em = Emils-T, Ed = BoopyTheTurtle. S (frontend) joins later; update /web/.
+
+*                       @BoopyTheTurtle
+/services/core/         @agatek @Emils-T
+/services/knowledge/    @agatek @BoopyTheTurtle
+/services/ai-gateway/   @BoopyTheTurtle
+/web/                   @BoopyTheTurtle
+/contracts/             @BoopyTheTurtle @agatek @Emils-T
+/eval/                  @BoopyTheTurtle
+/infra/                 @BoopyTheTurtle
+/.github/               @BoopyTheTurtle
+/docs/                  @BoopyTheTurtle

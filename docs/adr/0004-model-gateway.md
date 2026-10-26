@@ -1,0 +1,17 @@
+# ADR-0004: Model gateway with an OpenAI-compatible API; local by default
+
+Status: accepted, 2026-10-26
+
+## Context
+
+Principles 1 and 3 require model and provider neutrality and the ability to run locally, in a private cloud, or in a public cloud.
+
+## Decision
+
+All model calls go through the `ai-gateway` service. It exposes an OpenAI-compatible API (`/v1/chat/completions`, `/v1/embeddings`), which many local servers (Ollama, llama.cpp, vLLM) and hosted APIs already speak. Provider adapters are selected by configuration. The gateway applies egress policy by data classification, counts tokens, enforces limits, and writes an audit record per request. Local inference is the default; hosted models serve only synthetic or public data.
+
+## Consequences
+
+- Vendor SDKs appear only inside gateway adapters; CI checks this.
+- A provider that lacks an OpenAI-compatible endpoint needs a new adapter, not a platform change.
+- The gateway becomes a single point of failure; it stays small and stateless.

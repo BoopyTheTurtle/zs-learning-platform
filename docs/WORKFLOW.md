@@ -1,0 +1,69 @@
+# Working together: four people, many agents
+
+The rules keep parallel work from colliding. They apply to people and to AI agents alike.
+
+## Ownership
+
+One directory has one owner team (see `.github/CODEOWNERS`). Work inside your area freely. A change outside your area goes to that area's owner as a small PR or an issue; do not edit it in passing.
+
+| Area | Owners |
+|---|---|
+| `services/core/` | A (`agatek`), Em (`Emils-T`) |
+| `services/knowledge/` | A (`agatek`), Ed (`BoopyTheTurtle`) |
+| `services/ai-gateway/`, `eval/`, `infra/`, `.github/` | Ed |
+| `web/` | S (joins later; Ed until then) |
+| `contracts/` | All four; every owner of an affected service approves |
+| `docs/`, root files | Ed; anyone may propose |
+
+## Branches
+
+- `main` stays releasable. Nobody pushes to it directly after bootstrap (Monday 2026-10-26).
+- Branch from `main`, name it `<area>/<topic>`: `knowledge/chunking`, `core/proposals-api`, `web/login`, `contracts/search-v1`.
+- Keep branches under two days old. Merge small and often; rebase on `main` before opening the PR.
+- Squash-merge. The PR title becomes the commit message: `area: imperative summary`.
+- Never force-push `main`. Force-push your own branch only before review starts.
+
+## Pull requests
+
+- Aim for under 400 changed lines. Split larger work.
+- One approval from an owner of each touched area. Authors do not merge their own PR without that approval.
+- CI must pass: lint, tests, contract conformance, secret scan.
+- Fill in the PR template: what changed, which requirement IDs it covers, how you tested it.
+
+## Contract-first changes
+
+A change to anything in `contracts/` goes in its own PR, merged before the code that depends on it. Callers then build against the new contract with mocks while the provider catches up. Never edit a contract inside a feature PR.
+
+## Shared files
+
+`docker-compose.yml`, `.env.example`, `contracts/`, and root configs are shared. Change them in separate small PRs, and merge them within the hour.
+
+## Database migrations
+
+Each service owns its schema and its `migrations/` directory. Name migrations with a timestamp prefix (`20261027_1430_add_proposals.py`) so independent branches rarely collide. Never edit a merged migration; add a new one.
+
+## Agents
+
+Each person runs their AI agents in a separate git worktree per task:
+
+```bash
+git worktree add ../zs-<topic> -b <area>/<topic> origin/main
+```
+
+Rules for agents (also in `CLAUDE.md`):
+
+1. Read `CLAUDE.md`, the spec section for your task, and the relevant contract before coding.
+2. Stay inside your task's directory. Report, do not fix, problems elsewhere.
+3. Never commit secrets, `.env` files, real documents, or model weights.
+4. Run the service's tests and lint before pushing.
+5. Cite requirement IDs (`AST-02`) in PR descriptions and test names where they apply.
+
+## Branch protection
+
+GitHub enforces branch protection on private repos only with a paid plan. After the owner upgrades, run `scripts/protect-main.sh` once. It requires a PR, one approval, passing CI, and no force pushes.
+
+## Daily rhythm
+
+- 09:30 stand-up (15 minutes): yesterday, today, blockers, contract changes needed.
+- Merge to `main` at least daily; tag the evening `main` as `demo-YYYYMMDD`.
+- Friday 2026-10-30: feature freeze at 12:00; only fixes after.
