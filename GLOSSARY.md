@@ -1,6 +1,6 @@
 # Glossary
 
-Terms the team and the customer's requirements use. Latvian terms come from the
+Terms the team and the customer's requirements use. A dash in the Latvian column means the content owner has not approved a term yet; do not invent one. Latvian terms come from the
 [customer requirements](docs/requirements/ZS-initial-requirements.lv.md). Use the English
 term in code and the Latvian term in the UI.
 
@@ -32,4 +32,20 @@ term in code and the Latvian term in the UI.
 | Eval set | Izvērtēšanas datu kopa | Questions with expected answers used to compare models and detect regressions |
 | Synthetic data | Sintētiski dati | Invented or public material that stands in for real documents |
 | LRS | Mācību ierakstu krātuve | Learning Record Store; receives xAPI statements |
+| TCCC | — | Tactical Combat Casualty Care; the first course's subject |
+| CLS | — | Combat Lifesaver; the care level guardsmen are taught |
+| Tier | — | `CLS` or `medic`; medic-level procedures are never taught as CLS actions |
+| MARCH | — | Massive bleeding, Airway, Respiration, Circulation, Hypothermia; the order of care in cover |
+| MIST | — | Hand-over report format (mechanism, injuries, signs, treatment) |
+| Layer 1 | — | Learning without AI: content, rules, progress, analytics |
+| Layer 2 | — | AI features: assistant, scenario builder, validator; can be switched off |
+| Scenario | — | Practice situation: AI-written story plus decisions from the approved question bank; never graded |
+| Validator | — | Rule-based check of every AI output; falls back to a pre-written version on failure |
+| Critical question | — | A question about a life-saving action; must be right to pass a lesson |
+| Safety-critical course | — | Course where the AI narrates and approved content decides (ADR-0011) |
+| Medical reviewer | — | Person who approves medical content with the content owner |
+| Content as code | — | Course content kept as versioned text files; the merge is the approval (ADR-0010) |
+| Closed mode | — | Deployment where no component can reach the internet; the network enforces it (ADR-0009) |
+| Pseudonymous ID | — | Learner identifier that carries no name; names stay in the customer's systems |
+| Group | — | Set of learners an instructor may see; the unit of visibility |
 | RTO / RPO | Atjaunošanas laika / punkta mērķis | Recovery time and recovery point objectives |

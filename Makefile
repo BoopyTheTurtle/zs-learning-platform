@@ -5,7 +5,7 @@ check:
 	bash scripts/check.sh
 
 up:
-	docker compose up --build
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 down:
 	docker compose down

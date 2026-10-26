@@ -1,5 +1,16 @@
 name: zs
 
+# Closed by default (ADR-0009). Only `web` is on the edge network; every other network is
+# internal, so no service can reach the internet. Overlay files add what development needs:
+#   docker-compose.dev.yml     publish service ports and docs for debugging
+#   docker-compose.online.yml  outbound access for the gateway and model pulls (public content only)
+
+networks:
+  edge: {}
+  app: {internal: true}
+  ai: {internal: true}
+  data: {internal: true}
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -13,8 +24,8 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "5432:5432"
+    networks:
+      data: {}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-zs}"]
       interval: 5s
@@ -29,9 +40,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
       - miniodata:/data
-    ports:
-      - "9000:9000"
-      - "9001:9001"
+    networks:
+      data: {}
 
   ai-gateway:
     build: ./services/ai-gateway
@@ -44,8 +54,9 @@ services:
       GATEWAY_EMBEDDING_MODEL: ${GATEWAY_EMBEDDING_MODEL:-embed-default}
       GATEWAY_PROVIDER_LOCALITY: ${GATEWAY_PROVIDER_LOCALITY:-local}
       GATEWAY_CONFIG_VERSION: ${GATEWAY_CONFIG_VERSION:-dev-1}
-    ports:
-      - "8003:8003"
+    networks:
+      app: {}
+      ai: {}
 
   knowledge:
     build: ./services/knowledge
@@ -56,8 +67,9 @@ services:
       KNOWLEDGE_DATABASE_URL_RW: postgresql://knowledge_rw:${KNOWLEDGE_RW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_DATABASE_URL_AI_RO: postgresql://knowledge_ai_ro:${KNOWLEDGE_AI_RO_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_GATEWAY_URL: http://ai-gateway:8003
-    ports:
-      - "8002:8002"
+    networks:
+      app: {}
+      data: {}
 
   core:
     build: ./services/core
@@ -69,9 +81,11 @@ services:
       CORE_DATABASE_URL: postgresql://core_app:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       CORE_KNOWLEDGE_URL: http://knowledge:8002
       CORE_GATEWAY_URL: http://ai-gateway:8003
-    ports:
-      - "8001:8001"
+    networks:
+      app: {}
+      data: {}
 
+  # The only service the browser reaches. It proxies /api/* to core and knowledge over `app`.
   web:
     build: ./web
     environment:
@@ -79,15 +93,19 @@ services:
       KNOWLEDGE_URL: http://knowledge:8002
     ports:
       - "5173:5173"
+    networks:
+      edge: {}
+      app: {}
 
-  # Optional local LLM runtime. Start with: docker compose --profile local-llm up
+  # Local model runtime. Start with: docker compose --profile local-llm up
+  # It answers the gateway alone. Pull model weights once, online (see docker-compose.online.yml).
   ollama:
     image: ollama/ollama
     profiles: ["local-llm"]
     volumes:
       - ollama:/root/.ollama
-    ports:
-      - "11434:11434"
+    networks:
+      ai: {}
 
 volumes:
   pgdata:

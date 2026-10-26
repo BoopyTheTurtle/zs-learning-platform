@@ -1,0 +1,16 @@
+# Online overlay: outbound access for development only, public content only (SEC-22).
+#   - the gateway can call hosted models
+#   - ollama can pull model weights
+# Use: docker compose -f docker-compose.yml -f docker-compose.online.yml up
+# Never load this for a demo or in closed mode.
+
+networks:
+  egress: {}
+
+services:
+  ai-gateway:
+    networks:
+      egress: {}
+  ollama:
+    networks:
+      egress: {}

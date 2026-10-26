@@ -7,6 +7,7 @@
 /services/ai-gateway/   @BoopyTheTurtle
 /web/                   @BoopyTheTurtle
 /contracts/             @BoopyTheTurtle @AgateKa @Emils-T
+/content/               @BoopyTheTurtle   # placeholder: name the content owner here; their approval is required
 /eval/                  @BoopyTheTurtle
 /infra/                 @BoopyTheTurtle
 /.github/               @BoopyTheTurtle
