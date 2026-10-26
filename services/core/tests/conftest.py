@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.main import app
+from tests import pg as pg_helper
 
 SECRET = "test-secret-test-secret-test-secret-0123"
 PASSWORD = "test-password"
@@ -16,6 +17,17 @@ def settings_override():
     )
     yield
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="session")
+def pg():
+    """A provisioned Postgres with the real schemas and roles; shared by database tests."""
+    with pg_helper.server_url() as admin_url:
+        database = pg_helper.provision(admin_url)
+        try:
+            yield database
+        finally:
+            pg_helper.teardown(admin_url)
 
 
 @pytest.fixture
