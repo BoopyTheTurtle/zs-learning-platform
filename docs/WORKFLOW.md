@@ -8,8 +8,8 @@ One directory has one owner team (see `.github/CODEOWNERS`). Work inside your ar
 
 | Area | Owners |
 |---|---|
-| `services/core/` | A (`agatek`), Em (`Emils-T`) |
-| `services/knowledge/` | A (`agatek`), Ed (`BoopyTheTurtle`) |
+| `services/core/` | A (`AgateKa`), Em (`Emils-T`) |
+| `services/knowledge/` | A (`AgateKa`), Ed (`BoopyTheTurtle`) |
 | `services/ai-gateway/`, `eval/`, `infra/`, `.github/` | Ed |
 | `web/` | S (joins later; Ed until then) |
 | `contracts/` | All four; every owner of an affected service approves |
