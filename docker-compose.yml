@@ -32,16 +32,8 @@ services:
       timeout: 3s
       retries: 10
 
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    volumes:
-      - miniodata:/data
-    networks:
-      data: {}
+  # Object store: not yet needed. Ticket 08 (upload) adds an S3-compatible store on the `data`
+  # network. MinIO no longer publishes images, so pick another (for example SeaweedFS or Garage).
 
   ai-gateway:
     build: ./services/ai-gateway
@@ -109,5 +101,4 @@ services:
 
 volumes:
   pgdata:
-  miniodata:
   ollama:

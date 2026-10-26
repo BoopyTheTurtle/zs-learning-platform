@@ -39,10 +39,13 @@ docker compose up --build       # closed mode: only web is reachable; local LLM:
 bash scripts/check.sh           # lint and test everything, as CI does
 cd services/<name> && uv run pytest        # one service
 cd services/<name> && uv run uvicorn app.main:app --reload --port <port>
+cd services/<core|knowledge> && uv run alembic upgrade head                  # needs CORE_DATABASE_URL / KNOWLEDGE_DATABASE_URL_RW
+cd services/<core|knowledge> && uv run alembic revision -m "what changed"   # new migration; never edit a merged one
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:55432/postgres uv run pytest   # database tests on your own Postgres; unset uses an embedded one
 cd web && npm ci && npm run dev
 ```
 
-Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postgres 5432, minio 9000/9001, ollama 11434. Closed mode publishes only web.
+Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postgres 5432, ollama 11434. Closed mode publishes only web.
 
 ## Working rules
 
