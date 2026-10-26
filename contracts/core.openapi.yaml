@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: core
+  version: 0.1.0
+  description: >
+    Identity, courses, quizzes, progress, recommendations, proposals, and audit.
+    Draft contract v0: shapes firm up as the team fills in each endpoint.
+servers:
+  - url: http://localhost:8001
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        "200": {description: Service is up}
+  /v1/auth/login:
+    post:
+      summary: Exchange username and password for a bearer token (dev identity provider)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LoginRequest"}
+      responses:
+        "200": {description: Token issued}
+        "401": {description: Bad credentials}
+  /v1/me:
+    get:
+      summary: The authenticated principal
+      security: [{bearer: []}]
+      responses:
+        "200": {description: Principal}
+  /v1/courses:
+    get:
+      summary: List courses visible to the caller
+      security: [{bearer: []}]
+      responses:
+        "200": {description: Courses}
+  /v1/proposals:
+    get:
+      summary: List proposals (instructors and content owners)
+      security: [{bearer: []}]
+      responses:
+        "200": {description: Proposals}
+    post:
+      summary: Create a draft proposal (instructors and the AI service principal)
+      security: [{bearer: []}]
+      responses:
+        "201": {description: Draft created}
+  /v1/proposals/{proposal_id}/approve:
+    post:
+      summary: Approve a proposal (human instructor or content owner only)
+      security: [{bearer: []}]
+      parameters:
+        - {name: proposal_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Approved and recorded in the audit log}
+        "403": {description: Caller lacks an approving role}
+  /v1/proposals/{proposal_id}/reject:
+    post:
+      summary: Reject a proposal (human instructor or content owner only)
+      security: [{bearer: []}]
+      parameters:
+        - {name: proposal_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Rejected and recorded in the audit log}
+        "403": {description: Caller lacks an approving role}
+  /v1/learners/{learner_id}/recommendations:
+    get:
+      summary: Recommendations for one learner; learner and instructor views stay separate
+      security: [{bearer: []}]
+      parameters:
+        - {name: learner_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Recommendations}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string}
+        password: {type: string}

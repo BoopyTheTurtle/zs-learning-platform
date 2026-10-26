@@ -1,0 +1,10 @@
+{
+  "app": { "title": "ZS Learning Platform", "subtitle": "Prototype" },
+  "status": {
+    "heading": "Service status",
+    "ok": "up",
+    "down": "unavailable",
+    "checking": "checking…"
+  },
+  "language": { "label": "Language", "lv": "Latviešu", "en": "English" }
+}

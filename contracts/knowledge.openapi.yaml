@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: knowledge
+  version: 0.1.0
+  description: >
+    Document ingestion, versioning, approval, indexing, access-aware search, and grounded
+    answers. Draft contract v0: shapes firm up as the team fills in each endpoint.
+servers:
+  - url: http://localhost:8002
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        "200": {description: Service is up}
+  /v1/documents:
+    get:
+      summary: List documents visible to the caller
+      security: [{bearer: []}]
+      responses:
+        "200": {description: Documents}
+    post:
+      summary: Upload a new document (becomes version 1, status uploaded)
+      security: [{bearer: []}]
+      responses:
+        "201": {description: Document created}
+        "422": {description: Missing classification or unsupported type}
+  /v1/documents/{document_id}/versions:
+    post:
+      summary: Upload a new version of an existing document
+      security: [{bearer: []}]
+      parameters:
+        - {name: document_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "201": {description: Version created}
+  /v1/versions/{version_id}/approve:
+    post:
+      summary: Approve a version; indexes it and supersedes the previous one (content owner only)
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Approved and indexed}
+        "403": {description: Caller lacks an approving role}
+  /v1/versions/{version_id}/revoke:
+    post:
+      summary: Revoke a version; removes its chunks and embeddings at once (content owner only)
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Revoked and removed from the index}
+        "403": {description: Caller lacks an approving role}
+  /v1/search:
+    post:
+      summary: Hybrid search over approved, current chunks the caller may read
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SearchRequest"}
+      responses:
+        "200": {description: Ranked passages with citations}
+  /v1/answer:
+    post:
+      summary: Grounded answer with citations, or a refusal when no approved source supports one
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AnswerRequest"}
+      responses:
+        "200": {description: Answer with citations (document, version, page) or refusal}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    SearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query: {type: string}
+        top_k: {type: integer, default: 5}
+    AnswerRequest:
+      type: object
+      required: [question]
+      properties:
+        question: {type: string}
+        language: {type: string, default: lv}

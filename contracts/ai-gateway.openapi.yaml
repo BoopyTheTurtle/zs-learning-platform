@@ -1,0 +1,94 @@
+openapi: 3.1.0
+info:
+  title: ai-gateway
+  version: 0.1.0
+  description: >
+    The only path to any AI model. OpenAI-compatible chat and embeddings, plus policy,
+    audit logging, and token limits. Callers authenticate with a service-principal JWT and
+    declare the data classification of the payload in `X-Data-Classification`
+    (`public`, `internal`, `restricted`; default `restricted`).
+servers:
+  - url: http://localhost:8003
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        "200":
+          description: Service is up
+  /v1/models:
+    get:
+      summary: Show the configured provider, models, and config version
+      security: [{bearer: []}]
+      responses:
+        "200":
+          description: Active configuration
+  /v1/chat/completions:
+    post:
+      summary: Chat completion (OpenAI-compatible)
+      security: [{bearer: []}]
+      parameters:
+        - $ref: "#/components/parameters/Classification"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChatRequest"}
+      responses:
+        "200":
+          description: Completion
+        "403":
+          description: Policy forbids sending this classification to the configured provider
+        "429":
+          description: Token limit exceeded
+  /v1/embeddings:
+    post:
+      summary: Text embeddings (OpenAI-compatible)
+      security: [{bearer: []}]
+      parameters:
+        - $ref: "#/components/parameters/Classification"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EmbeddingRequest"}
+      responses:
+        "200":
+          description: Embeddings
+        "403":
+          description: Policy forbids sending this classification to the configured provider
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Classification:
+      name: X-Data-Classification
+      in: header
+      required: false
+      schema: {type: string, enum: [public, internal, restricted], default: restricted}
+  schemas:
+    ChatMessage:
+      type: object
+      required: [role, content]
+      properties:
+        role: {type: string, enum: [system, user, assistant]}
+        content: {type: string}
+    ChatRequest:
+      type: object
+      required: [messages]
+      properties:
+        model: {type: string, description: Optional; defaults to the configured chat model}
+        messages:
+          type: array
+          items: {$ref: "#/components/schemas/ChatMessage"}
+        temperature: {type: number}
+        max_tokens: {type: integer}
+    EmbeddingRequest:
+      type: object
+      required: [input]
+      properties:
+        model: {type: string}
+        input:
+          oneOf:
+            - {type: string}
+            - {type: array, items: {type: string}}

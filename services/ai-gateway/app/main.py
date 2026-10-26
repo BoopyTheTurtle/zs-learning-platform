@@ -1,0 +1,133 @@
+import hashlib
+import json
+import logging
+import sys
+import time
+import uuid
+from typing import Annotated, Any
+
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException
+
+from app.config import Settings, get_settings
+from app.identity import Principal, get_principal
+from app.policy import is_allowed, normalize_classification
+from app.providers import build_provider
+from app.providers.base import Provider
+from app.schemas import ChatRequest, EmbeddingRequest
+
+audit = logging.getLogger("audit")
+if not audit.handlers:
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    audit.addHandler(handler)
+    audit.setLevel(logging.INFO)
+
+app = FastAPI(title="ai-gateway", version="0.1.0")
+
+_provider: Provider | None = None
+
+
+def get_provider(settings: Annotated[Settings, Depends(get_settings)]) -> Provider:
+    global _provider
+    if _provider is None:
+        _provider = build_provider(settings)
+    return _provider
+
+
+def _enforce_policy(settings: Settings, classification: str) -> None:
+    if not is_allowed(settings.provider_locality, classification):
+        raise HTTPException(
+            status_code=403,
+            detail=f"classification '{classification}' may not reach a "
+            f"'{settings.provider_locality}' provider",
+        )
+
+
+def _audit(**fields: Any) -> None:
+    audit.info(json.dumps({"event": "ai_request", **fields}, ensure_ascii=False))
+
+
+async def _call(
+    kind: str,
+    payload: dict[str, Any],
+    prompt_text: str,
+    principal: Principal,
+    settings: Settings,
+    provider: Provider,
+    classification: str,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    try:
+        result = await getattr(provider, kind)(payload)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"provider error: {exc}") from exc
+    usage = result.get("usage", {})
+    _audit(
+        request_id=str(uuid.uuid4()),
+        caller=principal.sub,
+        kind=kind,
+        provider=provider.name,
+        locality=settings.provider_locality,
+        model=payload["model"],
+        config_version=settings.config_version,
+        classification=classification,
+        prompt_tokens=usage.get("prompt_tokens"),
+        completion_tokens=usage.get("completion_tokens"),
+        latency_ms=round((time.perf_counter() - started) * 1000),
+        prompt_sha256=hashlib.sha256(prompt_text.encode()).hexdigest(),
+    )
+    return result
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/v1/models")
+def models(
+    settings: Annotated[Settings, Depends(get_settings)],
+    _: Annotated[Principal, Depends(get_principal)],
+) -> dict[str, Any]:
+    return {
+        "provider": settings.provider,
+        "locality": settings.provider_locality,
+        "chat_model": settings.chat_model,
+        "embedding_model": settings.embedding_model,
+        "config_version": settings.config_version,
+    }
+
+
+@app.post("/v1/chat/completions")
+async def chat_completions(
+    body: ChatRequest,
+    settings: Annotated[Settings, Depends(get_settings)],
+    provider: Annotated[Provider, Depends(get_provider)],
+    principal: Annotated[Principal, Depends(get_principal)],
+    x_data_classification: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    classification = normalize_classification(x_data_classification)
+    _enforce_policy(settings, classification)
+    if (body.max_tokens or 0) > settings.max_tokens_per_request:
+        raise HTTPException(status_code=429, detail="max_tokens above the configured limit")
+    payload = body.model_dump(exclude_none=True)
+    payload.setdefault("model", settings.chat_model)
+    prompt = "\n".join(m.content for m in body.messages)
+    return await _call("chat", payload, prompt, principal, settings, provider, classification)
+
+
+@app.post("/v1/embeddings")
+async def embeddings(
+    body: EmbeddingRequest,
+    settings: Annotated[Settings, Depends(get_settings)],
+    provider: Annotated[Provider, Depends(get_provider)],
+    principal: Annotated[Principal, Depends(get_principal)],
+    x_data_classification: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    classification = normalize_classification(x_data_classification)
+    _enforce_policy(settings, classification)
+    payload = body.model_dump(exclude_none=True)
+    payload.setdefault("model", settings.embedding_model)
+    text = body.input if isinstance(body.input, str) else "\n".join(body.input)
+    return await _call("embeddings", payload, text, principal, settings, provider, classification)

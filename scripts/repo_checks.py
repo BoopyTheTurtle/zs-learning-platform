@@ -1,0 +1,64 @@
+"""Repo-wide rules that no single service test can see. Stdlib only.
+
+- no .env file is tracked by git
+- requirements.csv is well-formed with unique IDs
+- no vendor AI SDK is imported outside ai-gateway providers (PRN-01)
+- every service has a matching contract file (PRN-02)
+"""
+
+import csv
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+VENDOR_IMPORT = re.compile(
+    r"^\s*(import|from)\s+(openai|anthropic|google\.generativeai|cohere|mistralai|ollama)\b", re.M
+)
+VENDOR_JS = re.compile(r"from\s+['\"](openai|@anthropic-ai/[^'\"]+|ollama|cohere-ai)['\"]")
+PROVIDERS = ROOT / "services" / "ai-gateway" / "app" / "providers"
+
+
+def tracked_files() -> list[Path]:
+    out = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    return [ROOT / line for line in out.splitlines() if line]
+
+
+def main() -> int:
+    errors: list[str] = []
+    files = tracked_files()
+
+    for path in files:
+        name = path.name
+        if name == ".env" or (name.startswith(".env.") and name != ".env.example"):
+            errors.append(f"tracked secret file: {path.relative_to(ROOT)}")
+
+    with open(ROOT / "docs" / "spec" / "requirements.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.reader(f))
+    width = len(rows[0])
+    ids = [r[0] for r in rows[1:]]
+    errors += [f"requirements.csv: bad column count in {r[0]}" for r in rows[1:] if len(r) != width]
+    errors += [f"requirements.csv: duplicate id {i}" for i in sorted(set(ids)) if ids.count(i) > 1]
+
+    for path in files:
+        if path.suffix in {".py", ".ts", ".tsx"} and PROVIDERS not in path.parents:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            pattern = VENDOR_IMPORT if path.suffix == ".py" else VENDOR_JS
+            if pattern.search(text):
+                errors.append(f"vendor SDK import outside providers: {path.relative_to(ROOT)}")
+
+    for service in ("core", "knowledge", "ai-gateway"):
+        if not (ROOT / "contracts" / f"{service}.openapi.yaml").exists():
+            errors.append(f"missing contract for {service}")
+
+    for e in errors:
+        print("FAIL:", e)
+    print("repo checks:", "FAILED" if errors else "ok")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

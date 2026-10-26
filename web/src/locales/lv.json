@@ -1,0 +1,10 @@
+{
+  "app": { "title": "ZS mācību platforma", "subtitle": "Prototips" },
+  "status": {
+    "heading": "Pakalpojumu stāvoklis",
+    "ok": "darbojas",
+    "down": "nav pieejams",
+    "checking": "pārbauda…"
+  },
+  "language": { "label": "Valoda", "lv": "Latviešu", "en": "English" }
+}
