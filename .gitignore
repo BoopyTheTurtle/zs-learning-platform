@@ -9,3 +9,6 @@ __pycache__/
 /data/
 /models/
 dist/
+
+# Source material kept outside git (rights and clearance unconfirmed; see CNT-06, O10)
+docs/TCCC Modules LV/
