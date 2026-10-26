@@ -9,9 +9,10 @@ Private repo. Synthetic and public data only (see [ADR-0008](docs/adr/0008-synth
 | Read | For |
 |---|---|
 | [docs/spec/SPEC.md](docs/spec/SPEC.md) | What we build, why, and the Friday demo |
-| [docs/spec/requirements.csv](docs/spec/requirements.csv) | 98 requirements with IDs, priorities, and prototype scope |
+| [docs/spec/requirements.csv](docs/spec/requirements.csv) | 129 requirements with IDs, priorities, and prototype scope |
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | Branches, PRs, ownership, how agents work in parallel |
 | [docs/adr/](docs/adr/) | Architecture decisions |
+| [docs/spec/CROSSWALK.md](docs/spec/CROSSWALK.md) | How the TCCC CLS MVP spec merges into this one |
 | [GLOSSARY.md](GLOSSARY.md) | Latvian ↔ English terms |
 | [CLAUDE.md](CLAUDE.md) | Rules for AI agents working here |
 
@@ -19,12 +20,15 @@ Private repo. Synthetic and public data only (see [ADR-0008](docs/adr/0008-synth
 
 ```bash
 cp .env.example .env
-docker compose up --build        # add --profile local-llm for Ollama
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # development
+docker compose up --build                                                    # closed mode: only web is reachable
 ```
 
-| URL | Service |
+Add `--profile local-llm` for the Ollama model runtime. Pull model weights once while online: add `-f docker-compose.online.yml`. Never use the dev or online overlays for a demo.
+
+| URL (dev overlay) | Service |
 |---|---|
-| http://localhost:5173 | web |
+| http://localhost:5173 | web (also in closed mode) |
 | http://localhost:8001/docs | core |
 | http://localhost:8002/docs | knowledge |
 | http://localhost:8003/docs | ai-gateway |
@@ -33,4 +37,4 @@ Run lint and tests for everything with `bash scripts/check.sh`.
 
 ## Layout
 
-`services/{core,knowledge,ai-gateway}` FastAPI services · `web/` React UI · `contracts/` OpenAPI files · `infra/` database init · `eval/` Latvian eval set · `docs/` spec and decisions.
+`services/{core,knowledge,ai-gateway}` FastAPI services · `web/` React UI · `contracts/` OpenAPI files · `content/` approved course content · `infra/` database init · `eval/` Latvian eval set · `docs/` spec and decisions.

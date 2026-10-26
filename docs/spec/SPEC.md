@@ -2,13 +2,15 @@
 
 Status: draft v0, 2026-10-26. Prototype due Friday 2026-10-30.
 Source: [customer requirements](../requirements/ZS-initial-requirements.lv.md) (Latvian).
-Companions: [requirements catalog](requirements.csv), [glossary](../../GLOSSARY.md), [ADRs](../adr/), [workflow](../WORKFLOW.md).
+Companions: [requirements catalog](requirements.csv), [crosswalk to the TCCC MVP spec](CROSSWALK.md), [glossary](../../GLOSSARY.md), [ADRs](../adr/), [workflow](../WORKFLOW.md).
 
 ## 1. Purpose
 
 The platform teaches National Guard personnel. It manages courses, assessments, and progress, and it uses AI to answer questions over approved material, to help instructors author content, and to recommend what each learner should study next.
 
-We build our own platform. It coexists with ILIAS at first, through standards-based adapters, and can supersede it later ([ADR-0001](../adr/0001-own-lms-core.md)). The prototype is a thin, working slice of the full product. Every choice must let the full product grow on top of it.
+We build our own platform. Near term it follows the tender's scenario 2 (to confirm against Annex 2, question O8): ILIAS stays, and our platform adds a separate learning and AI layer that connects through standards-based adapters. The platform can supersede ILIAS later if the customer chooses ([ADR-0001](../adr/0001-own-lms-core.md)). The prototype is a thin, working slice of the full product. Every choice must let the full product grow on top of it.
+
+The first course is TCCC Combat Lifesaver (CLS) theory, module "First actions on a casualty": six lessons and about 65 questions in Latvian and English. It comes from a parallel MVP spec ([crosswalk](CROSSWALK.md)) and gives the prototype real, public content in place of invented text.
 
 ## 2. Binding principles
 
@@ -28,21 +30,25 @@ The seven customer use cases (UC) split into three groups for Friday.
 
 | Group | Use cases |
 |---|---|
-| Real | UC2 grounded assistant with citations; UC4 document ingestion, versioning, approval, revocation; UC3 content-creator assistant behind an approval gate |
-| Thin but working | UC1 rule-based gap detection and recommendations; UC5 Latvian UI and multilingual retrieval; UC6 basic progress view |
+| Real | UC2 grounded assistant with citations; UC4 document ingestion, versioning, approval, revocation; the TCCC module on rules R1–R2 with live instructor dashboard; closed-mode deployment; UC3 content-creator assistant behind an approval gate |
+| Thin but working | UC1 remaining rules R3–R8, recommendations, and the AI scenario builder with validator; UC5 Latvian UI and multilingual retrieval; UC6 basic progress view |
 | Stubbed behind an interface | UC7 integration (xAPI emitter only); UC6 export beyond CSV |
 
 The [requirements catalog](requirements.csv) tags every requirement with its prototype scope (Real, Thin, Stub, or Later).
 
 ### Friday demo script
 
-1. An instructor uploads a Latvian doctrine PDF.
-2. A content owner approves it; only then does it enter the index.
-3. A learner asks a question in Latvian and receives a cited answer that names the document and version.
-4. The instructor asks the AI for quiz questions. They stay in `draft` until a human approves them.
-5. The learner's gap view recommends content. The learner and the instructor see separate recommendations.
-6. The content owner revokes the document; the same question now gets a refusal ("no approved source supports an answer").
-7. An operator swaps the model with one config line.
+Must-have items are marked **M**; the rest ship if time allows.
+
+1. **M** A content owner approves the TCCC module (a merged PR under `content/`) and the platform loads it.
+2. **M** A learner reads lesson 1.4, misses the tourniquet question, sees the missed part again, and passes (R1, R2).
+3. **M** The instructor dashboard updates within 10 seconds; the tourniquet question tops the most-missed list; the learner's weak topic (R7) shows as a learner recommendation and, separately, an instructor recommendation.
+4. **M** The learner asks a question in Latvian and receives a cited answer naming the document and version; an off-topic or medic-level question is refused.
+5. The instructor asks the AI for draft practice material; it stays `draft` until a human approves it.
+6. **M** The content owner revokes a source; the same question now gets a refusal.
+7. The learner plays an AI scenario built around the weak topic; the validator catches a seeded bad output and the fallback runs.
+8. **M** Wi-Fi off: the whole flow runs on the local model, a blocked outbound request shows from the AI container, and the audit log shows model name and version.
+9. An operator swaps the model with one config line; an admin switches the AI off and the lessons keep working.
 
 ## 4. Architecture
 
@@ -95,6 +101,27 @@ Users carry roles (`learner`, `instructor`, `content_owner`, `admin`) and a `cle
 
 The gateway enforces the provider rule per request. The customer's security specialists confirm the real categories (open question O1).
 
+### 4.4 Layers
+
+Layer 1 teaches without AI: the content loader, learning engine, progress, and analytics, all in `core`. Layer 2 uses AI: the assistant, scenario builder, and validator. Layer 2 reads from Layer 1 and approved sources and writes only drafts. Switching Layer 2 off leaves lessons and tests working (SCN-06). Swapping the model changes nothing else.
+
+| Component in the TCCC MVP spec | Home here |
+|---|---|
+| Content service, learning engine, progress and analytics | `core` |
+| Scenario builder, validator | `core`, calling `knowledge` and `ai-gateway` |
+| AI gateway | `ai-gateway` |
+| Source index | `knowledge` |
+| Audit log | `core` (append-only table fed by gateway log events) |
+| Frontend | `web` |
+
+### 4.5 Closed mode
+
+Closed mode means no component can reach the internet, and the network enforces it ([ADR-0009](../adr/0009-closed-mode-zones.md)). Compose defines four networks: `edge` (only `web` attaches), `app`, `ai`, and `data` (all internal). The model runtime attaches to `ai` and answers the gateway alone. Databases attach to `data`. A separate override file adds outbound access to the gateway for development against hosted models on public content; closed mode never loads it.
+
+### 4.6 Learner data
+
+A roster of guardsmen with units and weak spots is an intelligence target ([ADR-0012](../adr/0012-learner-data-minimization.md)). Learners carry pseudonymous IDs; names stay in the customer's own systems. Groups scope visibility: a learner sees only their own data and an instructor sees only their own groups, enforced on the server for every request and tested against ID tampering. Dashboards and exports count as restricted service information, and every export is logged.
+
 ## 5. Knowledge and RAG
 
 ### 5.1 Document lifecycle
@@ -134,7 +161,7 @@ The gateway exposes an OpenAI-compatible API (`/v1/chat/completions`, `/v1/embed
 Selection is evidence-led ([ADR-0007](../adr/0007-eval-driven-model-selection.md)). No published benchmark covers current small models on Latvian, so we measure. The shortlist, tested Tuesday 2026-10-27:
 
 - two to three small multilingual LLMs that fit 6 GB VRAM when quantized;
-- one hosted model as a quality ceiling, used on synthetic data only;
+- one hosted model as a quality ceiling, used in development on public or synthetic content only; the demo runs on the local model;
 - embedding models BGE-M3 and Qwen3-Embedding-0.6B, or equivalents;
 - an optional reranker.
 
@@ -142,7 +169,20 @@ The gateway logs every request: request id, caller, provider, model id, config v
 
 ## 7. Adaptive learning
 
-A rule-based engine drives UC1 first. It computes a mastery score per topic from quiz attempts (a weighted moving average that favors recent attempts) and flags a gap when mastery falls below a configurable threshold. Prerequisite links between topics order the suggestions. Three outputs stay separate:
+A rule-based engine drives UC1, and no AI takes part. It applies rules R1–R8 and keeps a mastery score per topic from quiz attempts (a moving average that favors recent attempts). A topic joins the learner's weak list under R7. Prerequisite links between topics order the suggestions.
+
+| Rule | When | What happens | Decided by |
+|---|---|---|---|
+| R1 Pass | 80% or more and every critical question right | Next lesson opens | Automatic |
+| R2 Repeat | Below 80% or a critical question wrong | Show the missed part again, then 3 new questions | Automatic |
+| R3 Stuck | Failed the repeat twice | Flag on the instructor dashboard | Instructor |
+| R4 Skip ahead | All right on an optional pre-test | Offer to skip to the lesson test | Learner |
+| R5 Review | Correct answer | Returns after 1, 3, 7, and 14 days; a miss restarts the series | Automatic |
+| R6 Sure but wrong | Marked "very sure" and wrong | Repeat now; flag as a misunderstanding | Instructor |
+| R7 Weak topic | Same topic missed twice or more | Add to the weak list that Layer 2 reads | Learner |
+| R8 Ready | All lessons passed | The module test opens; the instructor confirms completion | Automatic, then instructor |
+
+Pass marks, the 80% threshold, and the review intervals are configuration. Three outputs stay separate:
 
 | Output | Audience | Effect |
 |---|---|---|
@@ -151,6 +191,46 @@ A rule-based engine drives UC1 first. It computes a mastery score per topic from
 | Automatic sequence change | System | Off by default; requires an explicit instructor policy; none ships Friday |
 
 An AI-driven personalization layer and its comparison against the rule-based engine come later (requirement LRN-08).
+
+### 7.1 Course content model and content as code
+
+Course content lives as text files in `content/` ([ADR-0010](../adr/0010-content-as-code.md)). The file format is the contract between the content side and the technical side; both change it only by agreement.
+
+```
+content/
+  glossary.yaml            approved LV-EN terms
+  sources/                 approved source documents as text, with section IDs
+  module-01/
+    lessons/1.4-care-under-fire.md
+    questions/1.4.yaml
+    scenarios/forest-road.yaml
+    images/
+```
+
+A lesson holds Course → Module → Topic → Lesson and seven blocks: key point, explanation, steps (at most 7), picture, common mistake, remember, source. A question carries `id` (never changes), `lesson`, `objective`, `type`, `critical`, `tier` (`CLS` or `medic`), `status` (`draft` or `approved`), `version`, `source` (document, date, section), `topics`, and Latvian and English text with an explanation. Only `approved` items reach learners.
+
+From file to screen:
+
+1. A writer edits a file on a branch and opens a PR.
+2. An automatic check validates the format (missing source, bad ID, or unknown glossary term fails the check).
+3. The content owner approves; CODEOWNERS makes this approval required for everything under `content/`.
+4. On merge, `core` loads the files, `knowledge` rebuilds the source index, and the audit log records the merge as the approval event.
+5. Old answers keep pointing at the content version they answered (CNT-05).
+
+The content side never edits code; the technical side never changes wording or answers. Uploaded source documents still use the in-app lifecycle of section 5.1; both paths end in the same approved state and the same audit event.
+
+### 7.2 AI scenarios and the validator
+
+The AI narrates; approved content decides ([ADR-0011](../adr/0011-ai-narrates-approved-content-decides.md)).
+
+1. Read the learner's weak topics (R7).
+2. Pick an approved scenario template that trains them.
+3. The AI writes the story in Latvian (place, time, weather, wound location) and nothing else.
+4. The three to five decisions and their answers come from the approved question bank.
+5. The validator checks that every decision is approved, the tier is CLS, no blocked term appears (drug doses, medic procedures, real places or units), and length limits hold. On failure it serves a pre-written scenario.
+6. The learner plays; the debrief shows what they missed, with the source. Scenario play is practice and never graded (SCN-04).
+
+In safety-critical courses the AI never authors questions, answers, or medical steps. It explains a wrong answer by quoting the approved explanation. AI-drafted questions, where allowed at all, need approval from the content owner and a medical reviewer.
 
 ## 8. Integration and ILIAS coexistence
 
@@ -168,9 +248,12 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 
 ## 9. Security and privacy baseline
 
-- **Data.** The prototype uses synthetic and public material only; real documents wait for an approved environment ([ADR-0008](../adr/0008-synthetic-data-only.md)).
+- **Data.** The prototype uses synthetic and public material only; real documents wait for an approved environment ([ADR-0008](../adr/0008-synthetic-data-only.md)). The TCCC sources are public; check each source's reuse rights first (CNT-06).
 - **Secrets.** Secrets live in `.env`, never in git. `.env.example` lists the names.
-- **Egress.** Only the gateway may reach external hosts, and only to providers its policy allows for the request's classification.
+- **Egress.** Closed mode (section 4.5) has no route out. In development, only the gateway may reach external hosts, only through the hosted override, and only for public content. The demo runs on the local model with Wi-Fi off (SEC-21, SEC-22).
+- **Free text.** Learner free text goes only to the local model, after a filter strips names, places, and numbers (SEC-23).
+- **Secrets.** `.env` stays git-ignored, a pre-commit hook runs a secret scanner, and GitHub push protection stays on (SEC-24).
+- **Audit.** The audit log is append-only, chained by hash, and scrubbed of personal data (SEC-25).
 - **Training.** Configuration forbids sending customer data to any provider for training; adapters set the corresponding provider flags where they exist.
 - **Logging.** Services emit structured JSON logs to stdout, ready for a central collector.
 - **Threat model.** [docs/security/threat-model.md](../security/threat-model.md) holds the first data-flow diagram and threat list. It grows each day.
@@ -190,10 +273,10 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 | Day | Goal |
 |---|---|
 | Mon 26 | Spec, ADRs, repo rules, scaffold; collaborators join |
-| Tue 27 | Contracts v0 frozen; gateway with local model; ingestion; core auth and entities; web shell; Latvian eval set; **model decision Tuesday evening** |
-| Wed 28 | Hybrid retrieval and cited answers; quizzes and progress; assistant UI |
-| Thu 29 | Proposals and approval UI; recommendations; revocation propagation; xAPI emitter; Latvian UI polish |
-| Fri 30 | Hardening, rehearsal, demo |
+| Tue 27 | Contracts v0 frozen; `content/` format agreed and lesson 1.4 loaded; gateway with local model; ingestion; core auth, groups, and entities; web shell; Latvian eval set; **model decision Tuesday evening** |
+| Wed 28 | Hybrid retrieval and cited answers; rules R1–R2, feedback, and live dashboard; assistant UI; closed-mode compose proven |
+| Thu 29 | Revocation propagation; rules R3–R8; proposals and approval UI; scenario builder and validator if time allows; xAPI emitter; Latvian UI polish |
+| Fri 30 | Hardening, Wi-Fi-off rehearsal three times without errors, demo |
 
 ## 12. Open questions for the customer
 
@@ -206,3 +289,9 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 | O5 | Which ILIAS version runs today, and which HR, identity, and analytics systems must we connect to? | IT |
 | O6 | Which external translation or AI services, if any, may receive non-public content? | Security officer |
 | O7 | Who supplies the military terminology dictionaries and the review staff for translations? | Training command |
+| O8 | Which Annex 2 scenario did the customer choose (keep ILIAS and add a layer, or replace)? | Customer / tender |
+| O9 | Are these six lessons the right first priority, and which skills (wound packing, chest seals, tourniquet steps) are CLS scope for guardsmen? | Training command, medical reviewer |
+| O10 | Which Latvian TCCC materials are approved for use, and are any restricted? Who approves lessons, questions, and templates? | Training command |
+| O11 | What pass mark applies to the module test? | Training command |
+| O12 | Is a GPU available on military servers for a local model, and what size? | IT |
+| O13 | Reuse rights for US DHA slides, tccc.org.ua, and Latvian materials? | Legal |

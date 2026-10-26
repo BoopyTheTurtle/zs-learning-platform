@@ -12,7 +12,9 @@ A learning platform for the Latvian National Guard (Zemessardze). Prototype due 
 2. **Modularity:** services talk only through `contracts/*.openapi.yaml`. Never read another service's tables. Never touch ILIAS's database.
 3. **Switchability:** model, provider, embedder, and vector store change by config. Never hard-code them.
 4. **Human control:** AI reads; humans write. AI output becomes a `draft` proposal. Never add an endpoint or job that lets AI publish, change approved content, finalize an assessment, change access rights, or trigger an adverse measure.
-5. **Security by design:** no real customer documents, no secrets in git, classification checks on every retrieval, audit events on every approval, publication, revocation, and role change.
+5. **Closed by default:** the demo runs on the local model with the network off. Hosted models are for development on public content only. Never add a route out of the `app`, `ai`, or `data` networks.
+6. **Safety-critical content:** in safety-critical courses the AI narrates and approved content decides (ADR-0011). Never write medical content from memory; never edit `content/` unless asked.
+7. **Security by design:** no real customer documents, no secrets in git, classification checks on every retrieval, audit events on every approval, publication, revocation, and role change.
 
 ## Layout
 
@@ -25,21 +27,22 @@ A learning platform for the Latvian National Guard (Zemessardze). Prototype due 
 | `contracts/` | OpenAPI files, the source of truth for service interfaces | all |
 | `infra/` | Postgres init (schemas and roles), compose helpers | Ed |
 | `eval/` | Latvian eval set and harness | Ed |
+| `content/` | Approved course content as files; content owner approves | content owner |
 | `docs/` | spec, ADRs, workflow, security | Ed |
 
 ## Commands
 
 ```bash
 cp .env.example .env            # first time only
-docker compose up --build       # whole stack; local LLM: --profile local-llm
-make test                       # every service's tests
-make lint                       # ruff + web lint
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # dev: ports published
+docker compose up --build       # closed mode: only web is reachable; local LLM: --profile local-llm
+bash scripts/check.sh           # lint and test everything, as CI does
 cd services/<name> && uv run pytest        # one service
 cd services/<name> && uv run uvicorn app.main:app --reload --port <port>
 cd web && npm ci && npm run dev
 ```
 
-Ports: web 5173, core 8001, knowledge 8002, ai-gateway 8003, postgres 5432, minio 9000/9001, ollama 11434.
+Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postgres 5432, minio 9000/9001, ollama 11434. Closed mode publishes only web.
 
 ## Working rules
 

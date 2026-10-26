@@ -1,0 +1,29 @@
+# Development overlay: publish service ports and API docs on the host.
+# Use: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Never load this in closed mode; it puts services on the edge network.
+
+services:
+  postgres:
+    ports: ["5432:5432"]
+    networks:
+      edge: {}
+  minio:
+    ports: ["9000:9000", "9001:9001"]
+    networks:
+      edge: {}
+  ai-gateway:
+    ports: ["8003:8003"]
+    networks:
+      edge: {}
+  knowledge:
+    ports: ["8002:8002"]
+    networks:
+      edge: {}
+  core:
+    ports: ["8001:8001"]
+    networks:
+      edge: {}
+  ollama:
+    ports: ["11434:11434"]
+    networks:
+      edge: {}
