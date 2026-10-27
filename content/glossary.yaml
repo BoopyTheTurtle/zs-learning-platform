@@ -1,7 +1,20 @@
 # Approved Latvian-English term list. The content owner approves every entry first;
 # authors, translators, and the AI use only these terms. Do not invent translations.
-terms: []
-# - id: tourniquet
-#   en: tourniquet
-#   lv: "<approved Latvian term>"
-#   status: draft        # draft | approved
+# Lessons and questions list the terms they use in `terms:`; the content check fails on an ID missing here.
+terms:
+  - id: tourniquet
+    en: tourniquet
+    lv: "<approved Latvian term>"
+    status: draft
+  - id: airway
+    en: airway
+    lv: "<approved Latvian term>"
+    status: draft
+  - id: casualty
+    en: casualty
+    lv: "<approved Latvian term>"
+    status: draft
+  - id: tactical-field-care
+    en: Tactical Field Care
+    lv: "<approved Latvian term>"
+    status: draft

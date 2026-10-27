@@ -1,0 +1,7 @@
+# FIXTURE content for tests. Invented and clearly fake. Not course content.
+id: fixture-course
+title: {lv: "TESTA kurss", en: "FIXTURE course"}
+safety_critical: false
+status: approved
+approved_by: fixture-owner
+approved_at: 2026-01-01T00:00:00Z
