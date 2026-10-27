@@ -192,8 +192,11 @@ paths:
         stores each answer with that version. The result says, per question, whether the answer
         was right, why, and from which source (LRN-06, LRN-11). Rule R1: at the pass mark or
         above, with every critical question right, the lesson is passed and the next lesson in
-        the module opens. Rule R2: otherwise the result carries the missed part of the lesson
-        and a retry attempt of new questions. A question left out of answers counts as wrong.
+        the module opens. A retry is held to its own, lower pass mark, with every critical
+        question in it right. Rule R2: otherwise the result carries the missed part of the lesson
+        and a retry attempt. The retry holds every critical question the attempt got wrong,
+        then new questions up to the configured size; missed critical questions can make it
+        larger. Scores are whole percents, halves rounded up. A question left out of answers counts as wrong.
         An answer for a question outside the attempt, or with the wrong shape for its type, is
         rejected with 422 and nothing is stored. A second submit answers 409.
       security: [{bearer: []}]
@@ -524,7 +527,7 @@ components:
           additionalProperties: {type: object}
     Feedback:
       type: object
-      required: [question_id, question_version, correct, critical, explanation, source]
+      required: [question_id, question_version, correct, critical, explanation, source, lesson_id, blocks]
       properties:
         question_id: {type: string}
         question_version: {type: integer, minimum: 1}
@@ -532,14 +535,23 @@ components:
         critical: {type: boolean}
         explanation: {type: string, description: Approved wording in the requested language}
         source: {$ref: "#/components/schemas/ContentSource"}
+        lesson_id: {type: string, description: The lesson this question tests}
+        blocks:
+          type: array
+          description: >
+            The lesson blocks the question tests; empty means the whole lesson. With lesson_id
+            and source this is the context for a later "explain this concept, with sources"
+            action.
+          items: {type: string, enum: [key_point, explanation, steps, picture, common_mistake, remember]}
     QuizRules:
       type: object
       description: The rule settings an attempt was graded with (configuration, not constants).
-      required: [pass_mark_percent, critical_must_pass, retry_questions]
+      required: [pass_mark_percent, critical_must_pass, retry_questions, retry_pass_mark_percent]
       properties:
-        pass_mark_percent: {type: integer, minimum: 0, maximum: 100}
+        pass_mark_percent: {type: integer, minimum: 0, maximum: 100, description: Pass mark of a first attempt}
         critical_must_pass: {type: boolean}
-        retry_questions: {type: integer, minimum: 1}
+        retry_questions: {type: integer, minimum: 1, description: Configured retry size; missed critical questions can raise it}
+        retry_pass_mark_percent: {type: integer, minimum: 0, maximum: 100, description: Pass mark of a retry}
     MissedPart:
       type: object
       description: >
@@ -571,9 +583,9 @@ components:
       required: [attempt, requested, new_questions, pool_too_small]
       properties:
         attempt: {$ref: "#/components/schemas/Attempt"}
-        requested: {type: integer, description: Questions the rule asks for}
+        requested: {type: integer, description: "Retry size: the configured size, or the number of missed critical questions if larger"}
         new_questions: {type: integer, description: How many of the attempt's questions the learner has not seen}
-        pool_too_small: {type: boolean, description: True when fewer new questions exist than requested}
+        pool_too_small: {type: boolean, description: True when fewer new questions exist than places left after the missed critical questions}
     LessonRef:
       type: object
       required: [id, title]
@@ -582,7 +594,7 @@ components:
         title: {type: string}
     AttemptResult:
       type: object
-      required: [attempt_id, lesson_id, lesson_version, kind, number, correct, total, score_percent, critical_total, critical_missed, passed, rules, feedback, progress]
+      required: [attempt_id, lesson_id, lesson_version, kind, number, correct, total, score_percent, pass_mark_percent, critical_total, critical_missed, passed, rules, feedback, progress]
       properties:
         attempt_id: {type: string, format: uuid}
         lesson_id: {type: string}
@@ -591,7 +603,8 @@ components:
         number: {type: integer, minimum: 1}
         correct: {type: integer, minimum: 0}
         total: {type: integer, minimum: 1}
-        score_percent: {type: integer, minimum: 0, maximum: 100}
+        score_percent: {type: integer, minimum: 0, maximum: 100, description: "Whole percent, halves rounded up"}
+        pass_mark_percent: {type: integer, minimum: 0, maximum: 100, description: The mark this attempt was held to; a retry has its own}
         critical_total: {type: integer, minimum: 0}
         critical_missed: {type: integer, minimum: 0}
         passed: {type: boolean}
