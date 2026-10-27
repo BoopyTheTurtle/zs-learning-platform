@@ -26,6 +26,8 @@ export interface QuizQuestion {
 export type Answer = { option: string } | { value: boolean } | { order: string[] } | { zone: string };
 export type Answers = Record<string, Answer>;
 
+export type BlockName = "key_point" | "explanation" | "steps" | "picture" | "common_mistake" | "remember";
+
 export interface Feedback {
   question_id: string;
   question_version: number;
@@ -33,6 +35,10 @@ export interface Feedback {
   critical: boolean;
   explanation: string;
   source: { doc: string; date: string; section: string };
+  /** Where to read about it. With `source`, the context for a later "explain this" action. */
+  lesson_id: string;
+  /** The lesson blocks the question tests; empty means the whole lesson. */
+  blocks: BlockName[];
 }
 
 export interface MissedPart {
@@ -66,9 +72,15 @@ export interface AttemptResult {
   correct: number;
   total: number;
   score_percent: number;
+  pass_mark_percent: number; // the mark this attempt was held to; a retry has its own
   critical_missed: number;
   passed: boolean;
-  rules: { pass_mark_percent: number; critical_must_pass: boolean; retry_questions: number };
+  rules: {
+    pass_mark_percent: number;
+    critical_must_pass: boolean;
+    retry_questions: number;
+    retry_pass_mark_percent: number;
+  };
   feedback: Feedback[];
   progress: LessonProgress;
   next_lesson?: { id: string; title: string };

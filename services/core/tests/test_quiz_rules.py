@@ -7,7 +7,7 @@ import pytest
 from app import quiz_grading, quiz_selection
 from app.config import Settings
 from app.content_repo import lesson_sort_key
-from app.quiz_rules import Outcome, QuizRules, evaluate
+from app.quiz_rules import Outcome, QuizRules, evaluate, percent
 
 RULES = QuizRules(pass_mark_percent=80, critical_must_pass=True, retry_questions=3, test_size=6)
 
@@ -34,7 +34,7 @@ def test_r1_passes_at_exactly_80_percent():
 
 def test_r1_fails_just_below_80_percent():
     verdict = evaluate(outcomes(right=7, wrong=2), RULES)  # 77.7 percent
-    assert not verdict.passed and verdict.score_percent == 77
+    assert not verdict.passed and verdict.score_percent == 78
 
 
 def test_r1_critical_question_wrong_fails_despite_a_high_score():
@@ -64,9 +64,56 @@ def test_an_empty_attempt_never_passes():
     assert not evaluate([], RULES).passed
 
 
-def test_three_retry_questions_need_all_three_right_at_80_percent():
-    assert evaluate(outcomes(right=3), RULES).passed
-    assert not evaluate(outcomes(right=2, wrong=1), RULES).passed
+def test_scores_are_whole_percents_with_halves_rounded_up():
+    assert [percent(c, t) for c, t in [(2, 3), (1, 3), (7, 8), (4, 5), (0, 4), (3, 3)]] == [
+        67,
+        33,
+        88,
+        80,
+        0,
+        100,
+    ]
+    assert percent(0, 0) == 0
+
+
+def test_retry_pass_mark_is_its_own_setting_with_a_default_of_67():
+    assert QuizRules.from_settings(Settings()).retry_pass_mark_percent == 67
+    custom = QuizRules.from_settings(Settings(quiz_retry_pass_mark_percent=50))
+    assert custom.retry_pass_mark_percent == 50
+    assert custom.mark_for("retry") == 50 and custom.mark_for("first") == 80
+
+
+def test_a_retry_passes_with_two_of_three_right_when_every_critical_one_is_right():
+    verdict = evaluate(outcomes(right=1, wrong=1, critical_right=1), RULES, "retry")
+    assert (verdict.correct, verdict.total, verdict.score_percent) == (2, 3, 67)
+    assert verdict.pass_mark_percent == 67
+    assert verdict.passed
+
+
+def test_a_retry_with_a_critical_question_wrong_fails_even_at_two_of_three():
+    verdict = evaluate(outcomes(right=2, critical_wrong=1), RULES, "retry")
+    assert verdict.score_percent == 67 and verdict.critical_missed == 1
+    assert not verdict.passed
+
+
+def test_a_retry_with_one_of_three_right_fails():
+    verdict = evaluate(outcomes(wrong=2, critical_right=1), RULES, "retry")
+    assert verdict.score_percent == 33 and not verdict.passed
+
+
+def test_a_retry_with_three_of_three_right_passes():
+    assert evaluate(outcomes(right=2, critical_right=1), RULES, "retry").passed
+
+
+def test_the_first_attempt_keeps_its_80_percent_mark():
+    first = evaluate(outcomes(right=1, wrong=1, critical_right=1), RULES, "first")
+    assert first.pass_mark_percent == 80 and not first.passed  # 2 of 3 is enough only for a retry
+    assert evaluate(outcomes(right=4, wrong=1), RULES).passed
+
+
+def test_the_retry_mark_can_be_raised():
+    strict = QuizRules(80, True, 3, 6, retry_pass_mark_percent=100)
+    assert not evaluate(outcomes(right=1, wrong=1, critical_right=1), strict, "retry").passed
 
 
 # --- grading ---------------------------------------------------------------------------------
@@ -167,6 +214,44 @@ def test_retry_prefers_new_questions():
     assert len(pick.questions) == 3
     assert not {q["id"] for q in pick.questions} & seen
     assert (pick.new_questions, pick.pool_too_small) == (3, False)
+
+
+def test_retry_always_holds_the_critical_questions_the_learner_missed():
+    pool = pool_of(10, critical={2, 3})
+    missed = [pool[1], pool[2], pool[4]]  # two critical (q-2, q-3) and one other
+    for seed in range(20):
+        pick = quiz_selection.choose_retry(
+            pool, {"q-2", "q-3", "q-5"}, missed, 3, random.Random(seed)
+        )
+        ids = {q["id"] for q in pick.questions}
+        assert {"q-2", "q-3"} <= ids
+        assert len(ids) == 3 and pick.requested == 3
+        assert pick.new_questions == 1  # one place was left, filled with a new question
+        assert pick.pool_too_small is False
+
+
+def test_missed_critical_questions_can_make_the_retry_larger_than_the_configured_size():
+    pool = pool_of(10, critical={2, 3, 4})
+    missed = [pool[1], pool[2], pool[3]]
+    pick = quiz_selection.choose_retry(pool, {"q-2", "q-3", "q-4"}, missed, 2, random.Random(1))
+    assert {q["id"] for q in pick.questions} == {"q-2", "q-3", "q-4"}
+    assert pick.requested == 3  # max(configured 2, three missed critical questions)
+    assert pick.new_questions == 0 and pick.pool_too_small is False
+
+
+def test_a_missed_question_that_is_not_critical_is_not_forced_back():
+    pool = pool_of(10, critical={2})
+    pick = quiz_selection.choose_retry(pool, {"q-1", "q-2"}, [pool[0]], 2, random.Random(4))
+    assert "q-1" not in {q["id"] for q in pick.questions}
+    assert len(pick.questions) == 2
+
+
+def test_a_critical_question_that_left_the_pool_cannot_come_back_but_still_counts_for_size():
+    pool = pool_of(6)  # q-9 was retired since the attempt
+    ghost = {"id": "q-9", "topics": ["t9"], "objective": "ELO-09", "critical": True}
+    pick = quiz_selection.choose_retry(pool, {"q-9"}, [ghost], 2, random.Random(2))
+    assert "q-9" not in {q["id"] for q in pick.questions}
+    assert len(pick.questions) == 2
 
 
 def test_retry_prefers_questions_on_the_missed_topic():

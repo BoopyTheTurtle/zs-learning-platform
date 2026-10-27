@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app import content_repo
 from app import content_tables as T
 from app.quiz_grading import AnswerError, is_correct, is_servable, parse_answer, public_question
-from app.quiz_rules import Outcome, QuizRules, evaluate
+from app.quiz_rules import Outcome, QuizRules, evaluate, percent
 from app.quiz_selection import choose_first, choose_retry
 from app.quiz_tables import lesson_progress as P
 from app.quiz_tables import quiz_answers as A
@@ -306,20 +306,35 @@ def _missed_part(conn: Connection, attempt_id: uuid.UUID, lang: str) -> dict[str
     }
 
 
-def _new_question_count(conn: Connection, attempt: dict[str, Any]) -> int:
+def _retry_summary(
+    conn: Connection, retry: dict[str, Any], previous: dict[str, Any]
+) -> dict[str, Any]:
+    """How a retry was filled: its size, its new questions, and whether the pool ran short.
+
+    The missed critical questions always come back. They count toward the size, never as new.
+    """
+    forced = {q["id"] for q in _wrong_questions(conn, previous["id"]) if q["critical"]}
     earlier = {
         r.question_id
         for r in conn.execute(
             select(A.c.question_id)
             .join(Q, Q.c.id == A.c.attempt_id)
             .where(
-                Q.c.learner_id == attempt["learner_id"],
-                Q.c.lesson_id == attempt["lesson_id"],
-                Q.c.number < attempt["number"],
+                Q.c.learner_id == retry["learner_id"],
+                Q.c.lesson_id == retry["lesson_id"],
+                Q.c.number < retry["number"],
             )
         )
     }
-    return sum(a["question_id"] not in earlier for a in _answer_rows(conn, attempt["id"]))
+    ids = [a["question_id"] for a in _answer_rows(conn, retry["id"])]
+    new = sum(i not in earlier for i in ids)
+    reused = sum(i in earlier and i not in forced for i in ids)
+    requested = max(retry["rules"]["retry_questions"], len(forced))
+    return {
+        "requested": requested,
+        "new_questions": new,
+        "pool_too_small": reused > 0 or len(ids) < requested,
+    }
 
 
 def attempt_payload(
@@ -378,6 +393,9 @@ def build_result(conn: Connection, attempt: dict[str, Any], lang: str) -> dict[s
                 "critical": q["critical"],
                 "explanation": q["explanation"][lang],
                 "source": q["source"],
+                # Where to read about it: a later "explain this, with sources" action starts here.
+                "lesson_id": attempt["lesson_id"],
+                "blocks": q["blocks"],
             }
         )
     lessons = content_repo.served_lessons(conn)
@@ -393,7 +411,8 @@ def build_result(conn: Connection, attempt: dict[str, Any], lang: str) -> dict[s
         "number": attempt["number"],
         "correct": attempt["correct_count"],
         "total": total,
-        "score_percent": attempt["correct_count"] * 100 // total if total else 0,
+        "score_percent": percent(attempt["correct_count"], total),
+        "pass_mark_percent": QuizRules.from_record(rules, 0).mark_for(attempt["kind"]),
         "critical_total": sum(f["critical"] for f in feedback),
         "critical_missed": attempt["critical_missed"],
         "passed": attempt["passed"],
@@ -413,12 +432,9 @@ def build_result(conn: Connection, attempt: dict[str, Any], lang: str) -> dict[s
     result["missed_part"] = _missed_part(conn, attempt["id"], lang)
     retry = conn.execute(select(Q).where(Q.c.retry_of == attempt["id"])).mappings().first()
     if retry is not None:
-        new_questions = _new_question_count(conn, dict(retry))
         result["retry"] = {
             "attempt": attempt_payload(conn, dict(retry), lang, nested=True),
-            "requested": rules["retry_questions"],
-            "new_questions": new_questions,
-            "pool_too_small": new_questions < rules["retry_questions"],
+            **_retry_summary(conn, dict(retry), attempt),
         }
     return result
 
@@ -495,7 +511,7 @@ def submit(
         )
 
     graded_with = QuizRules.from_record(attempt["rules"], rules.test_size)
-    verdict = evaluate(outcomes, graded_with)
+    verdict = evaluate(outcomes, graded_with, attempt["kind"])
     conn.execute(
         update(Q)
         .where(Q.c.id == attempt_id)

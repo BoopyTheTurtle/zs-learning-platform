@@ -76,7 +76,10 @@
     "source": "Avots",
     "nextLesson": "Nākamā stunda: {{title}}",
     "continue": "Sākt jaunos jautājumus",
-    "poolTooSmall": "Tikai {{new}} no {{requested}} jautājumiem ir jauni. Pārējie atkārtojas."
+    "poolTooSmall": "Šajā stundā vairs nav jaunu jautājumu. Daži jautājumi atkārtojas.",
+    "criticalReturn": "Kritiskie jautājumi, uz kuriem atbildējāt nepareizi, atgriežas nākamajā komplektā.",
+    "covers": "Aplūkots {{lesson}}. stundā: {{blocks}}",
+    "wholeLessonShort": "visa stunda"
   },
   "progress": {
     "title": "Mans progress",

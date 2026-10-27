@@ -196,7 +196,7 @@ function ResultView({
             correct: result.correct,
             total: result.total,
             percent: result.score_percent,
-            mark: result.rules.pass_mark_percent,
+            mark: result.pass_mark_percent,
           })}
         </p>
         {result.critical_missed > 0 && <p>{t("quiz.criticalMissed")}</p>}
@@ -204,7 +204,13 @@ function ResultView({
 
       <ol className="quiz-feedback">
         {result.feedback.map((item) => (
-          <li key={item.question_id} className={item.correct ? "right" : "wrong"}>
+          <li
+            key={item.question_id}
+            className={item.correct ? "right" : "wrong"}
+            data-question-id={item.question_id}
+            data-lesson-id={item.lesson_id}
+            data-blocks={item.blocks.join(" ")}
+          >
             <p className="quiz-text">{textOf(item.question_id)}</p>
             <p>
               <strong>{item.correct ? t("quiz.right") : t("quiz.wrong")}</strong>
@@ -217,6 +223,16 @@ function ResultView({
             <p className="muted">
               {t("quiz.source")}: {t("lesson.sourceLine", item.source)}
             </p>
+            {!item.correct && (
+              <p className="muted">
+                {t("quiz.covers", {
+                  lesson: item.lesson_id,
+                  blocks: item.blocks.length
+                    ? item.blocks.map((b) => t(BLOCK_KEYS[b])).join(", ")
+                    : t("quiz.wholeLessonShort"),
+                })}
+              </p>
+            )}
           </li>
         ))}
       </ol>
@@ -233,14 +249,8 @@ function ResultView({
           )}
           {result.retry && (
             <>
-              {result.retry.pool_too_small && (
-                <p role="status">
-                  {t("quiz.poolTooSmall", {
-                    new: result.retry.new_questions,
-                    requested: result.retry.requested,
-                  })}
-                </p>
-              )}
+              {result.critical_missed > 0 && <p>{t("quiz.criticalReturn")}</p>}
+              {result.retry.pool_too_small && <p role="status">{t("quiz.poolTooSmall")}</p>}
               <button type="button" onClick={() => onContinue(result.retry!.attempt.id)}>
                 {t("quiz.continue")}
               </button>

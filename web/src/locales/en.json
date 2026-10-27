@@ -76,7 +76,10 @@
     "source": "Source",
     "nextLesson": "Next lesson: {{title}}",
     "continue": "Start the new questions",
-    "poolTooSmall": "Only {{new}} of {{requested}} questions are new. The rest repeat earlier ones."
+    "poolTooSmall": "There are no more new questions on this lesson. Some questions repeat earlier ones.",
+    "criticalReturn": "The critical questions you missed come back in the next set.",
+    "covers": "Covered in lesson {{lesson}}: {{blocks}}",
+    "wholeLessonShort": "the whole lesson"
   },
   "progress": {
     "title": "My progress",

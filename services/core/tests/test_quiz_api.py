@@ -196,6 +196,19 @@ def test_lrn11_feedback_names_right_or_wrong_the_reason_and_the_source(world, lo
     assert by_id["q-8.1-01"]["question_version"] == 1
 
 
+def test_feedback_names_lesson_blocks_and_source_for_a_later_explain_action(make_world, login_as):
+    """Ticket 09 can start "explain this, with sources" from these fields. No AI runs here."""
+    make_world(quiz_test_size=8)
+    learner = login_as("learner1")
+    result = submit(learner, start(learner).json(), wrong={"q-8.1-04", "q-8.1-06"}).json()
+    by_id = {f["question_id"]: f for f in result["feedback"]}
+    assert by_id["q-8.1-04"]["lesson_id"] == "8.1"
+    assert by_id["q-8.1-04"]["blocks"] == ["picture"]
+    assert by_id["q-8.1-04"]["source"]["section"] == "Fixture 4"
+    assert by_id["q-8.1-06"]["blocks"] == []  # no mapping: the whole lesson
+    assert all(f["lesson_id"] == "8.1" for f in result["feedback"])
+
+
 def test_r1_pass_opens_the_next_lesson(world, login_as):
     learner = login_as("learner1")
     before = learner.get("/v1/me/progress?lang=en").json()
@@ -233,11 +246,11 @@ def test_locked_and_passed_lessons_answer_409_with_a_code(world, login_as):
 
 
 def test_r1_critical_rule_blocks_a_pass_at_a_score_above_the_mark(make_world, login_as):
-    make_world(quiz_test_size=8)  # eight questions: seven right is 87 percent
+    make_world(quiz_test_size=8)  # eight questions: seven right is 88 percent
     learner = login_as("learner1")
     attempt = start(learner).json()
     result = submit(learner, attempt, wrong={"q-8.1-04"}).json()
-    assert result["score_percent"] == 87
+    assert result["score_percent"] == 88
     assert (result["critical_total"], result["critical_missed"]) == (2, 1)
     assert result["passed"] is False
     assert learner.get("/v1/me/progress").json()["next_lesson_id"] == "8.1"
@@ -277,7 +290,7 @@ def test_rules_are_configuration_pass_mark_and_critical_rule(make_world, login_a
     assert submit(other, attempt, wrong={"q-8.1-04"}).json()["passed"] is True
 
 
-def test_r2_fail_shows_the_missed_part_then_three_new_questions(world, login_as):
+def test_r2_fail_shows_the_missed_part_then_the_retry(world, login_as):
     learner = login_as("learner1")
     first = start(learner).json()
     first_ids = {q["id"] for q in first["questions"]}
@@ -295,11 +308,37 @@ def test_r2_fail_shows_the_missed_part_then_three_new_questions(world, login_as)
     assert retry["attempt"]["kind"] == "retry" and retry["attempt"]["number"] == 2
     retry_ids = [q["id"] for q in retry["attempt"]["questions"]]
     assert len(retry_ids) == 3
-    assert not set(retry_ids) & first_ids  # four unseen questions were left
-    assert (retry["new_questions"], retry["pool_too_small"]) == (3, False)
+    # The missed critical question returns; the other two are new (four unseen were left).
+    assert "q-8.1-04" in retry_ids
+    assert not (set(retry_ids) - {"q-8.1-04"}) & first_ids
+    assert (retry["new_questions"], retry["pool_too_small"]) == (2, False)
     assert not FORBIDDEN_KEYS & set(walk_keys(retry["attempt"]))
     assert result["progress"]["status"] == "in_progress"
     assert learner.get("/v1/me/progress").json()["next_lesson_id"] == "8.1"
+
+
+def test_r2_every_missed_critical_question_is_in_the_retry_even_beyond_the_size(
+    make_world, login_as
+):
+    make_world(quiz_test_size=4, quiz_retry_questions=1)  # a retry of one, two critical missed
+    learner = login_as("learner1")
+    first = start(learner).json()
+    result = submit(learner, first, wrong=CRITICAL).json()
+    retry = result["retry"]
+    ids = {q["id"] for q in retry["attempt"]["questions"]}
+    assert ids == CRITICAL
+    assert retry["requested"] == 2  # max(configured 1, two missed critical questions)
+    assert (retry["new_questions"], retry["pool_too_small"]) == (0, False)
+
+
+def test_r2_the_missed_critical_question_returns_on_every_following_retry(world, login_as):
+    learner = login_as("learner1")
+    attempt = start(learner).json()
+    for _ in range(3):
+        result = submit(learner, attempt, wrong={"q-8.1-04"}).json()
+        assert result["passed"] is False
+        attempt = result["retry"]["attempt"]
+        assert "q-8.1-04" in {q["id"] for q in attempt["questions"]}
 
 
 def test_r2_fail_repeat_pass_end_to_end(world, login_as):
@@ -328,18 +367,16 @@ def test_r2_a_second_fail_opens_another_retry(world, login_as):
     first = start(learner).json()
     one = submit(learner, first, wrong={"q-8.1-04"}).json()
     retry = one["retry"]["attempt"]
-    wrong_ids = {retry["questions"][0]["id"]}
-    two = submit(learner, retry, wrong=wrong_ids).json()
+    two = submit(learner, retry, wrong={"q-8.1-04"}).json()
     assert two["passed"] is False
     assert two["retry"]["attempt"]["number"] == 3
-    # Seven of eight questions are seen now: one new question, the rest reused.
-    assert two["retry"]["new_questions"] <= 1
-    assert two["retry"]["pool_too_small"] is True
+    # Six of eight questions are seen now: the critical one returns, two new ones fill the rest.
+    assert two["retry"]["new_questions"] == 2
     assert len(two["retry"]["attempt"]["questions"]) == 3
 
 
 def test_r2_a_pool_too_small_is_reported_not_an_error(make_world, login_as):
-    make_world(quiz_test_size=6)  # six seen, two new: fewer than the three asked for
+    make_world(quiz_test_size=7)  # seven seen, one new: fewer than the two places left
     learner = login_as("learner1")
     first = start(learner).json()
     seen = {q["id"] for q in first["questions"]}
@@ -347,9 +384,9 @@ def test_r2_a_pool_too_small_is_reported_not_an_error(make_world, login_as):
     assert response.status_code == 200
     retry = response.json()["retry"]
     ids = [q["id"] for q in retry["attempt"]["questions"]]
-    assert (retry["requested"], retry["new_questions"], retry["pool_too_small"]) == (3, 2, True)
-    assert len(ids) == 3 and len(set(ids) - seen) == 2
-    assert "q-8.1-04" in ids  # the missed question fills the gap
+    assert (retry["requested"], retry["new_questions"], retry["pool_too_small"]) == (3, 1, True)
+    assert len(ids) == 3 and len(set(ids) - seen) == 1
+    assert "q-8.1-04" in ids  # the missed critical question is one of them
 
 
 def test_r2_a_question_without_a_block_mapping_sends_the_learner_to_the_whole_lesson(
@@ -424,6 +461,7 @@ def test_cnt05_every_stored_answer_names_the_content_versions_it_answered(world,
         "pass_mark_percent": 80,
         "critical_must_pass": True,
         "retry_questions": 3,
+        "retry_pass_mark_percent": 67,
     }
 
 
@@ -654,3 +692,67 @@ def test_a_picture_nobody_approved_is_not_served(world, login_as):
         TestClient(learner.app).get("/v1/content/images/module-08/fixture-picture.svg").status_code
         == 401
     )
+
+
+# --- the retry pass mark ---------------------------------------------------------------------
+
+
+def failed_first(learner):
+    """Fail the first attempt on its critical tap question; return the open retry."""
+    first = start(learner).json()
+    return submit(learner, first, wrong={"q-8.1-04"}).json()["retry"]["attempt"]
+
+
+def spare_ids(retry):
+    return [q["id"] for q in retry["questions"] if q["id"] not in CRITICAL]
+
+
+def test_r2_a_retry_passes_with_two_of_three_when_the_critical_question_is_right(world, login_as):
+    learner = login_as("learner1")
+    retry = failed_first(learner)
+    result = submit(learner, retry, wrong={spare_ids(retry)[0]}).json()
+    assert (result["correct"], result["total"], result["score_percent"]) == (2, 3, 67)
+    assert result["pass_mark_percent"] == 67 and result["rules"]["retry_pass_mark_percent"] == 67
+    assert result["passed"] is True
+    assert result["next_lesson"]["id"] == "8.2"
+
+
+def test_r2_a_retry_with_a_critical_question_wrong_fails_at_two_of_three(world, login_as):
+    learner = login_as("learner1")
+    retry = failed_first(learner)
+    result = submit(learner, retry, wrong={"q-8.1-04"}).json()
+    assert (result["correct"], result["score_percent"], result["critical_missed"]) == (2, 67, 1)
+    assert result["passed"] is False
+
+
+def test_r2_a_retry_with_one_of_three_right_fails(world, login_as):
+    learner = login_as("learner1")
+    retry = failed_first(learner)
+    result = submit(learner, retry, wrong=set(spare_ids(retry))).json()
+    assert (result["correct"], result["score_percent"], result["critical_missed"]) == (1, 33, 0)
+    assert result["passed"] is False
+    assert result["retry"]["attempt"]["number"] == 3
+
+
+def test_the_first_attempt_is_still_held_to_80_percent(make_world, login_as):
+    make_world(quiz_test_size=3)  # critical 01 and 04, and one more: two of three is 67 percent
+    learner = login_as("learner1")
+    attempt = start(learner).json()
+    assert len(attempt["questions"]) == 3
+    spare = next(q["id"] for q in attempt["questions"] if q["id"] not in CRITICAL)
+    result = submit(learner, attempt, wrong={spare}).json()
+    assert (result["kind"], result["score_percent"], result["pass_mark_percent"]) == (
+        "first",
+        67,
+        80,
+    )
+    assert result["passed"] is False
+
+
+def test_the_retry_pass_mark_is_configuration(make_world, login_as):
+    make_world(quiz_test_size=4, quiz_retry_pass_mark_percent=100)
+    learner = login_as("learner1")
+    retry = failed_first(learner)
+    result = submit(learner, retry, wrong={spare_ids(retry)[0]}).json()
+    assert result["pass_mark_percent"] == 100
+    assert result["passed"] is False
