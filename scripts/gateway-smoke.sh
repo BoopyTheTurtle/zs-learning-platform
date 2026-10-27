@@ -14,15 +14,19 @@ for _ in $(seq 1 60); do
 done
 
 echo "== calls from the core container (a service principal) to the gateway, then the local runtime"
-"${compose[@]}" exec -T core python - < scripts/gateway_smoke.py
+"${compose[@]}" exec -T core uv run --no-dev python - < scripts/gateway_smoke.py
 rc=$?
 
 echo "== audit records (prompt text must not appear)"
-logs=$("${compose[@]}" logs --no-log-prefix ai-gateway 2>&1 | grep '"event": "ai_request"')
-echo "$logs" | tail -3 | python -c "
+logs=$("${compose[@]}" logs --no-log-prefix ai-gateway 2>&1 | grep '"event": "ai_request"' || true)
+if [ -z "$logs" ]; then
+  echo "  FAIL  no audit records found"; rc=1
+else
+  echo "$logs" | tail -3 | python -c "
 import json, sys
 for line in sys.stdin:
     r = json.loads(line)
     print('  ', {k: r[k] for k in ('caller','kind','model','config_version','classification','prompt_tokens','completion_tokens','latency_ms')})"
-if echo "$logs" | grep -q -i "žņaugs\|Atbildi"; then echo "  FAIL  prompt text leaked into the audit log"; rc=1; else echo "  ok    no prompt text in the audit log"; fi
+  if echo "$logs" | grep -q -i "žņaugs\|Atbildi"; then echo "  FAIL  prompt text leaked into the audit log"; rc=1; else echo "  ok    no prompt text in the audit log"; fi
+fi
 exit $rc

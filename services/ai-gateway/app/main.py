@@ -68,8 +68,18 @@ async def _call(
     started = time.perf_counter()
     try:
         result = await getattr(provider, kind)(payload)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(
+            status_code=504, detail=f"provider timed out ({type(exc).__name__})"
+        ) from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"provider error: HTTP {exc.response.status_code}"
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"provider error: {exc}") from exc
+        raise HTTPException(
+            status_code=502, detail=f"provider error: {type(exc).__name__}"
+        ) from exc
     usage = result.get("usage", {})
     _audit(
         request_id=str(uuid.uuid4()),

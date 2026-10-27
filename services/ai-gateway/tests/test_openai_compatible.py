@@ -115,7 +115,31 @@ def test_a_missing_model_on_the_runtime_becomes_a_502(client_with_runtime):
         "/v1/chat/completions", json=CHAT, headers={"X-Data-Classification": "public"}
     )
     assert response.status_code == 502
-    assert "provider error" in response.json()["detail"]
+    assert response.json()["detail"] == "provider error: HTTP 404"
+
+
+def test_a_slow_runtime_becomes_a_504(client_with_runtime):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    client = client_with_runtime(handler)
+    response = client.post(
+        "/v1/chat/completions", json=CHAT, headers={"X-Data-Classification": "public"}
+    )
+    assert response.status_code == 504
+    assert "timed out" in response.json()["detail"]
+
+
+def test_the_runtime_status_code_is_named_in_the_502(client_with_runtime):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "boom"})
+
+    client = client_with_runtime(handler)
+    response = client.post(
+        "/v1/chat/completions", json=CHAT, headers={"X-Data-Classification": "public"}
+    )
+    assert response.status_code == 502
+    assert response.json()["detail"] == "provider error: HTTP 500"
 
 
 def test_an_unreachable_runtime_becomes_a_502(client_with_runtime):
