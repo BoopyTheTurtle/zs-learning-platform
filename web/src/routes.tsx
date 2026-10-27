@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import type { Role } from "./auth/types";
 import GroupsPage from "./pages/GroupsPage";
 import HomePage from "./pages/HomePage";
+import LessonPage from "./pages/LessonPage";
 import RecordPage from "./pages/RecordPage";
 import StatusPage from "./pages/StatusPage";
 
@@ -24,6 +25,7 @@ export const routes: AppRoute[] = [
   { path: "/", labelKey: "nav.home", roles: "any", element: <HomePage /> },
   { path: "/record", labelKey: "nav.record", roles: ["learner"], element: <RecordPage /> },
   { path: "/groups", labelKey: "nav.groups", roles: ["learner", "instructor", "admin"], element: <GroupsPage /> },
+  { path: "/lessons/:lessonId", labelKey: "nav.lesson", roles: "any", element: <LessonPage />, nav: false },
   { path: "/status", labelKey: "nav.status", roles: ["admin"], element: <StatusPage /> },
 ];
 
