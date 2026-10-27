@@ -1,11 +1,20 @@
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Values that ship in the repo or in `.env.example`. Any deployment that is not `dev` refuses them.
+KNOWN_DEFAULT_SECRETS = frozenset({"dev-only-secret-change-me-0123456789"})
+KNOWN_DEFAULT_PASSWORDS = frozenset({"change-me-dev", "dev-user-password"})
+MIN_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CORE_", env_file=".env", extra="ignore")
+
+    # `prod` unless CORE_ENV says `dev`: a forgotten variable fails safe.
+    env: Literal["dev", "prod"] = "prod"
 
     database_url: str = ""
     knowledge_url: str = "http://knowledge:8002"
@@ -20,6 +29,21 @@ class Settings(BaseSettings):
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",
     )
+
+    @model_validator(mode="after")
+    def _refuse_known_secrets_outside_dev(self) -> "Settings":
+        if self.env == "dev":
+            return self
+        if self.jwt_secret in KNOWN_DEFAULT_SECRETS or len(self.jwt_secret) < MIN_SECRET_LENGTH:
+            raise ValueError(
+                f"JWT_SECRET must be a private value of {MIN_SECRET_LENGTH}+ characters "
+                "when CORE_ENV is not dev"
+            )
+        if self.dev_user_password in KNOWN_DEFAULT_PASSWORDS:
+            raise ValueError(
+                "DEV_USER_PASSWORD must not be a known default when CORE_ENV is not dev"
+            )
+        return self
 
 
 @lru_cache

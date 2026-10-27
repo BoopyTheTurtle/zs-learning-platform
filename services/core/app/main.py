@@ -1,26 +1,27 @@
-import hmac
-import time
+from contextlib import asynccontextmanager
 from typing import Annotated
 
-import jwt
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
 
-from app.config import Settings, get_settings
-from app.dev_users import DEV_USERS
+from app.config import get_settings
 from app.identity import Principal, get_principal, require_roles
+from app.routes_identity import router as identity_router
+from app.visibility import LearnerScope, visible_learner
 
-app = FastAPI(title="core", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_settings()  # refuse to start with unsafe settings outside dev
+    yield
+
+
+app = FastAPI(title="core", version="0.1.0", lifespan=lifespan)
+app.include_router(identity_router)
 
 # Who may create, and who may decide on, proposals. The AI service principal may create
 # drafts only; it is absent from DECIDERS on purpose (ADR-0003, PRN-07).
 PROPOSERS = ("instructor", "ai_service")
 DECIDERS = ("instructor", "content_owner")
-
-
-class LoginRequest(BaseModel):
-    username: str
-    password: str
 
 
 def not_implemented() -> HTTPException:
@@ -30,26 +31,6 @@ def not_implemented() -> HTTPException:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@app.post("/v1/auth/login")
-def login(body: LoginRequest, settings: Annotated[Settings, Depends(get_settings)]):
-    user = DEV_USERS.get(body.username)
-    if user is None or not hmac.compare_digest(body.password, settings.dev_user_password):
-        raise HTTPException(status_code=401, detail="bad credentials")
-    now = int(time.time())
-    claims = {
-        "sub": body.username,
-        "roles": user["roles"],
-        "clearance": user["clearance"],
-        "iat": now,
-        "exp": now + settings.token_ttl_s,
-    }
-    return {
-        "access_token": jwt.encode(claims, settings.jwt_secret, algorithm="HS256"),
-        "token_type": "bearer",
-        "expires_in": settings.token_ttl_s,
-    }
 
 
 @app.get("/v1/me")
@@ -87,5 +68,5 @@ def reject_proposal(proposal_id: str, _: Annotated[Principal, Depends(require_ro
 
 
 @app.get("/v1/learners/{learner_id}/recommendations")
-def recommendations(learner_id: str, _: Annotated[Principal, Depends(get_principal)]):
+def recommendations(_: Annotated[LearnerScope, Depends(visible_learner)]):
     raise not_implemented()

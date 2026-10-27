@@ -1,13 +1,32 @@
+import os
+import time
+from pathlib import Path
+
 import jwt
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 
+from app import seed
 from app.config import Settings, get_settings
+from app.db import make_engine
+from app.deps import get_conn
 from app.main import app
 from tests import pg as pg_helper
 
 SECRET = "test-secret-test-secret-test-secret-0123"
 PASSWORD = "test-password"
+
+# Tests that build Settings from the environment run as a dev deployment.
+os.environ.setdefault("CORE_ENV", "dev")
+
+
+def make_token(sub: str, *roles: str, **claims) -> str:
+    """A valid token: signed with the test secret, with iat and exp."""
+    now = int(time.time())
+    payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 300, **claims}
+    return jwt.encode(payload, SECRET, algorithm="HS256")
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +52,49 @@ def pg():
 @pytest.fixture
 def client_as():
     def factory(sub: str, *roles: str) -> TestClient:
-        token = jwt.encode({"sub": sub, "roles": list(roles)}, SECRET, algorithm="HS256")
-        return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+        return TestClient(app, headers={"Authorization": f"Bearer {make_token(sub, *roles)}"})
+
+    return factory
+
+
+@pytest.fixture(scope="session")
+def core_engine(pg):
+    """The real schema (migrations at head) with the demo seed, on the `core_app` role."""
+    url = pg.url_for("core_app")
+    root = Path(__file__).resolve().parents[1]
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "migrations"))
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    command.upgrade(config, "head")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        seed.seed(conn, PASSWORD)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def db_app(core_engine):
+    """Point the app's database dependency at the test database."""
+
+    def connection():
+        with core_engine.begin() as conn:
+            yield conn
+
+    app.dependency_overrides[get_conn] = connection
+    yield app
+
+
+@pytest.fixture
+def login_as(db_app):
+    """Log in through the real endpoint and return a client carrying the issued token."""
+
+    def factory(username: str) -> TestClient:
+        response = TestClient(db_app).post(
+            "/v1/auth/login", json={"username": username, "password": PASSWORD}
+        )
+        assert response.status_code == 200, response.text
+        token = response.json()["access_token"]
+        return TestClient(db_app, headers={"Authorization": f"Bearer {token}"})
 
     return factory

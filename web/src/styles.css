@@ -1,0 +1,177 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #1c2321;
+  background: #f6f7f5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+code {
+  font-size: 0.9em;
+  background: #e8ebe6;
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  min-height: 44px;
+}
+
+button {
+  padding: 0 1rem;
+  border: 1px solid #3d5a3d;
+  border-radius: 6px;
+  background: #3d5a3d;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+input,
+select {
+  padding: 0 0.6rem;
+  border: 1px solid #8a948b;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.muted {
+  color: #5b665e;
+}
+
+.error {
+  color: #9b1c1c;
+}
+
+/* Shell: stacked on a phone, wider on larger screens. */
+.shell-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 1rem;
+  background: #263a26;
+  color: #fff;
+}
+
+.shell-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.shell-tools button {
+  background: transparent;
+  border-color: #fff;
+}
+
+.language {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.shell-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem;
+  background: #e8ebe6;
+}
+
+.shell-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.shell-nav a.active {
+  background: #3d5a3d;
+  color: #fff;
+}
+
+.shell-main,
+.login {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.login form {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.login label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.cards,
+.ids {
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid #d5dad3;
+  border-radius: 8px;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.tag {
+  padding: 0 0.5rem;
+  background: #e8ebe6;
+  border-radius: 999px;
+}
+
+@media (max-width: 480px) {
+  .facts {
+    grid-template-columns: 1fr;
+  }
+}

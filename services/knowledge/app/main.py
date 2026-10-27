@@ -1,10 +1,19 @@
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 
+from app.config import get_settings
 from app.identity import Principal, get_principal, require_roles
 
-app = FastAPI(title="knowledge", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_settings()  # refuse to start with unsafe settings outside dev
+    yield
+
+
+app = FastAPI(title="knowledge", version="0.1.0", lifespan=lifespan)
 
 # Roles that may change what the knowledge base serves. The AI service principal is absent
 # on purpose: AI reads, humans write (ADR-0003).

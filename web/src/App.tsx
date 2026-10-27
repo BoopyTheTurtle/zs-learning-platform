@@ -1,53 +1,32 @@
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthContext";
+import { RequireAuth, RequireRole } from "./components/RequireAuth";
+import Shell from "./components/Shell";
+import LoginPage from "./pages/LoginPage";
+import { routes } from "./routes";
+import "./styles.css";
 
-type State = "checking" | "ok" | "down";
-
-const SERVICES = [
-  { name: "core", url: "/api/core/health" },
-  { name: "knowledge", url: "/api/knowledge/health" },
-  { name: "ai-gateway", url: "/api/gateway/health" },
-];
-
-function useHealth(url: string): State {
-  const [state, setState] = useState<State>("checking");
-  useEffect(() => {
-    fetch(url)
-      .then((r) => setState(r.ok ? "ok" : "down"))
-      .catch(() => setState("down"));
-  }, [url]);
-  return state;
-}
-
-function ServiceRow({ name, url }: { name: string; url: string }) {
-  const { t } = useTranslation();
-  const state = useHealth(url);
-  return (
-    <li>
-      {name}: {t(`status.${state}`)}
-    </li>
-  );
-}
-
+// Pages and their roles live in routes.tsx; keep this file thin.
 export default function App() {
-  const { t, i18n } = useTranslation();
   return (
-    <main style={{ maxWidth: 640, margin: "2rem auto", padding: "0 1rem", fontFamily: "sans-serif" }}>
-      <h1>{t("app.title")}</h1>
-      <p>{t("app.subtitle")}</p>
-      <label>
-        {t("language.label")}{" "}
-        <select value={i18n.language} onChange={(e) => i18n.changeLanguage(e.target.value)}>
-          <option value="lv">{t("language.lv")}</option>
-          <option value="en">{t("language.en")}</option>
-        </select>
-      </label>
-      <h2>{t("status.heading")}</h2>
-      <ul>
-        {SERVICES.map((s) => (
-          <ServiceRow key={s.name} {...s} />
-        ))}
-      </ul>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            <Route element={<Shell />}>
+              {routes.map((route) => (
+                <Route
+                  key={route.path}
+                  path={route.path}
+                  element={<RequireRole roles={route.roles}>{route.element}</RequireRole>}
+                />
+              ))}
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
