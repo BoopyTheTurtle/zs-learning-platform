@@ -1,0 +1,18 @@
+# Hosted showcase overlay (ADR-0014): outbound access for the model gateway ONLY, so it can call
+# a hosted model on public content. This is a labeled exception, not closed mode.
+#
+# Needs in .env: GATEWAY_HOSTED_SHOWCASE=true, GATEWAY_PROVIDER_LOCALITY=public_cloud,
+# GATEWAY_BASE_URL (for example the EU endpoint), GATEWAY_EXTERNAL_HOSTS (its host),
+# GATEWAY_API_KEY, and the model names. The gateway refuses to start without all of them, and
+# refuses any request whose data classification is not `public`.
+#
+# Use: docker compose -f docker-compose.yml -f docker-compose.showcase.yml up -d
+# Never load this for the closed-mode proof or in production.
+
+networks:
+  egress: {}
+
+services:
+  ai-gateway:
+    networks:
+      egress: {}

@@ -102,3 +102,4 @@ jobs:
       - run: docker compose --env-file .env.example config --quiet
       - run: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.dev.yml config --quiet
       - run: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.online.yml config --quiet
+      - run: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.showcase.yml config --quiet
