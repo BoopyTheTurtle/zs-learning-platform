@@ -50,6 +50,19 @@ def pg():
 
 
 @pytest.fixture
+def content_engine(pg):
+    """An engine on the `core_app` role with the content tables migrated and empty."""
+    from app import db
+    from tests import content_db
+
+    engine = db.make_engine(pg.url_for("core_app"))
+    content_db.migrate(pg.url_for("core_app"))
+    content_db.wipe(engine)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
 def client_as():
     def factory(sub: str, *roles: str) -> TestClient:
         return TestClient(app, headers={"Authorization": f"Bearer {make_token(sub, *roles)}"})

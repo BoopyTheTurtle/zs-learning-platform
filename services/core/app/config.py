@@ -22,6 +22,9 @@ class Settings(BaseSettings):
 
     token_ttl_s: int = 900
 
+    # Where the content loader reads course files (ADR-0010). Compose mounts ./content here.
+    content_dir: str = "/content"
+
     # Dev identity provider only (ADR-0006). All seeded users share this password.
     dev_user_password: str = Field(default="change-me-dev", validation_alias="DEV_USER_PASSWORD")
 
