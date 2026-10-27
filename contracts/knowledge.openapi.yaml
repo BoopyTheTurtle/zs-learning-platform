@@ -15,24 +15,84 @@ paths:
         "200": {description: Service is up}
   /v1/documents:
     get:
-      summary: List documents visible to the caller
+      summary: List the documents the caller may see (classification at or below clearance)
+      description: >
+        For instructors, content owners, and administrators. Each document carries its latest
+        version, so the list shows the status of the newest upload. The caller sees no document
+        classified above their own clearance.
       security: [{bearer: []}]
       responses:
-        "200": {description: Documents}
+        "200":
+          description: Documents, newest first
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/Document"}}
+        "403": {$ref: "#/components/responses/Forbidden"}
     post:
-      summary: Upload a new document (becomes version 1, status uploaded)
+      summary: Upload a new document; it becomes version 1 and waits in in_review
+      description: >
+        Multipart upload. The service scans the file, extracts text, splits it into chunks, and
+        stores a version with status in_review. Nothing is searchable until a content owner
+        approves the version. The request is rejected outright, and nothing is stored, when
+        the classification is missing, the scanner flags the file, the type is not supported,
+        or the document is marked as state-secret material.
       security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: "#/components/schemas/UploadForm"}
       responses:
-        "201": {description: Document created}
-        "422": {description: Missing classification or unsupported type}
+        "201":
+          description: Document created with version 1 in review
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UploadResult"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "413": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
   /v1/documents/{document_id}/versions:
-    post:
-      summary: Upload a new version of an existing document
+    get:
+      summary: List every version of a document with its status, newest first
       security: [{bearer: []}]
       parameters:
-        - {name: document_id, in: path, required: true, schema: {type: string}}
+        - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        "201": {description: Version created}
+        "200":
+          description: Versions
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/Version"}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Upload a new version of an existing document; it waits in in_review
+      description: >
+        Same pipeline and same rejections as a new document. The version number is the
+        previous highest plus one; versions are never overwritten. The classification must
+        equal the document's classification. A file identical to any earlier version of the
+        document returns 409.
+      security: [{bearer: []}]
+      parameters:
+        - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: "#/components/schemas/VersionUploadForm"}
+      responses:
+        "201":
+          description: Version created and in review
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UploadResult"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "413": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/approve:
     post:
       summary: Approve a version; indexes it and supersedes the previous one (content owner only)
@@ -76,7 +136,109 @@ paths:
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Forbidden:
+      description: >
+        The caller lacks an uploading role, is a service principal, or lacks the clearance
+        for the classification.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Error:
+      description: >
+        Request rejected. detail.code is stable and machine-readable; detail.message is for
+        people. Codes - 422 file_required, title_required, classification_required,
+        classification_invalid, classified_material_rejected, language_invalid,
+        classification_mismatch, unsupported_type, type_mismatch, malware_detected,
+        extraction_failed, extraction_timeout, archive_rejected, invalid_content, no_text;
+        413 file_too_large; 409 duplicate_version;
+        404 document_not_found; 403 classification_above_clearance; 503 scanner_unavailable,
+        storage_unavailable.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
   schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+    Classification:
+      type: string
+      enum: [public, internal, restricted]
+      description: Classified state secrets never enter the platform; see the spec, section 4.3.
+    VersionStatus:
+      type: string
+      enum: [uploaded, scanned, extracted, in_review, approved, superseded, revoked, deleted]
+      description: >
+        Lifecycle of the spec, section 5.1. Ingestion ends at in_review. Only approved
+        versions are searchable.
+    UploadForm:
+      type: object
+      required: [file, classification, title]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PDF, DOCX, TXT, or HTML; 25 MB by default.
+        classification: {$ref: "#/components/schemas/Classification"}
+        title: {type: string, maxLength: 200}
+        language:
+          type: string
+          description: Optional two- or three-letter language code. The service detects it when absent.
+          pattern: "^[a-z]{2,3}$"
+    VersionUploadForm:
+      type: object
+      required: [file, classification]
+      properties:
+        file: {type: string, format: binary}
+        classification: {$ref: "#/components/schemas/Classification"}
+        language:
+          type: string
+          pattern: "^[a-z]{2,3}$"
+    Version:
+      type: object
+      required: [id, document_id, version_number, status, filename, format, size_bytes, sha256,
+                 language, chunk_count, scanner, created_at, created_by]
+      properties:
+        id: {type: string, format: uuid}
+        document_id: {type: string, format: uuid}
+        version_number: {type: integer, minimum: 1}
+        status: {$ref: "#/components/schemas/VersionStatus"}
+        filename: {type: string}
+        format: {type: string, enum: [pdf, docx, txt, html]}
+        size_bytes: {type: integer}
+        sha256: {type: string, description: SHA-256 of the original file, in hex}
+        language: {type: string}
+        page_count: {type: [integer, "null"]}
+        chunk_count: {type: integer}
+        scanner: {type: string, description: Name of the scanner that cleared the file}
+        created_at: {type: string, format: date-time}
+        created_by: {type: string, description: Pseudonymous ID of the uploader}
+    Document:
+      type: object
+      required: [id, title, classification, language, created_at, created_by, version_count,
+                 latest_version]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        classification: {$ref: "#/components/schemas/Classification"}
+        language: {type: string}
+        created_at: {type: string, format: date-time}
+        created_by: {type: string}
+        version_count: {type: integer}
+        latest_version: {$ref: "#/components/schemas/Version"}
+    UploadResult:
+      type: object
+      required: [document, version]
+      properties:
+        document: {$ref: "#/components/schemas/Document"}
+        version: {$ref: "#/components/schemas/Version"}
     SearchRequest:
       type: object
       required: [query]

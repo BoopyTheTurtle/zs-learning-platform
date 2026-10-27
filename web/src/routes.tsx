@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { Role } from "./auth/types";
+import DocumentsPage from "./pages/DocumentsPage";
 import GroupsPage from "./pages/GroupsPage";
 import HomePage from "./pages/HomePage";
 import LessonPage from "./pages/LessonPage";
@@ -7,6 +8,7 @@ import LessonTestPage from "./pages/LessonTestPage";
 import ProgressPage from "./pages/ProgressPage";
 import RecordPage from "./pages/RecordPage";
 import StatusPage from "./pages/StatusPage";
+import UploadPage from "./pages/UploadPage";
 
 export interface AppRoute {
   path: string;
@@ -30,6 +32,8 @@ export const routes: AppRoute[] = [
   { path: "/lessons/:lessonId", labelKey: "nav.lesson", roles: "any", element: <LessonPage />, nav: false },
   { path: "/progress", labelKey: "nav.progress", roles: ["learner"], element: <ProgressPage /> },
   { path: "/lessons/:lessonId/test", labelKey: "nav.test", roles: ["learner"], element: <LessonTestPage />, nav: false },
+  { path: "/documents", labelKey: "nav.documents", roles: ["instructor", "content_owner", "admin"], element: <DocumentsPage /> },
+  { path: "/documents/upload", labelKey: "nav.upload", roles: ["instructor", "content_owner"], element: <UploadPage /> },
   { path: "/status", labelKey: "nav.status", roles: ["admin"], element: <StatusPage /> },
 ];
 

@@ -46,3 +46,39 @@ def client_as():
         return TestClient(app, headers={"Authorization": f"Bearer {make_token(sub, *roles)}"})
 
     return factory
+
+
+@pytest.fixture(scope="session")
+def migrated(pg):
+    """The provisioned database with every migration applied, as the stack runs them."""
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    root = Path(__file__).resolve().parents[1]
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "migrations"))
+    config.set_main_option("sqlalchemy.url", pg.url_for("knowledge_rw").replace("%", "%%"))
+    command.upgrade(config, "head")
+    return pg
+
+
+@pytest.fixture
+def upload_env(migrated, tmp_path):
+    """The app wired to the migrated database and a temporary blob directory. Tables start empty."""
+    from types import SimpleNamespace
+
+    from sqlalchemy import text
+
+    from app.db import make_engine
+    from app.routes_documents import get_engine
+
+    engine = make_engine(migrated.url_for("knowledge_rw"))
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE chunks, document_versions, documents CASCADE"))
+    settings = Settings(jwt_secret=SECRET, blob_dir=str(tmp_path / "blobs"))
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_engine] = lambda: engine
+    yield SimpleNamespace(engine=engine, settings=settings, blob_dir=tmp_path / "blobs")
+    engine.dispose()

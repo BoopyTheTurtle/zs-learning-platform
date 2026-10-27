@@ -44,12 +44,12 @@ def test_to_sqlalchemy_url_selects_the_psycopg_driver():
     assert db.to_sqlalchemy_url("postgres://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
 
 
-def test_upgrade_records_the_baseline_in_the_knowledge_schema(pg):
+def test_upgrade_records_the_head_revision_in_the_knowledge_schema(pg):
     url = pg.url_for("knowledge_rw")
     command.upgrade(alembic_config(url), "head")
     with psycopg.connect(url) as conn:
         rows = conn.execute("SELECT version_num FROM knowledge.alembic_version").fetchall()
-    assert rows == [("0001",)]
+    assert rows == [("0002",)]
 
 
 def test_upgrade_can_run_twice(pg):
