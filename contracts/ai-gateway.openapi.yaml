@@ -29,6 +29,10 @@ paths:
   /v1/chat/completions:
     post:
       summary: Chat completion (OpenAI-compatible)
+      description: >
+        The answer text is always a plain string in `choices[].message.content`. The gateway
+        removes any reasoning the provider returns (thinking parts, `reasoning_content`) and
+        never forwards, stores, or logs it. Reasoning token counts stay in `usage`.
       security: [{bearer: []}]
       parameters:
         - $ref: "#/components/parameters/Classification"
@@ -51,6 +55,13 @@ paths:
           description: Policy forbids sending this classification to the configured provider
         "429":
           description: Token limit exceeded
+        "502":
+          description: >
+            The provider failed, or returned no answer text (for example the whole token budget
+            went to reasoning). The detail names the cause; raise max_tokens or lower
+            reasoning_effort.
+        "504":
+          description: The provider timed out
   /v1/embeddings:
     post:
       summary: Text embeddings (OpenAI-compatible)
@@ -95,6 +106,13 @@ components:
       required: [messages]
       properties:
         model: {type: string, description: Optional; defaults to the configured chat model}
+        reasoning_effort:
+          type: string
+          enum: [none, low, medium, high]
+          description: >
+            Optional. Passed to providers that support it and ignored by others. Reasoning
+            models spend part of max_tokens on hidden reasoning; lower effort leaves more of the
+            budget for the answer. When absent, the gateway's configured default applies.
         messages:
           type: array
           items: {$ref: "#/components/schemas/ChatMessage"}
