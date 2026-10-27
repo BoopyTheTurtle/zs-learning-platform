@@ -1,0 +1,5 @@
+# The course. Modules sit in module-NN/ directories and name this course by ID.
+id: tccc-cls
+title: {lv: "<approved Latvian text>", en: "TCCC Combat Lifesaver"}
+safety_critical: true     # ADR-0011: the AI narrates and approved content decides
+status: draft             # draft | approved; approved needs approved_by and approved_at

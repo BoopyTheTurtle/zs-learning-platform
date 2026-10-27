@@ -1,0 +1,13 @@
+# FIXTURE content for tests. Invented and clearly fake. Not course content.
+- id: q-9.2-01
+  lesson: "9.2"
+  objective: ELO-91
+  type: true_false
+  critical: false
+  tier: CLS
+  status: draft
+  source: {doc: "Fixture Document", date: "2026-01-01", section: "Fixture 8"}
+  text: {lv: "<approved Latvian text>", en: "FIXTURE draft lesson question"}
+  answer: {value: true}
+  explanation: {lv: "<approved Latvian text>", en: "FIXTURE draft explanation"}
+  topics: [fixture-tag]

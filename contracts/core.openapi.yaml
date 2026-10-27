@@ -94,10 +94,38 @@ paths:
         "404": {description: No such learner, or the caller may not see them}
   /v1/courses:
     get:
-      summary: List courses visible to the caller
+      summary: List approved courses with their modules, topics, and lessons
+      description: >
+        Any authenticated principal may read approved content. Drafts, retired items,
+        and items whose parent is not approved never appear (CNT-03).
       security: [{bearer: []}]
       responses:
-        "200": {description: Courses}
+        "200":
+          description: Courses
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourseList"}
+        "401": {description: Missing or invalid bearer token}
+  /v1/lessons/{lesson_id}:
+    get:
+      summary: One approved lesson in one language, with its seven blocks and source
+      description: >
+        Returns 404 for an unknown lesson and for a lesson that is not approved, so a
+        draft cannot be told apart from a lesson that does not exist (CNT-03). The
+        response carries the content version the learner saw (CNT-05).
+      security: [{bearer: []}]
+      parameters:
+        - {name: lesson_id, in: path, required: true, schema: {type: string, example: "1.4"}}
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+      responses:
+        "200":
+          description: The lesson
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Lesson"}
+        "401": {description: Missing or invalid bearer token}
+        "404": {description: No approved lesson with this ID}
+        "422": {description: Unsupported language}
   /v1/proposals:
     get:
       summary: List proposals (instructors and content owners)
@@ -195,3 +223,99 @@ components:
             properties:
               id: {type: string}
               label: {type: string}
+    LocalizedText:
+      type: object
+      required: [lv, en]
+      properties:
+        lv: {type: string}
+        en: {type: string}
+    ContentSource:
+      type: object
+      description: Where a fact comes from (CNT-03).
+      required: [doc, date, section]
+      properties:
+        doc: {type: string}
+        date: {type: string, format: date}
+        section: {type: string}
+    LessonSummary:
+      type: object
+      required: [id, version, title]
+      properties:
+        id: {type: string, example: "1.4"}
+        version: {type: integer, minimum: 1}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+    Topic:
+      type: object
+      required: [id, title, lessons]
+      properties:
+        id: {type: string}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        lessons:
+          type: array
+          items: {$ref: "#/components/schemas/LessonSummary"}
+    Module:
+      type: object
+      required: [id, title, topics]
+      properties:
+        id: {type: string}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        topics:
+          type: array
+          items: {$ref: "#/components/schemas/Topic"}
+    Course:
+      type: object
+      required: [id, title, safety_critical, modules]
+      properties:
+        id: {type: string}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        safety_critical: {type: boolean}
+        modules:
+          type: array
+          items: {$ref: "#/components/schemas/Module"}
+    CourseList:
+      type: object
+      required: [courses]
+      properties:
+        courses:
+          type: array
+          items: {$ref: "#/components/schemas/Course"}
+    LessonPicture:
+      type: object
+      required: [path, alt]
+      properties:
+        path: {type: string, description: Path relative to the content root}
+        alt: {type: string}
+    LessonBlocks:
+      type: object
+      description: The seven lesson blocks (LRN-10); the seventh, the source, sits beside them.
+      required: [key_point, explanation, steps, picture, common_mistake, remember]
+      properties:
+        key_point: {type: string}
+        explanation: {type: string}
+        steps:
+          type: array
+          maxItems: 7
+          items: {type: string}
+        picture: {$ref: "#/components/schemas/LessonPicture"}
+        common_mistake: {type: string}
+        remember: {type: string}
+    LessonPath:
+      type: object
+      required: [id, title]
+      properties:
+        id: {type: string}
+        title: {type: string}
+    Lesson:
+      type: object
+      required: [id, version, lang, title, tier, course, module, topic, blocks, source]
+      properties:
+        id: {type: string, example: "1.4"}
+        version: {type: integer, minimum: 1}
+        lang: {type: string, enum: [lv, en]}
+        title: {type: string}
+        tier: {type: string, enum: [CLS, medic]}
+        course: {$ref: "#/components/schemas/LessonPath"}
+        module: {$ref: "#/components/schemas/LessonPath"}
+        topic: {$ref: "#/components/schemas/LessonPath"}
+        blocks: {$ref: "#/components/schemas/LessonBlocks"}
+        source: {$ref: "#/components/schemas/ContentSource"}

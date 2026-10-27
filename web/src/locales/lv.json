@@ -13,6 +13,7 @@
     "home": "Sākums",
     "record": "Mans ieraksts",
     "groups": "Grupas",
+    "lesson": "Stunda",
     "status": "Pakalpojumu stāvoklis"
   },
   "roles": {
@@ -51,5 +52,17 @@
     "down": "nav pieejams",
     "checking": "pārbauda…"
   },
-  "language": { "label": "Valoda", "lv": "Latviešu", "en": "English" }
+  "language": { "label": "Valoda", "lv": "Latviešu", "en": "English" },
+  "lesson": {
+    "notFound": "Šī stunda nav pieejama.",
+    "keyPoint": "Galvenā doma",
+    "explanation": "Skaidrojums",
+    "steps": "Soļi",
+    "picture": "Attēls",
+    "commonMistake": "Bieža kļūda",
+    "remember": "Atceries",
+    "source": "Avots",
+    "sourceLine": "{{doc}}, {{date}}, {{section}}",
+    "version": "Satura versija {{version}}"
+  }
 }

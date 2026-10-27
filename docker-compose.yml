@@ -78,6 +78,9 @@ services:
       CORE_DATABASE_URL: postgresql://core_app:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       CORE_KNOWLEDGE_URL: http://knowledge:8002
       CORE_GATEWAY_URL: http://ai-gateway:8003
+    volumes:
+      # Course files (ADR-0010). The loader reads them at start; core never writes here.
+      - ./content:/content:ro
     networks:
       app: {}
       data: {}

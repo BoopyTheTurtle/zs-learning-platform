@@ -13,6 +13,7 @@
     "home": "Home",
     "record": "My record",
     "groups": "Groups",
+    "lesson": "Lesson",
     "status": "Service status"
   },
   "roles": {
@@ -51,5 +52,17 @@
     "down": "unavailable",
     "checking": "checking…"
   },
-  "language": { "label": "Language", "lv": "Latviešu", "en": "English" }
+  "language": { "label": "Language", "lv": "Latviešu", "en": "English" },
+  "lesson": {
+    "notFound": "This lesson is not available.",
+    "keyPoint": "Key point",
+    "explanation": "Explanation",
+    "steps": "Steps",
+    "picture": "Picture",
+    "commonMistake": "Common mistake",
+    "remember": "Remember",
+    "source": "Source",
+    "sourceLine": "{{doc}}, {{date}}, {{section}}",
+    "version": "Content version {{version}}"
+  }
 }

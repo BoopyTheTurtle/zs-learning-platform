@@ -1,0 +1,8 @@
+# A module and its topics. Topics share the module's status and approval.
+id: module-01
+course: tccc-cls
+title: {lv: "<approved Latvian text>", en: "Module 1"}
+status: draft
+topics:
+  - id: care-under-fire
+    title: {lv: "<approved Latvian text>", en: "Care Under Fire"}
