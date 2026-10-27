@@ -427,8 +427,8 @@ def test_doc01_a_zip_bomb_is_rejected_over_http(instructor, upload_env):
     assert count(upload_env, "documents") == 0
 
 
-def test_doc01_a_stuck_extraction_is_a_422_over_http(instructor, upload_env):
-    upload_env.settings.extract_timeout_s = 0.05
+def test_doc01_a_stuck_extraction_is_a_422_over_http(instructor, upload_env, stuck_worker):
+    upload_env.settings.extract_timeout_s = 0.5
     response = upload(instructor)
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "extraction_timeout"

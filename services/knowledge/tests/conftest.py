@@ -82,3 +82,13 @@ def upload_env(migrated, tmp_path):
     app.dependency_overrides[get_engine] = lambda: engine
     yield SimpleNamespace(engine=engine, settings=settings, blob_dir=tmp_path / "blobs")
     engine.dispose()
+
+
+@pytest.fixture
+def stuck_worker(monkeypatch):
+    """Swap the extraction worker for one that sleeps far longer than any test timeout. The
+    supervisor must kill it; whether a real worker would have finished in time never matters."""
+    from app.ingestion import isolated
+    from tests import files
+
+    monkeypatch.setattr(isolated, "worker_argv", lambda fmt, arguments: files.NEVER_FINISHES)

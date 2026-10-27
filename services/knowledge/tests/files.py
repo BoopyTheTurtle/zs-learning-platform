@@ -6,6 +6,7 @@ time so no file in the repository holds it whole.
 
 import io
 import struct
+import sys
 import zipfile
 
 import docx
@@ -221,3 +222,7 @@ def break_member(archive: bytes, name: str, how: str) -> bytes:
         for base, offset in ((local, 8), (central, 10)):
             struct.pack_into("<H", out, base + offset, 99)
     return bytes(out)
+
+
+# A worker that never finishes: the stand-in for a file that stalls the parser.
+NEVER_FINISHES = [sys.executable, "-c", "import time; time.sleep(120)"]
