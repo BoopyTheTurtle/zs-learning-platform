@@ -138,7 +138,7 @@ A roster of guardsmen with units and weak spots is an intelligence target ([ADR-
 | Stage | Decision |
 |---|---|
 | Intake | Size and type limits; malware scan behind a `Scanner` interface (ClamAV or equivalent) |
-| Extraction | PDF, DOCX, HTML, TXT in the prototype; PPTX, XLSX, and OCR for scanned images follow |
+| Extraction | PDF, DOCX, HTML, TXT, and PPTX in the prototype behind an `Extractor` adapter; XLSX and OCR for scanned images follow. A shared normalizer produces Markdown with stable section IDs and a JSON sidecar (requirement DOC-10). A scanned PDF raises a visible "needs OCR" status instead of empty text; OCR engines must pass the provenance policy |
 | Chunking | Structure-aware: split on headings, then paragraphs, at roughly 400–800 tokens with 10% overlap; keep the heading path |
 | Metadata | document id, version, page, heading path, language, classification, topic, audience, embedding model id |
 | Retrieval | Hybrid: dense vectors (pgvector) plus Postgres full-text and trigram, merged by reciprocal rank fusion; reranker optional |
