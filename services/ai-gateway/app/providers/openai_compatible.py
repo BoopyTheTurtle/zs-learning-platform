@@ -8,10 +8,16 @@ class OpenAICompatibleProvider:
 
     name = "openai_compatible"
 
-    def __init__(self, base_url: str, api_key: str, timeout_s: float) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        timeout_s: float,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = httpx.AsyncClient(
-            base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s
+            base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s, transport=transport
         )
 
     async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:

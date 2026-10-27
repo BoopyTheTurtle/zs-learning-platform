@@ -68,8 +68,18 @@ async def _call(
     started = time.perf_counter()
     try:
         result = await getattr(provider, kind)(payload)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(
+            status_code=504, detail=f"provider timed out ({type(exc).__name__})"
+        ) from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"provider error: HTTP {exc.response.status_code}"
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"provider error: {exc}") from exc
+        raise HTTPException(
+            status_code=502, detail=f"provider error: {type(exc).__name__}"
+        ) from exc
     usage = result.get("usage", {})
     _audit(
         request_id=str(uuid.uuid4()),
@@ -121,6 +131,8 @@ async def chat_completions(
         raise HTTPException(status_code=429, detail="max_tokens above the configured limit")
     payload = body.model_dump(exclude_none=True)
     payload.setdefault("model", settings.chat_model)
+    # No caller may ask for unbounded generation (NFR-10): the configured limit is the default.
+    payload["max_tokens"] = body.max_tokens or settings.max_tokens_per_request
     prompt = "\n".join(m.content for m in body.messages)
     return await _call("chat", payload, prompt, principal, settings, provider, classification)
 

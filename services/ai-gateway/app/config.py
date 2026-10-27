@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     provider_locality: str = "local"  # local | private_cloud | public_cloud
 
     max_tokens_per_request: int = 4096
-    request_timeout_s: float = 120.0
+    request_timeout_s: float = 300.0  # CPU inference loads and runs slowly
 
     jwt_secret: str = Field(
         default="dev-only-secret-change-me-0123456789",

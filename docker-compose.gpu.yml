@@ -1,0 +1,13 @@
+# GPU overlay: give the local model runtime an NVIDIA GPU (Docker Desktop with WSL2, or Linux
+# with the NVIDIA container toolkit). Leave it out on machines without one.
+# Use: docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile local-llm up -d
+
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
