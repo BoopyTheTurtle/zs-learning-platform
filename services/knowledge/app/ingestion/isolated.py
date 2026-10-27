@@ -11,6 +11,7 @@ import logging
 import os
 import subprocess
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from app.ingestion.extractors import EXTRACTORS, ExtractedDoc, ExtractionError, ExtractLimits, Unit
@@ -26,6 +27,13 @@ class ExtractionTimeout(ExtractionError):
     """The extractor did not finish in time and was killed."""
 
 
+def worker_argv(fmt: Format, arguments: str) -> list[str]:
+    """The command that runs the extraction worker. The supervisor takes any function with this
+    shape, so a test can substitute a worker that never finishes and exercise the kill path
+    without racing a real clock."""
+    return [sys.executable, "-m", "app.ingestion.worker", fmt.value, arguments]
+
+
 def extract_isolated(
     fmt: Format,
     data: bytes,
@@ -33,8 +41,10 @@ def extract_isolated(
     *,
     timeout_s: float,
     memory_mb: int = 0,
+    command: Callable[[Format, str], Sequence[str]] | None = None,
 ) -> ExtractedDoc:
-    """Extract in a child process. `timeout_s` of zero runs in this process instead."""
+    """Extract in a child process. `timeout_s` of zero runs in this process instead. `command`
+    builds the child's argv; the default runs `app.ingestion.worker`."""
     if timeout_s <= 0:
         return EXTRACTORS[fmt].extract(data, limits)
     arguments = json.dumps(
@@ -52,7 +62,7 @@ def extract_isolated(
     env = {key: os.environ[key] for key in _KEEP_ENV if key in os.environ}
     try:
         done = subprocess.run(
-            [sys.executable, "-m", "app.ingestion.worker", fmt.value, arguments],
+            list((command or worker_argv)(fmt, arguments)),
             input=data,
             capture_output=True,
             timeout=timeout_s,
