@@ -1,5 +1,50 @@
 {
   "app": { "title": "ZS mācību platforma", "subtitle": "Prototips" },
+  "auth": {
+    "loginTitle": "Pieteikšanās",
+    "username": "Lietotājvārds",
+    "password": "Parole",
+    "submit": "Pieteikties",
+    "logout": "Iziet",
+    "badCredentials": "Nepareizs lietotājvārds vai parole."
+  },
+  "nav": {
+    "label": "Galvenā navigācija",
+    "home": "Sākums",
+    "record": "Mans ieraksts",
+    "groups": "Grupas",
+    "status": "Pakalpojumu stāvoklis"
+  },
+  "roles": {
+    "learner": "Audzēknis",
+    "instructor": "Instruktors",
+    "content_owner": "Satura atbildīgā persona",
+    "admin": "Administrators"
+  },
+  "clearance": {
+    "public": "Publiska informācija",
+    "internal": "Dienesta informācija",
+    "restricted": "Ierobežotas pieejamības informācija"
+  },
+  "home": {
+    "title": "Sākums",
+    "id": "Jūsu ID",
+    "roles": "Loma",
+    "clearance": "Pielaide"
+  },
+  "record": { "title": "Mans ieraksts" },
+  "groups": {
+    "title": "Grupas",
+    "none": "Nav grupu.",
+    "noLearners": "Grupā nav audzēkņu.",
+    "showLearners": "Rādīt audzēkņus",
+    "hideLearners": "Slēpt audzēkņus"
+  },
+  "common": { "loading": "Ielādē…" },
+  "errors": {
+    "generic": "Radās kļūda. Mēģiniet vēlreiz.",
+    "forbidden": "Jums nav piekļuves šai lapai."
+  },
   "status": {
     "heading": "Pakalpojumu stāvoklis",
     "ok": "darbojas",

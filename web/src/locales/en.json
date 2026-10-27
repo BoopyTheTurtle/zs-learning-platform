@@ -1,5 +1,50 @@
 {
   "app": { "title": "ZS Learning Platform", "subtitle": "Prototype" },
+  "auth": {
+    "loginTitle": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "logout": "Sign out",
+    "badCredentials": "Wrong username or password."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "record": "My record",
+    "groups": "Groups",
+    "status": "Service status"
+  },
+  "roles": {
+    "learner": "Learner",
+    "instructor": "Instructor",
+    "content_owner": "Content owner",
+    "admin": "Administrator"
+  },
+  "clearance": {
+    "public": "Public information",
+    "internal": "Service information",
+    "restricted": "Limited-access information"
+  },
+  "home": {
+    "title": "Home",
+    "id": "Your ID",
+    "roles": "Role",
+    "clearance": "Clearance"
+  },
+  "record": { "title": "My record" },
+  "groups": {
+    "title": "Groups",
+    "none": "No groups.",
+    "noLearners": "This group has no learners.",
+    "showLearners": "Show learners",
+    "hideLearners": "Hide learners"
+  },
+  "common": { "loading": "Loading…" },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "forbidden": "You do not have access to this page."
+  },
   "status": {
     "heading": "Service status",
     "ok": "up",
