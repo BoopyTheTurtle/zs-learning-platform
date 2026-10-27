@@ -40,6 +40,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # de
 docker compose up --build       # closed mode: only web is reachable; local LLM: --profile local-llm
 bash scripts/check.sh           # lint and test everything, as CI does
 bash scripts/verify-closed-mode.sh   # prove no service can reach the internet in closed mode
+bash scripts/pull-models.sh          # once, online: pull the local models named in .env
+bash scripts/gateway-smoke.sh        # chat and embeddings through the gateway on the local model
 cd services/<name> && uv run pytest        # one service
 cd services/<name> && uv run uvicorn app.main:app --reload --port <port>
 cd services/<core|knowledge> && uv run alembic upgrade head                  # needs CORE_DATABASE_URL / KNOWLEDGE_DATABASE_URL_RW

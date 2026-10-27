@@ -33,6 +33,19 @@ Add `--profile local-llm` for the Ollama model runtime. Pull model weights once 
 | http://localhost:8002/docs | knowledge |
 | http://localhost:8003/docs | ai-gateway |
 
+## Local model
+
+The gateway talks to any OpenAI-compatible server. To run one locally with Ollama:
+
+```bash
+# 1. In .env: GATEWAY_PROVIDER=openai_compatible and the two model names (see .env.example)
+bash scripts/pull-models.sh                      # once, online: downloads the models into a volume
+docker compose --profile local-llm up -d         # closed mode: the model answers the gateway alone
+bash scripts/gateway-smoke.sh                    # chat, embeddings, limits, audit log
+```
+
+On an NVIDIA GPU add `-f docker-compose.gpu.yml` to the compose commands. Changing the model is a config change: edit the model names in `.env`, pull them, and run `docker compose up -d ai-gateway`.
+
 Run lint and tests for everything with `bash scripts/check.sh`. Prove closed mode with `bash scripts/verify-closed-mode.sh` (add `--overlays` to check the dev and online overlays). For a Wi-Fi-off demo, build while online, then start with `docker compose up --no-build`.
 
 ## Layout
