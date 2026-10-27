@@ -15,21 +15,83 @@ paths:
         "200": {description: Service is up}
   /v1/auth/login:
     post:
-      summary: Exchange username and password for a bearer token (dev identity provider)
+      summary: >
+        Exchange username and password for a bearer token (dev identity provider). The token's
+        sub is the user's pseudonymous ID; it carries roles and clearance.
       requestBody:
         required: true
         content:
           application/json:
             schema: {$ref: "#/components/schemas/LoginRequest"}
       responses:
-        "200": {description: Token issued}
+        "200":
+          description: Token issued
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TokenResponse"}
         "401": {description: Bad credentials}
   /v1/me:
     get:
-      summary: The authenticated principal
+      summary: The authenticated principal, as the server reads it from the token
       security: [{bearer: []}]
       responses:
-        "200": {description: Principal}
+        "200":
+          description: Principal
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Me"}
+        "401": {description: Missing or invalid token}
+  /v1/groups:
+    get:
+      summary: >
+        Groups the caller belongs to (learner) or instructs (instructor); administrators see
+        all groups
+      security: [{bearer: []}]
+      responses:
+        "200":
+          description: Groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Group"}
+        "401": {description: Missing or invalid token}
+  /v1/groups/{group_id}/learners:
+    get:
+      summary: >
+        Learners of one group, by pseudonymous ID. Instructors of that group and administrators
+        only.
+      security: [{bearer: []}]
+      parameters:
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Pseudonymous IDs of the group's learners
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/LearnerRef"}
+        "401": {description: Missing or invalid token}
+        "403": {description: Caller holds no instructor or administrator role}
+        "404": {description: No such group, or the caller does not instruct it}
+  /v1/learners/{learner_id}:
+    get:
+      summary: >
+        One learner's record. A learner reads only their own. An instructor reads learners of
+        their own groups and sees only those groups. Administrators read any.
+      security: [{bearer: []}]
+      parameters:
+        - {name: learner_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Learner record
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Learner"}
+        "401": {description: Missing or invalid token}
+        "403": {description: Caller's roles never grant access to learner records}
+        "404": {description: No such learner, or the caller may not see them}
   /v1/courses:
     get:
       summary: List courses visible to the caller
@@ -83,3 +145,48 @@ components:
       properties:
         username: {type: string}
         password: {type: string}
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: {type: string, description: "HS256 JWT with sub, roles, clearance, iat, exp"}
+        token_type: {type: string, enum: [bearer]}
+        expires_in: {type: integer, description: Lifetime in seconds}
+    Me:
+      type: object
+      required: [sub, roles, clearance]
+      properties:
+        sub: {type: string, description: Pseudonymous ID}
+        roles:
+          type: array
+          items: {type: string, enum: [learner, instructor, content_owner, admin]}
+        clearance: {type: string, enum: [public, internal, restricted]}
+    Group:
+      type: object
+      required: [id, label, member_role]
+      properties:
+        id: {type: string, description: Opaque group ID}
+        label: {type: string, description: Short demo label; carries no unit details}
+        member_role:
+          type: [string, "null"]
+          enum: [learner, instructor, null]
+          description: The caller's role in the group; null for an administrator who is not a member
+    LearnerRef:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, description: Pseudonymous ID}
+    Learner:
+      type: object
+      required: [id, groups]
+      properties:
+        id: {type: string, description: Pseudonymous ID}
+        groups:
+          type: array
+          description: Only the groups the caller may see
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: {type: string}
+              label: {type: string}
