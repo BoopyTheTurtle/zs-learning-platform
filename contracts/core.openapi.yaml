@@ -129,12 +129,17 @@ paths:
         "403": {description: Caller lacks an approving role}
   /v1/learners/{learner_id}/recommendations:
     get:
-      summary: Recommendations for one learner; learner and instructor views stay separate
+      summary: >
+        Recommendations for one learner; learner and instructor views stay separate. Same
+        visibility as the learner record: own data, or a learner in one of the caller's groups.
       security: [{bearer: []}]
       parameters:
         - {name: learner_id, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: Recommendations}
+        "401": {description: Missing or invalid token}
+        "403": {description: Caller's roles never grant access to learner data}
+        "404": {description: No such learner, or the caller may not see them}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
