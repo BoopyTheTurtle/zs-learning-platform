@@ -21,8 +21,9 @@ PROVIDERS = ROOT / "services" / "ai-gateway" / "app" / "providers"
 
 # Model provenance (ADR-0013): names of excluded families may appear only where we record exclusions.
 EXCLUDED_MODEL_NAMES = re.compile(
-    r"\b(qwen|deepseek|chatglm|internlm|baichuan|minimax|moonshot|gigachat|yandexgpt"
-    r"|bge-(?:m3|large|base|small|reranker)|baai)\b",
+    r"(?:qwen|deepseek|chatglm|internlm|baichuan|gigachat|yandexgpt|baai)\w*"
+    r"|bge-(?:m3|large|base|small|reranker)\w*"
+    r"|minimax-\w+|moonshot ai|kimi[- ]?k\d",
     re.I,
 )
 PROVENANCE_EXEMPT = {
