@@ -6,6 +6,7 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
@@ -27,12 +28,18 @@ def test_to_sqlalchemy_url_selects_the_psycopg_driver():
     assert db.to_sqlalchemy_url("postgres://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
 
 
-def test_upgrade_records_the_baseline_in_the_core_schema(pg):
-    url = pg.url_for("core_app")
-    command.upgrade(alembic_config(url), "head")
-    with psycopg.connect(url) as conn:
+def test_upgrade_records_the_head_revision_in_the_core_schema(pg):
+    config = alembic_config(pg.url_for("core_app"))
+    command.upgrade(config, "head")
+    with psycopg.connect(pg.url_for("core_app")) as conn:
         rows = conn.execute("SELECT version_num FROM core.alembic_version").fetchall()
-    assert rows == [("0001",)]
+    assert rows == [(ScriptDirectory.from_config(config).get_current_head(),)]
+
+
+def test_migration_history_has_a_single_head():
+    """Parallel branches each add a migration; a merge that forks the history fails here."""
+    scripts = ScriptDirectory.from_config(alembic_config("postgresql://unused/unused"))
+    assert len(scripts.get_heads()) == 1
 
 
 def test_upgrade_can_run_twice(pg):

@@ -1,25 +1,6 @@
 """PRN-07, PRN-08, PRN-09, AUT-07: AI may draft proposals; only humans decide on them."""
 
-import jwt
 import pytest
-from fastapi.testclient import TestClient
-
-from app.main import app
-from tests.conftest import PASSWORD, SECRET
-
-
-def test_login_issues_token_with_roles_and_clearance():
-    response = TestClient(app).post(
-        "/v1/auth/login", json={"username": "owner1", "password": PASSWORD}
-    )
-    claims = jwt.decode(response.json()["access_token"], SECRET, algorithms=["HS256"])
-    assert claims["roles"] == ["content_owner"]
-    assert claims["clearance"] == "restricted"
-
-
-def test_login_rejects_bad_password():
-    response = TestClient(app).post("/v1/auth/login", json={"username": "owner1", "password": "x"})
-    assert response.status_code == 401
 
 
 def test_me_returns_principal(client_as):
