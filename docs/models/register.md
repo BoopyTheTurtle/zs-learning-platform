@@ -1,11 +1,12 @@
 # Model register
 
-Policy: [ADR-0013](../adr/0013-model-provenance.md). A model enters the gateway configuration, an evaluation, or a demo only after a row exists here. No model is approved for production yet. Research date: 2026-10-27, from vendor pages, Hugging Face model cards, arXiv papers, and the EuroEval Latvian leaderboard. Evaluation order set by the owner: Mistral, then Tilde, then Gemma.
+Policy: [ADR-0013](../adr/0013-model-provenance.md). A model enters the gateway configuration, an evaluation, or a demo only after a row exists here. No model is approved for production yet. One hosted showcase is approved (Mistral Large 3, public content only, ADR-0014). Research date: 2026-10-27, from vendor pages, Hugging Face model cards, arXiv papers, and the EuroEval Latvian leaderboard. Evaluation order set by the owner: Mistral, then Tilde, then Gemma.
 
 ## Candidates
 
 | Model or family | Developer | Jurisdiction | Lineage | License | Weights source | Status |
 |---|---|---|---|---|---|---|
+| Mistral Large 3 | Mistral AI | France | No excluded lineage found; training data undisclosed; 675B total and 41B active parameters (mixture of experts), 256k context | Apache 2.0 per secondary sources; confirm on the model card | Hugging Face (mistralai); Mistral API through its EU endpoint | candidate 1: hosted showcase approved 2026-10-27 for public content only (ADR-0014), API terms unconfirmed (O15); long-term server candidate needing a multi-GPU node (about 8 H200 at FP8 or 8 A100 at NVFP4 per one third-party guide) |
 | Mistral Small 3.2 24B Instruct 2506 | Mistral AI | France | No excluded lineage found; training data undisclosed | Apache 2.0 | Hugging Face (mistralai), Ollama `mistral-small3.2` | candidate 1, pilot server (about 14 GB at 4-bit) |
 | Ministral 3 3B, 8B, 14B Instruct 2512 | Mistral AI | France | Distilled from Mistral Small 3.1 and Medium 3 (arXiv 2601.08584); no external teacher named | Apache 2.0 | Hugging Face, Ollama `ministral-3` | candidate 1; 3B approved to pull for laptop pipeline tests |
 | TildeOpen-30b (base) | Tilde | Latvia | Trained from scratch on LUMI; base model only, no official instruct release | CC-BY-4.0 | Hugging Face (TildeAI); no official GGUF | candidate 2, pilot server (about 19 GB at 4-bit) |
