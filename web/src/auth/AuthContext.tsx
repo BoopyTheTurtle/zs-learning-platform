@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ApiError, request } from "./api";
+import { ApiError, request, requestBlob } from "./api";
 import type { Role, User } from "./types";
 
 // The token lives in sessionStorage: it dies with the tab and never reaches localStorage.
@@ -33,6 +33,10 @@ interface Auth {
   logout: () => void;
   /** GET a core path with the bearer token. A 401 ends the session. */
   get: <T>(path: string) => Promise<T>;
+  /** POST a JSON body to a core path with the bearer token. A 401 ends the session. */
+  post: <T>(path: string, body?: unknown) => Promise<T>;
+  /** GET a file (a picture) from core with the bearer token. */
+  getBlob: (path: string) => Promise<Blob>;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -97,6 +101,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [logout],
   );
 
+  const post = useCallback(
+    async <T,>(path: string, body: unknown = {}) => {
+      try {
+        return await request<T>(path, { method: "POST", body: JSON.stringify(body) }, token.current);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) logout();
+        throw error;
+      }
+    },
+    [logout],
+  );
+
+  const getBlob = useCallback(
+    async (path: string) => {
+      try {
+        return await requestBlob(path, token.current);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) logout();
+        throw error;
+      }
+    },
+    [logout],
+  );
+
   const value = useMemo<Auth>(
     () => ({
       status,
@@ -105,8 +133,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       get,
+      post,
+      getBlob,
     }),
-    [status, user, login, logout, get],
+    [status, user, login, logout, get, post, getBlob],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
