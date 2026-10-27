@@ -126,6 +126,134 @@ paths:
         "401": {description: Missing or invalid bearer token}
         "404": {description: No approved lesson with this ID}
         "422": {description: Unsupported language}
+  /v1/lessons/{lesson_id}/attempts:
+    post:
+      summary: Start the lesson test, or resume the open attempt (learners only)
+      description: >
+        The server picks the questions. The first attempt holds every critical question plus
+        enough others to fill the configured test size. After a failed attempt the server has
+        already opened the retry (rule R2), so this call returns it. Questions carry no
+        correct answer and no explanation; both arrive only in the result of a submitted
+        attempt. Returns 201 when it opens a new attempt and 200 when it resumes one. Only a
+        learner who exists in the user table may call it: instructors, administrators, content
+        owners, and the AI service get 403 (PRN-07). A lesson whose predecessor in the module
+        is not passed yet answers 409 with code lesson_locked; a passed lesson answers 409 with
+        code already_passed. A lesson without a servable question answers 404.
+      security: [{bearer: []}]
+      parameters:
+        - {name: lesson_id, in: path, required: true, schema: {type: string, example: "1.4"}}
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+      responses:
+        "200":
+          description: The open attempt, resumed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Attempt"}
+        "201":
+          description: A new attempt, opened
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Attempt"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not a learner}
+        "404": {description: No approved lesson with this ID, or the lesson has no approved test question}
+        "409":
+          description: The lesson is locked or already passed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Conflict"}
+        "422": {description: Unsupported language}
+  /v1/attempts/{attempt_id}:
+    get:
+      summary: One of the caller's own attempts
+      description: >
+        An open attempt shows its questions. A submitted attempt also shows its result. An
+        attempt of another learner answers 404, the same as an attempt that does not exist.
+        Instructor access to attempts is a separate ticket.
+      security: [{bearer: []}]
+      parameters:
+        - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+      responses:
+        "200":
+          description: The attempt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Attempt"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not a learner}
+        "404": {description: No such attempt, or it belongs to someone else}
+        "422": {description: Unsupported language, or a malformed attempt ID}
+  /v1/attempts/{attempt_id}/submit:
+    post:
+      summary: Submit the answers of an open attempt and receive feedback (rules R1 and R2)
+      description: >
+        The server grades every answer against the content version it served (CNT-05) and
+        stores each answer with that version. The result says, per question, whether the answer
+        was right, why, and from which source (LRN-06, LRN-11). Rule R1: at the pass mark or
+        above, with every critical question right, the lesson is passed and the next lesson in
+        the module opens. A retry is held to its own, lower pass mark, with every critical
+        question in it right. Rule R2: otherwise the result carries the missed part of the lesson
+        and a retry attempt. The retry holds every critical question the attempt got wrong,
+        then new questions up to the configured size; missed critical questions can make it
+        larger. Scores are whole percents, halves rounded up. A question left out of answers counts as wrong.
+        An answer for a question outside the attempt, or with the wrong shape for its type, is
+        rejected with 422 and nothing is stored. A second submit answers 409.
+      security: [{bearer: []}]
+      parameters:
+        - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SubmitRequest"}
+      responses:
+        "200":
+          description: The graded attempt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AttemptResult"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not a learner}
+        "404": {description: No such attempt, or it belongs to someone else}
+        "409": {description: The attempt was submitted already}
+        "422": {description: Unsupported language, or an answer the server cannot read}
+  /v1/me/progress:
+    get:
+      summary: The caller's progress per lesson, and the lesson to take next (learners only)
+      security: [{bearer: []}]
+      parameters:
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+      responses:
+        "200":
+          description: Progress
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Progress"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not a learner}
+        "422": {description: Unsupported language}
+  /v1/content/images/{module_id}/{filename}:
+    get:
+      summary: A picture of an approved lesson or question
+      description: >
+        Serves only a file that an approved lesson or question names. Anything else answers 404,
+        so a draft's picture cannot be probed for. The browser fetches it with the bearer token.
+      security: [{bearer: []}]
+      parameters:
+        - {name: module_id, in: path, required: true, schema: {type: string, example: module-01}}
+        - {name: filename, in: path, required: true, schema: {type: string, example: leg-wound.png}}
+      responses:
+        "200":
+          description: The image
+          content:
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/svg+xml: {schema: {type: string, format: binary}}
+            image/webp: {schema: {type: string, format: binary}}
+        "401": {description: Missing or invalid bearer token}
+        "404": {description: No such picture, or no approved item uses it}
   /v1/proposals:
     get:
       summary: List proposals (instructors and content owners)
@@ -319,3 +447,202 @@ components:
         topic: {$ref: "#/components/schemas/LessonPath"}
         blocks: {$ref: "#/components/schemas/LessonBlocks"}
         source: {$ref: "#/components/schemas/ContentSource"}
+    Conflict:
+      type: object
+      required: [detail, code]
+      properties:
+        detail: {type: string}
+        code: {type: string, enum: [lesson_locked, already_passed]}
+    Area:
+      type: object
+      description: A rectangle on a picture, in percent of the picture's width and height.
+      required: [x, y, w, h]
+      properties:
+        x: {type: number, minimum: 0, maximum: 100}
+        y: {type: number, minimum: 0, maximum: 100}
+        w: {type: number, exclusiveMinimum: 0, maximum: 100}
+        h: {type: number, exclusiveMinimum: 0, maximum: 100}
+    QuestionOption:
+      type: object
+      required: [id, text]
+      properties:
+        id: {type: string}
+        text: {type: string, description: "The choice, the item to put in order, or the label of a tap area"}
+        area:
+          allOf: [{$ref: "#/components/schemas/Area"}]
+          description: Present on the tap areas of a tap_on_picture question
+    QuestionImage:
+      type: object
+      required: [url]
+      properties:
+        url: {type: string, description: "Path of GET /v1/content/images/{module_id}/{filename}"}
+    QuizQuestion:
+      type: object
+      description: >
+        A question as the learner sees it before submitting. It never holds the correct answer,
+        the explanation, or the critical flag. The server shuffles the items of an order question.
+      required: [id, version, type, text, options]
+      properties:
+        id: {type: string, example: q-1.4-01}
+        version: {type: integer, minimum: 1}
+        type: {type: string, enum: [single_choice, true_false, order, tap_on_picture]}
+        text: {type: string}
+        options:
+          type: array
+          description: Empty for true_false
+          items: {$ref: "#/components/schemas/QuestionOption"}
+        image:
+          allOf: [{$ref: "#/components/schemas/QuestionImage"}]
+          description: Present on tap_on_picture questions and on any question that has a picture
+    Attempt:
+      type: object
+      required: [id, lesson_id, lesson_version, kind, number, state, started_at, questions]
+      properties:
+        id: {type: string, format: uuid}
+        lesson_id: {type: string}
+        lesson_version: {type: integer, minimum: 1, description: The lesson version at the start of the attempt}
+        kind: {type: string, enum: [first, retry]}
+        number: {type: integer, minimum: 1, description: Counts the learner's attempts at this lesson}
+        state: {type: string, enum: [open, submitted]}
+        started_at: {type: string, format: date-time}
+        questions:
+          type: array
+          items: {$ref: "#/components/schemas/QuizQuestion"}
+        missed_part:
+          allOf: [{$ref: "#/components/schemas/MissedPart"}]
+          description: Present on a retry, so a reload still shows what to read again
+        result:
+          allOf: [{$ref: "#/components/schemas/AttemptResult"}]
+          description: Present when state is submitted
+    SubmitRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: object
+          description: >
+            Maps a question ID to the learner's answer. The shape follows the question type:
+            single_choice {option: id}; true_false {value: boolean}; order {order: [every item
+            id, in the learner's order]}; tap_on_picture {zone: area id}.
+          additionalProperties: {type: object}
+    Feedback:
+      type: object
+      required: [question_id, question_version, correct, critical, explanation, source, lesson_id, blocks]
+      properties:
+        question_id: {type: string}
+        question_version: {type: integer, minimum: 1}
+        correct: {type: boolean}
+        critical: {type: boolean}
+        explanation: {type: string, description: Approved wording in the requested language}
+        source: {$ref: "#/components/schemas/ContentSource"}
+        lesson_id: {type: string, description: The lesson this question tests}
+        blocks:
+          type: array
+          description: >
+            The lesson blocks the question tests; empty means the whole lesson. With lesson_id
+            and source this is the context for a later "explain this concept, with sources"
+            action.
+          items: {type: string, enum: [key_point, explanation, steps, picture, common_mistake, remember]}
+    QuizRules:
+      type: object
+      description: The rule settings an attempt was graded with (configuration, not constants).
+      required: [pass_mark_percent, critical_must_pass, retry_questions, retry_pass_mark_percent]
+      properties:
+        pass_mark_percent: {type: integer, minimum: 0, maximum: 100, description: Pass mark of a first attempt}
+        critical_must_pass: {type: boolean}
+        retry_questions: {type: integer, minimum: 1, description: Configured retry size; missed critical questions can raise it}
+        retry_pass_mark_percent: {type: integer, minimum: 0, maximum: 100, description: Pass mark of a retry}
+    MissedPart:
+      type: object
+      description: >
+        The part of the lesson to read again. Each wrong question names the lesson blocks it
+        tests. A question without that mapping sends the learner to the whole lesson.
+      required: [lesson_id, lesson_version, whole_lesson, blocks, question_ids]
+      properties:
+        lesson_id: {type: string}
+        lesson_version: {type: integer, minimum: 1}
+        whole_lesson: {type: boolean}
+        blocks:
+          type: object
+          description: The blocks to show again, in the requested language; only the named ones
+          properties:
+            key_point: {type: string}
+            explanation: {type: string}
+            steps:
+              type: array
+              items: {type: string}
+            picture: {$ref: "#/components/schemas/LessonPicture"}
+            common_mistake: {type: string}
+            remember: {type: string}
+        question_ids:
+          type: array
+          items: {type: string}
+    Retry:
+      type: object
+      description: The retry attempt of rule R2, with a note when the question pool ran short.
+      required: [attempt, requested, new_questions, pool_too_small]
+      properties:
+        attempt: {$ref: "#/components/schemas/Attempt"}
+        requested: {type: integer, description: "Retry size: the configured size, or the number of missed critical questions if larger"}
+        new_questions: {type: integer, description: How many of the attempt's questions the learner has not seen}
+        pool_too_small: {type: boolean, description: True when fewer new questions exist than places left after the missed critical questions}
+    LessonRef:
+      type: object
+      required: [id, title]
+      properties:
+        id: {type: string}
+        title: {type: string}
+    AttemptResult:
+      type: object
+      required: [attempt_id, lesson_id, lesson_version, kind, number, correct, total, score_percent, pass_mark_percent, critical_total, critical_missed, passed, rules, feedback, progress]
+      properties:
+        attempt_id: {type: string, format: uuid}
+        lesson_id: {type: string}
+        lesson_version: {type: integer, minimum: 1}
+        kind: {type: string, enum: [first, retry]}
+        number: {type: integer, minimum: 1}
+        correct: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 1}
+        score_percent: {type: integer, minimum: 0, maximum: 100, description: "Whole percent, halves rounded up"}
+        pass_mark_percent: {type: integer, minimum: 0, maximum: 100, description: The mark this attempt was held to; a retry has its own}
+        critical_total: {type: integer, minimum: 0}
+        critical_missed: {type: integer, minimum: 0}
+        passed: {type: boolean}
+        rules: {$ref: "#/components/schemas/QuizRules"}
+        feedback:
+          type: array
+          items: {$ref: "#/components/schemas/Feedback"}
+        progress: {$ref: "#/components/schemas/LessonProgress"}
+        next_lesson:
+          allOf: [{$ref: "#/components/schemas/LessonRef"}]
+          description: R1 pass only. Absent when the passed lesson was the last of its module.
+        missed_part:
+          allOf: [{$ref: "#/components/schemas/MissedPart"}]
+          description: R2 only
+        retry:
+          allOf: [{$ref: "#/components/schemas/Retry"}]
+          description: R2 only
+    LessonProgress:
+      type: object
+      required: [lesson_id, module_id, title, status, locked, attempts]
+      properties:
+        lesson_id: {type: string}
+        module_id: {type: string}
+        title: {type: string}
+        status: {type: string, enum: [not_started, in_progress, passed]}
+        locked: {type: boolean, description: True while the previous lesson of the module is not passed}
+        attempts: {type: integer, minimum: 0, description: Submitted attempts}
+        last_score_percent: {type: [integer, "null"]}
+        passed_at: {type: [string, "null"], format: date-time}
+        passed_lesson_version: {type: [integer, "null"]}
+    Progress:
+      type: object
+      required: [lessons, next_lesson_id]
+      properties:
+        lessons:
+          type: array
+          description: Every approved lesson, in module and lesson order
+          items: {$ref: "#/components/schemas/LessonProgress"}
+        next_lesson_id:
+          type: [string, "null"]
+          description: The first open lesson that is not passed; null when all are passed

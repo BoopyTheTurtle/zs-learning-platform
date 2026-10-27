@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
 import { useCoreGet } from "../auth/useCoreGet";
+import "../quiz.css";
 
 // A lesson as core serves it (contracts/core.openapi.yaml, GET /v1/lessons/{lesson_id}).
 export interface Lesson {
@@ -53,6 +55,7 @@ export default function LessonPage() {
 
 function LessonBody({ lesson, lang }: { lesson: Lesson; lang: string }) {
   const { t } = useTranslation();
+  const { hasRole } = useAuth();
   const { blocks, source } = lesson;
   const p = `lesson-${lesson.id}`;
   return (
@@ -94,6 +97,13 @@ function LessonBody({ lesson, lang }: { lesson: Lesson; lang: string }) {
           <small className="muted">{t("lesson.version", { version: lesson.version })}</small>
         </Block>
       </footer>
+      {hasRole("learner") && (
+        <p>
+          <Link className="quiz-link-button" to={`/lessons/${encodeURIComponent(lesson.id)}/test`}>
+            {t("quiz.takeTest")}
+          </Link>
+        </p>
+      )}
     </article>
   );
 }

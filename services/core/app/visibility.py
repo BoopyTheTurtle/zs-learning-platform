@@ -97,6 +97,25 @@ def visible_learner(
     return scope
 
 
+def acting_learner(
+    principal: Annotated[Principal, Depends(get_principal)],
+    conn: Annotated[Connection, Depends(get_conn)],
+) -> LearnerScope:
+    """Dependency for routes where a learner acts on their own data, such as taking a test.
+
+    The learner is always the token's subject; no ID comes from the URL, so none can be
+    tampered with. The token must carry the learner role and the user table must agree, so
+    instructors, administrators, content owners, and the AI service never act as a learner
+    (PRN-07). Reading another learner's data stays with `visible_learner`.
+    """
+    if "learner" not in principal.roles:
+        raise _forbidden()
+    scope = resolve_learner_scope(conn, principal, principal.sub)
+    if scope is None:
+        raise _forbidden()
+    return scope
+
+
 def instructed_group(
     group_id: str,
     principal: Annotated[Principal, Depends(get_principal)],

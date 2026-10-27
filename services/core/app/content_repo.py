@@ -7,7 +7,7 @@ parent therefore never reaches a learner (CNT-03).
 
 from typing import Any
 
-from sqlalchemy import Connection, Table, and_, select
+from sqlalchemy import Connection, Table, and_, select, tuple_
 
 from app import content_tables as T
 
@@ -130,3 +130,81 @@ def approved_questions(conn: Connection, lesson_id: str) -> list[dict[str, Any]]
         .order_by(T.questions.c.id)
     ).mappings()
     return [dict(r) for r in rows]
+
+
+def lesson_sort_key(lesson_id: str) -> tuple[int, int]:
+    """Lessons run 1.1, 1.2, ..., 1.10: compare the numbers, not the text."""
+    major, _, minor = lesson_id.partition(".")
+    return int(major), int(minor)
+
+
+def served_lessons(conn: Connection) -> list[dict[str, Any]]:
+    """Every lesson a learner may see, in module and lesson order (LRN-09: the next lesson)."""
+    rows = conn.execute(
+        select(
+            T.lessons.c.id,
+            T.lessons.c.version,
+            T.lessons.c.module_id,
+            T.lessons.c.title,
+        )
+        .select_from(
+            T.lessons.join(
+                T.topics,
+                and_(
+                    T.topics.c.id == T.lessons.c.topic_id,
+                    T.topics.c.module_id == T.lessons.c.module_id,
+                    _served(T.topics),
+                ),
+            )
+            .join(T.modules, and_(T.modules.c.id == T.lessons.c.module_id, _served(T.modules)))
+            .join(T.courses, and_(T.courses.c.id == T.modules.c.course_id, _served(T.courses)))
+        )
+        .where(_served(T.lessons))
+    ).mappings()
+    lessons = [dict(r) for r in rows]
+    lessons.sort(key=lambda r: (r["module_id"], lesson_sort_key(r["id"])))
+    return lessons
+
+
+def questions_by_version(
+    conn: Connection, refs: list[tuple[str, int]]
+) -> dict[tuple[str, int], dict[str, Any]]:
+    """Approved question rows by (id, version), current or not.
+
+    An attempt grades against the version it served, so an edit made meanwhile changes nothing
+    (CNT-05). Only approved versions come back.
+    """
+    if not refs:
+        return {}
+    rows = conn.execute(
+        select(T.questions).where(
+            tuple_(T.questions.c.id, T.questions.c.version).in_(refs),
+            T.questions.c.status == "approved",
+        )
+    ).mappings()
+    return {(r["id"], r["version"]): dict(r) for r in rows}
+
+
+def picture_is_served(conn: Connection, module_id: str, path: str) -> bool:
+    """True when a served lesson of the module, or a served question of one, names `path`."""
+    lesson_pic = T.lessons.c.blocks["lv"]["picture"]["path"].astext == path
+    in_lesson = conn.execute(
+        select(T.lessons.c.id).where(
+            _served(T.lessons), T.lessons.c.module_id == module_id, lesson_pic
+        )
+    ).first()
+    if in_lesson is not None:
+        return True
+    served_ids = {r["id"] for r in served_lessons(conn) if r["module_id"] == module_id}
+    if not served_ids:
+        return False
+    return (
+        conn.execute(
+            select(T.questions.c.id).where(
+                _served(T.questions),
+                T.questions.c.lesson_id.in_(served_ids),
+                T.questions.c.image == path,
+            )
+        ).first()
+        is not None
+    )

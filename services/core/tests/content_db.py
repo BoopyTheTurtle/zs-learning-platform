@@ -19,7 +19,9 @@ def migrate(url: str) -> None:
 def wipe(engine) -> None:
     with engine.begin() as conn:
         names = ", ".join(f"core.{t.name}" for t in T.ALL_TABLES)
-        conn.execute(text(f"TRUNCATE {names}"))
+        names += ", core.quiz_attempts, core.quiz_answers, core.lesson_progress"
+        # CASCADE also empties the attempt and answer tables that point at content versions.
+        conn.execute(text(f"TRUNCATE {names} CASCADE"))
 
 
 def copy_fixtures(tmp_path: Path) -> Path:

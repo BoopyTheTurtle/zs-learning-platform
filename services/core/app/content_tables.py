@@ -6,7 +6,7 @@ pointing at the version it answered. Learners read only rows that are `current` 
 `approved`. The migration `0003` creates these tables; keep the two in step.
 """
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, Table, Text, func
+from sqlalchemy import Boolean, Column, DateTime, Integer, Table, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.db import metadata
@@ -71,6 +71,8 @@ questions = _table(
     Column("explanation", JSONB, nullable=False),
     Column("topics", JSONB, nullable=False),
     Column("terms", JSONB, nullable=False),
+    # Lesson blocks the question tests; migration 0004 adds the column (rule R2, missed part).
+    Column("blocks", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
 )
 
 # Parents before children, so a load can insert in this order.

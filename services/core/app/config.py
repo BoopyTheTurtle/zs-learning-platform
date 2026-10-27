@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     # Where the content loader reads course files (ADR-0010). Compose mounts ./content here.
     content_dir: str = "/content"
 
+    # Lesson test rules R1 and R2 (spec 7, LRN-09). Configuration, not constants.
+    quiz_pass_mark_percent: int = Field(default=80, ge=0, le=100)
+    quiz_critical_must_pass: bool = True  # R1: every critical question right
+    quiz_retry_questions: int = Field(default=3, ge=1)  # R2: new questions after a fail
+    # Pass mark of a retry. Lower than the first attempt's, so three questions need two right.
+    quiz_retry_pass_mark_percent: int = Field(default=67, ge=0, le=100)
+    # Questions in a first attempt. Every critical question is in, even past this number.
+    quiz_test_size: int = Field(default=6, ge=1)
+
     # Dev identity provider only (ADR-0006). All seeded users share this password.
     dev_user_password: str = Field(default="change-me-dev", validation_alias="DEV_USER_PASSWORD")
 
