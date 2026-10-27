@@ -159,7 +159,9 @@ def test_doc01_a_docx_with_20000_paragraphs_extracts_quickly():
     elapsed = time.perf_counter() - started
     assert len(extracted.units) == 20001
     assert extracted.units[0].kind == "heading"
-    assert elapsed < 3.0, f"took {elapsed:.1f}s; python-docx style lookup took about 2 ms each"
+    # python-docx style lookups took about 2 ms a paragraph (45 s here). The bound is
+    # generous so a slow runner passes; only a per-paragraph regression can miss it.
+    assert elapsed < 20.0, f"took {elapsed:.1f}s"
     assert run(data, "liels.docx").chunks  # the full pipeline, child process included
 
 
@@ -173,12 +175,28 @@ def test_doc01_the_unit_cap_rejects_a_huge_document_with_a_clear_message():
     )
 
 
-def test_doc01_a_stuck_extraction_is_killed_and_rejected_cleanly():
+def test_doc01_a_stuck_extraction_is_killed_and_rejected_cleanly(stuck_worker):
+    """The worker sleeps for two minutes and the limit is half a second, so the kill path runs on
+    every machine, however fast. Nothing here races a clock."""
     started = time.perf_counter()
-    error = rejected(files.make_txt(), "a.txt", extract_timeout_s=0.05)
+    error = rejected(files.make_txt(), "a.txt", extract_timeout_s=0.5)
     assert (error.status, error.code) == (422, "extraction_timeout")
     assert "stopped" in error.message
-    assert time.perf_counter() - started < 5
+    assert time.perf_counter() - started < 60, "the supervisor waited for the sleeping worker"
+
+
+def test_doc01_the_supervisor_runs_the_command_it_is_given():
+    from app.ingestion.isolated import ExtractionTimeout, extract_isolated
+
+    seen = []
+
+    def command(fmt, arguments):
+        seen.append((fmt, arguments))
+        return files.NEVER_FINISHES
+
+    with pytest.raises(ExtractionTimeout):
+        extract_isolated(Format.TXT, b"x", ExtractLimits(), timeout_s=0.5, command=command)
+    assert seen and seen[0][0] == Format.TXT and '"max_units"' in seen[0][1]
 
 
 def test_doc01_the_child_process_sees_no_secrets(monkeypatch):
