@@ -7,10 +7,6 @@ services:
     ports: ["5432:5432"]
     networks:
       edge: {}
-  minio:
-    ports: ["9000:9000", "9001:9001"]
-    networks:
-      edge: {}
   ai-gateway:
     ports: ["8003:8003"]
     networks:
