@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Native git pre-push hook: refuse any push that updates or deletes main on the remote.
+# GitHub cannot enforce this for us (no branch protection on our plan), so every clone does.
+# Installed by scripts/setup-hooks.sh. It reads git's own list of refs being pushed, so it also
+# catches `git push origin feature:main` and `git push origin :main`, which the pre-commit
+# framework skips when no new commits are involved.
+#
+# Owner-only emergency override: ZS_ALLOW_MAIN_PUSH=1 git push ...
+# Agents never use the override; changes reach main through a pull request.
+set -euo pipefail
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    if [ "${ZS_ALLOW_MAIN_PUSH:-}" = "1" ]; then
+      echo "branch guard: ZS_ALLOW_MAIN_PUSH=1 set, allowing the push to main." >&2
+      continue
+    fi
+    cat >&2 <<'MSG'
+branch guard: pushing to main is blocked.
+
+Work on a branch named <area>/<topic>, push it, and open a pull request:
+  git switch -c <area>/<topic>
+  git push -u origin <area>/<topic>
+  gh pr create
+
+See docs/WORKFLOW.md.
+MSG
+    exit 1
+  fi
+done
+exit 0

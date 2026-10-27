@@ -18,7 +18,7 @@ One directory has one owner team (see `.github/CODEOWNERS`). Work inside your ar
 
 ## Branches
 
-- `main` stays releasable. Nobody pushes to it directly after bootstrap (Monday 2026-10-26).
+- `main` stays releasable. Nobody pushes to it directly after bootstrap (Monday 2026-10-26); the hooks below enforce this locally.
 - Branch from `main`, name it `<area>/<topic>`: `knowledge/chunking`, `core/proposals-api`, `web/login`, `contracts/search-v1`.
 - Keep branches under two days old. Merge small and often; rebase on `main` before opening the PR.
 - Squash-merge. The PR title becomes the commit message: `area: imperative summary`.
@@ -59,9 +59,17 @@ Rules for agents (also in `CLAUDE.md`):
 4. Run the service's tests and lint before pushing.
 5. Cite requirement IDs (`AST-02`) in PR descriptions and test names where they apply.
 
-## Branch protection
+## Enforcing the rules without GitHub protection
 
-GitHub enforces branch protection on private repos only with a paid plan. After the owner upgrades, run `scripts/protect-main.sh` once. It requires a PR, one approval, passing CI, and no force pushes.
+GitHub enforces branch protection on private repos only with a paid plan, and ours has none. Three layers stand in, from soft to hard:
+
+1. **Convention.** The rules in this file and in `CLAUDE.md`. Agents read `CLAUDE.md` first.
+2. **Local hooks.** Run `bash scripts/setup-hooks.sh` once per clone. It installs a secret scan, a block on commits made on `main`, and a native `pre-push` hook that refuses any push that updates or deletes `main` on the remote, including `git push origin feature:main`. Worktrees share the clone's hooks. A person can bypass hooks with `--no-verify`; agents never do.
+3. **CI after the fact.** The `main-guard` job fails the run on `main` when a commit arrived without a pull request, so a direct push shows up as a red mark.
+
+The owner's emergency override is `ZS_ALLOW_MAIN_PUSH=1 git push ...`. Agents never use it.
+
+When a plan with branch protection becomes available, run `scripts/protect-main.sh` once. It requires a pull request, one approval, code-owner review, and passing checks.
 
 ## Daily rhythm
 

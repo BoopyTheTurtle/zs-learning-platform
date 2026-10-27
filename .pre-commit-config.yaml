@@ -1,7 +1,16 @@
-# Install once: pip install pre-commit && pre-commit install
-# Blocks commits that contain secrets (SEC-24).
+# Install once per clone: bash scripts/setup-hooks.sh
+# - blocks commits that contain secrets (SEC-24)
+# - blocks commits made directly on main
+# The push guard (no pushes to main) is a native hook: scripts/hooks/pre-push.
+# GitHub cannot enforce branch rules for us on our plan, so each clone does.
+default_install_hook_types: [pre-commit]
 repos:
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.21.2
     hooks:
       - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: no-commit-to-branch
+        args: [--branch, main]

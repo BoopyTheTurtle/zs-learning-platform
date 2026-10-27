@@ -34,6 +34,7 @@ A learning platform for the Latvian National Guard (Zemessardze). Prototype due 
 
 ```bash
 cp .env.example .env            # first time only
+bash scripts/setup-hooks.sh     # once per clone: secret scan and the main-branch guard
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # dev: ports published
 docker compose up --build       # closed mode: only web is reachable; local LLM: --profile local-llm
 bash scripts/check.sh           # lint and test everything, as CI does
@@ -46,7 +47,7 @@ Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postg
 
 ## Working rules
 
-Follow `docs/WORKFLOW.md`: branch `<area>/<topic>`, small PRs, contract changes in their own PR first, one worktree per task. Stay inside your task's directory. Match the surrounding code's style. Test names cite requirement IDs where they apply.
+`main` has no GitHub protection on our plan, so these rules are the enforcement. Never commit on or push to `main`, and never use `--no-verify` or `ZS_ALLOW_MAIN_PUSH`: work on a branch and open a PR. Follow `docs/WORKFLOW.md`: branch `<area>/<topic>`, small PRs, contract changes in their own PR first, one worktree per task. Stay inside your task's directory. Match the surrounding code's style. Test names cite requirement IDs where they apply.
 
 ## Writing
 
