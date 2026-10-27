@@ -27,12 +27,12 @@ def test_chat_with_mock_provider(make_client):
 
 
 def test_missing_classification_defaults_to_restricted_and_blocks_public_cloud(make_client):
-    client = make_client(provider_locality="public_cloud")
+    client = make_client(provider_locality="public_cloud", hosted_showcase=True)
     assert client.post("/v1/chat/completions", json=CHAT).status_code == 403
 
 
 def test_public_cloud_accepts_public_data(make_client):
-    client = make_client(provider_locality="public_cloud")
+    client = make_client(provider_locality="public_cloud", hosted_showcase=True)
     response = client.post(
         "/v1/chat/completions", json=CHAT, headers={"X-Data-Classification": "public"}
     )
@@ -40,7 +40,7 @@ def test_public_cloud_accepts_public_data(make_client):
 
 
 def test_private_cloud_blocks_restricted(make_client):
-    client = make_client(provider_locality="private_cloud")
+    client = make_client(provider_locality="private_cloud", hosted_showcase=True)
     response = client.post(
         "/v1/chat/completions", json=CHAT, headers={"X-Data-Classification": "restricted"}
     )

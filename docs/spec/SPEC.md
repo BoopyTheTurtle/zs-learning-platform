@@ -49,6 +49,7 @@ Must-have items are marked **M**; the rest ship if time allows.
 7. The learner plays an AI scenario built around the weak topic; the validator catches a seeded bad output and the fallback runs.
 8. **M** Wi-Fi off: the whole flow runs on the local model, a blocked outbound request shows from the AI container, and the audit log shows model name and version.
 9. An operator swaps the model with one config line; an admin switches the AI off and the lessons keep working.
+10. Showcase: with the network back on, the gateway switches to the hosted Mistral model and the same scripted question gets a stronger answer. The page labels it as hosted, public content only; the closed-mode run in step 8 stays the proof.
 
 ## 4. Architecture
 
@@ -163,7 +164,7 @@ Provenance comes first ([ADR-0013](../adr/0013-model-provenance.md)). No model, 
 Selection is then evidence-led ([ADR-0007](../adr/0007-eval-driven-model-selection.md)). No published benchmark covers current small models on Latvian, so we measure. The shortlist, built from the register and tested before the model decision (ticket 12):
 
 - small multilingual LLMs of allowed origin that fit 6 GB VRAM when quantized, plus larger ones for a pilot GPU server;
-- optionally one hosted model of allowed origin as a quality ceiling, used in development on public or synthetic content only; the demo runs on the local model;
+- a hosted model of allowed origin as a quality ceiling and a labeled showcase (Mistral Large 3 through the provider's EU endpoint), on public content only, gated and labeled by the gateway ([ADR-0014](../adr/0014-hosted-showcase-exception.md)); the closed-mode proof still runs on the local model;
 - one or two multilingual embedding models of allowed origin;
 - an optional reranker of allowed origin.
 
@@ -295,6 +296,7 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 | O9 | Are these six lessons the right first priority, and which skills (wound packing, chest seals, tourniquet steps) are CLS scope for guardsmen? | Training command, medical reviewer |
 | O10 | Which Latvian TCCC materials are approved for use, and are any restricted? Who approves lessons, questions, and templates? | Training command |
 | O11 | What pass mark applies to the module test? | Training command |
-| O12 | Is a GPU available on military servers for a local model, and what size? | IT |
+| O12 | Is a GPU available on military servers for a local model, and what size? A large model such as Mistral Large 3 needs a multi-GPU node (one third-party guide says 8 H200 or 8 A100). | IT |
 | O13 | Reuse rights for US DHA slides, tccc.org.ua, and Latvian materials? | Legal |
 | O14 | Does the customer accept the model provenance rule (ADR-0013), or does it tighten the list of allowed origins? | Security officer |
+| O15 | What are the current terms of the hosted Mistral API: training use of customer data, zero data retention, retention period, EU-only processing? Confirm in writing before any data goes to it (ADR-0014). | Legal, security officer |
