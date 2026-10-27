@@ -1,9 +1,15 @@
 """SEC-03, SEC-19, ADR-0012: the server scopes data by role and group, and ID tampering fails."""
 
+import re
+from dataclasses import dataclass
+
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
+from app.main import app
 from app.seed import ALPHA, BRAVO, DEMO_USERS
+from app.visibility import instructed_group, visible_learner
 
 ID = {u.username: u.id for u in DEMO_USERS}
 LEARNERS = [u.id for u in DEMO_USERS if "learner" in u.roles]
@@ -140,10 +146,88 @@ def test_sec03_a_content_owner_has_no_group_or_learner_access(login_as):
     assert client.get(f"/v1/learners/{ID['learner1']}").status_code == 403
 
 
-def test_sec03_the_ai_service_principal_has_no_learner_access(db_app, client_as):
+@dataclass(frozen=True)
+class IdRoute:
+    path: str
+    methods: frozenset[str]
+    guards: frozenset  # every dependency callable on the route, including router-level ones
+
+
+def dependency_calls(dependant) -> set:
+    found = set()
+    for child in dependant.dependencies:
+        found.add(child.call)
+        found |= dependency_calls(child)
+    return found
+
+
+def walk_routes(routes, prefix="", inherited=frozenset()):
+    """Yield (path, route, inherited dependency calls), through nested and included routers.
+
+    FastAPI wraps included routers in a private class in recent versions, so this reads the
+    `original_router` and `include_context` attributes when present and falls back to plain
+    APIRoutes otherwise.
+    """
+    for route in routes:
+        if isinstance(route, APIRoute):
+            yield prefix + route.path, route, inherited
+        elif hasattr(route, "original_router"):
+            context = route.include_context
+            extra = frozenset(dep.dependency for dep in context.dependencies)
+            yield from walk_routes(
+                route.original_router.routes, prefix + context.prefix, inherited | extra
+            )
+
+
+def id_routes() -> list[IdRoute]:
+    """Every route whose path carries a learner or group ID, found by walking the app."""
+    return [
+        IdRoute(
+            path, frozenset(route.methods), frozenset(dependency_calls(route.dependant)) | extra
+        )
+        for path, route, extra in walk_routes(app.routes)
+        if re.search(r"\{(learner|group)_id\}", path)
+    ]
+
+
+def sample_url(route: IdRoute) -> str:
+    samples = {"learner_id": ID["learner1"], "group_id": ALPHA}
+    return re.sub(r"\{(\w+)\}", lambda m: samples.get(m.group(1), "x"), route.path)
+
+
+def test_sec19_the_route_walk_finds_the_id_routes():
+    paths = {route.path for route in id_routes()}
+    assert {
+        "/v1/learners/{learner_id}",
+        "/v1/learners/{learner_id}/recommendations",
+        "/v1/groups/{group_id}/learners",
+    } <= paths
+
+
+@pytest.mark.parametrize("route", id_routes(), ids=lambda r: r.path)
+def test_sec19_every_route_with_an_id_parameter_applies_a_visibility_dependency(route):
+    """A route that takes a learner or group ID from the URL must scope it on the server."""
+    guards = {visible_learner, instructed_group}
+    assert guards & route.guards, (
+        f"{route.path} takes an ID but uses neither visible_learner nor instructed_group"
+    )
+
+
+@pytest.mark.parametrize("route", id_routes(), ids=lambda r: r.path)
+def test_sec03_the_ai_service_principal_has_no_learner_access(db_app, client_as, route):
     client = client_as("service:ai", "ai_service")
-    assert client.get(f"/v1/learners/{ID['learner1']}").status_code == 403
-    assert client.get(f"/v1/groups/{ALPHA}/learners").status_code == 403
+    for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+        response = client.request(method, sample_url(route))
+        assert response.status_code == 403, (method, route.path)
+
+
+def test_sec19_recommendations_follow_the_learner_record_rules(login_as):
+    path = lambda who: f"/v1/learners/{ID[who]}/recommendations"  # noqa: E731
+    assert login_as("learner1").get(path("learner1")).status_code == 501  # allowed; stub
+    assert login_as("learner1").get(path("learner2")).status_code == 404
+    assert login_as("instructor1").get(path("learner1")).status_code == 501
+    assert login_as("instructor1").get(path("learner3")).status_code == 404
+    assert login_as("owner1").get(path("learner1")).status_code == 403
 
 
 def test_sec19_a_role_claim_without_a_membership_grants_nothing(db_app, client_as):

@@ -20,6 +20,27 @@ class Principal:
         return self.sub.startswith("service:")
 
 
+CLEARANCES = ("public", "internal", "restricted")
+
+
+def _invalid() -> HTTPException:
+    return HTTPException(status_code=401, detail="invalid token")
+
+
+def principal_from_claims(claims: dict) -> Principal:
+    """Check claim shapes. A malformed claim is a bad token (401), never a server error."""
+    sub = claims.get("sub")
+    roles = claims.get("roles", [])
+    clearance = claims.get("clearance", "public")
+    if not isinstance(sub, str) or not sub:
+        raise _invalid()
+    if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles):
+        raise _invalid()
+    if clearance not in CLEARANCES:
+        raise _invalid()
+    return Principal(sub=sub, roles=frozenset(roles), clearance=clearance)
+
+
 def get_principal(
     request: Request, settings: Annotated[Settings, Depends(get_settings)]
 ) -> Principal:
@@ -27,14 +48,15 @@ def get_principal(
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(status_code=401, detail="missing bearer token")
     try:
-        claims = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+        claims = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=["HS256"],
+            options={"require": ["exp", "iat", "sub"]},
+        )
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="invalid token") from exc
-    return Principal(
-        sub=claims["sub"],
-        roles=frozenset(claims.get("roles", [])),
-        clearance=claims.get("clearance", "public"),
-    )
+    return principal_from_claims(claims)
 
 
 def require_roles(*allowed: str):

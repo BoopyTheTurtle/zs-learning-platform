@@ -1,3 +1,5 @@
+import os
+import time
 from pathlib import Path
 
 import jwt
@@ -15,6 +17,16 @@ from tests import pg as pg_helper
 
 SECRET = "test-secret-test-secret-test-secret-0123"
 PASSWORD = "test-password"
+
+# Tests that build Settings from the environment run as a dev deployment.
+os.environ.setdefault("CORE_ENV", "dev")
+
+
+def make_token(sub: str, *roles: str, **claims) -> str:
+    """A valid token: signed with the test secret, with iat and exp."""
+    now = int(time.time())
+    payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 300, **claims}
+    return jwt.encode(payload, SECRET, algorithm="HS256")
 
 
 @pytest.fixture(autouse=True)
@@ -40,8 +52,7 @@ def pg():
 @pytest.fixture
 def client_as():
     def factory(sub: str, *roles: str) -> TestClient:
-        token = jwt.encode({"sub": sub, "roles": list(roles)}, SECRET, algorithm="HS256")
-        return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+        return TestClient(app, headers={"Authorization": f"Bearer {make_token(sub, *roles)}"})
 
     return factory
 

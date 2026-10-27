@@ -1,3 +1,6 @@
+import os
+import time
+
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -7,9 +10,17 @@ from app.config import Settings, get_settings
 
 SECRET = "test-secret-test-secret-test-secret-0123"
 
+# Tests that build Settings from the environment run as a dev deployment.
+os.environ.setdefault("GATEWAY_ENV", "dev")
 
-def make_token(sub: str = "service:core", roles: tuple[str, ...] = ("ai_service",)) -> str:
-    return jwt.encode({"sub": sub, "roles": list(roles)}, SECRET, algorithm="HS256")
+
+def make_token(
+    sub: str = "service:core", roles: tuple[str, ...] = ("ai_service",), **claims
+) -> str:
+    """A valid token: signed with the test secret, with iat and exp."""
+    now = int(time.time())
+    payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 300, **claims}
+    return jwt.encode(payload, SECRET, algorithm="HS256")
 
 
 @pytest.fixture

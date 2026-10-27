@@ -1,11 +1,12 @@
 """Idempotent demo seed: obviously fake users and groups for the dev identity provider.
 
-Run: `python -m app.seed` (the dev stack runs it after the migrations).
+Run: `python -m app.seed`. The core image runs it after the migrations only when
+CORE_SEED_DEMO=1. Production sets CORE_SEED_DEMO=0.
 
 Rules for the data below (SEC-18, ADR-0008, ADR-0012):
 - No real names, units, or places. Users are pseudonymous IDs; `learner1` and the like are
   login handles for the demo only.
-- Every demo user shares the password from DEV_USER_PASSWORD (CORE_DEV_USER_PASSWORD).
+- Every demo user shares the password from DEV_USER_PASSWORD.
 - Running the seed twice changes nothing. It never deletes: a person who removes a demo user
   from this file removes it from the database by hand.
 """

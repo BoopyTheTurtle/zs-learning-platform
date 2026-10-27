@@ -4,6 +4,7 @@ import logging
 import sys
 import time
 import uuid
+from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
 import httpx
@@ -23,7 +24,14 @@ if not audit.handlers:
     audit.addHandler(handler)
     audit.setLevel(logging.INFO)
 
-app = FastAPI(title="ai-gateway", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_settings()  # refuse to start with unsafe settings outside dev
+    yield
+
+
+app = FastAPI(title="ai-gateway", version="0.1.0", lifespan=lifespan)
 
 _provider: Provider | None = None
 

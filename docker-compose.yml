@@ -38,7 +38,8 @@ services:
   ai-gateway:
     build: ./services/ai-gateway
     environment:
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      GATEWAY_ENV: ${CORE_ENV:?set CORE_ENV to dev or prod}
       GATEWAY_PROVIDER: ${GATEWAY_PROVIDER:-mock}
       GATEWAY_BASE_URL: ${GATEWAY_BASE_URL:-http://ollama:11434/v1}
       GATEWAY_API_KEY: ${GATEWAY_API_KEY:-}
@@ -55,7 +56,8 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     environment:
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      KNOWLEDGE_ENV: ${CORE_ENV:?set CORE_ENV to dev or prod}
       KNOWLEDGE_DATABASE_URL_RW: postgresql://knowledge_rw:${KNOWLEDGE_RW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_DATABASE_URL_AI_RO: postgresql://knowledge_ai_ro:${KNOWLEDGE_AI_RO_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_GATEWAY_URL: http://ai-gateway:8003
@@ -68,8 +70,11 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     environment:
-      JWT_SECRET: ${JWT_SECRET}
-      DEV_USER_PASSWORD: ${DEV_USER_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:?set DEV_USER_PASSWORD}
+      CORE_ENV: ${CORE_ENV:?set CORE_ENV to dev or prod}
+      # Demo users exist only where this is 1. Production sets CORE_SEED_DEMO=0.
+      CORE_SEED_DEMO: ${CORE_SEED_DEMO:-1}
       CORE_DATABASE_URL: postgresql://core_app:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       CORE_KNOWLEDGE_URL: http://knowledge:8002
       CORE_GATEWAY_URL: http://ai-gateway:8003
