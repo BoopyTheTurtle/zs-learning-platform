@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Protect main on GitHub. Needs GitHub Pro (private repo) and `gh auth login`.
+# Not usable until the owner's plan supports branch protection on private repos.
+# Until then scripts/setup-hooks.sh and the CI main-guard job stand in (docs/WORKFLOW.md).
 # Run once after upgrading: bash scripts/protect-main.sh
 set -euo pipefail
 
