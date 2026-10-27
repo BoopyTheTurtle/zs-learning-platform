@@ -45,6 +45,11 @@ def create_version(document_id: str, _: Annotated[Principal, Depends(require_rol
     raise not_implemented()
 
 
+@app.get("/v1/documents/{document_id}/versions")
+def list_versions(document_id: str, _: Annotated[Principal, Depends(get_principal)]):
+    raise not_implemented()
+
+
 @app.post("/v1/versions/{version_id}/approve")
 def approve_version(version_id: str, _: Annotated[Principal, Depends(require_roles(*CURATORS))]):
     raise not_implemented()
