@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from app.config import get_settings
 from app.identity import Principal, get_principal, require_roles
+from app.routes_documents import build_router
 
 
 @asynccontextmanager
@@ -20,6 +21,9 @@ app = FastAPI(title="knowledge", version="0.1.0", lifespan=lifespan)
 CURATORS = ("content_owner", "admin")
 UPLOADERS = ("instructor", "content_owner", "admin")
 
+# Upload, document list, and version list (ticket 08).
+app.include_router(build_router(UPLOADERS))
+
 
 def not_implemented() -> HTTPException:
     return HTTPException(status_code=501, detail="not implemented yet")
@@ -28,26 +32,6 @@ def not_implemented() -> HTTPException:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@app.get("/v1/documents")
-def list_documents(_: Annotated[Principal, Depends(get_principal)]):
-    raise not_implemented()
-
-
-@app.post("/v1/documents", status_code=201)
-def create_document(_: Annotated[Principal, Depends(require_roles(*UPLOADERS))]):
-    raise not_implemented()
-
-
-@app.post("/v1/documents/{document_id}/versions", status_code=201)
-def create_version(document_id: str, _: Annotated[Principal, Depends(require_roles(*UPLOADERS))]):
-    raise not_implemented()
-
-
-@app.get("/v1/documents/{document_id}/versions")
-def list_versions(document_id: str, _: Annotated[Principal, Depends(get_principal)]):
-    raise not_implemented()
 
 
 @app.post("/v1/versions/{version_id}/approve")

@@ -22,6 +22,13 @@ class Settings(BaseSettings):
 
     gateway_url: str = "http://ai-gateway:8003"
 
+    # Ingestion. Each adapter is chosen by name, so a ClamAV or S3-compatible adapter drops in
+    # by configuration (principle 3).
+    scanner: str = "eicar-stub"
+    blob_store: str = "local"
+    blob_dir: str = "/var/lib/knowledge/blobs"
+    max_upload_bytes: int = 25 * 1024 * 1024
+
     jwt_secret: str = Field(
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",

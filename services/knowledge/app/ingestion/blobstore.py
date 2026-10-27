@@ -1,0 +1,75 @@
+"""Original files behind an interface.
+
+The service keeps the uploaded bytes so a version can be audited, re-extracted, or re-indexed
+later. The local adapter writes to a directory (a named volume in compose). An S3-compatible
+adapter implements the same protocol and registers under a new name; `KNOWLEDGE_BLOB_STORE`
+selects it. The choice of object store stays open.
+"""
+
+import os
+import tempfile
+from pathlib import Path
+from typing import Protocol
+
+from app.config import Settings
+
+
+class BlobError(Exception):
+    """The store could not complete the operation."""
+
+
+class BlobStore(Protocol):
+    def put(self, key: str, data: bytes) -> None: ...
+
+    def get(self, key: str) -> bytes: ...
+
+    def delete(self, key: str) -> None: ...
+
+
+class LocalBlobStore:
+    def __init__(self, root: str | Path):
+        self.root = Path(root)
+
+    def _path(self, key: str) -> Path:
+        path = (self.root / key).resolve()
+        if not path.is_relative_to(self.root.resolve()) or path == self.root.resolve():
+            raise BlobError("blob key escapes the store")
+        return path
+
+    def put(self, key: str, data: bytes) -> None:
+        """Write atomically: a reader never sees half a file."""
+        path = self._path(key)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".part-")
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(data)
+                os.replace(tmp, path)
+            except BaseException:
+                Path(tmp).unlink(missing_ok=True)
+                raise
+        except OSError as exc:
+            raise BlobError(f"cannot write blob: {exc.strerror}") from exc
+
+    def get(self, key: str) -> bytes:
+        try:
+            return self._path(key).read_bytes()
+        except OSError as exc:
+            raise BlobError(f"cannot read blob: {exc.strerror}") from exc
+
+    def delete(self, key: str) -> None:
+        try:
+            self._path(key).unlink(missing_ok=True)
+        except OSError as exc:
+            raise BlobError(f"cannot delete blob: {exc.strerror}") from exc
+
+
+BLOB_STORES = {"local": lambda settings: LocalBlobStore(settings.blob_dir)}
+
+
+def build_blob_store(settings: Settings) -> BlobStore:
+    try:
+        return BLOB_STORES[settings.blob_store](settings)
+    except KeyError:
+        raise RuntimeError(f"unknown KNOWLEDGE_BLOB_STORE {settings.blob_store!r}") from None

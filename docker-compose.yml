@@ -32,8 +32,9 @@ services:
       timeout: 3s
       retries: 10
 
-  # Object store: not yet needed. Ticket 08 (upload) adds an S3-compatible store on the `data`
-  # network. MinIO no longer publishes images, so pick another (for example SeaweedFS or Garage).
+  # Object store: uploaded originals sit on the `knowledge_blobs` volume behind the BlobStore
+  # interface. An S3-compatible store replaces it later by configuration. MinIO no longer
+  # publishes images, so the choice stays open (for example SeaweedFS or Garage).
 
   ai-gateway:
     build: ./services/ai-gateway
@@ -61,6 +62,9 @@ services:
       KNOWLEDGE_DATABASE_URL_RW: postgresql://knowledge_rw:${KNOWLEDGE_RW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_DATABASE_URL_AI_RO: postgresql://knowledge_ai_ro:${KNOWLEDGE_AI_RO_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_GATEWAY_URL: http://ai-gateway:8003
+      KNOWLEDGE_BLOB_DIR: /var/lib/knowledge/blobs
+    volumes:
+      - knowledge_blobs:/var/lib/knowledge/blobs
     networks:
       app: {}
       data: {}
@@ -111,3 +115,4 @@ services:
 volumes:
   pgdata:
   ollama:
+  knowledge_blobs:
