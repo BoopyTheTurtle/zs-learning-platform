@@ -18,11 +18,14 @@ paths:
           description: Service is up
   /v1/models:
     get:
-      summary: Show the configured provider, models, and config version
+      summary: Show the configured provider, locality, models, config version, and showcase flag
       security: [{bearer: []}]
       responses:
         "200":
-          description: Active configuration
+          description: >
+            Active configuration. `locality` is local, private_cloud, or public_cloud. `showcase`
+            is true when a hosted provider runs under the labeled showcase exception (ADR-0014);
+            callers must then show the label to users.
   /v1/chat/completions:
     post:
       summary: Chat completion (OpenAI-compatible)
@@ -37,6 +40,13 @@ paths:
       responses:
         "200":
           description: Completion
+          headers:
+            X-AI-Locality:
+              description: Where the model that answered runs (local, private_cloud, public_cloud)
+              schema: {type: string}
+            X-AI-Showcase:
+              description: '"true" when a hosted provider answered under the showcase exception'
+              schema: {type: string}
         "403":
           description: Policy forbids sending this classification to the configured provider
         "429":
@@ -55,6 +65,13 @@ paths:
       responses:
         "200":
           description: Embeddings
+          headers:
+            X-AI-Locality:
+              description: Where the model that answered runs (local, private_cloud, public_cloud)
+              schema: {type: string}
+            X-AI-Showcase:
+              description: '"true" when a hosted provider answered under the showcase exception'
+              schema: {type: string}
         "403":
           description: Policy forbids sending this classification to the configured provider
 components:

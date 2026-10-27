@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 
 from app.config import Settings, get_settings
 from app.identity import Principal, get_principal
@@ -52,6 +52,16 @@ def _enforce_policy(settings: Settings, classification: str) -> None:
         )
 
 
+def _label(response: Response, settings: Settings) -> None:
+    """Tell every caller where the answer came from, so the UI can label a hosted showcase."""
+    response.headers["X-AI-Locality"] = settings.provider_locality
+    response.headers["X-AI-Showcase"] = "true" if _is_showcase(settings) else "false"
+
+
+def _is_showcase(settings: Settings) -> bool:
+    return settings.provider != "mock" and settings.provider_locality != "local"
+
+
 def _audit(**fields: Any) -> None:
     audit.info(json.dumps({"event": "ai_request", **fields}, ensure_ascii=False))
 
@@ -87,6 +97,7 @@ async def _call(
         kind=kind,
         provider=provider.name,
         locality=settings.provider_locality,
+        showcase=_is_showcase(settings),
         model=payload["model"],
         config_version=settings.config_version,
         classification=classification,
@@ -111,6 +122,7 @@ def models(
     return {
         "provider": settings.provider,
         "locality": settings.provider_locality,
+        "showcase": _is_showcase(settings),
         "chat_model": settings.chat_model,
         "embedding_model": settings.embedding_model,
         "config_version": settings.config_version,
@@ -120,6 +132,7 @@ def models(
 @app.post("/v1/chat/completions")
 async def chat_completions(
     body: ChatRequest,
+    response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
     provider: Annotated[Provider, Depends(get_provider)],
     principal: Annotated[Principal, Depends(get_principal)],
@@ -134,12 +147,14 @@ async def chat_completions(
     # No caller may ask for unbounded generation (NFR-10): the configured limit is the default.
     payload["max_tokens"] = body.max_tokens or settings.max_tokens_per_request
     prompt = "\n".join(m.content for m in body.messages)
+    _label(response, settings)
     return await _call("chat", payload, prompt, principal, settings, provider, classification)
 
 
 @app.post("/v1/embeddings")
 async def embeddings(
     body: EmbeddingRequest,
+    response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
     provider: Annotated[Provider, Depends(get_provider)],
     principal: Annotated[Principal, Depends(get_principal)],
@@ -150,4 +165,5 @@ async def embeddings(
     payload = body.model_dump(exclude_none=True)
     payload.setdefault("model", settings.embedding_model)
     text = body.input if isinstance(body.input, str) else "\n".join(body.input)
+    _label(response, settings)
     return await _call("embeddings", payload, text, principal, settings, provider, classification)

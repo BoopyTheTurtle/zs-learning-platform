@@ -46,6 +46,8 @@ bash scripts/gateway-smoke.sh                    # chat, embeddings, limits, aud
 
 On an NVIDIA GPU add `-f docker-compose.gpu.yml` to the compose commands. Changing the model is a config change: edit the model names in `.env`, pull them, and run `docker compose up -d ai-gateway`.
 
+Hosted showcase (public content only, labeled, off by default): see [ADR-0014](docs/adr/0014-hosted-showcase-exception.md) and `docker-compose.showcase.yml`.
+
 Run lint and tests for everything with `bash scripts/check.sh`. Prove closed mode with `bash scripts/verify-closed-mode.sh` (add `--overlays` to check the dev and online overlays). For a Wi-Fi-off demo, build while online, then start with `docker compose up --no-build`.
 
 ## Layout
