@@ -13,6 +13,7 @@ class ChatRequest(BaseModel):
     messages: list[ChatMessage]
     temperature: float | None = None
     max_tokens: int | None = None
+    reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
 
 
 class EmbeddingRequest(BaseModel):

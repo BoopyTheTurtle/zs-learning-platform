@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     hosted_showcase: bool = False
     external_hosts: str = ""  # comma-separated allow-list, for example "api.mistral.ai"
 
+    # Default reasoning effort for providers that support it; a caller may override per request.
+    reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
+
     max_tokens_per_request: int = 4096
     request_timeout_s: float = 300.0  # CPU inference loads and runs slowly
 

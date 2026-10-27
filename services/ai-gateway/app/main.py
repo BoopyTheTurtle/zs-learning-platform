@@ -10,6 +10,7 @@ from typing import Annotated, Any
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 
+from app.answer import NoAnswerText, normalize_chat, reasoning_tokens
 from app.config import Settings, get_settings
 from app.identity import Principal, get_principal
 from app.policy import is_allowed, normalize_classification
@@ -90,6 +91,20 @@ async def _call(
         raise HTTPException(
             status_code=502, detail=f"provider error: {type(exc).__name__}"
         ) from exc
+    finish_reason = None
+    if kind == "chat":
+        choices = result.get("choices") or [{}]
+        finish_reason = choices[0].get("finish_reason")
+        try:
+            result = normalize_chat(result)
+        except NoAnswerText as exc:
+            detail = "provider returned no answer text"
+            if exc.finish_reason == "length":
+                detail += (
+                    " (the token budget was used up, often by reasoning: "
+                    "raise max_tokens or lower reasoning_effort)"
+                )
+            raise HTTPException(status_code=502, detail=detail) from exc
     usage = result.get("usage", {})
     _audit(
         request_id=str(uuid.uuid4()),
@@ -103,6 +118,8 @@ async def _call(
         classification=classification,
         prompt_tokens=usage.get("prompt_tokens"),
         completion_tokens=usage.get("completion_tokens"),
+        reasoning_tokens=reasoning_tokens(result),
+        finish_reason=finish_reason,
         latency_ms=round((time.perf_counter() - started) * 1000),
         prompt_sha256=hashlib.sha256(prompt_text.encode()).hexdigest(),
     )
@@ -146,6 +163,8 @@ async def chat_completions(
     payload.setdefault("model", settings.chat_model)
     # No caller may ask for unbounded generation (NFR-10): the configured limit is the default.
     payload["max_tokens"] = body.max_tokens or settings.max_tokens_per_request
+    if "reasoning_effort" not in payload and settings.reasoning_effort:
+        payload["reasoning_effort"] = settings.reasoning_effort
     prompt = "\n".join(m.content for m in body.messages)
     _label(response, settings)
     return await _call("chat", payload, prompt, principal, settings, provider, classification)
