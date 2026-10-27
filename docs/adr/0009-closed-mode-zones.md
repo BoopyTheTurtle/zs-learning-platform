@@ -21,7 +21,8 @@ Only `web` can publish ports to the host, and it proxies API calls to `core` and
 
 ## Consequences
 
-- The Wi-Fi-off demo is real: a blocked outbound request from the AI container proves it (SEC-21).
-- Pulling model weights needs a one-time online step before closed mode starts.
+- The Wi-Fi-off demo is real: `scripts/verify-closed-mode.sh` proves it. It shows blocked outbound connections and DNS from `core`, `knowledge`, `ai-gateway`, and Postgres, checks the network membership and published ports, and runs a positive control so a blocked result means something (SEC-21).
+- Known gap: `web` sits on `edge`, which must stay non-internal so the browser can reach it, so the dev-server container itself has outbound access. A production build serves static files behind a reverse proxy, and the host firewall denies that proxy any egress. The AI and data paths do not touch `web`.
+- Pulling model weights, pulling images, and building need a one-time online step before closed mode starts. For a Wi-Fi-off demo, run `docker compose build` online first, then `docker compose up --no-build`.
 - Service docs (`/docs`) are unreachable from the host unless the dev override loads.
 - Production zones (gateway, app, AI, data, monitoring, mTLS) extend this design; this ADR covers the compose-level slice.

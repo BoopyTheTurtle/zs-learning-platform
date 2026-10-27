@@ -6,6 +6,7 @@ type State = "checking" | "ok" | "down";
 const SERVICES = [
   { name: "core", url: "/api/core/health" },
   { name: "knowledge", url: "/api/knowledge/health" },
+  { name: "ai-gateway", url: "/api/gateway/health" },
 ];
 
 function useHealth(url: string): State {

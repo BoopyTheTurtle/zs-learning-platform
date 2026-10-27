@@ -33,7 +33,7 @@ Add `--profile local-llm` for the Ollama model runtime. Pull model weights once 
 | http://localhost:8002/docs | knowledge |
 | http://localhost:8003/docs | ai-gateway |
 
-Run lint and tests for everything with `bash scripts/check.sh`.
+Run lint and tests for everything with `bash scripts/check.sh`. Prove closed mode with `bash scripts/verify-closed-mode.sh` (add `--overlays` to check the dev and online overlays). For a Wi-Fi-off demo, build while online, then start with `docker compose up --no-build`.
 
 ## Layout
 

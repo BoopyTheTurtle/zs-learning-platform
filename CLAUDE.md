@@ -38,6 +38,7 @@ bash scripts/setup-hooks.sh     # once per clone: secret scan and the main-branc
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # dev: ports published
 docker compose up --build       # closed mode: only web is reachable; local LLM: --profile local-llm
 bash scripts/check.sh           # lint and test everything, as CI does
+bash scripts/verify-closed-mode.sh   # prove no service can reach the internet in closed mode
 cd services/<name> && uv run pytest        # one service
 cd services/<name> && uv run uvicorn app.main:app --reload --port <port>
 cd services/<core|knowledge> && uv run alembic upgrade head                  # needs CORE_DATABASE_URL / KNOWLEDGE_DATABASE_URL_RW

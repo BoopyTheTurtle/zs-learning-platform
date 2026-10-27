@@ -82,6 +82,14 @@ jobs:
             exit 1
           fi
 
+  closed-mode:
+    name: closed-mode
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: bash scripts/verify-closed-mode.sh
+
   repo-checks:
     name: repo-checks
     runs-on: ubuntu-latest

@@ -83,6 +83,7 @@ services:
     environment:
       CORE_URL: http://core:8001
       KNOWLEDGE_URL: http://knowledge:8002
+      GATEWAY_URL: http://ai-gateway:8003
     ports:
       - "5173:5173"
     networks:

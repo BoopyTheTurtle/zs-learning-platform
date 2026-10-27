@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 // Inside compose the targets are service names; on the host they are localhost.
 const core = process.env.CORE_URL ?? "http://localhost:8001";
 const knowledge = process.env.KNOWLEDGE_URL ?? "http://localhost:8002";
+const gateway = process.env.GATEWAY_URL ?? "http://localhost:8003";
 
 export default defineConfig({
   plugins: [react()],
@@ -13,6 +14,8 @@ export default defineConfig({
     proxy: {
       "/api/core": { target: core, rewrite: (p) => p.replace(/^\/api\/core/, "") },
       "/api/knowledge": { target: knowledge, rewrite: (p) => p.replace(/^\/api\/knowledge/, "") },
+      // Health only: browsers never talk to the model gateway, but the status page may ask if it is up.
+      "/api/gateway/health": { target: gateway, rewrite: () => "/health" },
     },
   },
 });
