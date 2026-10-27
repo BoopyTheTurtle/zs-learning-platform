@@ -5,6 +5,8 @@ time so no file in the repository holds it whole.
 """
 
 import io
+import struct
+import zipfile
 
 import docx
 
@@ -144,4 +146,78 @@ def make_pdf(pages: list[list[str]]) -> bytes:
         catalog,
         xref,
     )
+    return bytes(out)
+
+
+# --- ZIP and DOCX builders for the hostile-input tests ---
+
+
+W_NS = (
+    'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+    'xmlns:v="urn:schemas-microsoft-com:vml" '
+    'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+)
+CONTENT_TYPES = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'
+)
+
+
+def para(text: str) -> str:
+    return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+
+def part(inner: str, root: str = "w:document") -> bytes:
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><{root} {W_NS}>{inner}</{root}>'
+    return xml.encode("utf-8")
+
+
+def zip_bytes(members: list[tuple[str, bytes]], *, method: int = zipfile.ZIP_DEFLATED) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", method) as archive:
+        for name, data in members:
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+def minimal_docx(
+    body: str = "", extra: list[tuple[str, bytes]] | None = None, text: str = "Teksts."
+) -> bytes:
+    """A small hand-built DOCX: a body plus any extra parts (header, footer, footnotes, ...)."""
+    document = part(f"<w:body>{para(text)}{body}</w:body>")
+    return zip_bytes(
+        [("[Content_Types].xml", CONTENT_TYPES.encode()), ("word/document.xml", document)]
+        + (extra or [])
+    )
+
+
+def eicar_member() -> tuple[str, bytes]:
+    return ("word/eicar.txt", EICAR_TEXT.encode("ascii"))
+
+
+def break_member(archive: bytes, name: str, how: str) -> bytes:
+    """Damage one stored member of a ZIP written with ZIP_STORED. `crc` flips a data byte,
+    `encrypted` sets the encryption flag, `method` sets an unsupported compression method."""
+    out = bytearray(archive)
+    local = out.find(b"PK\x03\x04", 0)
+    while local != -1:
+        name_len, extra_len = struct.unpack_from("<HH", out, local + 26)
+        if out[local + 30 : local + 30 + name_len].decode() == name:
+            break
+        local = out.find(b"PK\x03\x04", local + 4)
+    assert local != -1
+    central = out.find(b"PK\x01\x02")
+    while central != -1:
+        n = struct.unpack_from("<H", out, central + 28)[0]
+        if out[central + 46 : central + 46 + n].decode() == name:
+            break
+        central = out.find(b"PK\x01\x02", central + 4)
+    if how == "crc":
+        out[local + 30 + name_len + extra_len] ^= 0xFF
+    elif how == "encrypted":
+        for base, offset in ((local, 6), (central, 8)):
+            out[base + offset] |= 0x01
+    elif how == "method":
+        for base, offset in ((local, 8), (central, 10)):
+            struct.pack_into("<H", out, base + offset, 99)
     return bytes(out)

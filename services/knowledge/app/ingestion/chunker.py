@@ -39,6 +39,16 @@ def _split_words(text: str, max_chars: int) -> list[str]:
     parts: list[str] = []
     current = ""
     for word in text.split():
+        if len(word) > max_chars:
+            # One unbroken token (a base64 blob, a hash list, a URL run) has no place to split
+            # on, so cut it at the limit. Nothing may exceed the chunk size.
+            if current:
+                parts.append(current)
+                current = ""
+            pieces = [word[i : i + max_chars] for i in range(0, len(word), max_chars)]
+            parts.extend(pieces[:-1])
+            current = pieces[-1]
+            continue
         if current and len(current) + 1 + len(word) > max_chars:
             parts.append(current)
             current = word

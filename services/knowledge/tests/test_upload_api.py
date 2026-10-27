@@ -330,3 +330,122 @@ def test_the_list_carries_no_blob_path_or_chunk_text(instructor, upload_env):
     upload(instructor)
     body = instructor.get("/v1/documents").text
     assert "blob" not in body and "asiņošanu" not in body
+
+
+# --- review fixes: body limits, titles, hostile files over HTTP ---
+
+
+def chunked_multipart(total: int):
+    """A multipart body sent in 64 KB pieces with no Content-Length (chunked transfer)."""
+    boundary = "zsboundary"
+
+    def body():
+        yield (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="classification"\r\n\r\n'
+            f'internal\r\n--{boundary}\r\nContent-Disposition: form-data; name="title"\r\n\r\nT'
+            f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="file"; '
+            'filename="a.txt"\r\nContent-Type: text/plain\r\n\r\n'
+        ).encode()
+        sent = 0
+        while sent < total:
+            yield b"a" * 65536
+            sent += 65536
+        yield f"\r\n--{boundary}--\r\n".encode()
+
+    return body(), {"content-type": f"multipart/form-data; boundary={boundary}"}
+
+
+def test_doc01_a_chunked_body_over_the_limit_is_stopped_mid_stream(instructor, upload_env):
+    upload_env.settings.max_upload_bytes = 1000  # plus 1 MB of envelope headroom
+    body, headers = chunked_multipart(4 * 1024 * 1024)
+    response = instructor.post("/v1/documents", content=body, headers=headers)
+    assert response.status_code == 413
+    assert response.json()["detail"]["code"] == "file_too_large"
+    assert count(upload_env, "documents") == 0 and blobs(upload_env) == []
+
+
+def test_doc01_a_chunked_body_within_the_limit_still_works(instructor, upload_env):
+    body, headers = chunked_multipart(128 * 1024)
+    response = instructor.post("/v1/documents", content=body, headers=headers)
+    assert response.status_code == 201, response.text
+
+
+def test_sec01_an_anonymous_upload_is_refused_before_the_body_is_read(upload_env):
+    upload_env.settings.max_upload_bytes = 1000
+    body, headers = chunked_multipart(4 * 1024 * 1024)
+    response = TestClient(app).post("/v1/documents", content=body, headers=headers)
+    assert response.status_code == 401  # not 413: authentication comes first
+
+
+def test_sec01_a_learner_is_refused_before_the_body_is_read(upload_env):
+    upload_env.settings.max_upload_bytes = 1000
+    body, headers = chunked_multipart(4 * 1024 * 1024)
+    response = as_user("learner").post("/v1/documents", content=body, headers=headers)
+    assert response.status_code == 403
+
+
+def test_doc01_the_version_route_counts_bytes_too(instructor, upload_env):
+    document_id = upload(instructor).json()["document"]["id"]
+    upload_env.settings.max_upload_bytes = 1000
+    body, headers = chunked_multipart(4 * 1024 * 1024)
+    path = f"/v1/documents/{document_id}/versions"
+    assert instructor.post(path, content=body, headers=headers).status_code == 413
+
+
+def test_doc04_control_characters_in_the_title_are_stripped(instructor, upload_env):
+    response = upload(instructor, title="Žņaugs\x00 un\x07 \x1bpārsējs")
+    assert response.status_code == 201, response.text
+    assert response.json()["document"]["title"] == "Žņaugs un pārsējs"
+
+
+def test_doc04_a_title_of_only_control_characters_is_missing(instructor, upload_env):
+    response = upload(instructor, title="\x00\x01\x02")
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "title_required"
+
+
+def test_a_database_value_error_is_a_422_not_a_500(instructor, upload_env, monkeypatch):
+    from sqlalchemy.exc import DataError
+
+    from app import repo
+
+    def refuse(*args, **kwargs):
+        raise DataError("INSERT", {}, Exception("invalid byte sequence"))
+
+    monkeypatch.setattr(repo, "insert_document", refuse)
+    response = upload(instructor)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "invalid_content"
+    assert blobs(upload_env) == []
+
+
+def test_doc01_a_zip_bomb_is_rejected_over_http(instructor, upload_env):
+    bomb = files.minimal_docx(extra=[("word/b.bin", b"\x00" * 5_000_000)])
+    response = upload(instructor, bomb, "a.docx")
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "archive_rejected"
+    assert count(upload_env, "documents") == 0
+
+
+def test_doc01_a_stuck_extraction_is_a_422_over_http(instructor, upload_env):
+    upload_env.settings.extract_timeout_s = 0.05
+    response = upload(instructor)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "extraction_timeout"
+    assert count(upload_env, "documents") == 0 and blobs(upload_env) == []
+
+
+def test_sec01_a_marking_in_a_docx_header_is_rejected_over_http(instructor, upload_env):
+    header = ("word/header1.xml", files.part(files.para("SLEPENI"), "w:hdr"))
+    response = upload(instructor, files.minimal_docx(extra=[header]), "a.docx")
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "classified_material_rejected"
+    assert count(upload_env, "documents") == 0 and blobs(upload_env) == []
+
+
+def test_a_100k_character_token_uploads_as_bounded_chunks(instructor, upload_env):
+    response = upload(instructor, b"a" * 100_000)
+    assert response.status_code == 201, response.text
+    with upload_env.engine.connect() as conn:
+        biggest = conn.execute(text("SELECT max(token_estimate) FROM chunks")).scalar_one()
+    assert biggest <= 800

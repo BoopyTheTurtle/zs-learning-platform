@@ -11,17 +11,17 @@ from app.ingestion.chunker import MAX_TOKENS, overlap_tail
 from app.ingestion.chunker import chunk as make_chunks
 from app.ingestion.extractors import EXTRACTORS, ExtractedDoc, Unit
 from app.ingestion.filetype import Format, decode_text, detect_format
-from app.ingestion.pipeline import IngestError, ingest, safe_filename
+from app.ingestion.pipeline import IngestConfig, IngestError, ingest, safe_filename
 from app.ingestion.scanner import EicarStubScanner, build_scanner
 from app.ingestion.text import detect_language, estimate_tokens, heading_level, normalize
 from tests import files
 
 SCANNER = EicarStubScanner()
-LIMIT = 25 * 1024 * 1024
+CONFIG = IngestConfig()
 
 
 def run(data: bytes, name: str, **kwargs):
-    return ingest(data, name, scanner=SCANNER, max_bytes=LIMIT, **kwargs)
+    return ingest(data, name, scanner=SCANNER, config=CONFIG, **kwargs)
 
 
 def rejected(data: bytes, name: str, **kwargs) -> IngestError:
@@ -159,7 +159,7 @@ def test_doc01_empty_and_textless_files_are_rejected():
 
 def test_doc01_oversized_files_are_rejected():
     with pytest.raises(IngestError) as caught:
-        ingest(b"x" * 11, "a.txt", scanner=SCANNER, max_bytes=10)
+        ingest(b"x" * 11, "a.txt", scanner=SCANNER, config=IngestConfig(max_bytes=10))
     assert (caught.value.status, caught.value.code) == (413, "file_too_large")
 
 

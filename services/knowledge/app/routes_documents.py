@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import Engine, Row
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from app import repo
 from app.config import Settings, get_settings
@@ -24,8 +24,9 @@ from app.db import get_rw_engine
 from app.identity import Principal, get_principal
 from app.ingestion import classified
 from app.ingestion.blobstore import BlobError, BlobStore, build_blob_store
-from app.ingestion.pipeline import Ingested, IngestError, ingest
+from app.ingestion.pipeline import IngestConfig, Ingested, IngestError, ingest
 from app.ingestion.scanner import Scanner, build_scanner
+from app.ingestion.text import inline
 from app.tables import CLASSIFICATIONS
 
 log = logging.getLogger("knowledge.documents")
@@ -40,21 +41,57 @@ def error(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
 
 
-class BodyLimitRoute(APIRoute):
-    """Refuse an oversized upload from its Content-Length before the body is read."""
+def require_manager(principal: Principal, roles: tuple[str, ...]) -> Principal:
+    """The AI service principal never writes, whatever roles its token carries (ADR-0003), and
+    it never lists unapproved material. Only the document-managing roles pass."""
+    if principal.is_service or not principal.roles.intersection(roles):
+        raise error(403, "role_not_permitted", "Your role may not manage documents.")
+    return principal
 
-    def get_route_handler(self) -> Callable:
-        handler = super().get_route_handler()
 
-        async def limited(request: Request):
-            provider = request.app.dependency_overrides.get(get_settings, get_settings)
-            limit = provider().max_upload_bytes + FORM_OVERHEAD_BYTES
-            declared = request.headers.get("content-length", "")
-            if declared.isdigit() and int(declared) > limit:
-                raise error(413, "file_too_large", "The upload is larger than the size limit.")
-            return await handler(request)
+def guarded_route(roles: tuple[str, ...]) -> type[APIRoute]:
+    """A route class that checks the caller and the body size before FastAPI reads the body.
 
-        return limited
+    FastAPI parses a multipart body before it runs dependencies, so authentication has to come
+    first here, or an anonymous caller could make the service parse 25 MB. The byte count wraps
+    `receive`, so it also stops chunked bodies, which send no Content-Length, in mid-stream.
+    A reverse proxy in front should set its own body limit too; this is the second line."""
+
+    class GuardedRoute(APIRoute):
+        def get_route_handler(self) -> Callable:
+            handler = super().get_route_handler()
+
+            async def guarded(request: Request):
+                provider = request.app.dependency_overrides.get(get_settings, get_settings)
+                settings = provider()
+                require_manager(get_principal(request, settings), roles)
+                if request.method != "POST":
+                    return await handler(request)
+
+                limit = settings.max_upload_bytes + FORM_OVERHEAD_BYTES
+                declared = request.headers.get("content-length", "")
+                if declared.isdigit() and int(declared) > limit:
+                    raise too_large()
+                received = 0
+
+                async def counting_receive():
+                    nonlocal received
+                    message = await request.receive()
+                    if message["type"] == "http.request":
+                        received += len(message.get("body", b""))
+                        if received > limit:
+                            raise too_large()
+                    return message
+
+                return await handler(Request(request.scope, counting_receive, request._send))
+
+            return guarded
+
+    return GuardedRoute
+
+
+def too_large() -> HTTPException:
+    return error(413, "file_too_large", "The upload is larger than the size limit.")
 
 
 class VersionOut(BaseModel):
@@ -175,7 +212,7 @@ def _run_pipeline(
             data,
             file.filename,
             scanner=scanner,
-            max_bytes=settings.max_upload_bytes,
+            config=IngestConfig.from_settings(settings),
             language=language,
         )
     except IngestError as exc:
@@ -245,6 +282,12 @@ def _store(
             written = True
             doc = repo.get_document(conn, document_id, principal.clearance)
             doc_versions = repo.list_versions(conn, [document_id])[document_id]
+    except DataError as exc:
+        # The database refused a value the checks above let through. Never a 500.
+        _forget(blobs, key, written)
+        raise error(
+            422, "invalid_content", "The document holds a value the service cannot store."
+        ) from exc
     except IntegrityError as exc:
         _forget(blobs, key, written)
         raise error(
@@ -271,14 +314,10 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
     """The document routes for the given uploading roles (the service's UPLOADERS)."""
 
     def manager(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
-        # The AI service principal never writes, whatever roles its token carries (ADR-0003),
-        # and it never lists unapproved material.
-        if principal.is_service or not principal.roles.intersection(roles):
-            raise error(403, "role_not_permitted", "Your role may not manage documents.")
-        return principal
+        return require_manager(principal, roles)
 
     Manager = Annotated[Principal, Depends(manager)]
-    router = APIRouter(route_class=BodyLimitRoute)
+    router = APIRouter(route_class=guarded_route(roles))
 
     @router.get("/v1/documents", response_model=list[DocumentOut])
     def list_documents(principal: Manager, engine: Annotated[Engine, Depends(get_engine)]):
@@ -299,7 +338,7 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
         language: Annotated[str | None, Form()] = None,
     ):
         level = _check_classification(classification, principal)
-        title = " ".join((title or "").split())
+        title = inline(title or "")  # no control characters, one line, NFC
         if not title or len(title) > MAX_TITLE:
             raise error(
                 422, "title_required", f"Give the document a title of up to {MAX_TITLE} characters."

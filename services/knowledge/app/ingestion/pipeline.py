@@ -7,18 +7,51 @@ persists a successful run as a version in `in_review` (spec 5.1).
 
 import hashlib
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath, PureWindowsPath
 
+from app.config import Settings
 from app.ingestion import classified
 from app.ingestion.chunker import ChunkDraft, chunk
-from app.ingestion.extractors import EXTRACTORS, ExtractionError, Unit
+from app.ingestion.extractors import ExtractionError, ExtractLimits, Unit
 from app.ingestion.filetype import EXTENSIONS, Format, detect_format
+from app.ingestion.isolated import ExtractionTimeout, extract_isolated
 from app.ingestion.scanner import Scanner, ScannerUnavailable, ScanResult
 from app.ingestion.text import detect_language
+from app.ingestion.zipguard import ArchiveRejected, ZipBudget, check_archive
 
 log = logging.getLogger("knowledge.ingestion")
+
+
+@dataclass(frozen=True)
+class IngestConfig:
+    """Every limit the pipeline enforces. `from_settings` reads them from the environment."""
+
+    max_bytes: int = 25 * 1024 * 1024
+    max_units: int = 50_000
+    max_pdf_pages: int = 2000
+    zip_budget: ZipBudget = ZipBudget()
+    extract_timeout_s: float = 30.0  # zero extracts in-process (tests and debugging only)
+    extract_memory_mb: int = 1024
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "IngestConfig":
+        return cls(
+            max_bytes=settings.max_upload_bytes,
+            max_units=settings.max_units,
+            zip_budget=settings.zip_budget(),
+            extract_timeout_s=settings.extract_timeout_s,
+            extract_memory_mb=settings.extract_memory_mb,
+        )
+
+    @property
+    def extract_limits(self) -> ExtractLimits:
+        return ExtractLimits(self.max_units, self.max_pdf_pages, self.zip_budget)
+
+
+DEFAULT_CONFIG = IngestConfig()
 
 
 class IngestError(Exception):
@@ -44,9 +77,13 @@ class Ingested:
     stage_times: dict[str, str] = field(default_factory=dict)  # lifecycle stage -> UTC time
 
 
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
 def safe_filename(name: str) -> str:
-    """The base name only, with no path from the client, at most 200 characters."""
-    base = PurePosixPath(PureWindowsPath(name).name).name.strip()
+    """The base name only, with no path or control character from the client, at most 200
+    characters."""
+    base = PurePosixPath(PureWindowsPath(_CONTROLS.sub("", name)).name).name.strip()
     return base[:200] or "upload"
 
 
@@ -65,17 +102,16 @@ def ingest(
     filename: str,
     *,
     scanner: Scanner,
-    max_bytes: int,
+    config: IngestConfig = DEFAULT_CONFIG,
     language: str | None = None,
 ) -> Ingested:
     filename = safe_filename(filename)
     if not data:
         raise IngestError(422, "file_required", "The file is empty.")
-    if len(data) > max_bytes:
+    if len(data) > config.max_bytes:
+        limit_mb = config.max_bytes // (1024 * 1024)
         raise IngestError(
-            413,
-            "file_too_large",
-            f"The file is larger than the {max_bytes // (1024 * 1024)} MB limit.",
+            413, "file_too_large", f"The file is larger than the {limit_mb} MB limit."
         )
 
     extension = PurePosixPath(filename).suffix.lower()
@@ -92,6 +128,14 @@ def ingest(
             f"The file name says {claimed.value.upper()}, "
             f"but the content is {detected.value.upper()}.",
         )
+
+    if detected == Format.DOCX:
+        # Judge the container from its headers before anything inflates a member, the scanner
+        # included.
+        try:
+            check_archive(data, config.zip_budget)
+        except ArchiveRejected as exc:
+            raise IngestError(422, "archive_rejected", str(exc)) from exc
 
     times = {"uploaded": _now()}
     try:
@@ -111,7 +155,15 @@ def ingest(
     times["scanned"] = _now()
 
     try:
-        extracted = EXTRACTORS[detected].extract(data)
+        extracted = extract_isolated(
+            detected,
+            data,
+            config.extract_limits,
+            timeout_s=config.extract_timeout_s,
+            memory_mb=config.extract_memory_mb,
+        )
+    except ExtractionTimeout as exc:
+        raise IngestError(422, "extraction_timeout", str(exc)) from exc
     except ExtractionError as exc:
         raise IngestError(422, "extraction_failed", str(exc)) from exc
     if not extracted.has_text:
