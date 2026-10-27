@@ -129,9 +129,30 @@ class Lesson(Strict):
     blocks: dict[Literal["lv", "en"], LessonBlocks]
 
 
+class Area(Strict):
+    """A rectangle on a picture, in percent of its width and height (top left is 0, 0)."""
+
+    x: float = Field(ge=0, le=100)
+    y: float = Field(ge=0, le=100)
+    w: float = Field(gt=0, le=100)
+    h: float = Field(gt=0, le=100)
+
+    @model_validator(mode="after")
+    def _inside_picture(self):
+        if self.x + self.w > 100 or self.y + self.h > 100:
+            raise ValueError("an area must lie inside the picture (x + w and y + h at most 100)")
+        return self
+
+
 class Option(Strict):
+    """A choice, an item to put in order, or (with `area`) a tap target on a picture."""
+
     id: str = Field(pattern=SLUG)
     text: LText
+    area: Area | None = None
+
+
+LessonBlock = Literal["key_point", "explanation", "steps", "picture", "common_mistake", "remember"]
 
 
 class Question(Item):
@@ -157,12 +178,19 @@ class Question(Item):
     explanation: LText
     topics: list[Slug] = Field(min_length=1)
     terms: list[Slug] = Field(default_factory=list)
+    # The lesson blocks this question tests (LRN-09, rule R2). Optional: without it, a wrong
+    # answer sends the learner back to the whole lesson.
+    blocks: list[LessonBlock] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _answer_matches_type(self):
         ids = [o.id for o in self.options]
         if len(ids) != len(set(ids)):
             raise ValueError("option IDs must be unique")
+        if len(self.blocks) != len(set(self.blocks)):
+            raise ValueError("blocks must not repeat")
+        if self.type != "tap_on_picture" and any(o.area for o in self.options):
+            raise ValueError("only tap_on_picture options take an area")
         a = self.answer
         if self.type == "single_choice":
             if len(ids) < 2 or set(a) != {"option"} or a["option"] not in ids:
@@ -190,6 +218,13 @@ class Question(Item):
             zone = a.get("zone")
             if self.image is None or set(a) != {"zone"} or not isinstance(zone, str) or not zone:
                 raise ValueError("tap_on_picture needs an image and answer: {zone: <zone name>}")
+            # The options are the tap areas. A draft may leave them out until the content owner
+            # draws the areas; an approved question must have them, or no learner can answer it.
+            if self.options or self.status == "approved":
+                if len(ids) < 2 or not all(o.area for o in self.options):
+                    raise ValueError("tap_on_picture needs 2+ options, each with an area")
+                if zone not in ids:
+                    raise ValueError("tap_on_picture: the answer zone must be one of the options")
         # match_pairs and short_situation: the answer shape is fixed when the first one is written.
         return self
 

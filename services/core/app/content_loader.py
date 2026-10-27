@@ -171,11 +171,15 @@ def build_rows(cs: ContentSet) -> dict[Table, list[dict[str, Any]]]:
                 "tier": q.tier,
                 "image": q.image,
                 "text": dump(q.text),
-                "options": [dump(o) for o in q.options],
+                # Unset fields stay out of the stored JSON, so a format extension (an option's
+                # `area`) does not change the hash, and so the version, of existing questions.
+                "options": [o.model_dump(mode="json", exclude_none=True) for o in q.options],
                 "answer": q.answer,
                 "explanation": dump(q.explanation),
                 "topics": q.topics,
                 "terms": q.terms,
+                # Left out when empty, so existing questions keep their hash and version.
+                **({"blocks": q.blocks} if q.blocks else {}),
                 **_common(q, q.source),
             }
         )

@@ -110,6 +110,7 @@ Blocks hold plain text. Latvian and English must have the same number of steps a
   explanation: {lv: "<approved Latvian text>", en: "<English text>"}
   topics: [cuf-tourniquet]      # weak-topic tracking and scenarios
   terms: [tourniquet]           # glossary IDs this question uses
+  blocks: [picture, steps]      # optional; lesson blocks this question tests
 ```
 
 The answer shape depends on the type:
@@ -120,8 +121,25 @@ The answer shape depends on the type:
 | `multiple_choice` | two or more | `{options: [<option id>, ...]}` |
 | `true_false` | none | `{value: true}` or `{value: false}` |
 | `order` | two or more (the items) | `{order: [<every option id>, in order]}` |
-| `tap_on_picture` | none | `{zone: <zone name>}` |
+| `tap_on_picture` | the tap areas (see below); a draft may leave them out | `{zone: <option id>}` |
 | `match_pairs`, `short_situation` | free | any mapping; the shape is fixed when the first one is written |
+
+### Tap areas and tested blocks
+
+Two optional fields serve the lesson test (issue #8, rules R1 and R2).
+
+**Tap areas.** In a `tap_on_picture` question the options are the places a learner may tap. Each carries an `area`, a rectangle in percent of the picture (`x` and `y` from the top left; `w` and `h` its size; it must lie inside the picture). The option `text` is the area's label, read aloud by screen readers. The answer names the right option. An approved question needs two or more areas; a draft may wait.
+
+```yaml
+  options:
+    - {id: above-wound, text: {lv: "<approved Latvian text>", en: "Above the wound"}, area: {x: 30, y: 10, w: 40, h: 25}}
+    - {id: on-wound, text: {lv: "<approved Latvian text>", en: "On the wound"}, area: {x: 30, y: 40, w: 40, h: 20}}
+  answer: {zone: above-wound}
+```
+
+**Tested blocks.** `blocks` lists the lesson blocks a question tests, from `key_point`, `explanation`, `steps`, `picture`, `common_mistake`, `remember`. After a miss the learner reads those blocks again (rule R2). A question without `blocks` sends the learner back to the whole lesson.
+
+The lesson test serves `single_choice`, `true_false`, `order`, and `tap_on_picture`. Other types stay out of the test until a ticket adds them.
 
 ## Glossary
 
