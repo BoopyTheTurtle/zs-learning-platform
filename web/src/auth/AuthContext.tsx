@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ApiError, request, requestBlob } from "./api";
+import { ApiError, KNOWLEDGE, request, requestBlob } from "./api";
 import type { Role, User } from "./types";
 
 // The token lives in sessionStorage: it dies with the tab and never reaches localStorage.
@@ -37,6 +37,8 @@ interface Auth {
   post: <T>(path: string, body?: unknown) => Promise<T>;
   /** GET a file (a picture) from core with the bearer token. */
   getBlob: (path: string) => Promise<Blob>;
+  /** Call the knowledge service with the bearer token. A 401 ends the session. */
+  knowledge: <T>(path: string, init?: RequestInit) => Promise<T>;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -125,6 +127,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [logout],
   );
 
+  const knowledge = useCallback(
+    async <T,>(path: string, init: RequestInit = {}) => {
+      try {
+        return await request<T>(path, init, token.current, KNOWLEDGE);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) logout();
+        throw error;
+      }
+    },
+    [logout],
+  );
+
   const value = useMemo<Auth>(
     () => ({
       status,
@@ -135,8 +149,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       get,
       post,
       getBlob,
+      knowledge,
     }),
-    [status, user, login, logout, get, post, getBlob],
+    [status, user, login, logout, get, post, getBlob, knowledge],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

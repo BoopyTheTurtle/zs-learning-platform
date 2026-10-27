@@ -170,6 +170,59 @@ select {
   border-radius: 999px;
 }
 
+.upload {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 560px;
+  margin: 0.75rem 0;
+}
+
+.upload label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.upload input[type="file"] {
+  padding: 0.5rem 0.6rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.notice {
+  padding: 0.5rem 0.75rem;
+  background: #e6f0e4;
+  border-radius: 6px;
+}
+
+.table-wrap {
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table-wrap th,
+.table-wrap td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid #d5dad3;
+}
+
+.status-in_review {
+  background: #fdf0c8;
+}
+
+.status-approved {
+  background: #d3ecd0;
+}
+
 @media (max-width: 480px) {
   .facts {
     grid-template-columns: 1fr;
