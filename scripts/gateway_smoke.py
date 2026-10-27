@@ -12,8 +12,9 @@ import urllib.request
 import jwt
 
 GATEWAY = os.environ.get("GATEWAY_URL", "http://ai-gateway:8003")
+NOW = int(time.time())
 TOKEN = jwt.encode(
-    {"sub": "service:core", "roles": ["ai_service"], "exp": int(time.time()) + 300},
+    {"sub": "service:core", "roles": ["ai_service"], "iat": NOW, "exp": NOW + 300},
     os.environ["JWT_SECRET"],
     algorithm="HS256",
 )
