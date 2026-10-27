@@ -14,7 +14,8 @@ A learning platform for the Latvian National Guard (Zemessardze). Prototype due 
 4. **Human control:** AI reads; humans write. AI output becomes a `draft` proposal. Never add an endpoint or job that lets AI publish, change approved content, finalize an assessment, change access rights, or trigger an adverse measure.
 5. **Closed by default:** the demo runs on the local model with the network off. Hosted models are for development on public content only. Never add a route out of the `app`, `ai`, or `data` networks.
 6. **Safety-critical content:** in safety-critical courses the AI narrates and approved content decides (ADR-0011). Never write medical content from memory; never edit `content/` unless asked.
-7. **Security by design:** no real customer documents, no secrets in git, classification checks on every retrieval, audit events on every approval, publication, revocation, and role change.
+7. **Model provenance:** never add, name, pull, or evaluate a model from China, Russia, or another state not friendly to NATO, or a derivative of one (ADR-0013). Every model goes into `docs/models/register.md` first. Ask the owner before pulling any weights.
+8. **Security by design:** no real customer documents, no secrets in git, classification checks on every retrieval, audit events on every approval, publication, revocation, and role change.
 
 ## Layout
 

@@ -19,6 +19,19 @@ VENDOR_IMPORT = re.compile(
 VENDOR_JS = re.compile(r"from\s+['\"](openai|@anthropic-ai/[^'\"]+|ollama|cohere-ai)['\"]")
 PROVIDERS = ROOT / "services" / "ai-gateway" / "app" / "providers"
 
+# Model provenance (ADR-0013): names of excluded families may appear only where we record exclusions.
+EXCLUDED_MODEL_NAMES = re.compile(
+    r"\b(qwen|deepseek|chatglm|internlm|baichuan|minimax|moonshot|gigachat|yandexgpt"
+    r"|bge-(?:m3|large|base|small|reranker)|baai)\b",
+    re.I,
+)
+PROVENANCE_EXEMPT = {
+    "docs/models/register.md",
+    "docs/adr/0013-model-provenance.md",
+    "scripts/repo_checks.py",
+}
+SKIPPED_SUFFIXES = {".lock", ".json", ".pptx", ".png", ".svg"}
+
 
 def tracked_files() -> list[Path]:
     out = subprocess.run(
@@ -49,6 +62,13 @@ def main() -> int:
             pattern = VENDOR_IMPORT if path.suffix == ".py" else VENDOR_JS
             if pattern.search(text):
                 errors.append(f"vendor SDK import outside providers: {path.relative_to(ROOT)}")
+
+    for path in files:
+        rel = path.relative_to(ROOT).as_posix()
+        if rel in PROVENANCE_EXEMPT or path.suffix in SKIPPED_SUFFIXES or not path.is_file():
+            continue
+        if EXCLUDED_MODEL_NAMES.search(path.read_text(encoding="utf-8", errors="ignore")):
+            errors.append(f"excluded-origin model name outside the register: {rel}")
 
     for service in ("core", "knowledge", "ai-gateway"):
         if not (ROOT / "contracts" / f"{service}.openapi.yaml").exists():

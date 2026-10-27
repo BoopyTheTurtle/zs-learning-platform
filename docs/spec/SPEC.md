@@ -158,12 +158,14 @@ An eval set of at least 50 Latvian questions over the synthetic corpus measures 
 
 The gateway exposes an OpenAI-compatible API (`/v1/chat/completions`, `/v1/embeddings`). Providers plug in as adapters configured by environment: `mock` (tests), `openai_compatible` (Ollama, llama.cpp server, vLLM, or a hosted API). The default is local.
 
-Selection is evidence-led ([ADR-0007](../adr/0007-eval-driven-model-selection.md)). No published benchmark covers current small models on Latvian, so we measure. The shortlist, tested Tuesday 2026-10-27:
+Provenance comes first ([ADR-0013](../adr/0013-model-provenance.md)). No model, weight set, or derivative from China, Russia, or any other state not friendly to NATO may enter the repo, the gateway configuration, an evaluation, or a demo, and every candidate appears in [the model register](../models/register.md) before anyone pulls its weights. We evaluate Mistral first, then Tilde (TildeOpen), then Gemma.
 
-- two to three small multilingual LLMs that fit 6 GB VRAM when quantized;
-- one hosted model as a quality ceiling, used in development on public or synthetic content only; the demo runs on the local model;
-- embedding models BGE-M3 and Qwen3-Embedding-0.6B, or equivalents;
-- an optional reranker.
+Selection is then evidence-led ([ADR-0007](../adr/0007-eval-driven-model-selection.md)). No published benchmark covers current small models on Latvian, so we measure. The shortlist, built from the register and tested before the model decision (ticket 12):
+
+- small multilingual LLMs of allowed origin that fit 6 GB VRAM when quantized, plus larger ones for a pilot GPU server;
+- optionally one hosted model of allowed origin as a quality ceiling, used in development on public or synthetic content only; the demo runs on the local model;
+- one or two multilingual embedding models of allowed origin;
+- an optional reranker of allowed origin.
 
 The gateway logs every request: request id, caller, provider, model id, config version, token counts, latency, and a hash of the prompt. It stores prompt and response text only when the audit level asks for it.
 
@@ -295,3 +297,4 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 | O11 | What pass mark applies to the module test? | Training command |
 | O12 | Is a GPU available on military servers for a local model, and what size? | IT |
 | O13 | Reuse rights for US DHA slides, tccc.org.ua, and Latvian materials? | Legal |
+| O14 | Does the customer accept the model provenance rule (ADR-0013), or does it tighten the list of allowed origins? | Security officer |
