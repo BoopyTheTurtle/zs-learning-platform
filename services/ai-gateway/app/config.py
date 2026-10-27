@@ -3,7 +3,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Values that ship in the repo or in `.env.example`. Any deployment that is not `dev` refuses them.
@@ -59,6 +59,12 @@ class Settings(BaseSettings):
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",
     )
+
+    @field_validator("reasoning_effort", mode="before")
+    @classmethod
+    def _empty_effort_means_unset(cls, value):
+        """An empty variable (as compose passes when none is configured) means no default."""
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def _refuse_known_secrets_outside_dev(self) -> "Settings":

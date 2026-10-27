@@ -193,3 +193,13 @@ def test_the_audit_record_has_reasoning_tokens_and_no_thoughts(gateway, caplog):
     assert record["reasoning_tokens"] == 30
     assert record["finish_reason"] == "stop"
     assert SECRET_THOUGHT not in json.dumps(record)
+
+
+def test_an_empty_effort_variable_means_unset(monkeypatch):
+    """Compose passes GATEWAY_REASONING_EFFORT as an empty string when none is configured."""
+    from app.config import Settings
+
+    monkeypatch.setenv("GATEWAY_REASONING_EFFORT", "")
+    assert Settings(jwt_secret="x" * 40, env="dev").reasoning_effort is None
+    monkeypatch.setenv("GATEWAY_REASONING_EFFORT", "low")
+    assert Settings(jwt_secret="x" * 40, env="dev").reasoning_effort == "low"
