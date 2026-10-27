@@ -150,7 +150,8 @@ components:
         people. Codes - 422 file_required, title_required, classification_required,
         classification_invalid, classified_material_rejected, language_invalid,
         classification_mismatch, unsupported_type, type_mismatch, malware_detected,
-        extraction_failed, no_text; 413 file_too_large; 409 duplicate_version;
+        extraction_failed, extraction_timeout, archive_rejected, invalid_content, no_text;
+        413 file_too_large; 409 duplicate_version;
         404 document_not_found; 403 classification_above_clearance; 503 scanner_unavailable,
         storage_unavailable.
       content:
