@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.ingestion.zipguard import ZipBudget
@@ -38,6 +38,21 @@ class Settings(BaseSettings):
     # scripts the questions sets `public` (ADR-0014).
     query_classification: Literal["public", "internal", "restricted"] = "restricted"
 
+    # Answers. The model only picks quotes, so the answer is short. The budget leaves room for
+    # hidden reasoning on a reasoning model: one that spends 900 tokens thinking has used 897 on
+    # it before (finish reason `length`, the answer is refused, never shown).
+    answer_top_k: int = 5
+    answer_max_tokens: int = 1536
+    # Unset by default: a local model that cannot think rejects the option (HTTP 400), and the
+    # gateway applies its own default. Set `low` for a hosted reasoning model.
+    answer_reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
+    # A passage counts as related when it shares a content word with the question or its
+    # dense similarity reaches this value. Tune it on the eval set for the embedding in use.
+    answer_min_similarity: float = 0.5
+    # Comma-separated extra words that mark a question as medic level (the content owner and the
+    # medical reviewer extend the built-in list).
+    blocked_terms: str = ""
+
     # Audit events leave the service through a sink chosen by name. `log` writes one JSON
     # line; a sink that reports to core's audit log replaces it by configuration.
     audit_sink: str = "log"
@@ -65,6 +80,11 @@ class Settings(BaseSettings):
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",
     )
+
+    @field_validator("answer_reasoning_effort", mode="before")
+    @classmethod
+    def _empty_effort_means_unset(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def _refuse_known_secrets_outside_dev(self) -> "Settings":

@@ -147,6 +147,8 @@ class FakeGateway:
         if self.chat_error is not None:
             raise self.chat_error
         reply = self.replies.pop(0) if len(self.replies) > 1 else (self.replies or [""])[0]
+        if callable(reply):
+            reply = reply(messages)
         return Completion(reply, self.finish_reason, self.locality, self.showcase)
 
 
