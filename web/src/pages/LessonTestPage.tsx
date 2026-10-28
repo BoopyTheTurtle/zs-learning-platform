@@ -6,9 +6,11 @@ import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import { useCoreGet } from "../auth/useCoreGet";
 import AuthImage from "../quiz/AuthImage";
+import { pictureUrl } from "../ui/code";
+import Icon from "../ui/Icon";
+import { ArrowBox } from "../ui/marks";
 import QuestionInput, { answerToSend, isAnswered } from "../quiz/QuestionInput";
 import type { Answers, Attempt, AttemptResult, MissedPart } from "../quiz/types";
-import "../quiz.css";
 
 type Refusal = "locked" | "passed" | "missing" | "error";
 
@@ -50,11 +52,12 @@ export default function LessonTestPage() {
 
   return (
     <div className="quiz">
-      <p>
-        <Link to={`/lessons/${encodeURIComponent(lessonId)}`}>{t("quiz.backToLesson")}</Link>
-      </p>
+      <Link className="back" to={`/lessons/${encodeURIComponent(lessonId)}`}>
+        <Icon name="back" size={18} />
+        {t("quiz.backToLesson")}
+      </Link>
       <h1>
-        {t("quiz.title")} {lessonId}
+        {t("quiz.title")} <span className="mono faint">{lessonId}</span>
       </h1>
       {refusal && <Refused refusal={refusal} />}
       {!refusal && attempt.state === "loading" && <p className="muted">{t("quiz.starting")}</p>}
@@ -82,10 +85,12 @@ function Refused({ refusal }: { refusal: Refusal }) {
   }[refusal];
   return (
     <>
-      <p role="alert">{text}</p>
-      <p>
-        <Link to="/progress">{t("quiz.progressLink")}</Link>
+      <p role="alert" className="notice warn">
+        {text}
       </p>
+      <Link className="btn btn-secondary" to="/learn">
+        {t("quiz.progressLink")}
+      </Link>
     </>
   );
 }
@@ -159,8 +164,9 @@ function QuestionForm({ attempt, lang, onSubmitted }: Omit<ViewProps, "onContinu
       ))}
       {!allAnswered && <p className="muted">{t("quiz.answerAll")}</p>}
       {error && <p role="alert">{t("quiz.submitError")}</p>}
-      <button type="submit" disabled={!allAnswered || busy}>
-        {busy ? t("quiz.submitting") : t("quiz.submit")}
+      <button type="submit" className="btn btn-primary btn-block" disabled={!allAnswered || busy}>
+        <span>{busy ? t("quiz.submitting") : t("quiz.submit")}</span>
+        <ArrowBox />
       </button>
     </form>
   );
@@ -214,7 +220,7 @@ function ResultView({
             <p className="quiz-text">{textOf(item.question_id)}</p>
             <p>
               <strong>{item.correct ? t("quiz.right") : t("quiz.wrong")}</strong>
-              {item.critical && <span className="tag">{t("quiz.critical")}</span>}
+              {item.critical && <span className="badge badge-crit">{t("quiz.critical")}</span>}
             </p>
             <p>
               <span className="muted">{t("quiz.why")}: </span>
@@ -236,6 +242,7 @@ function ResultView({
             {!item.correct && (
               <p>
                 <Link
+                  className="link-button"
                   to="/assistant"
                   state={{
                     question: t("assistant.explainPrefill", { section: item.source.section }),
@@ -264,8 +271,9 @@ function ResultView({
             <>
               {result.critical_missed > 0 && <p>{t("quiz.criticalReturn")}</p>}
               {result.retry.pool_too_small && <p role="status">{t("quiz.poolTooSmall")}</p>}
-              <button type="button" onClick={() => onContinue(result.retry!.attempt.id)}>
-                {t("quiz.continue")}
+              <button type="button" className="btn btn-primary btn-block" onClick={() => onContinue(result.retry!.attempt.id)}>
+                <span>{t("quiz.continue")}</span>
+                <ArrowBox />
               </button>
             </>
           )}
@@ -278,16 +286,17 @@ function ResultView({
 function PassedActions({ result }: { result: AttemptResult }) {
   const { t } = useTranslation();
   return (
-    <section>
+    <section className="quiz-actions">
       <p>{result.next_lesson ? t("quiz.passedNext") : t("quiz.resultPassedLast")}</p>
-      <p className="quiz-actions">
-        {result.next_lesson && (
-          <Link className="quiz-link-button" to={`/lessons/${encodeURIComponent(result.next_lesson.id)}`}>
-            {t("quiz.nextLesson", { title: result.next_lesson.title })}
-          </Link>
-        )}
-        <Link to="/progress">{t("quiz.progressLink")}</Link>
-      </p>
+      {result.next_lesson && (
+        <Link className="btn btn-primary btn-block" to={`/lessons/${encodeURIComponent(result.next_lesson.id)}`}>
+          <span>{t("quiz.nextLesson", { title: result.next_lesson.title })}</span>
+          <ArrowBox />
+        </Link>
+      )}
+      <Link className="btn btn-secondary" to="/learn">
+        {t("quiz.progressLink")}
+      </Link>
     </section>
   );
 }
@@ -325,7 +334,7 @@ function MissedPartView({ part }: { part: MissedPart }) {
             {typeof value === "object" && !Array.isArray(value) && (
               <figure>
                 <AuthImage
-                  path={`/v1/content/images/${value.path.replace("/images/", "/")}`}
+                  path={pictureUrl(value.path)}
                   alt={value.alt}
                   className="quiz-picture"
                 />

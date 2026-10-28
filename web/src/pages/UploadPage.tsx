@@ -10,15 +10,21 @@ export default function UploadPage() {
   const [done, setDone] = useState<UploadResult | null>(null);
   return (
     <>
-      <h1>{t("upload.heading")}</h1>
-      <p className="muted">{t("upload.intro")}</p>
-      <UploadForm onDone={setDone} />
-      {done && (
-        <p role="status" className="notice">
-          {t("upload.done", { title: done.document.title, version: done.version.version_number })}{" "}
-          <Link to="/documents">{t("upload.toList")}</Link>
-        </p>
-      )}
+      <div className="desk-head">
+        <h1>{t("upload.heading")}</h1>
+      </div>
+      <div className="desk-body">
+        <p className="muted">{t("upload.intro")}</p>
+        <UploadForm onDone={setDone} />
+        {done && (
+          <p role="status" className="notice">
+            {t("upload.done", { title: done.document.title, version: done.version.version_number })}{" "}
+            <Link className="link-button" to="/documents">
+              {t("upload.toList")}
+            </Link>
+          </p>
+        )}
+      </div>
     </>
   );
 }

@@ -104,10 +104,14 @@ export default function UploadForm({ document, onDone }: Props) {
           <option value="en">{t("language.en")}</option>
         </select>
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="btn btn-primary" disabled={busy}>
         {busy ? t("upload.sending") : document ? t("upload.submitVersion") : t("upload.submit")}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

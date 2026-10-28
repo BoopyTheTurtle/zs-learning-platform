@@ -1,44 +1,52 @@
 import type { ReactElement } from "react";
 import type { Role } from "./auth/types";
+import AccessPage from "./pages/AccessPage";
+import AdminPage from "./pages/AdminPage";
 import AssistantPage from "./pages/AssistantPage";
+import AuditPage from "./pages/AuditPage";
 import DashboardPage from "./pages/DashboardPage";
 import DocumentsPage from "./pages/DocumentsPage";
-import GroupsPage from "./pages/GroupsPage";
 import HomePage from "./pages/HomePage";
+import LearnPage from "./pages/LearnPage";
 import LessonPage from "./pages/LessonPage";
 import LessonTestPage from "./pages/LessonTestPage";
-import ProgressPage from "./pages/ProgressPage";
-import RecordPage from "./pages/RecordPage";
+import ScenariosPage from "./pages/ScenariosPage";
 import StatusPage from "./pages/StatusPage";
 import UploadPage from "./pages/UploadPage";
+import type { IconName } from "./ui/Icon";
 
 export interface AppRoute {
   path: string;
   /** i18n key of the navigation label */
   labelKey: string;
+  icon: IconName;
   /** Roles that see the page and its navigation entry; "any" means every signed-in user. */
   roles: Role[] | "any";
   element: ReactElement;
-  /** Set false for a page that exists but has no navigation entry. */
-  nav?: boolean;
+  /** A tab in the learner's tab bar. */
+  tab?: boolean;
+  /** An entry in the left navigation of the desk layout. */
+  desk?: boolean;
 }
 
 /**
- * One list drives both the routes and the navigation. Add a page here and it appears for
- * exactly the roles named. Keep one line per page so parallel branches merge cleanly.
+ * One list drives the routes and both navigations. Add a page here and it appears for exactly
+ * the roles named. Keep one line per page so parallel branches merge cleanly.
  */
 export const routes: AppRoute[] = [
-  { path: "/", labelKey: "nav.home", roles: "any", element: <HomePage /> },
-  { path: "/record", labelKey: "nav.record", roles: ["learner"], element: <RecordPage /> },
-  { path: "/groups", labelKey: "nav.groups", roles: ["learner", "instructor", "admin"], element: <GroupsPage /> },
-  { path: "/dashboard", labelKey: "nav.dashboard", roles: ["instructor", "admin"], element: <DashboardPage /> },
-  { path: "/lessons/:lessonId", labelKey: "nav.lesson", roles: "any", element: <LessonPage />, nav: false },
-  { path: "/progress", labelKey: "nav.progress", roles: ["learner"], element: <ProgressPage /> },
-  { path: "/lessons/:lessonId/test", labelKey: "nav.test", roles: ["learner"], element: <LessonTestPage />, nav: false },
-  { path: "/assistant", labelKey: "nav.assistant", roles: "any", element: <AssistantPage /> },
-  { path: "/documents", labelKey: "nav.documents", roles: ["instructor", "content_owner", "admin"], element: <DocumentsPage /> },
-  { path: "/documents/upload", labelKey: "nav.upload", roles: ["instructor", "content_owner"], element: <UploadPage /> },
-  { path: "/status", labelKey: "nav.status", roles: ["admin"], element: <StatusPage /> },
+  { path: "/", labelKey: "nav.home", icon: "home", roles: "any", element: <HomePage />, tab: true },
+  { path: "/learn", labelKey: "nav.learn", icon: "book", roles: ["learner"], element: <LearnPage />, tab: true },
+  { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage />, tab: true },
+  { path: "/lessons/:lessonId", labelKey: "nav.lesson", icon: "book", roles: "any", element: <LessonPage /> },
+  { path: "/lessons/:lessonId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <LessonTestPage /> },
+  { path: "/dashboard", labelKey: "nav.dashboard", icon: "chart", roles: ["instructor"], element: <DashboardPage />, desk: true },
+  { path: "/documents", labelKey: "nav.documents", icon: "inbox", roles: ["instructor", "content_owner"], element: <DocumentsPage />, desk: true },
+  { path: "/assistant", labelKey: "nav.assistant", icon: "chat", roles: ["learner", "instructor", "content_owner"], element: <AssistantPage />, tab: true, desk: true },
+  { path: "/documents/upload", labelKey: "nav.upload", icon: "inbox", roles: ["instructor", "content_owner"], element: <UploadPage /> },
+  { path: "/admin", labelKey: "nav.admin", icon: "shield", roles: ["admin"], element: <AdminPage />, desk: true },
+  { path: "/audit", labelKey: "nav.audit", icon: "list", roles: ["admin"], element: <AuditPage />, desk: true },
+  { path: "/access", labelKey: "nav.access", icon: "users", roles: ["admin"], element: <AccessPage />, desk: true },
+  { path: "/status", labelKey: "nav.status", icon: "layers", roles: ["admin"], element: <StatusPage />, desk: true },
 ];
 
 export function visibleTo(route: AppRoute, roles: Role[]): boolean {

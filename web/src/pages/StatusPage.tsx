@@ -23,9 +23,10 @@ function ServiceRow({ name, url }: { name: string; url: string }) {
   const { t } = useTranslation();
   const state = useHealth(url);
   return (
-    <li>
-      {name}: {t(`status.${state}`)}
-    </li>
+    <div>
+      <span className="grow mono">{name}</span>
+      <span className={`badge ${state === "ok" ? "badge-ok" : state === "down" ? "badge-crit" : ""}`}>{t(`status.${state}`)}</span>
+    </div>
   );
 }
 
@@ -33,12 +34,16 @@ export default function StatusPage() {
   const { t } = useTranslation();
   return (
     <>
-      <h1>{t("status.heading")}</h1>
-      <ul>
-        {SERVICES.map((s) => (
-          <ServiceRow key={s.name} {...s} />
-        ))}
-      </ul>
+      <div className="desk-head">
+        <h1>{t("status.heading")}</h1>
+      </div>
+      <div className="desk-body">
+        <div className="list-rows">
+          {SERVICES.map((s) => (
+            <ServiceRow key={s.name} {...s} />
+          ))}
+        </div>
+      </div>
     </>
   );
 }
