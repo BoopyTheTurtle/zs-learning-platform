@@ -1,0 +1,17 @@
+# Which model ids the harness may score (ADR-0013, ADR-0007).
+#
+# The harness refuses a model whose id matches no pattern here, and refuses any id that carries the
+# name of a family in the register's "Excluded" table (read from the register at run time, so no
+# excluded name is spelled out in this repo outside the register). Every row names its row in docs/models/register.md; a test checks that the
+# row exists there. To add a model, put it in the register first and get the owner's decision,
+# then add the row here. Patterns use shell wildcards and match the id the gateway reports.
+register: docs/models/register.md
+chat:
+  - {pattern: "ministral-3*", register_row: "Ministral 3 3B, 8B, 14B Instruct 2512", order: 1}
+  - {pattern: "mistral-small3.2*", register_row: "Mistral Small 3.2 24B Instruct 2506", order: 1}
+  - {pattern: "mistral-large-4*", register_row: "Mistral Large 4", order: 1, hosted: true}
+  - {pattern: "tildeopen*", register_row: "TildeOpen-30b (base)", order: 2}
+  - {pattern: "gemma4*", register_row: "Gemma 4 E2B, E4B, 12B, 26B-A4B, 31B", order: 3}
+embedding:
+  - {pattern: "embeddinggemma-2*", register_row: "EmbeddingGemma 2"}
+  - {pattern: "granite-embedding*", register_row: "Granite Embedding 311M Multilingual R2"}

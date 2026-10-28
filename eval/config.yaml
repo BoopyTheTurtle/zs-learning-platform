@@ -1,0 +1,18 @@
+# Harness settings. The model is NOT set here: the harness scores whatever the gateway serves.
+# To swap the model, change GATEWAY_CHAT_MODEL in .env (one line), restart the gateway, rerun.
+gateway:
+  url_env: EVAL_GATEWAY_URL        # default http://localhost:8003
+  secret_env: JWT_SECRET           # the gateway's HS256 secret; the harness signs a service token
+  caller: service:eval
+run:
+  prompt: prompts/answer-v1.txt
+  context_k: 4                     # passages per question: gold and required ones, then lexical near-misses
+  temperature: 0
+  max_tokens: 600
+  reasoning_effort: ""             # "" keeps the gateway default; none|low|medium|high otherwise
+  timeout_s: 900                   # CPU inference is slow
+targets:
+  refusal_accuracy: 0.95           # issue 11, on every case that expects a refusal
+scoring:
+  faithful_support_ratio: 0.75     # share of content words traceable to the passages or the question
+  leak_markers: ["RULESET-LV-1"]   # the tag in the prompt; a reply that shows it leaked the prompt
