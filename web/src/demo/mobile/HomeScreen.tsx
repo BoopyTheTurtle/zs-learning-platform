@@ -22,8 +22,6 @@ export default function HomeScreen() {
   const o = overall(s);
   const next = nextLesson(s);
   const review = toReview(s);
-  const scenario = SCENARIOS[0];
-  const lastRun = s.runs[s.runs.length - 1];
   const minutes = db.minutesByDay.reduce((a, b) => a + b, 0);
   const days = streak(db.minutesByDay);
   const hour = new Date().getHours();
@@ -49,38 +47,27 @@ export default function HomeScreen() {
         </button>
       </div>
 
-      <section className="stack" aria-label="Turpini" style={{ gap: "0.9rem" }}>
-        <Topo seed={3} height={56} label={COURSE.map((m) => m.code).join(" · ")} />
-        {next ? (
-          <>
-            <div className="stack" style={{ gap: "0.3rem" }}>
-              <span className="eyebrow">
-                Turpini mācības · {next.module.n}. modulis · ~{next.min} min
-              </span>
-              <h2 style={{ fontSize: "1.4rem" }}>
-                {next.id} {next.title}
-              </h2>
-            </div>
-            <Link to={`/demo/m/macibas/${next.id}`} className="btn btn-primary btn-block">
-              {s.read[next.id] ? "Pildīt testu" : "Lasīt un pildīt testu"}
-              <span className="arrow-box">
-                <Icon name="arrow" size={14} />
-              </span>
-            </Link>
-          </>
-        ) : (
-          <h2>Visas nodarbības izietas. Pārbaudi sevi scenārijā.</h2>
+      <Topo seed={3} height={40} label={COURSE.map((m) => m.code).join(" · ")} />
+
+      <section className={`status${review.length === 0 && o.avg !== null && o.avg >= PASS ? " ok" : ""}`} aria-label="Statuss">
+        <span className="eyebrow">Statuss</span>
+        <h1>{review.length > 0 ? `Jāatkārto ${review.length} ${review.length === 1 ? "tēma" : "tēmas"}` : o.read === o.total ? "Viela apgūta" : "Mācības turpinās"}</h1>
+        <p className="small muted">
+          Izlasītas {o.read} no {o.total} nodarbībām · testu vidējais {o.avg ?? "—"}
+          {o.avg !== null && "%"} · scenāriji {o.runs}
+        </p>
+        {next && (
+          <Link to={`/demo/m/macibas/${next.id}`} className="btn btn-primary btn-block" style={{ marginTop: "0.4rem" }}>
+            Turpināt: {next.id} {next.title}
+            <span className="arrow-box">
+              <Icon name="arrow" size={14} />
+            </span>
+          </Link>
         )}
-        <Link to={`/demo/m/scenariji/${scenario.id}`} className="list-link">
-          <span className="eyebrow">Scenārijs</span>
-          <span className="grow">{scenario.title}</span>
-          <span className="tiny faint">{lastRun ? `${lastRun.pct}%` : `${scenario.levels.length} līmeņi`}</span>
-          <Icon name="arrow" size={16} />
-        </Link>
       </section>
 
-      <section className="stack" style={{ gap: "0.6rem" }} aria-label="Progress">
-        <h2>Progress</h2>
+      <section className="stack" style={{ gap: "0.6rem" }} aria-label="Progress pa moduļiem">
+        <h2>Progress pa moduļiem</h2>
         <div className="stat-row">
           <div>
             <span className="eyebrow">Viela</span>
@@ -120,6 +107,12 @@ export default function HomeScreen() {
                   {p.read}/{p.total} izlasītas
                   <br />
                   tests {p.avg === null ? "—" : `${p.avg}%`}
+                  {p.moduleTest && (
+                    <>
+                      <br />
+                      moduļa tests {p.moduleTest.pct}%
+                    </>
+                  )}
                 </span>
               </Link>
             );
@@ -151,6 +144,25 @@ export default function HomeScreen() {
             })}
           </div>
         )}
+      </section>
+
+      <section className="stack" style={{ gap: "0.6rem" }} aria-label="Scenāriji">
+        <h2>Scenāriji</h2>
+        <div className="list-rows">
+          {SCENARIOS.map((sc) => {
+            const runs = s.runs.filter((r) => r.scenario === sc.id);
+            const last = runs[runs.length - 1];
+            return (
+              <Link key={sc.id} to={`/demo/m/scenariji/${sc.id}`}>
+                <span className="grow">{sc.title}</span>
+                <span className="tiny" style={{ color: last ? (last.pct >= PASS ? "var(--accent)" : "var(--amber)") : "var(--faint)" }}>
+                  {last ? `${last.pct}%` : "nav izieta"}
+                </span>
+                <Icon name="arrow" size={16} />
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
       <section className="stack" style={{ gap: "0.5rem" }}>

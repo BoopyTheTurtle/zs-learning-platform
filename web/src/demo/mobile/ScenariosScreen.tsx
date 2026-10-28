@@ -22,25 +22,16 @@ export default function ScenariosScreen() {
           const runs = s.runs.filter((r) => r.scenario === sc.id);
           const last = runs[runs.length - 1];
           return (
-            <section key={sc.id} className="stack" style={{ gap: "0.9rem" }}>
+            <section key={sc.id} className="panel-box">
               <Topo seed={13} height={56} label={sc.modules.map((n) => `LV_${n}`).join(" · ")} />
               <div className="stack" style={{ gap: "0.3rem" }}>
-                <span className="eyebrow">Scenārijs · {sc.levels.length} līmeņi · {sc.levels.reduce((a, l) => a + l.steps.length, 0)} lēmumi</span>
+                <span className="eyebrow">Scenārijs · {sc.levels.length} līmeņi · {sc.modules.map((n) => `${n}.`).join(", ")} modulis</span>
                 <h2 style={{ fontSize: "1.35rem" }}>{sc.title}</h2>
                 <p className="small muted">{sc.summary}</p>
               </div>
-              <ol className="levels">
-                {sc.levels.map((l, i) => (
-                  <li key={l.title}>
-                    <span className="mono faint">{i + 1}</span>
-                    <span className="grow">{l.title}</span>
-                    <span className="tiny faint">{l.module}. modulis</span>
-                  </li>
-                ))}
-              </ol>
               {last && <p className="small muted">Pēdējais rezultāts: {last.pct}% · {last.date.split("-").reverse().join(".")}</p>}
               <Link to={`/demo/m/scenariji/${sc.id}`} className="btn btn-primary btn-block">
-                {last ? "Spēlēt vēlreiz" : "Sākt scenāriju"}
+                {last ? "Iziet vēlreiz" : "Sākt scenāriju"}
                 <span className="arrow-box">
                   <Icon name="arrow" size={14} />
                 </span>
@@ -87,11 +78,12 @@ export function ScenarioPlayer() {
     <>
       <AppBar title={sc.title} back="/demo/m/scenariji" />
       <div className="phone-scroll stack-lg">
-        <div className="levelbar" aria-label={`${pos.level + 1}. līmenis no ${sc.levels.length}`}>
+        {/* Only the current level is named: what comes next stays unknown, as in the field. */}
+        <div className="levelbar" style={{ ["--n" as string]: sc.levels.length }} aria-label={`${pos.level + 1}. līmenis no ${sc.levels.length}`}>
           {sc.levels.map((l, i) => (
             <div key={l.title} className={i < pos.level ? "done" : i === pos.level ? "now" : ""}>
               <span className="mono">{i + 1}. līmenis</span>
-              <span>{l.title}</span>
+              {i === pos.level && <span>{l.title}</span>}
             </div>
           ))}
         </div>
@@ -204,7 +196,7 @@ function Debrief({ title, steps, replies, onAgain }: { title: string; steps: Ste
         })}
 
         <button type="button" className="btn btn-primary btn-block" onClick={onAgain}>
-          Spēlēt vēlreiz
+          Iziet vēlreiz
         </button>
         <Link to="/demo/m" className="btn btn-secondary btn-block">
           Uz sākumu

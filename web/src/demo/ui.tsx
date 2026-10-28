@@ -275,9 +275,14 @@ export function Topo({ seed = 1, label, height }: { seed?: number; label?: React
     const el = ref.current, c = canvasRef.current;
     if (!el || !c) return;
     drawTopo(el, c, seed);
-    const ro = new ResizeObserver(() => drawTopo(el, c, seed));
+    const redraw = () => drawTopo(el, c, seed);
+    const ro = new ResizeObserver(redraw);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener("zs-theme", redraw);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("zs-theme", redraw);
+    };
   }, [seed]);
   return (
     <div ref={ref} className="topo" style={height ? { height } : undefined} aria-hidden="true">

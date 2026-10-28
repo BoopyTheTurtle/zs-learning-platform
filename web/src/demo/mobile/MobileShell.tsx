@@ -3,7 +3,6 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "reac
 import { useDb } from "../api";
 import { Icon } from "../ui";
 import HomeScreen from "./HomeScreen";
-import LibraryScreen from "./LibraryScreen";
 import OnboardingScreen from "./OnboardingScreen";
 import LearnScreen, { LessonScreen, ModuleTestScreen } from "./LearnScreen";
 import ScenariosScreen, { ScenarioPlayer } from "./ScenariosScreen";
@@ -14,7 +13,6 @@ const TABS = [
   { to: "/demo/m/macibas", label: "Mācības", icon: "book" as const },
   { to: "/demo/m/scenariji", label: "Scenāriji", icon: "play" as const },
   { to: "/demo/m/ai", label: "AI palīgs", icon: "chat" as const },
-  { to: "/demo/m/uzzinas", label: "Uzziņas", icon: "list" as const },
 ];
 
 /** The guardsman's phone app: 390 px wide, one-handed, tab bar at the thumb. */
@@ -56,7 +54,6 @@ function AppRoutes() {
       <Route path="scenariji" element={<ScenariosScreen />} />
       <Route path="scenariji/:id" element={<ScenarioPlayer />} />
       <Route path="ai" element={<TutorScreen />} />
-      <Route path="uzzinas" element={<LibraryScreen />} />
       <Route path="*" element={<Navigate to="/demo/m" replace />} />
     </Routes>
   );

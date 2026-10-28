@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { resetDemo } from "./api";
 import { resetLearn } from "./learn";
@@ -14,10 +15,31 @@ import "./demo.css";
  * The clickable TCCC/CLS prototype under /demo. It runs on simulated services (api.ts) and
  * needs no sign-in, so it works with the backend down. Real screens replace it page by page.
  */
+type Theme = "dark" | "light";
+
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem("zs.demo.theme") === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
 export default function DemoApp() {
+  const [theme, setTheme] = useState<Theme>(readTheme);
+  useEffect(() => {
+    try {
+      localStorage.setItem("zs.demo.theme", theme);
+    } catch {
+      // Storage blocked: the choice lasts for this page view.
+    }
+    document.body.dataset.zsTheme = theme;
+    // Canvas strips read their colours once; tell them to redraw.
+    requestAnimationFrame(() => window.dispatchEvent(new Event("zs-theme")));
+  }, [theme]);
   return (
-    <div className="zs" lang="lv">
-      <DemoStrip />
+    <div className="zs" lang="lv" data-theme={theme}>
+      <DemoStrip theme={theme} onTheme={() => setTheme(theme === "dark" ? "light" : "dark")} />
       <Routes>
         <Route index element={<Landing />} />
         <Route path="m/*" element={<MobileShell />} />
@@ -30,7 +52,7 @@ export default function DemoApp() {
   );
 }
 
-function DemoStrip() {
+function DemoStrip({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
   return (
     <div className="demo-strip" role="note">
       <strong style={{ whiteSpace: "nowrap" }}>PROTOTIPS</strong>
@@ -43,6 +65,9 @@ function DemoStrip() {
         <NavLink to="/demo/komandieris">Komandieris</NavLink>
         <NavLink to="/demo/pilots">Pilota rādītāji</NavLink>
       </nav>
+      <button type="button" className="theme-btn" onClick={onTheme} aria-label={theme === "dark" ? "Ieslēgt gaišo režīmu" : "Ieslēgt tumšo režīmu"}>
+        {theme === "dark" ? "Gaišs" : "Tumšs"}
+      </button>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 /*
  * Learning content for the demo: three TCCC modules (3, 4, 6) paraphrased from the official LV slides,
  * with the slide range on every section. Draft until an instructor approves it.
- * Generated from the HTML prototype; edit here, not there.
+ * Lessons come from the HTML prototype; the extra questions and the two later scenarios were written from the slide text. Edit here.
  */
 
 export interface Section { h: string; slide: string; p?: string; li?: string[] }
@@ -47,6 +47,61 @@ export const COURSE: CourseModule[] = [
               "Pēc evakuācijas izsaukšanas"
             ],
             "a": 1
+          },
+          {
+            "id": "3.1-x1",
+            "sec": 0,
+            "q": "Nodaļa nonāk ugunsdarbībā, un kāds tiek ievainots. Ko dari vispirms?",
+            "o": [
+              "Sāc cietušā apskati",
+              "Atbildi ar pretuguni un ieņem aizsegu",
+              "Izsauc evakuāciju"
+            ],
+            "a": 1
+          },
+          {
+            "id": "3.1-x2",
+            "sec": 0,
+            "q": "Ko nozīmē noteikums \"netuvojies cietušajam\"?",
+            "o": [
+              "Neej pie cietušā, kamēr viņš atrodas nāves zonā",
+              "Pie cietušā drīkst iet tikai mediķis",
+              "Pie cietušā neiet nekad"
+            ],
+            "a": 0
+          },
+          {
+            "id": "3.1-x3",
+            "sec": 1,
+            "q": "Ko liec darīt ievainotajam, ja viņš vēl spēj darboties?",
+            "o": [
+              "Gulēt nekustīgi un gaidīt palīdzību",
+              "Ieņemt aizsegu, sniegt sev palīdzību un, ja iespējams, atbildēt ar pretuguni",
+              "Noņemt ekipējumu"
+            ],
+            "a": 1
+          },
+          {
+            "id": "3.1-x4",
+            "sec": 1,
+            "q": "Cietušais pats nespēj nokļūt aizsegā. Kad dodies pie viņa?",
+            "o": [
+              "Nekavējoties",
+              "Taktiski iespējamā brīdī, kad pretinieka uguns ir nospiesta",
+              "Tikai pēc kaujas beigām"
+            ],
+            "a": 1
+          },
+          {
+            "id": "3.1-x5",
+            "sec": 1,
+            "q": "Ko var izmantot, lai palīdzētu cietušajam nokļūt aizsegā?",
+            "o": [
+              "Virvi vai līdzīgus līdzekļus",
+              "Tikai nestuves",
+              "Neko, cietušo nepārvieto"
+            ],
+            "a": 0
           }
         ]
       },
@@ -76,6 +131,61 @@ export const COURSE: CourseModule[] = [
               "Savu",
               "Cietušā",
               "Vienības rezerves"
+            ],
+            "a": 1
+          },
+          {
+            "id": "3.2-x1",
+            "sec": 0,
+            "q": "Cik ātri cietušais var noasiņot līdz nāvei, ja skarta liela artērija?",
+            "o": [
+              "3 minūšu laikā",
+              "30 minūšu laikā",
+              "Stundas laikā"
+            ],
+            "a": 0
+          },
+          {
+            "id": "3.2-x2",
+            "sec": 0,
+            "q": "Kura NAV dzīvībai bīstamas asiņošanas pazīme?",
+            "o": [
+              "Rokas vai kājas traumatiska amputācija",
+              "Koši sarkanu asiņu peļķe uz zemes",
+              "Asins pilēšana no nobrāzuma"
+            ],
+            "a": 2
+          },
+          {
+            "id": "3.2-x3",
+            "sec": 1,
+            "q": "Kur ugunsdarbības zonā uzliek taktisko žņaugu?",
+            "o": [
+              "Tieši uz brūces",
+              "\"Augstu un cieši\" virs ievainojuma",
+              "Zem ievainojuma"
+            ],
+            "a": 1
+          },
+          {
+            "id": "3.2-x4",
+            "sec": 1,
+            "q": "Kur jāglabā taktiskais žņaugs?",
+            "o": [
+              "Viegli pieejamā vietā",
+              "Komplekta apakšā, lai nepazūd",
+              "Mugursomā"
+            ],
+            "a": 0
+          },
+          {
+            "id": "3.2-x5",
+            "sec": 1,
+            "q": "Kāda veida žņaugu vēlams izmantot?",
+            "o": [
+              "Improvizētu no auduma",
+              "Vērpjroktura mehānisma žņaugu (piem., CAT, SOFT)",
+              "Jebkuru siksnu"
             ],
             "a": 1
           }
@@ -113,6 +223,61 @@ export const COURSE: CourseModule[] = [
               "Tikai, ja cietušais ir bezsamaņā"
             ],
             "a": 1
+          },
+          {
+            "id": "3.3-x1",
+            "sec": 0,
+            "q": "Kad cietušo pārvieto uz nosacīti drošāku vietu?",
+            "o": [
+              "Tiklīdz apturēta dzīvībai bīstama asiņošana",
+              "Tikai pēc pilnas apskates",
+              "Kad ieradusies evakuācija"
+            ],
+            "a": 0
+          },
+          {
+            "id": "3.3-x2",
+            "sec": 0,
+            "q": "Cietušais ir pakļauts atklātai ugunij (liesmām). Ko dari?",
+            "o": [
+              "Nodzēs liesmas nekavējoties",
+              "Vispirms uzliec žņaugu",
+              "Gaidi, kamēr liesmas nodziest"
+            ],
+            "a": 0
+          },
+          {
+            "id": "3.3-x3",
+            "sec": 0,
+            "q": "Cietušais jāpārvieto, kamēr pretinieks aktīvi šauj. Kas jādara?",
+            "o": [
+              "Ātri jāizstrādā pārvietošanas plāns",
+              "Jāgaida līdz tumsai",
+              "Jāimobilizē mugurkauls"
+            ],
+            "a": 0
+          },
+          {
+            "id": "3.3-x4",
+            "sec": 1,
+            "q": "Ko var izmantot vilkšanai, ja bruņuvestei ir rokturis?",
+            "o": [
+              "Vestes vilkšanas rokturi",
+              "Cietušā ieroča siksnu",
+              "Neko, vesti noņem"
+            ],
+            "a": 0
+          },
+          {
+            "id": "3.3-x5",
+            "sec": 1,
+            "q": "Kuru paņēmienu izmanto, pārvietojot cietušo pa kāpnēm vai nelielā attālumā?",
+            "o": [
+              "Pārvietošanu pussēdus stāvoklī",
+              "Nešanu uz pleciem",
+              "Vilkšanu aiz kājām"
+            ],
+            "a": 0
           }
         ]
       }
@@ -151,6 +316,61 @@ export const COURSE: CourseModule[] = [
               "Apavus"
             ],
             "a": 0
+          },
+          {
+            "id": "4.1-x1",
+            "sec": 0,
+            "q": "Kad sākas taktiskās lauka aprūpes posms?",
+            "o": [
+              "Kad ierodas evakuācija",
+              "Kad cietušais un palīdzības sniedzējs vairs nav zem tieša pretinieka uguns",
+              "Tiklīdz kāds ir ievainots"
+            ],
+            "a": 1
+          },
+          {
+            "id": "4.1-x2",
+            "sec": 0,
+            "q": "Vai taktiskās lauka aprūpes laikā briesmas vairs nedraud?",
+            "o": [
+              "Jā, situācija ir droša",
+              "Nē, taktiskā situācija var mainīties jebkurā brīdī",
+              "Draud tikai naktī"
+            ],
+            "a": 1
+          },
+          {
+            "id": "4.1-x3",
+            "sec": 1,
+            "q": "Kāds medicīniskais aprīkojums ir pieejams kaujas laikā?",
+            "o": [
+              "Tikai tas, ko palīdzības sniedzējs un karavīrs glābējs paņēmuši līdzi",
+              "Viss slimnīcas aprīkojums",
+              "Tas, ko atved evakuācija"
+            ],
+            "a": 0
+          },
+          {
+            "id": "4.1-x4",
+            "sec": 1,
+            "q": "Kurš komplekts jāizmanto vispirms?",
+            "o": [
+              "Savs",
+              "Cietušā individuālais komplekts",
+              "Vienības rezerve"
+            ],
+            "a": 1
+          },
+          {
+            "id": "4.1-x5",
+            "sec": 1,
+            "q": "Kurš ir taktiskās lauka aprūpes galvenais princips?",
+            "o": [
+              "Ātrums ir svarīgāks par visu",
+              "Drošība ir pirmajā vietā",
+              "Vispirms evakuācija"
+            ],
+            "a": 1
           }
         ]
       },
@@ -198,6 +418,61 @@ export const COURSE: CourseModule[] = [
               "MARCH"
             ],
             "a": 0
+          },
+          {
+            "id": "4.2-x1",
+            "sec": 0,
+            "q": "Ar ko taktiskās lauka aprūpes laikā sazinies nekavējoties?",
+            "o": [
+              "Ar tiešo komandieri, lai jautātu pēc evakuācijas",
+              "Ar ģimeni",
+              "Ne ar vienu, līdz cietušais ir stabils"
+            ],
+            "a": 0
+          },
+          {
+            "id": "4.2-x2",
+            "sec": 0,
+            "q": "Kā runā ar cietušo, ja tas ir iespējams?",
+            "o": [
+              "Nerunā, lai netraucētu",
+              "Iedrošini, nomierini un skaidro katru darbību",
+              "Uzdod tikai jautājumus par ievainojumu"
+            ],
+            "a": 1
+          },
+          {
+            "id": "4.2-x3",
+            "sec": 0,
+            "q": "Kur dokumentē visu cietušajam sniegto aprūpi?",
+            "o": [
+              "Cietušā kartē",
+              "Savā piezīmju grāmatiņā",
+              "Nekur, to atceras"
+            ],
+            "a": 0
+          },
+          {
+            "id": "4.2-x4",
+            "sec": 1,
+            "q": "Kura ir #2 prioritāte, šķirojot vairākus cietušos?",
+            "o": [
+              "Izmainīts mentālais stāvoklis",
+              "Traucēta elpceļu caurlaidība",
+              "Elpošanas mazspēja"
+            ],
+            "a": 1
+          },
+          {
+            "id": "4.2-x5",
+            "sec": 1,
+            "q": "Ko šķirošanas laikā var uzdot palīdzības sniedzējam?",
+            "o": [
+              "Palīdzēt medicīnas personālam, uzraudzīt cietušo un sagatavot to evakuācijai",
+              "Noteikt diagnozi",
+              "Lemt par medikamentiem"
+            ],
+            "a": 0
           }
         ]
       }
@@ -238,6 +513,50 @@ export const COURSE: CourseModule[] = [
               "Tumši sarkana, vienmērīga",
               "Koši sarkana, pulsējoša",
               "Pilienu veidā"
+            ],
+            "a": 1
+          },
+          {
+            "id": "6.1-x1",
+            "sec": 0,
+            "q": "Kāda ir venoza asiņošana?",
+            "o": [
+              "Tumši sarkana, vienmērīga",
+              "Koši sarkana, pulsējoša",
+              "Ļoti lēna, pa pilienam"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.1-x2",
+            "sec": 0,
+            "q": "Kāda ir kapilāra asiņošana?",
+            "o": [
+              "Ļoti lēna, parasti asins pilēšana, nav dzīvībai bīstama",
+              "Spēcīga strūkla",
+              "Vienmērīga un tumša"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.1-x3",
+            "sec": 0,
+            "q": "Kāpēc artērijas bojājumam vajadzīga tūlītēja palīdzība?",
+            "o": [
+              "Artērijās asinis plūst no sirds uz audiem, un asiņošana ir strauja",
+              "Artērijas atrodas tikai virspusē",
+              "Artērijas pašas ātri sadzīst"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.1-x4",
+            "sec": 1,
+            "q": "Kura pazīme liecina, ka asiņošana NAV dzīvībai bīstama?",
+            "o": [
+              "Drēbes piesūkušās ar asinīm",
+              "Pārsējs ir efektīvs un nav piesūcies ar asinīm",
+              "Uz zemes ir asiņu peļķe"
             ],
             "a": 1
           }
@@ -309,6 +628,72 @@ export const COURSE: CourseModule[] = [
               "Zilums ap brūci"
             ],
             "a": 1
+          },
+          {
+            "id": "6.2-x1",
+            "sec": 1,
+            "q": "Cik ātri ar žņaugu jāaptur asiņošana?",
+            "o": [
+              "Vienas minūtes laikā; pilnībā nostiprina trīs minūšu laikā",
+              "Desmit minūšu laikā",
+              "Laika nav nozīmes"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.2-x2",
+            "sec": 1,
+            "q": "Kāpēc jāpieraksta žņauga uzlikšanas laiks?",
+            "o": [
+              "Lai medicīnas personāls nākamajā aprūpes līmenī varētu lemt par tālāko",
+              "Lai zinātu, kad to noņemt pašam",
+              "Tas nav vajadzīgs"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.2-x3",
+            "sec": 1,
+            "q": "Vai žņaugu var izmantot atkārtoti?",
+            "o": [
+              "Jā, ja tas nav bojāts",
+              "Nē, tā ir vienreizlietojama ierīce",
+              "Tikai treniņos"
+            ],
+            "a": 1
+          },
+          {
+            "id": "6.2-x4",
+            "sec": 2,
+            "q": "Pirmais žņaugs neaptur asiņošanu. Ko dari?",
+            "o": [
+              "Noņem to un uzliec no jauna",
+              "Uzliec otru žņaugu blakus pirmajam",
+              "Gaidi evakuāciju"
+            ],
+            "a": 1
+          },
+          {
+            "id": "6.2-x5",
+            "sec": 2,
+            "q": "Kura ir bieža kļūda, lietojot žņaugu?",
+            "o": [
+              "Vaļīga žņauga uzlikšana",
+              "Žņauga laika pierakstīšana",
+              "Cietušā žņauga izmantošana"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.2-x6",
+            "sec": 2,
+            "q": "Žņauga nav. Vai drīkst lietot improvizētu žņaugu?",
+            "o": [
+              "Jā, jebkurš der",
+              "Nē; tamponē brūci un turi tiešu spiedienu",
+              "Jā, ja tas ir šaurs"
+            ],
+            "a": 1
           }
         ]
       },
@@ -344,6 +729,61 @@ export const COURSE: CourseModule[] = [
               "Līdz evakuācijai"
             ],
             "a": 1
+          },
+          {
+            "id": "6.3-x1",
+            "sec": 0,
+            "q": "Kas ir \"pārejas\" zonas?",
+            "o": [
+              "Vietas, kur kakls un ekstremitātes savienojas ar torsu",
+              "Plaukstas un pēdas",
+              "Vieta starp diviem žņaugiem"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.3-x2",
+            "sec": 0,
+            "q": "Ko dara ar asiņošanu \"pārejas\" zonā, kur žņaugu nevar uzlikt?",
+            "o": [
+              "Tamponē brūci, ja iespējams ar hemostatisko pārsēju, un tur spiedienu",
+              "Uzliek žņaugu uz torsa",
+              "Neko, gaida evakuāciju"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.3-x3",
+            "sec": 1,
+            "q": "Ar ko nostiprina visus pārsējus nopietnas asiņošanas gadījumā?",
+            "o": [
+              "Ar nospiedošajiem pārsējiem vai elastīgajām saitēm",
+              "Ar līmlenti",
+              "Nenostiprina"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.3-x4",
+            "sec": 1,
+            "q": "Kā saproti, ka nospiedošais pārsējs ir par ciešu?",
+            "o": [
+              "Āda zem tā ir vēsa, zilgana vai nejūtīga, vai nav distālā pulsa",
+              "Cietušais sūdzas par niezi",
+              "Pārsējs ir balts"
+            ],
+            "a": 0
+          },
+          {
+            "id": "6.3-x5",
+            "sec": 1,
+            "q": "Ko var izmantot kā spiedienu pastiprinošu priekšmetu cirkšņa zonā?",
+            "o": [
+              "Piemēram, zābaku, nostiprinātu ar žņaugu",
+              "Ledus maisiņu",
+              "Neko, pietiek ar rokām"
+            ],
+            "a": 0
           }
         ]
       }
@@ -351,288 +791,652 @@ export const COURSE: CourseModule[] = [
   }
 ];
 
-export const SCENARIOS: TrainingScenario[] = [{
-  "id": "patrol",
-  "title": "Patruļa mežā: masīva asiņošana",
-  "summary": "No pirmā šāviena līdz cietušā nodošanai evakuācijai.",
-  "modules": [
-    3,
-    6,
-    4
-  ],
-  "levels": [
-    {
-      "title": "Zem uguns",
-      "module": 3,
-      "steps": [
-        {
-          "mode": "text",
-          "src": "LV_3 · 4.–7. sl.",
-          "sit": "Patruļa mežā. Pēc šāviena zemessargs krīt 20 m no tevis, viņam asiņo augšstilbs. Pretinieka uguns turpinās.",
-          "q": "Ko tu dari pirmajās sekundēs un kāpēc?",
-          "o": [
-            "Nekavējoties skriet pie cietušā",
-            "Atbildēt ar pretuguni, ieņemt aizsegu un likt cietušajam sniegt sev palīdzību",
-            "Saukt pēc evakuācijas un gaidīt"
-          ],
-          "a": 1,
-          "fb": "Nekad nemēģini glābt cietušo, līdz nav iegūts uguns pārspēks — citādi var būt otrs cietušais.",
-          "rubric": [
-            {
-              "kw": "(pretugun|uguns pārsp|apspie|nospie|return fire|superiority|suppress)",
-              "label": "Atbild ar pretuguni un iegūst uguns pārspēku",
-              "explain": "Labākā medicīna ugunsdarbības zonā ir uguns pārspēks (LV_3, 4.–6. sl.).",
-              "follow": "Kāpēc nedrīkst skriet pie cietušā, kamēr nav uguns pārspēka?",
-              "lesson": "3.1"
-            },
-            {
-              "kw": "(aizseg|cover)",
-              "label": "Pats ieņem aizsegu",
-              "explain": "Vispirms pats ieņem aizsegu (LV_3, 4. sl.).",
-              "follow": "Kur tu atrodies, kamēr apspied pretinieka uguni?",
-              "lesson": "3.1"
-            },
-            {
-              "kw": "(pašpalīdz|sev palīdz|self.?aid|instruē|komand|liec.*cietuš|tell the casualty)",
-              "label": "Instruē cietušo sniegt pašpalīdzību",
-              "explain": "Dod komandu cietušajam ieņemt aizsegu un sniegt sev palīdzību (LV_3, 7. sl.).",
-              "follow": "Ko tu liec darīt cietušajam, ja viņš vēl spēj kustēties?",
-              "lesson": "3.1"
-            }
-          ],
-          "pitfalls": [
-            {
-              "kw": "(skrien|uzreiz pie cietuš|run to)",
-              "explain": "Skriešana pie cietušā zem uguns var radīt otru cietušo."
-            }
-          ]
-        },
-        {
-          "mode": "choice",
-          "src": "LV_3 · 9., 14., 18. sl.",
-          "sit": "Uguns pārspēks iegūts. Cietušais nereaģē. No augšstilba pulsē koši sarkanas asinis.",
-          "q": "Kā tu aptur asiņošanu un ko dari tālāk?",
-          "o": [
-            "Uzlikt savu žņaugu tieši uz brūces",
-            "Uzlikt cietušā žņaugu “augstu un cieši” un pārvietot viņu aizsegā",
-            "Spiest brūci ar roku un gaidīt mediķi"
-          ],
-          "a": 1,
-          "fb": "Vispirms izmanto cietušā žņaugu, uzliec to augstu un cieši virs ievainojuma, tad pārvieto cietušo aizsegā.",
-          "rubric": [
-            {
-              "kw": "(cietušā žņaug|viņa žņaug|no cietušā|no viņa|casualty.?s tourniquet|his tourniquet|their tourniquet)",
-              "label": "Izmanto cietušā žņaugu",
-              "explain": "Palīdzot cietušajam, vispirms izmanto viņa žņaugu, nevis savu (LV_3, 14., 18. sl.).",
-              "follow": "Kāpēc vispirms izmanto cietušā, nevis savu žņaugu?",
-              "lesson": "3.2"
-            },
-            {
-              "kw": "(augstu|high)",
-              "label": "Uzliek augstu un cieši virs ievainojuma",
-              "explain": "Ugunsdarbības zonā žņaugu uzliek “augstu un cieši” (LV_3, 9. sl.).",
-              "follow": "Kur tieši uz kājas tu uzliec žņaugu ugunsdarbības zonā?",
-              "lesson": "6.2"
-            },
-            {
-              "kw": "(pārvieto|aizseg|velk|drag|move|cover)",
-              "label": "Pārvieto cietušo aizsegā",
-              "explain": "Pēc asiņošanas apturēšanas pārvieto cietušo nosacīti drošākā vietā (LV_3, 22. sl.).",
-              "follow": "Ko tu dari uzreiz pēc žņauga uzlikšanas?",
-              "lesson": "3.3"
-            }
-          ],
-          "pitfalls": [
-            {
-              "kw": "(savu žņaug|my own|own tourniquet)",
-              "explain": "Savu žņaugu izmanto tikai tad, ja cietušajam tā nav."
-            }
-          ]
-        },
-        {
-          "mode": "choice",
-          "src": "LV_3 · 22.–23. sl.",
-          "sit": "Cietušais jāpārvieto 15 m līdz aizsegam. Pretinieks joprojām var šaut.",
-          "q": "Kā tu pārvieto cietušo un kam pievērs uzmanību?",
-          "o": [
-            "Vispirms nostiprināt kaklu un mugurkaulu",
-            "Ātri vilkt aiz vestes vilkšanas roktura uz aizsegu",
-            "Gaidīt nestuves"
-          ],
-          "a": 1,
-          "fb": "Ugunsdarbības zonā par mugurkaula traumām nedomā — ātrums ir drošība.",
-          "rubric": [
-            {
-              "kw": "(ātri|tūlīt|uzreiz|fast|quick)",
-              "label": "Rīkojas ātri",
-              "explain": "Ātrums ir drošība — jo ilgāk zem uguns, jo lielāks risks (LV_3, 22. sl.).",
-              "follow": "Kāpēc pārvietošanai jābūt ātrai?",
-              "lesson": "3.3"
-            },
-            {
-              "kw": "(vilk|rokturi|padus|nes|drag|carry|handle)",
-              "label": "Izvēlas vilkšanas vai nešanas paņēmienu",
-              "explain": "Piemēram, vilkšana aiz padusēm vai vestes roktura (LV_3, 23. sl.).",
-              "follow": "Kādu paņēmienu tu izmantotu, ja esi viens?",
-              "lesson": "3.3"
-            },
-            {
-              "kw": "(mugurkaul|spin)",
-              "label": "Nekavējas ar mugurkaula imobilizāciju",
-              "explain": "Ugunsdarbības zonā par mugurkaula traumām nedomā (LV_3, 22. sl.).",
-              "follow": "Vai zem uguns tu stabilizētu kaklu? Kāpēc?",
-              "lesson": "3.3"
-            }
-          ],
-          "pitfalls": []
-        }
-      ]
-    },
-    {
-      "title": "Aizsegā: asiņošanas kontrole",
-      "module": 6,
-      "steps": [
-        {
-          "mode": "text",
-          "src": "LV_6 · 18.–19., 22. sl.",
-          "sit": "Jūs esat aizsegā (TFC). Zem pirmā žņauga asiņošana turpinās, distālais pulss jūtams.",
-          "q": "Žņaugs nedarbojas. Kā tu rīkojies un kāpēc?",
-          "o": [
-            "Uzlikt otru žņaugu blakus pirmajam, 5–8 cm virs brūces uz ādas",
-            "Noņemt pirmo žņaugu un uzlikt to no jauna"
-          ],
-          "a": 0,
-          "fb": "Ja žņaugs nav efektīvs, uzliec otru blakus pirmajam. Pirmo nenoņem.",
-          "rubric": [
-            {
-              "kw": "(otr|vēl vien|second|another)",
-              "label": "Uzliek otru žņaugu blakus pirmajam",
-              "explain": "Ja asiņošana nav kontrolēta ar pirmo žņaugu, uzliec otro blakus pirmajam (LV_6, 19. sl.).",
-              "follow": "Ko tu dari ar pirmo žņaugu, kad uzliec otro?",
-              "lesson": "6.2"
-            },
-            {
-              "kw": "(5.?.?8|uz ādas|tieši uz|on the skin|skin)",
-              "label": "5–8 cm virs brūces, tieši uz ādas",
-              "explain": "TFC fāzē žņaugu uzliek apzināti 5–8 cm virs brūces tieši uz ādas (LV_6, 18.–19. sl.).",
-              "follow": "Kāpēc aizsegā žņaugu liek uz ādas, nevis virs apģērba?",
-              "lesson": "6.2"
-            },
-            {
-              "kw": "(nenoņem|neatlaid|atstāj|keep|don.?t remove|do not remove|leave)",
-              "label": "Pirmo žņaugu nenoņem",
-              "explain": "Pirmo žņaugu atstāj; otro liek blakus (LV_6, 19. sl.).",
-              "follow": "Kas notiktu, ja pirmo žņaugu noņemtu?",
-              "lesson": "6.2"
-            }
-          ],
-          "pitfalls": [
-            {
-              "kw": "(improviz|josta|jostu|belt)",
-              "explain": "Nelieto improvizētus žņaugus (LV_6, 22. sl.)."
-            },
-            {
-              "kw": "(noņem pirmo|remove the first)",
-              "explain": "Pirmo žņaugu nenoņem."
-            }
-          ]
-        },
-        {
-          "mode": "choice",
-          "src": "LV_6 · 19.–20. sl.",
-          "sit": "Otrais žņaugs uzlikts.",
-          "q": "Kā tu pārliecinies, ka tas strādā, un ko vēl izdari?",
-          "o": [
-            "Asiņošana mazinājusies — ar to pietiek",
-            "Asiņošana pilnībā apturēta, distālā pulsa nav; pierakstu uzlikšanas laiku",
-            "Atlaižu žņaugu ik pēc 15 minūtēm"
-          ],
-          "a": 1,
-          "fb": "Efektīvs žņaugs: asiņošana pilnībā apturēta un distālā pulsa nav. Laiks jāpieraksta nākamajam aprūpes līmenim.",
-          "rubric": [
-            {
-              "kw": "(apturēt|apstāj|nav asiņ|stopped|no bleed)",
-              "label": "Pārbauda, ka asiņošana pilnībā apturēta",
-              "explain": "Asiņošanai jābūt PILNĪBĀ apturētai (LV_6, 20. sl.).",
-              "follow": "Vai ar “mazāk asiņo” pietiek? Kāpēc?",
-              "lesson": "6.2"
-            },
-            {
-              "kw": "(puls)",
-              "label": "Pārbauda, ka distālā pulsa nav",
-              "explain": "Pārbaudi distālo pulsu — tam jāizzūd (LV_6, 20. sl.).",
-              "follow": "Kur tu pārbaudi distālo pulsu uz kājas?",
-              "lesson": "6.2"
-            },
-            {
-              "kw": "(laik|pierakst|time|record|T ?\\d)",
-              "label": "Pieraksta uzlikšanas laiku",
-              "explain": "Uzlikšanas laiks vajadzīgs medicīnas personālam nākamajā līmenī (LV_6, 19. sl.).",
-              "follow": "Kur tu pieraksti žņauga laiku?",
-              "lesson": "6.2"
-            }
-          ],
-          "pitfalls": [
-            {
-              "kw": "(atlaid|loosen|ik pēc)",
-              "explain": "Žņaugu neatlaid, lai “atpūtinātu” ekstremitāti."
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "Nodošana evakuācijai",
-      "module": 4,
-      "steps": [
-        {
-          "mode": "text",
-          "src": "LV_4 · 10.–11. sl.",
-          "sit": "Ieradusies evakuācija. Tev 30 sekundēs jānodod cietušais.",
-          "q": "Ko tu ziņo, nododot cietušo? Pamato, kāpēc katra daļa ir svarīga.",
-          "o": [
-            "Tikai to, ka ievainota kāja",
-            "MIST: mehānisms, ievainojumi, simptomi, ārstēšana — arī abu žņaugu laiki",
-            "Neko — mediķi paši redzēs"
-          ],
-          "a": 1,
-          "fb": "Nododot cietušo, sniedz MIST ziņojumu, nolasot to no cietušā kartes (LV_4, 11. sl.).",
-          "rubric": [
-            {
-              "kw": "(mehānism|šāv|lode|šķemb|mechanism|gunshot|shot)",
-              "label": "M — ievainojuma mehānisms",
-              "explain": "Mehānisms palīdz mediķim paredzēt slēptus ievainojumus (LV_4, 11. sl.).",
-              "follow": "Kāds bija ievainojuma mehānisms šajā gadījumā?",
-              "lesson": "4.2"
-            },
-            {
-              "kw": "(ievainoj|augšstilb|kāj|injur|thigh|leg)",
-              "label": "I — ievainojumi",
-              "explain": "Nosauc visus atrastos ievainojumus (LV_4, 11. sl.).",
-              "follow": "Kurus ievainojumus tu atradi?",
-              "lesson": "4.2"
-            },
-            {
-              "kw": "(simptom|puls|elpo|samaņ|stāvok|sign|vital|conscious)",
-              "label": "S — simptomi un stāvoklis",
-              "explain": "Ziņo par elpošanu, pulsu, apziņu (LV_4, 11. sl.).",
-              "follow": "Kādi bija cietušā simptomi?",
-              "lesson": "4.2"
-            },
-            {
-              "kw": "(žņaug|ārstē|treat|tourniquet|laik|time)",
-              "label": "T — ārstēšana un žņaugu laiki",
-              "explain": "Ārstēšana ietver abus žņaugus un to uzlikšanas laikus (LV_6, 19. sl.).",
-              "follow": "Kāpēc mediķim jāzina žņauga uzlikšanas laiks?",
-              "lesson": "6.2"
-            }
-          ],
-          "pitfalls": []
-        }
-      ]
-    }
-  ]
-}];
+export const SCENARIOS: TrainingScenario[] = [
+  {
+    "id": "patrol",
+    "title": "Patruļa mežā: masīva asiņošana",
+    "summary": "No pirmā šāviena līdz cietušā nodošanai evakuācijai.",
+    "modules": [
+      3,
+      6,
+      4
+    ],
+    "levels": [
+      {
+        "title": "Zem uguns",
+        "module": 3,
+        "steps": [
+          {
+            "mode": "text",
+            "src": "LV_3 · 4.–7. sl.",
+            "sit": "Patruļa mežā. Pēc šāviena zemessargs krīt 20 m no tevis, viņam asiņo augšstilbs. Pretinieka uguns turpinās.",
+            "q": "Ko tu dari pirmajās sekundēs un kāpēc?",
+            "o": [
+              "Nekavējoties skriet pie cietušā",
+              "Atbildēt ar pretuguni, ieņemt aizsegu un likt cietušajam sniegt sev palīdzību",
+              "Saukt pēc evakuācijas un gaidīt"
+            ],
+            "a": 1,
+            "fb": "Nekad nemēģini glābt cietušo, līdz nav iegūts uguns pārspēks — citādi var būt otrs cietušais.",
+            "rubric": [
+              {
+                "kw": "(pretugun|uguns pārsp|apspie|nospie|return fire|superiority|suppress)",
+                "label": "Atbild ar pretuguni un iegūst uguns pārspēku",
+                "explain": "Labākā medicīna ugunsdarbības zonā ir uguns pārspēks (LV_3, 4.–6. sl.).",
+                "follow": "Kāpēc nedrīkst skriet pie cietušā, kamēr nav uguns pārspēka?",
+                "lesson": "3.1"
+              },
+              {
+                "kw": "(aizseg|cover)",
+                "label": "Pats ieņem aizsegu",
+                "explain": "Vispirms pats ieņem aizsegu (LV_3, 4. sl.).",
+                "follow": "Kur tu atrodies, kamēr apspied pretinieka uguni?",
+                "lesson": "3.1"
+              },
+              {
+                "kw": "(pašpalīdz|sev palīdz|self.?aid|instruē|komand|liec.*cietuš|tell the casualty)",
+                "label": "Instruē cietušo sniegt pašpalīdzību",
+                "explain": "Dod komandu cietušajam ieņemt aizsegu un sniegt sev palīdzību (LV_3, 7. sl.).",
+                "follow": "Ko tu liec darīt cietušajam, ja viņš vēl spēj kustēties?",
+                "lesson": "3.1"
+              }
+            ],
+            "pitfalls": [
+              {
+                "kw": "(skrien|uzreiz pie cietuš|run to)",
+                "explain": "Skriešana pie cietušā zem uguns var radīt otru cietušo."
+              }
+            ]
+          },
+          {
+            "mode": "choice",
+            "src": "LV_3 · 9., 14., 18. sl.",
+            "sit": "Uguns pārspēks iegūts. Cietušais nereaģē. No augšstilba pulsē koši sarkanas asinis.",
+            "q": "Kā tu aptur asiņošanu un ko dari tālāk?",
+            "o": [
+              "Uzlikt savu žņaugu tieši uz brūces",
+              "Uzlikt cietušā žņaugu “augstu un cieši” un pārvietot viņu aizsegā",
+              "Spiest brūci ar roku un gaidīt mediķi"
+            ],
+            "a": 1,
+            "fb": "Vispirms izmanto cietušā žņaugu, uzliec to augstu un cieši virs ievainojuma, tad pārvieto cietušo aizsegā.",
+            "rubric": [
+              {
+                "kw": "(cietušā žņaug|viņa žņaug|no cietušā|no viņa|casualty.?s tourniquet|his tourniquet|their tourniquet)",
+                "label": "Izmanto cietušā žņaugu",
+                "explain": "Palīdzot cietušajam, vispirms izmanto viņa žņaugu, nevis savu (LV_3, 14., 18. sl.).",
+                "follow": "Kāpēc vispirms izmanto cietušā, nevis savu žņaugu?",
+                "lesson": "3.2"
+              },
+              {
+                "kw": "(augstu|high)",
+                "label": "Uzliek augstu un cieši virs ievainojuma",
+                "explain": "Ugunsdarbības zonā žņaugu uzliek “augstu un cieši” (LV_3, 9. sl.).",
+                "follow": "Kur tieši uz kājas tu uzliec žņaugu ugunsdarbības zonā?",
+                "lesson": "6.2"
+              },
+              {
+                "kw": "(pārvieto|aizseg|velk|drag|move|cover)",
+                "label": "Pārvieto cietušo aizsegā",
+                "explain": "Pēc asiņošanas apturēšanas pārvieto cietušo nosacīti drošākā vietā (LV_3, 22. sl.).",
+                "follow": "Ko tu dari uzreiz pēc žņauga uzlikšanas?",
+                "lesson": "3.3"
+              }
+            ],
+            "pitfalls": [
+              {
+                "kw": "(savu žņaug|my own|own tourniquet)",
+                "explain": "Savu žņaugu izmanto tikai tad, ja cietušajam tā nav."
+              }
+            ]
+          },
+          {
+            "mode": "choice",
+            "src": "LV_3 · 22.–23. sl.",
+            "sit": "Cietušais jāpārvieto 15 m līdz aizsegam. Pretinieks joprojām var šaut.",
+            "q": "Kā tu pārvieto cietušo un kam pievērs uzmanību?",
+            "o": [
+              "Vispirms nostiprināt kaklu un mugurkaulu",
+              "Ātri vilkt aiz vestes vilkšanas roktura uz aizsegu",
+              "Gaidīt nestuves"
+            ],
+            "a": 1,
+            "fb": "Ugunsdarbības zonā par mugurkaula traumām nedomā — ātrums ir drošība.",
+            "rubric": [
+              {
+                "kw": "(ātri|tūlīt|uzreiz|fast|quick)",
+                "label": "Rīkojas ātri",
+                "explain": "Ātrums ir drošība — jo ilgāk zem uguns, jo lielāks risks (LV_3, 22. sl.).",
+                "follow": "Kāpēc pārvietošanai jābūt ātrai?",
+                "lesson": "3.3"
+              },
+              {
+                "kw": "(vilk|rokturi|padus|nes|drag|carry|handle)",
+                "label": "Izvēlas vilkšanas vai nešanas paņēmienu",
+                "explain": "Piemēram, vilkšana aiz padusēm vai vestes roktura (LV_3, 23. sl.).",
+                "follow": "Kādu paņēmienu tu izmantotu, ja esi viens?",
+                "lesson": "3.3"
+              },
+              {
+                "kw": "(mugurkaul|spin)",
+                "label": "Nekavējas ar mugurkaula imobilizāciju",
+                "explain": "Ugunsdarbības zonā par mugurkaula traumām nedomā (LV_3, 22. sl.).",
+                "follow": "Vai zem uguns tu stabilizētu kaklu? Kāpēc?",
+                "lesson": "3.3"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      },
+      {
+        "title": "Aizsegā: asiņošanas kontrole",
+        "module": 6,
+        "steps": [
+          {
+            "mode": "text",
+            "src": "LV_6 · 18.–19., 22. sl.",
+            "sit": "Jūs esat aizsegā (TFC). Zem pirmā žņauga asiņošana turpinās, distālais pulss jūtams.",
+            "q": "Žņaugs nedarbojas. Kā tu rīkojies un kāpēc?",
+            "o": [
+              "Uzlikt otru žņaugu blakus pirmajam, 5–8 cm virs brūces uz ādas",
+              "Noņemt pirmo žņaugu un uzlikt to no jauna"
+            ],
+            "a": 0,
+            "fb": "Ja žņaugs nav efektīvs, uzliec otru blakus pirmajam. Pirmo nenoņem.",
+            "rubric": [
+              {
+                "kw": "(otr|vēl vien|second|another)",
+                "label": "Uzliek otru žņaugu blakus pirmajam",
+                "explain": "Ja asiņošana nav kontrolēta ar pirmo žņaugu, uzliec otro blakus pirmajam (LV_6, 19. sl.).",
+                "follow": "Ko tu dari ar pirmo žņaugu, kad uzliec otro?",
+                "lesson": "6.2"
+              },
+              {
+                "kw": "(5.?.?8|uz ādas|tieši uz|on the skin|skin)",
+                "label": "5–8 cm virs brūces, tieši uz ādas",
+                "explain": "TFC fāzē žņaugu uzliek apzināti 5–8 cm virs brūces tieši uz ādas (LV_6, 18.–19. sl.).",
+                "follow": "Kāpēc aizsegā žņaugu liek uz ādas, nevis virs apģērba?",
+                "lesson": "6.2"
+              },
+              {
+                "kw": "(nenoņem|neatlaid|atstāj|keep|don.?t remove|do not remove|leave)",
+                "label": "Pirmo žņaugu nenoņem",
+                "explain": "Pirmo žņaugu atstāj; otro liek blakus (LV_6, 19. sl.).",
+                "follow": "Kas notiktu, ja pirmo žņaugu noņemtu?",
+                "lesson": "6.2"
+              }
+            ],
+            "pitfalls": [
+              {
+                "kw": "(improviz|josta|jostu|belt)",
+                "explain": "Nelieto improvizētus žņaugus (LV_6, 22. sl.)."
+              },
+              {
+                "kw": "(noņem pirmo|remove the first)",
+                "explain": "Pirmo žņaugu nenoņem."
+              }
+            ]
+          },
+          {
+            "mode": "choice",
+            "src": "LV_6 · 19.–20. sl.",
+            "sit": "Otrais žņaugs uzlikts.",
+            "q": "Kā tu pārliecinies, ka tas strādā, un ko vēl izdari?",
+            "o": [
+              "Asiņošana mazinājusies — ar to pietiek",
+              "Asiņošana pilnībā apturēta, distālā pulsa nav; pierakstu uzlikšanas laiku",
+              "Atlaižu žņaugu ik pēc 15 minūtēm"
+            ],
+            "a": 1,
+            "fb": "Efektīvs žņaugs: asiņošana pilnībā apturēta un distālā pulsa nav. Laiks jāpieraksta nākamajam aprūpes līmenim.",
+            "rubric": [
+              {
+                "kw": "(apturēt|apstāj|nav asiņ|stopped|no bleed)",
+                "label": "Pārbauda, ka asiņošana pilnībā apturēta",
+                "explain": "Asiņošanai jābūt PILNĪBĀ apturētai (LV_6, 20. sl.).",
+                "follow": "Vai ar “mazāk asiņo” pietiek? Kāpēc?",
+                "lesson": "6.2"
+              },
+              {
+                "kw": "(puls)",
+                "label": "Pārbauda, ka distālā pulsa nav",
+                "explain": "Pārbaudi distālo pulsu — tam jāizzūd (LV_6, 20. sl.).",
+                "follow": "Kur tu pārbaudi distālo pulsu uz kājas?",
+                "lesson": "6.2"
+              },
+              {
+                "kw": "(laik|pierakst|time|record|T ?\\d)",
+                "label": "Pieraksta uzlikšanas laiku",
+                "explain": "Uzlikšanas laiks vajadzīgs medicīnas personālam nākamajā līmenī (LV_6, 19. sl.).",
+                "follow": "Kur tu pieraksti žņauga laiku?",
+                "lesson": "6.2"
+              }
+            ],
+            "pitfalls": [
+              {
+                "kw": "(atlaid|loosen|ik pēc)",
+                "explain": "Žņaugu neatlaid, lai “atpūtinātu” ekstremitāti."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Nodošana evakuācijai",
+        "module": 4,
+        "steps": [
+          {
+            "mode": "text",
+            "src": "LV_4 · 10.–11. sl.",
+            "sit": "Ieradusies evakuācija. Tev 30 sekundēs jānodod cietušais.",
+            "q": "Ko tu ziņo, nododot cietušo? Pamato, kāpēc katra daļa ir svarīga.",
+            "o": [
+              "Tikai to, ka ievainota kāja",
+              "MIST: mehānisms, ievainojumi, simptomi, ārstēšana — arī abu žņaugu laiki",
+              "Neko — mediķi paši redzēs"
+            ],
+            "a": 1,
+            "fb": "Nododot cietušo, sniedz MIST ziņojumu, nolasot to no cietušā kartes (LV_4, 11. sl.).",
+            "rubric": [
+              {
+                "kw": "(mehānism|šāv|lode|šķemb|mechanism|gunshot|shot)",
+                "label": "M — ievainojuma mehānisms",
+                "explain": "Mehānisms palīdz mediķim paredzēt slēptus ievainojumus (LV_4, 11. sl.).",
+                "follow": "Kāds bija ievainojuma mehānisms šajā gadījumā?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(ievainoj|augšstilb|kāj|injur|thigh|leg)",
+                "label": "I — ievainojumi",
+                "explain": "Nosauc visus atrastos ievainojumus (LV_4, 11. sl.).",
+                "follow": "Kurus ievainojumus tu atradi?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(simptom|puls|elpo|samaņ|stāvok|sign|vital|conscious)",
+                "label": "S — simptomi un stāvoklis",
+                "explain": "Ziņo par elpošanu, pulsu, apziņu (LV_4, 11. sl.).",
+                "follow": "Kādi bija cietušā simptomi?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(žņaug|ārstē|treat|tourniquet|laik|time)",
+                "label": "T — ārstēšana un žņaugu laiki",
+                "explain": "Ārstēšana ietver abus žņaugus un to uzlikšanas laikus (LV_6, 19. sl.).",
+                "follow": "Kāpēc mediķim jāzina žņauga uzlikšanas laiks?",
+                "lesson": "6.2"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "convoy",
+    "title": "Kolonna: vairāki cietušie",
+    "summary": "Pēc uzbrukuma kolonnai ir trīs ievainotie. Tev jānodrošina vieta, jāizlemj secība un jāziņo.",
+    "modules": [
+      4,
+      6
+    ],
+    "levels": [
+      {
+        "title": "Pēc kontakta",
+        "module": 4,
+        "steps": [
+          {
+            "mode": "text",
+            "src": "LV_4 · 4.–6. sl.",
+            "sit": "Pretinieka uguns ir apspiesta. Jūs esat aiz transportlīdzekļa, tiešas uguns vairs nav. Viens no ievainotajiem ir apjucis un tur rokās ieroci.",
+            "q": "Ko tu dari, pirms sāc palīdzēt cietušajiem, un kāpēc?",
+            "o": [
+              "Uzreiz sāc apskati",
+              "Izveido drošu perimetru; apjukušajam noņem un nodrošina ieroci un sakaru līdzekļus",
+              "Gaidi evakuāciju"
+            ],
+            "a": 1,
+            "fb": "Taktiskās lauka aprūpes posmā vispirms drošība: perimetrs pēc SOP, un cietušajam ar izmainītu mentālo stāvokli noņem ieročus un sakaru līdzekļus (LV_4, 6. sl.).",
+            "rubric": [
+              {
+                "kw": "(perimetr|drošīb|apsardz|modr)",
+                "label": "Nodrošina drošu perimetru",
+                "explain": "Izveido drošu perimetru saskaņā ar vienības SOP (LV_4, 6. sl.).",
+                "follow": "Kāpēc drošība ir pirmajā vietā arī pēc apšaudes?",
+                "lesson": "4.1"
+              },
+              {
+                "kw": "(ierok|ieroc)",
+                "label": "Noņem apjukušajam ieroci",
+                "explain": "Cietušajam ar izmainītu mentālo stāvokli ieroči jānoņem un jānodrošina (LV_4, 6. sl.).",
+                "follow": "Ko vēl noņem cietušajam ar izmainītu mentālo stāvokli?",
+                "lesson": "4.1"
+              },
+              {
+                "kw": "(rāc|sakar|radio)",
+                "label": "Noņem sakaru līdzekļus",
+                "explain": "Arī sakaru līdzekļi jānoņem (LV_4, 6. sl.).",
+                "follow": "Kāpēc ieroči un rācijas nav laba kombinācija apjukušam cietušajam?",
+                "lesson": "4.1"
+              }
+            ],
+            "pitfalls": [
+              {
+                "kw": "(evakuācij.*gaid|neko)",
+                "explain": "Gaidīšana nav darbība: vispirms jānodrošina drošība un jāsāk aprūpe."
+              }
+            ]
+          },
+          {
+            "mode": "choice",
+            "src": "LV_4 · 7. sl.",
+            "sit": "Tev ir savs komplekts, un katram ievainotajam ir sava IFAK.",
+            "q": "Kura komplektu izmanto vispirms?",
+            "o": [
+              "Savu",
+              "Cietušā individuālo komplektu",
+              "Vienības rezervi"
+            ],
+            "a": 1,
+            "fb": "Vienmēr vispirms izmanto cietušā individuālo pirmās palīdzības komplektu (LV_4, 7. sl.).",
+            "rubric": [
+              {
+                "kw": "x",
+                "label": "Cietušā komplekts vispirms",
+                "explain": "Vispirms cietušā IFAK (LV_4, 7. sl.).",
+                "follow": "Kāpēc savs komplekts paliek rezervē?",
+                "lesson": "4.1"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      },
+      {
+        "title": "Šķirošana",
+        "module": 4,
+        "steps": [
+          {
+            "mode": "choice",
+            "src": "LV_4 · 12. sl.",
+            "sit": "Pirmajam ievainotajam asinis šļācas no augšstilba. Otrais krāc un nereaģē. Trešais ir apjucis, bet runā.",
+            "q": "Kuram palīdzi pirmajam?",
+            "o": [
+              "Apjukušajam, jo viņš runā",
+              "Tam, kuram šļācas asinis no augšstilba",
+              "Tam, kurš krāc"
+            ],
+            "a": 1,
+            "fb": "Pirmā prioritāte ir masīva (dzīvībai bīstama) asiņošana, otrā — traucēta elpceļu caurlaidība (LV_4, 12. sl.).",
+            "rubric": [
+              {
+                "kw": "x",
+                "label": "Masīva asiņošana ir #1",
+                "explain": "Šķirošanas secība: #1 masīva asiņošana (LV_4, 12. sl.).",
+                "follow": "Kāda ir #2 prioritāte?",
+                "lesson": "4.2"
+              }
+            ],
+            "pitfalls": []
+          },
+          {
+            "mode": "text",
+            "src": "LV_4 · 12. sl.; LV_6 · 19. sl.",
+            "sit": "Asiņošana augšstilbā apturēta ar žņaugu.",
+            "q": "Kurš ir nākamais un kāpēc? Ko tu pieraksti par uzlikto žņaugu?",
+            "o": [
+              "Apjukušais",
+              "Tas, kurš krāc (elpceļi); žņauga laiku pieraksta",
+              "Neviens, gaidi mediķi"
+            ],
+            "a": 1,
+            "fb": "Pēc asiņošanas — traucēta elpceļu caurlaidība (#2). Žņauga uzlikšanas laiks jāpieraksta (LV_4, 12. sl.; LV_6, 19. sl.).",
+            "rubric": [
+              {
+                "kw": "(elpce|krāc|airway)",
+                "label": "Nākamais: traucēti elpceļi",
+                "explain": "#2 prioritāte ir traucēta elpceļu caurlaidība (LV_4, 12. sl.).",
+                "follow": "Kāpēc krākšana norāda uz elpceļu problēmu?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(laik|pulkste|pierakst)",
+                "label": "Pieraksta žņauga laiku",
+                "explain": "Žņauga laiks vajadzīgs nākamajam aprūpes līmenim (LV_6, 19. sl.).",
+                "follow": "Kur tu pieraksti žņauga laiku?",
+                "lesson": "6.2"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      },
+      {
+        "title": "Saziņa un nodošana",
+        "module": 4,
+        "steps": [
+          {
+            "mode": "text",
+            "src": "LV_4 · 10.–11. sl.",
+            "sit": "Cietušie ir aprūpēti. Evakuācija vēl nav izsaukta.",
+            "q": "Ar ko un kā tu sazinies, un ko dokumentē?",
+            "o": [
+              "Ne ar vienu",
+              "Ar tiešo komandieri par evakuāciju; visu aprūpi dokumentē cietušā kartē",
+              "Tikai ar ģimeni"
+            ],
+            "a": 1,
+            "fb": "Nekavējoties sazinies ar tiešo komandieri un jautā pēc evakuācijas; visu aprūpi dokumentē cietušā kartē (LV_4, 10.–11. sl.).",
+            "rubric": [
+              {
+                "kw": "(komandier|vadīb)",
+                "label": "Sazinās ar tiešo komandieri",
+                "explain": "Nekavējoties sazinies ar tiešo komandieri (LV_4, 10. sl.).",
+                "follow": "Kāpēc par evakuāciju jāprasa nekavējoties?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(evakuāc|medevac|tacevac|9.?line)",
+                "label": "Pieprasa evakuāciju",
+                "explain": "Jautā pēc evakuācijas (LV_4, 10. sl.).",
+                "follow": "Kā sauc evakuācijas pieprasījuma formātu?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(kart|dokument)",
+                "label": "Dokumentē cietušā kartē",
+                "explain": "Visa aprūpe jādokumentē cietušā kartē (LV_4, 11. sl.).",
+                "follow": "Kas jāieraksta cietušā kartē?",
+                "lesson": "4.2"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "junction",
+    "title": "Šķemba cirksnī",
+    "summary": "Ievainojums tik tuvu torsam, ka žņaugu uzlikt nevar. Tev jāaptur asiņošana citādi.",
+    "modules": [
+      6
+    ],
+    "levels": [
+      {
+        "title": "Novērtējums",
+        "module": 6,
+        "steps": [
+          {
+            "mode": "choice",
+            "src": "LV_6 · 13. sl.",
+            "sit": "Esat aizsegā. Zemessargam pēc sprādziena ir brūce cirkšņa rajonā. Bikses ir piesūkušās ar asinīm, uz zemes veidojas koši sarkana peļķe.",
+            "q": "Vai šī asiņošana ir dzīvībai bīstama?",
+            "o": [
+              "Nē, tā ir kapilāra",
+              "Jā: koši sarkanu asiņu peļķe un piesūkušās drēbes",
+              "Nav iespējams pateikt"
+            ],
+            "a": 1,
+            "fb": "Koši sarkanu asiņu peļķe un ar asinīm piesūkušās drēbes ir dzīvībai bīstamas asiņošanas pazīmes (LV_6, 13. sl.).",
+            "rubric": [
+              {
+                "kw": "x",
+                "label": "Atpazīst dzīvībai bīstamu asiņošanu",
+                "explain": "Pazīmes: peļķe, piesūkušās drēbes (LV_6, 13. sl.).",
+                "follow": "Kuras vēl ir dzīvībai bīstamas asiņošanas pazīmes?",
+                "lesson": "6.1"
+              }
+            ],
+            "pitfalls": []
+          },
+          {
+            "mode": "choice",
+            "src": "LV_6 · 26. sl.",
+            "sit": "Brūce ir tieši cirkšņa krokā.",
+            "q": "Vai šeit var uzlikt žņaugu?",
+            "o": [
+              "Jā, augstu un cieši",
+              "Nē, tā ir \"pārejas\" zona, kur žņaugu uzlikt nevar",
+              "Jā, uz torsa"
+            ],
+            "a": 1,
+            "fb": "\"Pārejas\" zonas ir vietas, kur kakls un ekstremitātes savienojas ar torsu; tur žņaugu bieži nevar uzlikt (LV_6, 26. sl.).",
+            "rubric": [
+              {
+                "kw": "x",
+                "label": "Atpazīst pārejas zonu",
+                "explain": "Cirksnis ir pārejas zona (LV_6, 26. sl.).",
+                "follow": "Kuras vēl ir pārejas zonas?",
+                "lesson": "6.3"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      },
+      {
+        "title": "Asiņošanas apturēšana",
+        "module": 6,
+        "steps": [
+          {
+            "mode": "text",
+            "src": "LV_6 · 28.–29. sl.",
+            "sit": "Tev ir cietušā IFAK ar hemostatisko pārsēju un marli.",
+            "q": "Kā tu aptur asiņošanu? Apraksti soļus un cik ilgi.",
+            "o": [
+              "Uzlieku žņaugu",
+              "Tamponēju brūci ar hemostatisko pārsēju un turu spiedienu vismaz 3 minūtes",
+              "Uzlieku plāksteri"
+            ],
+            "a": 1,
+            "fb": "Pārejas zonā tamponē brūci (ja iespējams ar hemostatisko pārsēju) un turi tiešu spiedienu vismaz 3 minūtes (LV_6, 28.–29. sl.).",
+            "rubric": [
+              {
+                "kw": "(tampon|aizpild)",
+                "label": "Tamponē brūci",
+                "explain": "Brūci tamponē, aizpildot to (LV_6, 29. sl.).",
+                "follow": "Ko dari, ja ar vienu pārsēju nepietiek?",
+                "lesson": "6.3"
+              },
+              {
+                "kw": "(hemostat|marl)",
+                "label": "Izmanto hemostatisko pārsēju",
+                "explain": "Hemostatiskais pārsējs veicina asinsreci (LV_6, 27.–28. sl.).",
+                "follow": "Kas ir IFAK sastāvā asiņošanas apturēšanai?",
+                "lesson": "6.3"
+              },
+              {
+                "kw": "(3|trīs).{0,12}min|spiedien",
+                "label": "Tur spiedienu vismaz 3 minūtes",
+                "explain": "Spiedienu tur vismaz 3 minūtes (LV_6, 29. sl.).",
+                "follow": "Kāpēc spiediens jātur, arī lietojot hemostatisko pārsēju?",
+                "lesson": "6.3"
+              }
+            ],
+            "pitfalls": []
+          },
+          {
+            "mode": "choice",
+            "src": "LV_6 · 31.–32. sl.",
+            "sit": "Asiņošana apturēta. Tu nostiprini tamponādi ar nospiedošo pārsēju. Pēc brīža kāja zem pārsēja kļūst vēsa un zilgana.",
+            "q": "Ko tas nozīmē, un ko dari?",
+            "o": [
+              "Viss kārtībā",
+              "Pārsējs ir par ciešu; pārsien to brīvāk un turpini novērot",
+              "Uzliec vēl vienu pārsēju virsū"
+            ],
+            "a": 1,
+            "fb": "Vēsa, zilgana vai nejūtīga āda zem pārsēja nozīmē, ka tas ir par ciešu; pārsien brīvāk un pārbaudi regulāri (LV_6, 32. sl.).",
+            "rubric": [
+              {
+                "kw": "x",
+                "label": "Pārbauda nospiedošo pārsēju",
+                "explain": "Pārsējs par ciešu: pārsien brīvāk (LV_6, 32. sl.).",
+                "follow": "Kad atkārtoti pārbaudi pārsēju?",
+                "lesson": "6.3"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      },
+      {
+        "title": "Pirms evakuācijas",
+        "module": 4,
+        "steps": [
+          {
+            "mode": "text",
+            "src": "LV_4 · 11. sl.",
+            "sit": "Ieradusies evakuācija.",
+            "q": "Ko tu ziņo, nododot cietušo?",
+            "o": [
+              "Neko",
+              "MIST: mehānisms, ievainojumi, simptomi, aprūpe — nolasot no cietušā kartes",
+              "Tikai vārdu"
+            ],
+            "a": 1,
+            "fb": "Nododot cietušo, sniedz MIST ziņojumu, nolasot to no cietušā kartes (LV_4, 11. sl.).",
+            "rubric": [
+              {
+                "kw": "(mehānism|sprādzien|šķemb)",
+                "label": "M — mehānisms",
+                "explain": "Nosauc ievainojuma mehānismu (LV_4, 11. sl.).",
+                "follow": "Kāds bija mehānisms?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(ievainoj|cirksn|brūc)",
+                "label": "I — ievainojumi",
+                "explain": "Nosauc ievainojumus (LV_4, 11. sl.).",
+                "follow": "Kur bija brūce?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(simptom|elpo|samaņ|stāvok)",
+                "label": "S — simptomi",
+                "explain": "Ziņo par cietušā stāvokli (LV_4, 11. sl.).",
+                "follow": "Kādus simptomus novēroji?",
+                "lesson": "4.2"
+              },
+              {
+                "kw": "(tampon|pārsēj|aprūp|ārstē)",
+                "label": "T — veiktā aprūpe",
+                "explain": "Ziņo, ko izdarīji (LV_4, 11. sl.).",
+                "follow": "Kāpēc mediķim jāzina par tamponādi?",
+                "lesson": "4.2"
+              }
+            ],
+            "pitfalls": []
+          }
+        ]
+      }
+    ]
+  }
+];
 
 export const LESSONS: (Lesson & { module: CourseModule })[] = COURSE.flatMap((m) => m.lessons.map((l) => ({ ...l, module: m })));
 
