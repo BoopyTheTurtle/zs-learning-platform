@@ -1,11 +1,11 @@
 # Owners per area. See docs/WORKFLOW.md.
-# A = AgateKa, Em = Emils-T, Ed = BoopyTheTurtle. S (frontend) joins later; update /web/.
+# A = AgateKa, Em = Emils-T, Ed = BoopyTheTurtle. S = sintijamarkus.
 
 *                       @BoopyTheTurtle
 /services/core/         @AgateKa @Emils-T
 /services/knowledge/    @AgateKa @BoopyTheTurtle
 /services/ai-gateway/   @BoopyTheTurtle
-/web/                   @BoopyTheTurtle
+/web/                   @sintijamarkus
 /contracts/             @BoopyTheTurtle @AgateKa @Emils-T
 /content/               @BoopyTheTurtle   # placeholder: name the content owner here; their approval is required
 /eval/                  @BoopyTheTurtle
