@@ -75,6 +75,35 @@ paths:
         "401": {description: Missing or invalid token}
         "403": {description: Caller holds no instructor or administrator role}
         "404": {description: No such group, or the caller does not instruct it}
+  /v1/groups/{group_id}/dashboard:
+    get:
+      summary: >
+        Live progress of one group: its learners and its most-missed questions (instructors of
+        that group and administrators only)
+      description: >
+        Derived from submitted answers at request time, so a new answer shows on the next call
+        (ANA-07, NFR-12: within 10 seconds; the web page polls every 5 seconds). The answer
+        carries `Cache-Control: no-store`. Learners appear by pseudonymous ID only. Only
+        members of the group count, so another group's learners and answers never appear
+        (SEC-19). `most_missed` lists questions with at least one wrong answer, most wrong
+        answers first; ties go to the higher miss rate, then to the question ID. A question
+        left unanswered in a submitted attempt counts as wrong. The text is the question
+        version served most recently.
+      security: [{bearer: []}]
+      parameters:
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 10}, description: Length of most_missed}
+      responses:
+        "200":
+          description: The dashboard
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GroupDashboard"}
+        "401": {description: Missing or invalid token}
+        "403": {description: Caller holds no instructor or administrator role}
+        "404": {description: No such group, or the caller does not instruct it}
+        "422": {description: Unsupported language, or a limit out of range}
   /v1/learners/{learner_id}:
     get:
       summary: >
@@ -234,6 +263,28 @@ paths:
         "401": {description: Missing or invalid bearer token}
         "403": {description: Caller is not a learner}
         "422": {description: Unsupported language}
+  /v1/me/recommendations:
+    get:
+      summary: The learner's own recommendation, with weak topics and lessons to read again (learners only)
+      description: >
+        Output 1 of 3 (LRN-04). It is a suggestion for the learner and changes nothing. A topic
+        joins the weak list when the learner has answered questions on it wrongly at least
+        `threshold` times (rule R7, LRN-03). The instructor's recommendation about the same
+        learner is a separate output at `/v1/learners/{learner_id}/recommendations`, and the
+        learner never receives it. No output of this API changes a learning path (output 3,
+        automatic sequence change, is off and does not ship).
+      security: [{bearer: []}]
+      parameters:
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+      responses:
+        "200":
+          description: Recommendation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LearnerRecommendation"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not a learner}
+        "422": {description: Unsupported language}
   /v1/content/images/{module_id}/{filename}:
     get:
       summary: A picture of an approved lesson or question
@@ -286,16 +337,29 @@ paths:
   /v1/learners/{learner_id}/recommendations:
     get:
       summary: >
-        Recommendations for one learner; learner and instructor views stay separate. Same
-        visibility as the learner record: own data, or a learner in one of the caller's groups.
+        The instructor's recommendation about one learner: flags for review (instructors and
+        administrators only)
+      description: >
+        Output 2 of 3 (LRN-04). It flags the learner's weak topics (rule R7) for the instructor,
+        who decides what to do; it changes nothing. It is separate from the learner's own
+        recommendation at `/v1/me/recommendations` and carries different content. Same
+        visibility as the learner record: an instructor reaches learners of their own groups
+        and an administrator any learner (SEC-19). A learner gets 403 here, also for their own
+        ID. The answer carries no automatic sequence change.
       security: [{bearer: []}]
       parameters:
         - {name: learner_id, in: path, required: true, schema: {type: string}}
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
       responses:
-        "200": {description: Recommendations}
+        "200":
+          description: Recommendation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/InstructorRecommendation"}
         "401": {description: Missing or invalid token}
-        "403": {description: Caller's roles never grant access to learner data}
+        "403": {description: Caller holds no instructor or administrator role}
         "404": {description: No such learner, or the caller may not see them}
+        "422": {description: Unsupported language}
   /v1/audit:
     get:
       summary: Read the audit log, oldest first (administrators only)
@@ -438,6 +502,128 @@ components:
             properties:
               id: {type: string}
               label: {type: string}
+    DashboardLearner:
+      type: object
+      required: [id, lessons_passed, lessons_total, answers, misses, last_answer_at, weak_topics]
+      properties:
+        id: {type: string, description: Pseudonymous ID}
+        lessons_passed: {type: integer, minimum: 0}
+        lessons_total: {type: integer, minimum: 0, description: Approved lessons a learner may take}
+        answers: {type: integer, minimum: 0, description: Answers in submitted attempts}
+        misses: {type: integer, minimum: 0, description: Wrong answers, unanswered included}
+        last_answer_at: {type: [string, "null"], format: date-time}
+        weak_topics:
+          type: array
+          description: Topic tags on the learner's weak list (rule R7)
+          items: {type: string}
+    MissedQuestion:
+      type: object
+      required: [question_id, lesson_id, text, critical, answers, misses, miss_rate_percent]
+      properties:
+        question_id: {type: string}
+        lesson_id: {type: string}
+        text: {type: string, description: The question in the requested language}
+        critical: {type: boolean}
+        answers: {type: integer, minimum: 1, description: Answers from the group's learners}
+        misses: {type: integer, minimum: 1, description: Of those, wrong}
+        miss_rate_percent: {type: integer, minimum: 0, maximum: 100}
+    GroupDashboard:
+      type: object
+      required: [group, generated_at, summary, most_missed, learners]
+      properties:
+        group:
+          type: object
+          required: [id, label]
+          properties:
+            id: {type: string}
+            label: {type: string}
+        generated_at: {type: string, format: date-time}
+        summary:
+          type: object
+          required: [learners, answers, misses, last_answer_at]
+          properties:
+            learners: {type: integer, minimum: 0}
+            answers: {type: integer, minimum: 0}
+            misses: {type: integer, minimum: 0}
+            last_answer_at: {type: [string, "null"], format: date-time}
+        most_missed:
+          type: array
+          description: Wrong answers first, then miss rate, then question ID
+          items: {$ref: "#/components/schemas/MissedQuestion"}
+        learners:
+          type: array
+          description: Ordered by pseudonymous ID
+          items: {$ref: "#/components/schemas/DashboardLearner"}
+    WeakTopic:
+      type: object
+      required: [topic, misses, answers, lessons]
+      properties:
+        topic: {type: string, description: Topic tag of the questions}
+        misses: {type: integer, minimum: 1, description: Wrong answers on questions of this topic}
+        answers: {type: integer, minimum: 1}
+        lessons:
+          type: array
+          description: Lessons where the learner missed a question on the topic, in lesson order
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: {type: string}
+              title: {type: string}
+    LearnerRecommendation:
+      type: object
+      description: Output 1 of 3. A suggestion to the learner; it changes nothing.
+      required: [audience, effect, learner_id, generated_at, threshold, weak_topics, review_lessons, automatic_sequence_change]
+      properties:
+        audience: {type: string, enum: [learner]}
+        effect: {type: string, enum: [suggestion_only]}
+        learner_id: {type: string}
+        generated_at: {type: string, format: date-time}
+        threshold: {type: integer, minimum: 1, description: Misses that put a topic on the weak list (configuration)}
+        weak_topics:
+          type: array
+          items: {$ref: "#/components/schemas/WeakTopic"}
+        review_lessons:
+          type: array
+          description: Lessons to read again, most misses first
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: {type: string}
+              title: {type: string}
+        automatic_sequence_change: {type: string, enum: [off], description: "Output 3 of 3 does not ship (LRN-04)"}
+    InstructorFlag:
+      type: object
+      required: [kind, topic, misses, answers, lessons]
+      properties:
+        kind: {type: string, enum: [weak_topic]}
+        topic: {type: string}
+        misses: {type: integer, minimum: 1}
+        answers: {type: integer, minimum: 1}
+        critical_misses: {type: integer, minimum: 0, description: Wrong answers on critical questions}
+        lessons:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: {type: string}
+              title: {type: string}
+    InstructorRecommendation:
+      type: object
+      description: Output 2 of 3. A flag for the instructor, who decides; it changes nothing.
+      required: [audience, effect, learner_id, generated_at, threshold, flags, automatic_sequence_change]
+      properties:
+        audience: {type: string, enum: [instructor]}
+        effect: {type: string, enum: [flag_for_review]}
+        learner_id: {type: string}
+        generated_at: {type: string, format: date-time}
+        threshold: {type: integer, minimum: 1}
+        flags:
+          type: array
+          items: {$ref: "#/components/schemas/InstructorFlag"}
+        automatic_sequence_change: {type: string, enum: [off]}
     LocalizedText:
       type: object
       required: [lv, en]
