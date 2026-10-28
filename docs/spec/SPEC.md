@@ -164,7 +164,7 @@ Provenance comes first ([ADR-0013](../adr/0013-model-provenance.md)). No model, 
 Selection is then evidence-led ([ADR-0007](../adr/0007-eval-driven-model-selection.md)). No published benchmark covers current small models on Latvian, so we measure. The shortlist, built from the register and tested before the model decision (ticket 12):
 
 - small multilingual LLMs of allowed origin that fit 6 GB VRAM when quantized, plus larger ones for a pilot GPU server;
-- a hosted model of allowed origin as a quality ceiling and a labeled showcase (Mistral Large 3 through the provider's EU endpoint), on public content only, gated and labeled by the gateway ([ADR-0014](../adr/0014-hosted-showcase-exception.md)); the closed-mode proof still runs on the local model;
+- a hosted model of allowed origin as a quality ceiling and a labeled showcase (Mistral Large 4 through the provider's EU endpoint), on public content only, gated and labeled by the gateway ([ADR-0014](../adr/0014-hosted-showcase-exception.md)); the closed-mode proof still runs on the local model;
 - one or two multilingual embedding models of allowed origin;
 - an optional reranker of allowed origin.
 

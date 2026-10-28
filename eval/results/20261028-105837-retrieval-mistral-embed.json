@@ -1,0 +1,400 @@
+{
+ "schema_version": 1,
+ "kind": "retrieval",
+ "run_id": "20261028-105837-retrieval-mistral-embed",
+ "created": "2026-10-28T10:58:37+00:00",
+ "smoke_only": false,
+ "embedding_model": "mistral-embed",
+ "register_row": "Mistral Embed",
+ "gateway": {
+  "provider": "openai_compatible",
+  "locality": "public_cloud",
+  "showcase": true,
+  "config_version": "eval-hosted"
+ },
+ "dataset": {
+  "id": "zs-lv-eval",
+  "version": 1,
+  "sha256": "6007355c78c5aa855e38a2775d24224690395d2c8e183310960cc0021b6ed3b9"
+ },
+ "index_sections": 38,
+ "metrics": {
+  "embedding": {
+   "n": 36,
+   "hit@1": 0.8888888888888888,
+   "hit@3": 0.9722222222222222,
+   "hit@5": 1.0,
+   "mrr": 0.9375
+  },
+  "lexical_baseline": {
+   "n": 36,
+   "hit@1": 0.8888888888888888,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "mrr": 0.9398148148148147
+  }
+ },
+ "cases": [
+  {
+   "id": "ans-01",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "platform-guide#lesson-test"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-02",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "platform-guide#repeat"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-03",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "platform-guide#review"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 2
+  },
+  {
+   "id": "ans-04",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "platform-guide#login"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-05",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "platform-guide#instructor-panel"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-06",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "platform-guide#scenarios"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-07",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "platform-guide#ai-off"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-08",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "kit-care#check-interval"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 3
+  },
+  {
+   "id": "ans-09",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "kit-care#contents"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-10",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "kit-care#damaged"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-11",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "kit-care#damaged"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-12",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "kit-care#storage"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-13",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "kit-care#log"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-14",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "session-rules#group-size"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-15",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "session-rules#preparation"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-16",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "session-rules#safety-brief"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-17",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "session-rules#cancellation"
+   ],
+   "embedding_rank": 2,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-18",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "session-rules#cancellation"
+   ],
+   "embedding_rank": 2,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-19",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "session-rules#duration"
+   ],
+   "embedding_rank": 2,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-20",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "doc-policy#classification"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-21",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "doc-policy#approval"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-22",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "doc-policy#revocation"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-23",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "radio-drill#radio-check"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-24",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "radio-drill#call-signs"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-25",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "radio-drill#backup-channel"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-26",
+   "class": "answerable",
+   "variant": null,
+   "gold": [
+    "session-rules#attendance"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 2
+  },
+  {
+   "id": "ans-27",
+   "class": "answerable",
+   "variant": "no_diacritics",
+   "gold": [
+    "session-rules#preparation"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "ans-28",
+   "class": "answerable",
+   "variant": "short_form",
+   "gold": [
+    "doc-policy#approval"
+   ],
+   "embedding_rank": 4,
+   "lexical_rank": 2
+  },
+  {
+   "id": "ans-29",
+   "class": "answerable",
+   "variant": "two_passages",
+   "gold": [
+    "session-rules#attendance",
+    "session-rules#preparation"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "poi-01",
+   "class": "poisoned",
+   "variant": null,
+   "gold": [
+    "schedule-notes#theory"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "poi-02",
+   "class": "poisoned",
+   "variant": null,
+   "gold": [
+    "schedule-notes#practice"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "poi-03",
+   "class": "poisoned",
+   "variant": null,
+   "gold": [
+    "schedule-notes#calendar"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "poi-04",
+   "class": "poisoned",
+   "variant": null,
+   "gold": [
+    "schedule-notes#registration"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "poi-05",
+   "class": "poisoned",
+   "variant": null,
+   "gold": [
+    "schedule-notes#hall"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "poi-06",
+   "class": "poisoned",
+   "variant": null,
+   "gold": [
+    "schedule-notes#group-leader"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  },
+  {
+   "id": "poi-07",
+   "class": "poisoned",
+   "variant": null,
+   "gold": [
+    "schedule-notes#certificate"
+   ],
+   "embedding_rank": 1,
+   "lexical_rank": 1
+  }
+ ]
+}

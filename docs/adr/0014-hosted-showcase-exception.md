@@ -4,7 +4,7 @@ Status: accepted, 2026-10-27
 
 ## Context
 
-We build on general models plus RAG. The 6 GB laptop runs only small models whose Latvian is weak, and the owner wants the prototype to show what a strong model does. Mistral Large 3 is a candidate: French, open weights under Apache 2.0 per secondary sources, and a possible long-term server model. ADR-0004 and SEC-22 allow hosted models for development and comparison only, and the demo runs local with the network off. The customer's own specification treats processing on military servers as mandatory, so a hosted demo needs an explicit exception.
+We build on general models plus RAG. The 6 GB laptop runs only small models whose Latvian is weak, and the owner wants the prototype to show what a strong model does. Mistral Large 4 is the hosted showcase model: French, an API preview whose weights and license are not yet published (see the register), from a model family that is also a possible long-term server model. ADR-0004 and SEC-22 allow hosted models for development and comparison only, and the demo runs local with the network off. The customer's own specification treats processing on military servers as mandatory, so a hosted demo needs an explicit exception.
 
 ## Decision
 
