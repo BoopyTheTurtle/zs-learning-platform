@@ -12,6 +12,7 @@ from app.main import app
 from app.tools import bulk_ingest as tool
 from tests import files
 from tests.conftest import make_token
+from tests.pptx_files import make_pptx, shape, title
 
 EN_PAGE = [
     "Massive hemorrhage control",
@@ -102,6 +103,52 @@ def test_doc01_the_title_and_type_come_from_the_file_name(name, title, doc_type)
     assert (meta.title, meta.doc_type, meta.language) == (title, doc_type, "en")
 
 
+@pytest.mark.parametrize(
+    ("name", "title"),
+    [
+        (
+            "LV_10. modulis_cirkulācja un asiņošanas kontrole_2026.pptx",
+            "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+        ),
+        ("LV_1. modulis_TCCC principi_2026.pptx", "TCCC modulis 1: TCCC principi"),
+        ("LV_3. modulis_CUF_2026.pptx", "TCCC modulis 3: CUF"),
+        ("LV_9. modulis_šoka atpazīšana_2026.pptx", "TCCC modulis 9: Šoka atpazīšana"),
+        (
+            "LV_7. modulis_elpceļu_nodrošināšana_2026.pptx",
+            "TCCC modulis 7: Elpceļu nodrošināšana",
+        ),
+        (
+            "LV_12.-13. modulis_galvas un acs ievainojumi.pptx",
+            "TCCC moduļi 12–13: Galvas un acs ievainojumi",
+        ),
+        (
+            "LV_15.-16. modulis_brūču un apdegumu aprūpe_2026.pptx",
+            "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+        ),
+        (
+            "LV_19.-20. modulis_pirmsevakuācijas un evakuācijas procedūras-2026.pptx",
+            "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+        ),
+    ],
+)
+def test_doc01_latvian_deck_names_give_latvian_module_titles(name, title):
+    meta = tool.derive_meta(Path(name))
+    assert (meta.title, meta.doc_type, meta.language) == (title, "course module", "lv")
+
+
+def test_doc01_include_limits_the_run_to_matching_names(tmp_path, upload_env):
+    root = tmp_path / "mixed"
+    (root / "EN").mkdir(parents=True)
+    (root / "EN" / "module-1-airway-en.pdf").write_bytes(pdf("Airway"))
+    (root / "LV_1. modulis_žņaugi_2026.pptx").write_bytes(make_pptx([[title("Žņaugs")]]))
+    code, output = run(
+        "--as", "owner1", "ingest", str(root), "--include", "*.PPTX", api=api_as("content_owner")
+    )
+    assert code == 0, output
+    assert "1 ingested" in output and "1 unsupported files left alone" in output
+    assert "module-1-airway" not in output
+
+
 def test_doc01_a_language_suffix_overrides_the_default():
     assert tool.derive_meta(Path("kurss-lv.pdf"), "en").language == "lv"
     assert tool.derive_meta(Path("kurss.pdf"), "lv").language == "lv"
@@ -121,6 +168,31 @@ def test_doc01_identical_files_collapse_to_the_one_without_a_copy_marker(tmp_pat
 
 
 # --- ingest ---
+
+
+def test_doc01_latvian_decks_land_in_review_as_latvian_public_course_modules(tmp_path, upload_env):
+    root = tmp_path / "decks"
+    root.mkdir()
+    deck = make_pptx([[title("Žņaugs"), shape("Žņaugu uzliek virs brūces.")]])
+    (root / "LV_5. modulis_žņaugi_2026.pptx").write_bytes(deck)
+    (root / "LV_12.-13. modulis_galvas un acs ievainojumi.pptx").write_bytes(
+        make_pptx([[title("Galva"), shape("Pārbauda zīlītes.")]])
+    )
+    code, output = run("--as", "owner1", "ingest", str(root), api=api_as("content_owner"))
+    assert code == 0, output
+    assert "2 ingested" in output
+    assert statuses(upload_env) == [("public", "in_review")] * 2
+    with upload_env.engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT d.title, d.language, v.format, v.page_count FROM documents d "
+                "JOIN document_versions v ON v.document_id = d.id ORDER BY d.title"
+            )
+        ).all()
+    assert {tuple(r) for r in rows} == {
+        ("TCCC modulis 5: Žņaugi", "lv", "pptx", 1),
+        ("TCCC moduļi 12–13: Galvas un acs ievainojumi", "lv", "pptx", 1),
+    }
 
 
 def test_doc01_every_file_lands_in_review_with_chunks_and_a_derived_title(folder, upload_env):

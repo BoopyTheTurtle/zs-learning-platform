@@ -242,7 +242,7 @@ def test_doc01_unsupported_and_mismatched_files_are_rejected(instructor, upload_
 
 
 def test_doc01_an_oversized_file_is_rejected_with_413(instructor, upload_env):
-    upload_env.settings.max_upload_bytes = 1000
+    upload_env.settings.max_upload_bytes = upload_env.settings.max_upload_bytes_office = 1000
     response = upload(instructor, b"a" * 2000)
     assert response.status_code == 413
     assert response.json()["detail"]["code"] == "file_too_large"
@@ -250,7 +250,7 @@ def test_doc01_an_oversized_file_is_rejected_with_413(instructor, upload_env):
 
 
 def test_doc01_a_huge_declared_body_is_refused_before_it_is_read(instructor, upload_env):
-    upload_env.settings.max_upload_bytes = 1000
+    upload_env.settings.max_upload_bytes = upload_env.settings.max_upload_bytes_office = 1000
     huge = 5 * 1024 * 1024
     response = instructor.post(
         "/v1/documents", content=b"x" * huge, headers={"content-type": "multipart/form-data"}
@@ -355,7 +355,8 @@ def chunked_multipart(total: int):
 
 
 def test_doc01_a_chunked_body_over_the_limit_is_stopped_mid_stream(instructor, upload_env):
-    upload_env.settings.max_upload_bytes = 1000  # plus 1 MB of envelope headroom
+    # The limit is 1000 bytes, plus 1 MB of envelope headroom.
+    upload_env.settings.max_upload_bytes = upload_env.settings.max_upload_bytes_office = 1000
     body, headers = chunked_multipart(4 * 1024 * 1024)
     response = instructor.post("/v1/documents", content=body, headers=headers)
     assert response.status_code == 413
@@ -370,14 +371,14 @@ def test_doc01_a_chunked_body_within_the_limit_still_works(instructor, upload_en
 
 
 def test_sec01_an_anonymous_upload_is_refused_before_the_body_is_read(upload_env):
-    upload_env.settings.max_upload_bytes = 1000
+    upload_env.settings.max_upload_bytes = upload_env.settings.max_upload_bytes_office = 1000
     body, headers = chunked_multipart(4 * 1024 * 1024)
     response = TestClient(app).post("/v1/documents", content=body, headers=headers)
     assert response.status_code == 401  # not 413: authentication comes first
 
 
 def test_sec01_a_learner_is_refused_before_the_body_is_read(upload_env):
-    upload_env.settings.max_upload_bytes = 1000
+    upload_env.settings.max_upload_bytes = upload_env.settings.max_upload_bytes_office = 1000
     body, headers = chunked_multipart(4 * 1024 * 1024)
     response = as_user("learner").post("/v1/documents", content=body, headers=headers)
     assert response.status_code == 403
@@ -385,7 +386,7 @@ def test_sec01_a_learner_is_refused_before_the_body_is_read(upload_env):
 
 def test_doc01_the_version_route_counts_bytes_too(instructor, upload_env):
     document_id = upload(instructor).json()["document"]["id"]
-    upload_env.settings.max_upload_bytes = 1000
+    upload_env.settings.max_upload_bytes = upload_env.settings.max_upload_bytes_office = 1000
     body, headers = chunked_multipart(4 * 1024 * 1024)
     path = f"/v1/documents/{document_id}/versions"
     assert instructor.post(path, content=body, headers=headers).status_code == 413

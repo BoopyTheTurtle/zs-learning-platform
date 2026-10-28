@@ -68,7 +68,7 @@ def guarded_route(roles: tuple[str, ...]) -> type[APIRoute]:
                 if request.method != "POST":
                     return await handler(request)
 
-                limit = settings.max_upload_bytes + FORM_OVERHEAD_BYTES
+                limit = settings.upload_ceiling() + FORM_OVERHEAD_BYTES
                 declared = request.headers.get("content-length", "")
                 if declared.isdigit() and int(declared) > limit:
                     raise too_large()
@@ -213,7 +213,7 @@ def _run_pipeline(
 ):
     if file is None or not file.filename:
         raise error(422, "file_required", "Choose a file to upload.")
-    data = _read_limited(file, settings.max_upload_bytes)
+    data = _read_limited(file, settings.upload_ceiling())
     try:
         return data, ingest(
             data,

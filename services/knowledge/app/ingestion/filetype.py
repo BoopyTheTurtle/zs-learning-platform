@@ -12,6 +12,7 @@ from enum import StrEnum
 class Format(StrEnum):
     PDF = "pdf"
     DOCX = "docx"
+    PPTX = "pptx"
     TXT = "txt"
     HTML = "html"
 
@@ -19,10 +20,14 @@ class Format(StrEnum):
 EXTENSIONS = {
     ".pdf": Format.PDF,
     ".docx": Format.DOCX,
+    ".pptx": Format.PPTX,
     ".txt": Format.TXT,
     ".html": Format.HTML,
     ".htm": Format.HTML,
 }
+
+# ZIP containers. They carry embedded images, so they get their own, higher size limit.
+OFFICE_FORMATS = frozenset({Format.DOCX, Format.PPTX})
 
 _HTML_START = re.compile(
     r"(<!doctype\s+html|<html[\s>])|"
@@ -66,13 +71,20 @@ def _looks_like_text(text: str) -> bool:
     return controls <= len(head) // 100
 
 
-def _is_docx(data: bytes) -> bool:
+def _office_format(data: bytes) -> Format | None:
+    """DOCX or PPTX by the part that names the package's main document; None for any other ZIP."""
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = set(archive.namelist())
     except zipfile.BadZipFile:
-        return False
-    return "[Content_Types].xml" in names and "word/document.xml" in names
+        return None
+    if "[Content_Types].xml" not in names:
+        return None
+    if "word/document.xml" in names:
+        return Format.DOCX
+    if "ppt/presentation.xml" in names:
+        return Format.PPTX
+    return None
 
 
 def detect_format(data: bytes) -> Format | None:
@@ -80,7 +92,7 @@ def detect_format(data: bytes) -> Format | None:
     if b"%PDF-" in data[:1024]:
         return Format.PDF
     if data.startswith(b"PK\x03\x04"):
-        return Format.DOCX if _is_docx(data) else None
+        return _office_format(data)
     text = decode_text(data)
     if text is None:
         return None

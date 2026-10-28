@@ -42,6 +42,7 @@ DEFAULT_CHUNK_PAGE = 50
 MEDIA_TYPES = {
     "pdf": "application/pdf",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "txt": "text/plain; charset=utf-8",
     "html": "text/html; charset=utf-8",
 }
@@ -111,7 +112,7 @@ def version_detail(conn, row: Row) -> VersionDetail:
     count, tokens = repo.chunk_totals(conn, row.id)
     pages = (
         pages_uncovered(row.page_count, repo.chunk_page_spans(conn, row.id))
-        if row.format == "pdf"
+        if row.format in ("pdf", "pptx")
         else None
     )
     times = row.stage_times or {}

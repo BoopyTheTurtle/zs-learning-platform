@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     blob_store: str = "local"
     blob_dir: str = "/var/lib/knowledge/blobs"
     max_upload_bytes: int = 25 * 1024 * 1024
+    # DOCX and PPTX carry embedded images (a slide deck of 20 slides runs to 50 MB), so they get
+    # a higher limit. The ZIP budget below still bounds what unpacking may cost, and extraction
+    # reads only the XML parts, never the images.
+    max_upload_bytes_office: int = 100 * 1024 * 1024
     # One budget for every ZIP container: total unpacked size, member count, compression ratio.
     zip_max_uncompressed_bytes: int = 200 * 1024 * 1024
     zip_max_members: int = 2000
@@ -72,6 +76,10 @@ class Settings(BaseSettings):
     extract_timeout_s: float = 30.0
     extract_memory_mb: int = 1024  # address-space cap for the child, where the OS supports it
     max_units: int = 50_000  # headings and paragraphs per document
+
+    def upload_ceiling(self) -> int:
+        """The largest body any upload may have; per-format limits apply after type detection."""
+        return max(self.max_upload_bytes, self.max_upload_bytes_office)
 
     def zip_budget(self) -> ZipBudget:
         return ZipBudget(self.zip_max_uncompressed_bytes, self.zip_max_members, self.zip_max_ratio)

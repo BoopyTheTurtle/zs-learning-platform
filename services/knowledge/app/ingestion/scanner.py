@@ -42,7 +42,7 @@ class Scanner(Protocol):
 
 
 class EicarStubScanner:
-    """Flags the EICAR test string, also inside the members of a ZIP container (DOCX).
+    """Flags the EICAR test string, also inside the members of a ZIP container (DOCX, PPTX).
     A container it cannot read to the end is flagged too."""
 
     name = "eicar-stub"

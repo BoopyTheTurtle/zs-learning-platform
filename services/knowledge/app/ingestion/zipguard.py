@@ -1,9 +1,10 @@
-"""One budget for every ZIP container (DOCX today; PPTX and XLSX later).
+"""One budget for every ZIP container (DOCX and PPTX today; XLSX later).
 
 An archive is hostile input. A few kilobytes can inflate to gigabytes, and the header that says
 how big a member is can lie. The pipeline calls `check_archive` right after type detection and
-before anything inflates a member. Every reader (the scanner, the DOCX extractor) then reads
-through `read_member`, which counts the bytes that actually come out and stops at the budget.
+before anything inflates a member. Every reader (the scanner, the DOCX and PPTX extractors)
+then reads through `read_member`, which counts the bytes that actually come out and stops at the
+budget.
 
 The budget has three limits, all configurable (see `Settings`): total uncompressed size, member
 count, and the compression ratio of any sizeable member.
