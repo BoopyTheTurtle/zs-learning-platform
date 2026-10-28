@@ -21,7 +21,7 @@ export default function ScenariosScreen() {
           const last = runs[runs.length - 1];
           return (
             <section key={sc.id} className="panel-box">
-              <Topo seed={13} height={56} label={sc.modules.map((n) => `LV_${n}`).join(" · ")} />
+              <Topo seed={13} height={56} label={`${sc.modules.map((n) => `${n}.`).join(", ")} modulis`} />
               <div className="stack" style={{ gap: "0.3rem" }}>
                 <span className="eyebrow">Scenārijs · {sc.levels.reduce((a, l) => a + l.steps.length, 0)} lēmumi · {sc.modules.map((n) => `${n}.`).join(", ")} modulis</span>
                 <h2 style={{ fontSize: "1.35rem" }}>{sc.title}</h2>

@@ -46,7 +46,7 @@ export default function HomeScreen() {
         </button>
       </div>
 
-      <Topo seed={3} height={40} label={COURSE.map((m) => m.code).join(" · ")} />
+      <Topo seed={3} height={40} label={`${COURSE.map((m) => `${m.n}.`).join(", ")} modulis`} />
 
       <section className={`status${review.length === 0 && o.avg !== null && o.avg >= PASS ? " ok" : ""}`} aria-label="Statuss">
         <span className="eyebrow">Statuss</span>

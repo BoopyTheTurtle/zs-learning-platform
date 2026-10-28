@@ -90,7 +90,7 @@ function Landing() {
         </p>
       </div>
 
-      <Topo seed={5} height={64} label="LV_3 · LV_4 · LV_6" />
+      <Topo seed={5} height={64} label="3., 4., 6. modulis" />
 
       <div className="grid-2">
         <section className="card stack">

@@ -27,12 +27,12 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Vispirms uguns pārspēks",
-            "slide": "4.–6. sl.",
+            "slide": "4.–6. slaidi",
             "p": "Atbildi ar pretuguni un ieņem aizsegu. Netuvojies cietušajam, kamēr viņš atrodas “nāves zonā”. Nekad nemēģini glābt cietušo, līdz nav iegūts uguns pārspēks."
           },
           {
             "h": "Cietušā pašpalīdzība",
-            "slide": "7.–8. sl.",
+            "slide": "7.–8. slaidi",
             "p": "Dod komandu cietušajam ieņemt aizsegu, atbildēt ar pretuguni un sniegt sev palīdzību. Ja cietušais nespēj pārvietoties, dodies pie viņa taktiski iespējamā brīdī, kad pretinieka uguns ir nospiesta."
           }
         ],
@@ -113,12 +113,12 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Atpazīsti un rīkojies ātri",
-            "slide": "12.–13. sl.",
+            "slide": "12.–13. slaidi",
             "p": "Ja skarta liela artērija, cietušais var noasiņot 3 minūšu laikā. Pazīmes: pulsējoša vai vienmērīga asiņošana, koši sarkanu asiņu peļķe, piesūkušās drēbes, amputācija."
           },
           {
             "h": "Augstu un cieši",
-            "slide": "14.–18. sl.",
+            "slide": "14.–18. slaidi",
             "p": "Uzliec taktisko žņaugu “augstu un cieši” virs ievainojuma. Vispirms izmanto cietušā žņaugu, nevis savu. Uz rokas žņaugu var uzlikt ar vienu roku; vēlams vērpjroktura mehānisma žņaugs."
           }
         ],
@@ -199,12 +199,12 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Uz aizsegu",
-            "slide": "21.–22. sl.",
+            "slide": "21.–22. slaidi",
             "p": "Tiklīdz dzīvībai bīstama asiņošana apturēta, pārvieto cietušo nosacīti drošākā vietā. Ja jāpārvieto zem uguns, ātri izstrādā plānu. Ugunsdarbības zonā nedomā par mugurkaula traumām."
           },
           {
             "h": "Paņēmieni",
-            "slide": "23.–26. sl.",
+            "slide": "23.–26. slaidi",
             "li": [
               "vilkšana aiz padusēm vai ekipējuma (vestes vilkšanas rokturis)",
               "pussēdus pārvietošana pa kāpnēm vai nelielos attālumos",
@@ -296,12 +296,12 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Kad sākas TFC",
-            "slide": "4.–5. sl.",
+            "slide": "4.–5. slaidi",
             "p": "TFC sākas, kad cietušais un palīdzības sniedzējs vairs nav zem tieša pretinieka uguns. Tas nenozīmē, ka briesmas beigušās — situācija var mainīties jebkurā brīdī."
           },
           {
             "h": "Drošība pirmajā vietā",
-            "slide": "6.–8. sl.",
+            "slide": "6.–8. slaidi",
             "p": "Izveido drošu perimetru pēc vienības SOP. Cietušajam ar izmainītu mentālo stāvokli noņem un nodrošini ieročus un sakaru līdzekļus. Resursi ir ierobežoti — vienmēr vispirms izmanto cietušā IFAK."
           }
         ],
@@ -382,12 +382,12 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Saziņa un ziņojumi",
-            "slide": "10.–11. sl.",
+            "slide": "10.–11. slaidi",
             "p": "Nomierini cietušo un izskaidro katru darbību. Nekavējoties sazinies ar komandieri, izsauc evakuāciju ar 9-line. Nododot cietušo, sniedz MIST ziņojumu: mehānisms, ievainojumi, simptomi, ārstēšana."
           },
           {
             "h": "Šķirošanas prioritātes",
-            "slide": "12.–13. sl.",
+            "slide": "12.–13. slaidi",
             "li": [
               "#1 masīva (dzīvībai bīstama) asiņošana",
               "#2 traucēta elpceļu caurlaidība",
@@ -491,7 +491,7 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Trīs veidi",
-            "slide": "8.–11. sl.",
+            "slide": "8.–11. slaidi",
             "li": [
               "Arteriāla: koši sarkana, pulsējoša — vajag tūlītēju palīdzību",
               "Venoza: tumši sarkana, vienmērīga, vidēja līdz spēcīga",
@@ -500,7 +500,7 @@ export const COURSE: CourseModule[] = [
           },
           {
             "h": "Kad tā NAV dzīvībai bīstama",
-            "slide": "12. sl.",
+            "slide": "12. slaids",
             "p": "Nav pulsējošas vai vienmērīgas asiņošanas, nav asiņu peļķes, drēbes nav piesūkušās, pārsējs ir efektīvs un ekstremitāte nav amputēta."
           }
         ],
@@ -570,7 +570,7 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Kad asiņošana ir dzīvībai bīstama",
-            "slide": "LV_6 · 13. sl.; LV_3 · 13. sl.",
+            "slide": "6. modulis, 13. slaids; 3. modulis, 13. slaids",
             "p": "Ar lielas artērijas bojājumu cietušais var noasiņot līdz nāvei 3 minūšu laikā. Pazīmes:",
             "li": [
               "pulsējoša (arteriāla) vai vienmērīga (venoza) asiņošana no brūces",
@@ -580,12 +580,12 @@ export const COURSE: CourseModule[] = [
           },
           {
             "h": "Kur uzlikt žņaugu",
-            "slide": "LV_3 · 9., 14. sl.; LV_6 · 18.–19. sl.",
+            "slide": "3. modulis, 9., 14. slaidi; 6. modulis, 18.–19. slaidi",
             "p": "Ugunsdarbības zonā (CUF) žņaugu uzliek “augstu un cieši” virs ievainojuma un vispirms izmanto cietušā žņaugu. Taktiskās lauka aprūpes (TFC) fāzē žņaugu uzliek apzināti: 5–8 cm virs brūces, tieši uz ādas, nevis virs apģērba."
           },
           {
             "h": "Pārbaudi efektivitāti un pieraksti laiku",
-            "slide": "LV_6 · 19.–22. sl.",
+            "slide": "6. modulis, 19.–22. slaidi",
             "p": "Asiņošana jāaptur vienas minūtes laikā, žņaugs pilnībā jānostiprina trīs minūšu laikā.",
             "li": [
               "Efektīvs žņaugs: asiņošana pilnībā apturēta UN distālā pulsa nav.",
@@ -705,12 +705,12 @@ export const COURSE: CourseModule[] = [
         "secs": [
           {
             "h": "Pārejas zonas",
-            "slide": "26. sl.",
+            "slide": "26. slaids",
             "p": "Pārejas zonas ir vietas, kur kakls un ekstremitātes savienojas ar torsu: kakla pamatne, paduses, cirkšņi. Tur žņaugu nevar uzlikt, bet asinsvadus var nospiest ar tiešu spiedienu."
           },
           {
             "h": "Tamponē un nostiprini",
-            "slide": "28.–37. sl.",
+            "slide": "28.–37. slaidi",
             "li": [
               "Tamponē brūci ar hemostatisko marli; lielai brūcei var vajadzēt vairāk marles.",
               "Turi tiešu spiedienu vismaz 3 minūtes.",
@@ -808,7 +808,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "text",
-            "src": "LV_3 · 4.–7. sl.",
+            "src": "3. modulis, 4.–7. slaidi",
             "sit": "Patruļa mežā. Pēc šāviena zemessargs krīt 20 m no tevis, viņam asiņo augšstilbs. Pretinieka uguns turpinās.",
             "q": "Ko tu dari pirmajās sekundēs un kāpēc?",
             "o": [
@@ -822,21 +822,21 @@ export const SCENARIOS: TrainingScenario[] = [
               {
                 "kw": "(pretugun|uguns pārsp|apspie|nospie|return fire|superiority|suppress)",
                 "label": "Atbild ar pretuguni un iegūst uguns pārspēku",
-                "explain": "Labākā medicīna ugunsdarbības zonā ir uguns pārspēks (LV_3, 4.–6. sl.).",
+                "explain": "Labākā medicīna ugunsdarbības zonā ir uguns pārspēks (3. modulis, 4.–6. slaidi).",
                 "follow": "Kāpēc nedrīkst skriet pie cietušā, kamēr nav uguns pārspēka?",
                 "lesson": "3.1"
               },
               {
                 "kw": "(aizseg|cover)",
                 "label": "Pats ieņem aizsegu",
-                "explain": "Vispirms pats ieņem aizsegu (LV_3, 4. sl.).",
+                "explain": "Vispirms pats ieņem aizsegu (3. modulis, 4. slaids).",
                 "follow": "Kur tu atrodies, kamēr apspied pretinieka uguni?",
                 "lesson": "3.1"
               },
               {
                 "kw": "(pašpalīdz|sev palīdz|self.?aid|instruē|komand|liec.*cietuš|tell the casualty)",
                 "label": "Instruē cietušo sniegt pašpalīdzību",
-                "explain": "Dod komandu cietušajam ieņemt aizsegu un sniegt sev palīdzību (LV_3, 7. sl.).",
+                "explain": "Dod komandu cietušajam ieņemt aizsegu un sniegt sev palīdzību (3. modulis, 7. slaids).",
                 "follow": "Ko tu liec darīt cietušajam, ja viņš vēl spēj kustēties?",
                 "lesson": "3.1"
               }
@@ -850,7 +850,7 @@ export const SCENARIOS: TrainingScenario[] = [
           },
           {
             "mode": "choice",
-            "src": "LV_3 · 9., 14., 18. sl.",
+            "src": "3. modulis, 9., 14., 18. slaidi",
             "sit": "Uguns pārspēks iegūts. Cietušais nereaģē. No augšstilba pulsē koši sarkanas asinis.",
             "q": "Kā tu aptur asiņošanu un ko dari tālāk?",
             "o": [
@@ -864,21 +864,21 @@ export const SCENARIOS: TrainingScenario[] = [
               {
                 "kw": "(cietušā žņaug|viņa žņaug|no cietušā|no viņa|casualty.?s tourniquet|his tourniquet|their tourniquet)",
                 "label": "Izmanto cietušā žņaugu",
-                "explain": "Palīdzot cietušajam, vispirms izmanto viņa žņaugu, nevis savu (LV_3, 14., 18. sl.).",
+                "explain": "Palīdzot cietušajam, vispirms izmanto viņa žņaugu, nevis savu (3. modulis, 14., 18. slaidi).",
                 "follow": "Kāpēc vispirms izmanto cietušā, nevis savu žņaugu?",
                 "lesson": "3.2"
               },
               {
                 "kw": "(augstu|high)",
                 "label": "Uzliek augstu un cieši virs ievainojuma",
-                "explain": "Ugunsdarbības zonā žņaugu uzliek “augstu un cieši” (LV_3, 9. sl.).",
+                "explain": "Ugunsdarbības zonā žņaugu uzliek “augstu un cieši” (3. modulis, 9. slaids).",
                 "follow": "Kur tieši uz kājas tu uzliec žņaugu ugunsdarbības zonā?",
                 "lesson": "6.2"
               },
               {
                 "kw": "(pārvieto|aizseg|velk|drag|move|cover)",
                 "label": "Pārvieto cietušo aizsegā",
-                "explain": "Pēc asiņošanas apturēšanas pārvieto cietušo nosacīti drošākā vietā (LV_3, 22. sl.).",
+                "explain": "Pēc asiņošanas apturēšanas pārvieto cietušo nosacīti drošākā vietā (3. modulis, 22. slaids).",
                 "follow": "Ko tu dari uzreiz pēc žņauga uzlikšanas?",
                 "lesson": "3.3"
               }
@@ -892,7 +892,7 @@ export const SCENARIOS: TrainingScenario[] = [
           },
           {
             "mode": "choice",
-            "src": "LV_3 · 22.–23. sl.",
+            "src": "3. modulis, 22.–23. slaidi",
             "sit": "Cietušais jāpārvieto 15 m līdz aizsegam. Pretinieks joprojām var šaut.",
             "q": "Kā tu pārvieto cietušo un kam pievērs uzmanību?",
             "o": [
@@ -906,21 +906,21 @@ export const SCENARIOS: TrainingScenario[] = [
               {
                 "kw": "(ātri|tūlīt|uzreiz|fast|quick)",
                 "label": "Rīkojas ātri",
-                "explain": "Ātrums ir drošība — jo ilgāk zem uguns, jo lielāks risks (LV_3, 22. sl.).",
+                "explain": "Ātrums ir drošība — jo ilgāk zem uguns, jo lielāks risks (3. modulis, 22. slaids).",
                 "follow": "Kāpēc pārvietošanai jābūt ātrai?",
                 "lesson": "3.3"
               },
               {
                 "kw": "(vilk|rokturi|padus|nes|drag|carry|handle)",
                 "label": "Izvēlas vilkšanas vai nešanas paņēmienu",
-                "explain": "Piemēram, vilkšana aiz padusēm vai vestes roktura (LV_3, 23. sl.).",
+                "explain": "Piemēram, vilkšana aiz padusēm vai vestes roktura (3. modulis, 23. slaids).",
                 "follow": "Kādu paņēmienu tu izmantotu, ja esi viens?",
                 "lesson": "3.3"
               },
               {
                 "kw": "(mugurkaul|spin)",
                 "label": "Nekavējas ar mugurkaula imobilizāciju",
-                "explain": "Ugunsdarbības zonā par mugurkaula traumām nedomā (LV_3, 22. sl.).",
+                "explain": "Ugunsdarbības zonā par mugurkaula traumām nedomā (3. modulis, 22. slaids).",
                 "follow": "Vai zem uguns tu stabilizētu kaklu? Kāpēc?",
                 "lesson": "3.3"
               }
@@ -935,7 +935,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "text",
-            "src": "LV_6 · 18.–19., 22. sl.",
+            "src": "6. modulis, 18.–19., 22. slaidi",
             "sit": "Jūs esat aizsegā (TFC). Zem pirmā žņauga asiņošana turpinās, distālais pulss jūtams.",
             "q": "Žņaugs nedarbojas. Kā tu rīkojies un kāpēc?",
             "o": [
@@ -948,21 +948,21 @@ export const SCENARIOS: TrainingScenario[] = [
               {
                 "kw": "(otr|vēl vien|second|another)",
                 "label": "Uzliek otru žņaugu blakus pirmajam",
-                "explain": "Ja asiņošana nav kontrolēta ar pirmo žņaugu, uzliec otro blakus pirmajam (LV_6, 19. sl.).",
+                "explain": "Ja asiņošana nav kontrolēta ar pirmo žņaugu, uzliec otro blakus pirmajam (6. modulis, 19. slaids).",
                 "follow": "Ko tu dari ar pirmo žņaugu, kad uzliec otro?",
                 "lesson": "6.2"
               },
               {
                 "kw": "(5.?.?8|uz ādas|tieši uz|on the skin|skin)",
                 "label": "5–8 cm virs brūces, tieši uz ādas",
-                "explain": "TFC fāzē žņaugu uzliek apzināti 5–8 cm virs brūces tieši uz ādas (LV_6, 18.–19. sl.).",
+                "explain": "TFC fāzē žņaugu uzliek apzināti 5–8 cm virs brūces tieši uz ādas (6. modulis, 18.–19. slaidi).",
                 "follow": "Kāpēc aizsegā žņaugu liek uz ādas, nevis virs apģērba?",
                 "lesson": "6.2"
               },
               {
                 "kw": "(nenoņem|neatlaid|atstāj|keep|don.?t remove|do not remove|leave)",
                 "label": "Pirmo žņaugu nenoņem",
-                "explain": "Pirmo žņaugu atstāj; otro liek blakus (LV_6, 19. sl.).",
+                "explain": "Pirmo žņaugu atstāj; otro liek blakus (6. modulis, 19. slaids).",
                 "follow": "Kas notiktu, ja pirmo žņaugu noņemtu?",
                 "lesson": "6.2"
               }
@@ -970,7 +970,7 @@ export const SCENARIOS: TrainingScenario[] = [
             "pitfalls": [
               {
                 "kw": "(improviz|josta|jostu|belt)",
-                "explain": "Nelieto improvizētus žņaugus (LV_6, 22. sl.)."
+                "explain": "Nelieto improvizētus žņaugus (6. modulis, 22. slaids)."
               },
               {
                 "kw": "(noņem pirmo|remove the first)",
@@ -980,7 +980,7 @@ export const SCENARIOS: TrainingScenario[] = [
           },
           {
             "mode": "choice",
-            "src": "LV_6 · 19.–20. sl.",
+            "src": "6. modulis, 19.–20. slaidi",
             "sit": "Otrais žņaugs uzlikts.",
             "q": "Kā tu pārliecinies, ka tas strādā, un ko vēl izdari?",
             "o": [
@@ -994,21 +994,21 @@ export const SCENARIOS: TrainingScenario[] = [
               {
                 "kw": "(apturēt|apstāj|nav asiņ|stopped|no bleed)",
                 "label": "Pārbauda, ka asiņošana pilnībā apturēta",
-                "explain": "Asiņošanai jābūt PILNĪBĀ apturētai (LV_6, 20. sl.).",
+                "explain": "Asiņošanai jābūt PILNĪBĀ apturētai (6. modulis, 20. slaids).",
                 "follow": "Vai ar “mazāk asiņo” pietiek? Kāpēc?",
                 "lesson": "6.2"
               },
               {
                 "kw": "(puls)",
                 "label": "Pārbauda, ka distālā pulsa nav",
-                "explain": "Pārbaudi distālo pulsu — tam jāizzūd (LV_6, 20. sl.).",
+                "explain": "Pārbaudi distālo pulsu — tam jāizzūd (6. modulis, 20. slaids).",
                 "follow": "Kur tu pārbaudi distālo pulsu uz kājas?",
                 "lesson": "6.2"
               },
               {
                 "kw": "(laik|pierakst|time|record|T ?\\d)",
                 "label": "Pieraksta uzlikšanas laiku",
-                "explain": "Uzlikšanas laiks vajadzīgs medicīnas personālam nākamajā līmenī (LV_6, 19. sl.).",
+                "explain": "Uzlikšanas laiks vajadzīgs medicīnas personālam nākamajā līmenī (6. modulis, 19. slaids).",
                 "follow": "Kur tu pieraksti žņauga laiku?",
                 "lesson": "6.2"
               }
@@ -1028,7 +1028,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "text",
-            "src": "LV_4 · 10.–11. sl.",
+            "src": "4. modulis, 10.–11. slaidi",
             "sit": "Ieradusies evakuācija. Tev 30 sekundēs jānodod cietušais.",
             "q": "Ko tu ziņo, nododot cietušo? Pamato, kāpēc katra daļa ir svarīga.",
             "o": [
@@ -1037,33 +1037,33 @@ export const SCENARIOS: TrainingScenario[] = [
               "Neko — mediķi paši redzēs"
             ],
             "a": 1,
-            "fb": "Nododot cietušo, sniedz MIST ziņojumu, nolasot to no cietušā kartes (LV_4, 11. sl.).",
+            "fb": "Nododot cietušo, sniedz MIST ziņojumu, nolasot to no cietušā kartes (4. modulis, 11. slaids).",
             "rubric": [
               {
                 "kw": "(mehānism|šāv|lode|šķemb|mechanism|gunshot|shot)",
                 "label": "M — ievainojuma mehānisms",
-                "explain": "Mehānisms palīdz mediķim paredzēt slēptus ievainojumus (LV_4, 11. sl.).",
+                "explain": "Mehānisms palīdz mediķim paredzēt slēptus ievainojumus (4. modulis, 11. slaids).",
                 "follow": "Kāds bija ievainojuma mehānisms šajā gadījumā?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(ievainoj|augšstilb|kāj|injur|thigh|leg)",
                 "label": "I — ievainojumi",
-                "explain": "Nosauc visus atrastos ievainojumus (LV_4, 11. sl.).",
+                "explain": "Nosauc visus atrastos ievainojumus (4. modulis, 11. slaids).",
                 "follow": "Kurus ievainojumus tu atradi?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(simptom|puls|elpo|samaņ|stāvok|sign|vital|conscious)",
                 "label": "S — simptomi un stāvoklis",
-                "explain": "Ziņo par elpošanu, pulsu, apziņu (LV_4, 11. sl.).",
+                "explain": "Ziņo par elpošanu, pulsu, apziņu (4. modulis, 11. slaids).",
                 "follow": "Kādi bija cietušā simptomi?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(žņaug|ārstē|treat|tourniquet|laik|time)",
                 "label": "T — ārstēšana un žņaugu laiki",
-                "explain": "Ārstēšana ietver abus žņaugus un to uzlikšanas laikus (LV_6, 19. sl.).",
+                "explain": "Ārstēšana ietver abus žņaugus un to uzlikšanas laikus (6. modulis, 19. slaids).",
                 "follow": "Kāpēc mediķim jāzina žņauga uzlikšanas laiks?",
                 "lesson": "6.2"
               }
@@ -1089,7 +1089,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "text",
-            "src": "LV_4 · 4.–6. sl.",
+            "src": "4. modulis, 4.–6. slaidi",
             "sit": "Pretinieka uguns ir apspiesta. Jūs esat aiz transportlīdzekļa, tiešas uguns vairs nav. Viens no ievainotajiem ir apjucis un tur rokās ieroci.",
             "q": "Ko tu dari, pirms sāc palīdzēt cietušajiem, un kāpēc?",
             "o": [
@@ -1098,26 +1098,26 @@ export const SCENARIOS: TrainingScenario[] = [
               "Gaidi evakuāciju"
             ],
             "a": 1,
-            "fb": "Taktiskās lauka aprūpes posmā vispirms drošība: perimetrs pēc SOP, un cietušajam ar izmainītu mentālo stāvokli noņem ieročus un sakaru līdzekļus (LV_4, 6. sl.).",
+            "fb": "Taktiskās lauka aprūpes posmā vispirms drošība: perimetrs pēc SOP, un cietušajam ar izmainītu mentālo stāvokli noņem ieročus un sakaru līdzekļus (4. modulis, 6. slaids).",
             "rubric": [
               {
                 "kw": "(perimetr|drošīb|apsardz|modr)",
                 "label": "Nodrošina drošu perimetru",
-                "explain": "Izveido drošu perimetru saskaņā ar vienības SOP (LV_4, 6. sl.).",
+                "explain": "Izveido drošu perimetru saskaņā ar vienības SOP (4. modulis, 6. slaids).",
                 "follow": "Kāpēc drošība ir pirmajā vietā arī pēc apšaudes?",
                 "lesson": "4.1"
               },
               {
                 "kw": "(ierok|ieroc)",
                 "label": "Noņem apjukušajam ieroci",
-                "explain": "Cietušajam ar izmainītu mentālo stāvokli ieroči jānoņem un jānodrošina (LV_4, 6. sl.).",
+                "explain": "Cietušajam ar izmainītu mentālo stāvokli ieroči jānoņem un jānodrošina (4. modulis, 6. slaids).",
                 "follow": "Ko vēl noņem cietušajam ar izmainītu mentālo stāvokli?",
                 "lesson": "4.1"
               },
               {
                 "kw": "(rāc|sakar|radio)",
                 "label": "Noņem sakaru līdzekļus",
-                "explain": "Arī sakaru līdzekļi jānoņem (LV_4, 6. sl.).",
+                "explain": "Arī sakaru līdzekļi jānoņem (4. modulis, 6. slaids).",
                 "follow": "Kāpēc ieroči un rācijas nav laba kombinācija apjukušam cietušajam?",
                 "lesson": "4.1"
               }
@@ -1131,7 +1131,7 @@ export const SCENARIOS: TrainingScenario[] = [
           },
           {
             "mode": "choice",
-            "src": "LV_4 · 7. sl.",
+            "src": "4. modulis, 7. slaids",
             "sit": "Tev ir savs komplekts, un katram ievainotajam ir sava IFAK.",
             "q": "Kura komplektu izmanto vispirms?",
             "o": [
@@ -1140,12 +1140,12 @@ export const SCENARIOS: TrainingScenario[] = [
               "Vienības rezervi"
             ],
             "a": 1,
-            "fb": "Vienmēr vispirms izmanto cietušā individuālo pirmās palīdzības komplektu (LV_4, 7. sl.).",
+            "fb": "Vienmēr vispirms izmanto cietušā individuālo pirmās palīdzības komplektu (4. modulis, 7. slaids).",
             "rubric": [
               {
                 "kw": "x",
                 "label": "Cietušā komplekts vispirms",
-                "explain": "Vispirms cietušā IFAK (LV_4, 7. sl.).",
+                "explain": "Vispirms cietušā IFAK (4. modulis, 7. slaids).",
                 "follow": "Kāpēc savs komplekts paliek rezervē?",
                 "lesson": "4.1"
               }
@@ -1160,7 +1160,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "choice",
-            "src": "LV_4 · 12. sl.",
+            "src": "4. modulis, 12. slaids",
             "sit": "Pirmajam ievainotajam asinis šļācas no augšstilba. Otrais krāc un nereaģē. Trešais ir apjucis, bet runā.",
             "q": "Kuram palīdzi pirmajam?",
             "o": [
@@ -1169,12 +1169,12 @@ export const SCENARIOS: TrainingScenario[] = [
               "Tam, kurš krāc"
             ],
             "a": 1,
-            "fb": "Pirmā prioritāte ir masīva (dzīvībai bīstama) asiņošana, otrā — traucēta elpceļu caurlaidība (LV_4, 12. sl.).",
+            "fb": "Pirmā prioritāte ir masīva (dzīvībai bīstama) asiņošana, otrā — traucēta elpceļu caurlaidība (4. modulis, 12. slaids).",
             "rubric": [
               {
                 "kw": "x",
                 "label": "Masīva asiņošana ir #1",
-                "explain": "Šķirošanas secība: #1 masīva asiņošana (LV_4, 12. sl.).",
+                "explain": "Šķirošanas secība: #1 masīva asiņošana (4. modulis, 12. slaids).",
                 "follow": "Kāda ir #2 prioritāte?",
                 "lesson": "4.2"
               }
@@ -1183,7 +1183,7 @@ export const SCENARIOS: TrainingScenario[] = [
           },
           {
             "mode": "text",
-            "src": "LV_4 · 12. sl.; LV_6 · 19. sl.",
+            "src": "4. modulis, 12. slaids; 6. modulis, 19. slaids",
             "sit": "Asiņošana augšstilbā apturēta ar žņaugu.",
             "q": "Kurš ir nākamais un kāpēc? Ko tu pieraksti par uzlikto žņaugu?",
             "o": [
@@ -1192,19 +1192,19 @@ export const SCENARIOS: TrainingScenario[] = [
               "Neviens, gaidi mediķi"
             ],
             "a": 1,
-            "fb": "Pēc asiņošanas — traucēta elpceļu caurlaidība (#2). Žņauga uzlikšanas laiks jāpieraksta (LV_4, 12. sl.; LV_6, 19. sl.).",
+            "fb": "Pēc asiņošanas — traucēta elpceļu caurlaidība (#2). Žņauga uzlikšanas laiks jāpieraksta (4. modulis, 12. slaids; 6. modulis, 19. slaids).",
             "rubric": [
               {
                 "kw": "(elpce|krāc|airway)",
                 "label": "Nākamais: traucēti elpceļi",
-                "explain": "#2 prioritāte ir traucēta elpceļu caurlaidība (LV_4, 12. sl.).",
+                "explain": "#2 prioritāte ir traucēta elpceļu caurlaidība (4. modulis, 12. slaids).",
                 "follow": "Kāpēc krākšana norāda uz elpceļu problēmu?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(laik|pulkste|pierakst)",
                 "label": "Pieraksta žņauga laiku",
-                "explain": "Žņauga laiks vajadzīgs nākamajam aprūpes līmenim (LV_6, 19. sl.).",
+                "explain": "Žņauga laiks vajadzīgs nākamajam aprūpes līmenim (6. modulis, 19. slaids).",
                 "follow": "Kur tu pieraksti žņauga laiku?",
                 "lesson": "6.2"
               }
@@ -1219,7 +1219,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "text",
-            "src": "LV_4 · 10.–11. sl.",
+            "src": "4. modulis, 10.–11. slaidi",
             "sit": "Cietušie ir aprūpēti. Evakuācija vēl nav izsaukta.",
             "q": "Ar ko un kā tu sazinies, un ko dokumentē?",
             "o": [
@@ -1228,26 +1228,26 @@ export const SCENARIOS: TrainingScenario[] = [
               "Tikai ar ģimeni"
             ],
             "a": 1,
-            "fb": "Nekavējoties sazinies ar tiešo komandieri un jautā pēc evakuācijas; visu aprūpi dokumentē cietušā kartē (LV_4, 10.–11. sl.).",
+            "fb": "Nekavējoties sazinies ar tiešo komandieri un jautā pēc evakuācijas; visu aprūpi dokumentē cietušā kartē (4. modulis, 10.–11. slaidi).",
             "rubric": [
               {
                 "kw": "(komandier|vadīb)",
                 "label": "Sazinās ar tiešo komandieri",
-                "explain": "Nekavējoties sazinies ar tiešo komandieri (LV_4, 10. sl.).",
+                "explain": "Nekavējoties sazinies ar tiešo komandieri (4. modulis, 10. slaids).",
                 "follow": "Kāpēc par evakuāciju jāprasa nekavējoties?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(evakuāc|medevac|tacevac|9.?line)",
                 "label": "Pieprasa evakuāciju",
-                "explain": "Jautā pēc evakuācijas (LV_4, 10. sl.).",
+                "explain": "Jautā pēc evakuācijas (4. modulis, 10. slaids).",
                 "follow": "Kā sauc evakuācijas pieprasījuma formātu?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(kart|dokument)",
                 "label": "Dokumentē cietušā kartē",
-                "explain": "Visa aprūpe jādokumentē cietušā kartē (LV_4, 11. sl.).",
+                "explain": "Visa aprūpe jādokumentē cietušā kartē (4. modulis, 11. slaids).",
                 "follow": "Kas jāieraksta cietušā kartē?",
                 "lesson": "4.2"
               }
@@ -1272,7 +1272,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "choice",
-            "src": "LV_6 · 13. sl.",
+            "src": "6. modulis, 13. slaids",
             "sit": "Esat aizsegā. Zemessargam pēc sprādziena ir brūce cirkšņa rajonā. Bikses ir piesūkušās ar asinīm, uz zemes veidojas koši sarkana peļķe.",
             "q": "Vai šī asiņošana ir dzīvībai bīstama?",
             "o": [
@@ -1281,12 +1281,12 @@ export const SCENARIOS: TrainingScenario[] = [
               "Nav iespējams pateikt"
             ],
             "a": 1,
-            "fb": "Koši sarkanu asiņu peļķe un ar asinīm piesūkušās drēbes ir dzīvībai bīstamas asiņošanas pazīmes (LV_6, 13. sl.).",
+            "fb": "Koši sarkanu asiņu peļķe un ar asinīm piesūkušās drēbes ir dzīvībai bīstamas asiņošanas pazīmes (6. modulis, 13. slaids).",
             "rubric": [
               {
                 "kw": "x",
                 "label": "Atpazīst dzīvībai bīstamu asiņošanu",
-                "explain": "Pazīmes: peļķe, piesūkušās drēbes (LV_6, 13. sl.).",
+                "explain": "Pazīmes: peļķe, piesūkušās drēbes (6. modulis, 13. slaids).",
                 "follow": "Kuras vēl ir dzīvībai bīstamas asiņošanas pazīmes?",
                 "lesson": "6.1"
               }
@@ -1295,7 +1295,7 @@ export const SCENARIOS: TrainingScenario[] = [
           },
           {
             "mode": "choice",
-            "src": "LV_6 · 26. sl.",
+            "src": "6. modulis, 26. slaids",
             "sit": "Brūce ir tieši cirkšņa krokā.",
             "q": "Vai šeit var uzlikt žņaugu?",
             "o": [
@@ -1304,12 +1304,12 @@ export const SCENARIOS: TrainingScenario[] = [
               "Jā, uz torsa"
             ],
             "a": 1,
-            "fb": "\"Pārejas\" zonas ir vietas, kur kakls un ekstremitātes savienojas ar torsu; tur žņaugu bieži nevar uzlikt (LV_6, 26. sl.).",
+            "fb": "\"Pārejas\" zonas ir vietas, kur kakls un ekstremitātes savienojas ar torsu; tur žņaugu bieži nevar uzlikt (6. modulis, 26. slaids).",
             "rubric": [
               {
                 "kw": "x",
                 "label": "Atpazīst pārejas zonu",
-                "explain": "Cirksnis ir pārejas zona (LV_6, 26. sl.).",
+                "explain": "Cirksnis ir pārejas zona (6. modulis, 26. slaids).",
                 "follow": "Kuras vēl ir pārejas zonas?",
                 "lesson": "6.3"
               }
@@ -1324,7 +1324,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "text",
-            "src": "LV_6 · 28.–29. sl.",
+            "src": "6. modulis, 28.–29. slaidi",
             "sit": "Tev ir cietušā IFAK ar hemostatisko pārsēju un marli.",
             "q": "Kā tu aptur asiņošanu? Apraksti soļus un cik ilgi.",
             "o": [
@@ -1333,26 +1333,26 @@ export const SCENARIOS: TrainingScenario[] = [
               "Uzlieku plāksteri"
             ],
             "a": 1,
-            "fb": "Pārejas zonā tamponē brūci (ja iespējams ar hemostatisko pārsēju) un turi tiešu spiedienu vismaz 3 minūtes (LV_6, 28.–29. sl.).",
+            "fb": "Pārejas zonā tamponē brūci (ja iespējams ar hemostatisko pārsēju) un turi tiešu spiedienu vismaz 3 minūtes (6. modulis, 28.–29. slaidi).",
             "rubric": [
               {
                 "kw": "(tampon|aizpild)",
                 "label": "Tamponē brūci",
-                "explain": "Brūci tamponē, aizpildot to (LV_6, 29. sl.).",
+                "explain": "Brūci tamponē, aizpildot to (6. modulis, 29. slaids).",
                 "follow": "Ko dari, ja ar vienu pārsēju nepietiek?",
                 "lesson": "6.3"
               },
               {
                 "kw": "(hemostat|marl)",
                 "label": "Izmanto hemostatisko pārsēju",
-                "explain": "Hemostatiskais pārsējs veicina asinsreci (LV_6, 27.–28. sl.).",
+                "explain": "Hemostatiskais pārsējs veicina asinsreci (6. modulis, 27.–28. slaidi).",
                 "follow": "Kas ir IFAK sastāvā asiņošanas apturēšanai?",
                 "lesson": "6.3"
               },
               {
                 "kw": "(3|trīs).{0,12}min|spiedien",
                 "label": "Tur spiedienu vismaz 3 minūtes",
-                "explain": "Spiedienu tur vismaz 3 minūtes (LV_6, 29. sl.).",
+                "explain": "Spiedienu tur vismaz 3 minūtes (6. modulis, 29. slaids).",
                 "follow": "Kāpēc spiediens jātur, arī lietojot hemostatisko pārsēju?",
                 "lesson": "6.3"
               }
@@ -1361,7 +1361,7 @@ export const SCENARIOS: TrainingScenario[] = [
           },
           {
             "mode": "choice",
-            "src": "LV_6 · 31.–32. sl.",
+            "src": "6. modulis, 31.–32. slaidi",
             "sit": "Asiņošana apturēta. Tu nostiprini tamponādi ar nospiedošo pārsēju. Pēc brīža kāja zem pārsēja kļūst vēsa un zilgana.",
             "q": "Ko tas nozīmē, un ko dari?",
             "o": [
@@ -1370,12 +1370,12 @@ export const SCENARIOS: TrainingScenario[] = [
               "Uzliec vēl vienu pārsēju virsū"
             ],
             "a": 1,
-            "fb": "Vēsa, zilgana vai nejūtīga āda zem pārsēja nozīmē, ka tas ir par ciešu; pārsien brīvāk un pārbaudi regulāri (LV_6, 32. sl.).",
+            "fb": "Vēsa, zilgana vai nejūtīga āda zem pārsēja nozīmē, ka tas ir par ciešu; pārsien brīvāk un pārbaudi regulāri (6. modulis, 32. slaids).",
             "rubric": [
               {
                 "kw": "x",
                 "label": "Pārbauda nospiedošo pārsēju",
-                "explain": "Pārsējs par ciešu: pārsien brīvāk (LV_6, 32. sl.).",
+                "explain": "Pārsējs par ciešu: pārsien brīvāk (6. modulis, 32. slaids).",
                 "follow": "Kad atkārtoti pārbaudi pārsēju?",
                 "lesson": "6.3"
               }
@@ -1390,7 +1390,7 @@ export const SCENARIOS: TrainingScenario[] = [
         "steps": [
           {
             "mode": "text",
-            "src": "LV_4 · 11. sl.",
+            "src": "4. modulis, 11. slaids",
             "sit": "Ieradusies evakuācija.",
             "q": "Ko tu ziņo, nododot cietušo?",
             "o": [
@@ -1399,33 +1399,33 @@ export const SCENARIOS: TrainingScenario[] = [
               "Tikai vārdu"
             ],
             "a": 1,
-            "fb": "Nododot cietušo, sniedz MIST ziņojumu, nolasot to no cietušā kartes (LV_4, 11. sl.).",
+            "fb": "Nododot cietušo, sniedz MIST ziņojumu, nolasot to no cietušā kartes (4. modulis, 11. slaids).",
             "rubric": [
               {
                 "kw": "(mehānism|sprādzien|šķemb)",
                 "label": "M — mehānisms",
-                "explain": "Nosauc ievainojuma mehānismu (LV_4, 11. sl.).",
+                "explain": "Nosauc ievainojuma mehānismu (4. modulis, 11. slaids).",
                 "follow": "Kāds bija mehānisms?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(ievainoj|cirksn|brūc)",
                 "label": "I — ievainojumi",
-                "explain": "Nosauc ievainojumus (LV_4, 11. sl.).",
+                "explain": "Nosauc ievainojumus (4. modulis, 11. slaids).",
                 "follow": "Kur bija brūce?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(simptom|elpo|samaņ|stāvok)",
                 "label": "S — simptomi",
-                "explain": "Ziņo par cietušā stāvokli (LV_4, 11. sl.).",
+                "explain": "Ziņo par cietušā stāvokli (4. modulis, 11. slaids).",
                 "follow": "Kādus simptomus novēroji?",
                 "lesson": "4.2"
               },
               {
                 "kw": "(tampon|pārsēj|aprūp|ārstē)",
                 "label": "T — veiktā aprūpe",
-                "explain": "Ziņo, ko izdarīji (LV_4, 11. sl.).",
+                "explain": "Ziņo, ko izdarīji (4. modulis, 11. slaids).",
                 "follow": "Kāpēc mediķim jāzina par tamponādi?",
                 "lesson": "4.2"
               }

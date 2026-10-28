@@ -27,7 +27,7 @@ export function refLabel(ref: SlideRef): string {
 }
 
 export function refShort(ref: SlideRef): string {
-  return `M${ref.module} · ${ref.slide}. sl.`;
+  return `${ref.module}. modulis, ${ref.slide}. slaids`;
 }
 
 export const TOPICS: Topic[] = [

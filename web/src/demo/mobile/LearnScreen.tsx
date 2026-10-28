@@ -20,7 +20,7 @@ export default function LearnScreen() {
             <section key={m.n} className="module" aria-label={`${m.n}. modulis`}>
               <header>
                 <span className="eyebrow">
-                  {m.n}. modulis · {m.code}
+                  {m.n}. modulis
                 </span>
                 <h2>{m.title}</h2>
                 <div className="readbar" aria-label={`Izlasītas ${p.read} no ${p.total} nodarbībām`}>
@@ -106,7 +106,7 @@ export function LessonScreen() {
               </ul>
             )}
             <span className="src-line">
-              Avots: {m.code} · {sec.slide}
+              Avots: {sec.slide.includes("modulis") ? sec.slide : `${m.n}. modulis «${m.title}», ${sec.slide}`}
             </span>
           </section>
         ))}
