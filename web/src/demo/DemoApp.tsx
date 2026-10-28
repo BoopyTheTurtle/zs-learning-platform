@@ -4,7 +4,9 @@ import CommanderPage from "./desk/CommanderPage";
 import InstructorPage from "./desk/InstructorPage";
 import PilotPage from "./desk/PilotPage";
 import MobileShell from "./mobile/MobileShell";
-import { Icon } from "./ui";
+import { Icon, Topo } from "./ui";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./demo.css";
 
 /**
@@ -31,9 +33,6 @@ function DemoStrip() {
   return (
     <div className="demo-strip" role="note">
       <strong style={{ whiteSpace: "nowrap" }}>PROTOTIPS</strong>
-      <span className="faint" style={{ whiteSpace: "nowrap" }} title="Dati, AI un drošība šajā prototipā ir simulēti">
-        · simulēts
-      </span>
       <nav aria-label="Demonstrācijas lomas">
         <NavLink to="/demo" end>
           Sākums
@@ -63,6 +62,8 @@ function Landing() {
           skaidrojumi ir melnraksti, līdz tos apstiprina instruktors. AI, drošība un sinhronizācija šeit ir simulēti.
         </p>
       </div>
+
+      <Topo seed={5} height={64} label="LV TCCC · MODUĻI 1–8" />
 
       <div className="grid-2">
         <section className="card stack">

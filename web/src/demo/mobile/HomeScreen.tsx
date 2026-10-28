@@ -1,8 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { nextTopic, readiness, setOffline, streak, topicOf, topicStats, useDb, weakTopics } from "../api";
-import { PHASE_LABEL, SCENARIO } from "../data/content";
+import { SCENARIO } from "../data/content";
 import { DEMO_LEARNER_ID } from "../data/seed";
-import { Bars, DemoBadge, Icon, Ring, SimBadge } from "../ui";
+import { Bars, DemoBadge, Icon, SimBadge, Topo } from "../ui";
 
 const DAYS = ["P", "O", "T", "C", "Pk", "S", "Sv"];
 
@@ -26,12 +26,13 @@ export default function HomeScreen() {
   // A topic counts once it has been practised and is not on the R7 weak list.
   const mastered = topicStats(db.attempts).filter((s) => s.errors < 2).length;
 
+  // Order: one main action first, then where you stand, then what to fix (each one tap away), then the week.
   return (
     <div className="phone-scroll stack-lg">
-      <div className="row-between" style={{ paddingTop: "0.25rem" }}>
+      <div className="row-between">
         <div>
-          <p className="muted small">{hello},</p>
-          <h1 style={{ fontSize: "1.45rem" }}>{DEMO_LEARNER_ID}</h1>
+          <p className="eyebrow">{hello}</p>
+          <h1 className="mono" style={{ fontSize: "1.35rem", fontWeight: 400 }}>{DEMO_LEARNER_ID}</h1>
         </div>
         <button
           type="button"
@@ -39,88 +40,67 @@ export default function HomeScreen() {
           onClick={() => setOffline(!db.offline)}
           aria-label={db.offline ? "Bezsaistē. Pieskaries, lai savienotos" : "Sinhronizēts. Pieskaries, lai pārietu bezsaistē"}
         >
-          <Icon name={db.offline ? "wifiOff" : "sync"} size={16} stroke={db.offline ? "#d2a85a" : "#a9b796"} />
-          <span className="small">{db.offline ? `Bezsaistē${db.pendingSync ? ` · ${db.pendingSync} rindā` : ""}` : "Sinhronizēts"}</span>
+          <Icon name={db.offline ? "wifiOff" : "sync"} size={14} stroke={db.offline ? "var(--amber)" : "var(--accent)"} />
+          {db.offline ? `Bezsaistē${db.pendingSync ? ` · ${db.pendingSync}` : ""}` : "Sinhronizēts"}
         </button>
       </div>
 
-      <section className="card row" aria-label="Treniņa gatavība">
-        <Ring
-          value={mastered * 10}
-          tone={READINESS_TONE[status]}
-          label={
-            <span>
-              <strong style={{ fontSize: "1.25rem" }}>{mastered}</strong>
-              <span className="tiny muted">/10</span>
-            </span>
-          }
-        />
-        <div className="stack" style={{ gap: "0.3rem" }}>
-          <span className="eyebrow">Treniņa gatavība</span>
-          <strong style={{ fontSize: "1.2rem" }}>{status}</strong>
-          <span className="small muted">
-            {weak.length ? `${weak.length} ${weak.length === 1 ? "tēma" : "tēmas"} jāatkārto` : "Visas tēmas kārtībā"} · tēmas apgūtas {mastered}/10
-          </span>
-          <Link to="/demo/m/progress" className="tiny faint">
-            Kā tiek noteikts? →
-          </Link>
+      <section className="stack" aria-label="Nākamais treniņš" style={{ gap: "0.9rem" }}>
+        <Topo seed={3} height={64} label="CUF → TFC → TACEVAC" />
+        <div className="stack" style={{ gap: "0.35rem" }}>
+          <span className="eyebrow">Nākamais treniņš · ~{SCENARIO.minutes} min</span>
+          <h2 style={{ fontSize: "1.45rem" }}>{SCENARIO.title}</h2>
+          <p className="small muted">{SCENARIO.decisions.length} lēmumi · trenē tēmas, kurās iepriekš bija kļūdas</p>
         </div>
+        <button type="button" className="btn btn-primary btn-block" onClick={() => navigate("/demo/m/trenins")}>
+          Sākt treniņu
+          <span className="arrow-box"><Icon name="arrow" size={14} /></span>
+        </button>
       </section>
 
-      <button type="button" className="btn btn-primary btn-block" style={{ minHeight: 64, fontSize: "1.1rem" }} onClick={() => navigate("/demo/m/trenins")}>
-        <Icon name="play" size={20} /> Sākt 5 minūšu treniņu
-      </button>
-
-      <section className="stack">
-        <h2>Ieteicamais scenārijs</h2>
-        <Link to="/demo/m/trenins" className="card card-link stack" style={{ gap: "0.5rem" }}>
-          <div className="row wrap">
-            <span className="badge badge-neutral">CUF → TFC → TACEVAC</span>
-            <span className="badge badge-neutral">
-              <Icon name="clock" size={12} /> ~{SCENARIO.minutes} min
-            </span>
-          </div>
-          <strong>{SCENARIO.title}</strong>
-          <span className="small muted">{SCENARIO.decisions.length} lēmumi · trenē tēmas, kurās iepriekš bija kļūdas</span>
+      <section className="stat-row" aria-label="Treniņa gatavība">
+        <Link to="/demo/m/progress">
+          <span className="eyebrow">Gatavība</span>
+          <span style={{ color: status === "Gatavs" ? "var(--accent)" : "var(--amber)" }}>{status}</span>
         </Link>
-      </section>
-
-      <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-        <div className="card stack" style={{ gap: "0.25rem" }}>
-          <span className="row" style={{ color: "var(--sand)" }}>
-            <Icon name="flame" size={18} />
-          </span>
-          <strong style={{ fontSize: "1.4rem" }}>{days} dienas</strong>
-          <span className="tiny muted">pēc kārtas</span>
+        <div>
+          <span className="eyebrow">Apgūtas</span>
+          <span className="figure">{mastered}<small>/10</small></span>
         </div>
-        <Link to="/demo/m/temas" className="card card-link stack" style={{ gap: "0.25rem" }}>
-          <span className="row" style={{ color: "var(--sand)" }}>
-            <Icon name="target" size={18} />
-          </span>
-          <strong style={{ lineHeight: 1.25 }}>{next.title}</strong>
-          <span className="tiny muted">nākamā tēma · {PHASE_LABEL[next.phase]}</span>
-        </Link>
-      </section>
-
-      <section className="card stack">
-        <div className="row-between">
-          <h2>Šī nedēļa</h2>
-          <span className="small muted">{minutes} min</span>
+        <div>
+          <span className="eyebrow">Sērija</span>
+          <span className="figure">{days}<small>d.</small></span>
         </div>
-        <Bars values={db.minutesByDay} labels={weekLabels()} height={70} highlightLast unit=" min" />
       </section>
 
       {weak.length > 0 && (
-        <Link to="/demo/m/temas" className="card card-link row-between">
-          <div className="stack" style={{ gap: "0.2rem" }}>
-            <strong>Tēmas, kuras jāatkārto</strong>
-            <span className="small muted">{weak.map((w) => topicOf(w.topic).title).join(", ")}</span>
+        <section className="stack" style={{ gap: "0.5rem" }}>
+          <div className="row-between">
+            <h2>Jāatkārto</h2>
+            <Link to="/demo/m/temas" className="tiny faint">Visas →</Link>
           </div>
-          <Icon name="arrow" size={18} />
-        </Link>
+          <div className="list-rows">
+            {weak.map((w) => (
+              <Link key={w.topic} to={`/demo/m/trenins?tema=${w.topic}`}>
+                <span className="grow">{topicOf(w.topic).title}</span>
+                <span className="tiny faint">Trenēt ~2 min</span>
+                <Icon name="arrow" size={16} />
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
-      <div className="row wrap tiny faint">
+      <section className="stack" style={{ gap: "0.5rem" }}>
+        <div className="row-between">
+          <h2>Šī nedēļa</h2>
+          <span className="figure" style={{ fontSize: "1rem" }}>{minutes}<small>min</small></span>
+        </div>
+        <span className="tiny faint">Nākamā jaunā tēma: {next.title}</span>
+        <Bars values={db.minutesByDay} labels={weekLabels()} height={64} highlightLast unit=" min" />
+      </section>
+
+      <div className="row wrap">
         <SimBadge>Bezsaiste simulēta</SimBadge>
         <DemoBadge>Vēsture: demo dati</DemoBadge>
       </div>

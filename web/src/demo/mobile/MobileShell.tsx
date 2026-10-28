@@ -13,7 +13,7 @@ import WeakTopicsScreen from "./WeakTopicsScreen";
 const TABS = [
   { to: "/demo/m", label: "Sākums", icon: "home" as const, end: true },
   { to: "/demo/m/trenins", label: "Treniņš", icon: "play" as const },
-  { to: "/demo/m/ai", label: "AI instruktors", icon: "chat" as const },
+  { to: "/demo/m/ai", label: "AI palīgs", icon: "chat" as const },
   { to: "/demo/m/progress", label: "Progress", icon: "chart" as const },
   { to: "/demo/m/biblioteka", label: "Rokasgrāmata", icon: "book" as const },
 ];

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { decisionsFor, recordAttempt, topicOf, useDb, weakTopics } from "../api";
 import { PHASE_LABEL, SCENARIO, refLabel } from "../data/content";
 import type { Decision } from "../data/types";
-import { DraftBadge, Icon, MarchRail, PhaseTabs, SceneArt, SourceRef } from "../ui";
+import { DraftBadge, Icon, MarchRail, PhaseTabs, SourceRef } from "../ui";
 
 interface Run {
   topic: string | null;
@@ -38,9 +38,8 @@ export default function ScenarioScreen() {
   const navigate = useNavigate();
   const [run, setRun] = useState<Run>(() => {
     const saved = readRun();
-    return saved && saved.topic === topic && saved.stage !== "done" ? saved : { topic, index: 0, chosen: {}, stage: "intro" };
+    return saved && saved.topic === topic && saved.stage !== "done" ? saved : { topic, index: 0, chosen: {}, stage: "decide" };
   });
-  const [pick, setPick] = useState<string | null>(null);
 
   useEffect(() => {
     writeRun(run);
@@ -55,11 +54,10 @@ export default function ScenarioScreen() {
     navigate("/demo/m");
   }
 
-  function confirm() {
-    if (!pick) return;
+  // One tap answers: no separate confirm step.
+  function answer(pick: string) {
     recordAttempt({ decisionId: d.id, topic: d.topic, chosen: pick, correct: pick === d.sourceKey, at: new Date().toISOString(), kind: "scenario" });
     setRun({ ...run, chosen: { ...run.chosen, [d.id]: pick }, stage: "feedback" });
-    setPick(null);
   }
 
   function next() {
@@ -90,50 +88,14 @@ export default function ScenarioScreen() {
         </span>
       </header>
 
-      {run.stage === "intro" && <Intro key="intro" onStart={() => setRun({ ...run, stage: "decide" })} topic={topic} count={decisions.length} />}
-      {run.stage === "decide" && d && <DecisionView key={`d-${d.id}`} d={d} pick={pick} setPick={setPick} onConfirm={confirm} index={run.index} done={decisions.slice(0, run.index)} />}
+      {run.stage === "decide" && d && <DecisionView key={`d-${d.id}`} d={d} onAnswer={answer} index={run.index} done={decisions.slice(0, run.index)} />}
       {run.stage === "feedback" && d && <Feedback key={`f-${d.id}`} d={d} chosen={run.chosen[d.id]} last={run.index + 1 >= decisions.length} onNext={next} />}
-      {run.stage === "done" && <Debrief decisions={decisions} chosen={run.chosen} onAgain={() => setRun({ topic, index: 0, chosen: {}, stage: "intro" })} />}
+      {run.stage === "done" && <Debrief decisions={decisions} chosen={run.chosen} onAgain={() => setRun({ topic, index: 0, chosen: {}, stage: "decide" })} />}
     </>
   );
 }
 
-function Intro({ onStart, topic, count }: { onStart: () => void; topic: string | null; count: number }) {
-  return (
-    <>
-      <div className="phone-scroll stack-lg">
-        <div className="card stack" style={{ padding: 0, overflow: "hidden" }}>
-          <SceneArt phase="CUF" />
-          <div className="stack" style={{ padding: "0 1rem 1rem" }}>
-            <span className="eyebrow">Situācija</span>
-            <p style={{ fontSize: "1.05rem" }}>{SCENARIO.intro}</p>
-          </div>
-        </div>
-        <div className="stack small muted">
-          <span className="row">
-            <Icon name="list" size={18} /> {count} lēmumi, viens uz ekrāna
-          </span>
-          <span className="row">
-            <Icon name="clock" size={18} /> Apmēram {Math.max(2, count)} minūtes
-          </span>
-          <span className="row">
-            <Icon name="info" size={18} /> Prakse netiek vērtēta. Pēc kļūdas vienkārši turpini.
-          </span>
-        </div>
-        <p className="tiny faint">
-          Situācijas stāstu var sagatavot AI; lēmumus un atbildes nosaka tikai mācību materiāls. {topic ? "Treniņš vērsts uz vienu tēmu." : ""}
-        </p>
-      </div>
-      <Footer>
-        <button type="button" className="btn btn-primary btn-block" onClick={onStart}>
-          Sākt
-        </button>
-      </Footer>
-    </>
-  );
-}
-
-function DecisionView({ d, pick, setPick, onConfirm, index, done }: { d: Decision; pick: string | null; setPick: (id: string) => void; onConfirm: () => void; index: number; done: Decision[] }) {
+function DecisionView({ d, onAnswer, index, done }: { d: Decision; onAnswer: (id: string) => void; index: number; done: Decision[] }) {
   return (
     <>
       <div className="phone-scroll stack-lg">
@@ -142,28 +104,22 @@ function DecisionView({ d, pick, setPick, onConfirm, index, done }: { d: Decisio
           <MarchRail current={d.phase === "TACEVAC" ? undefined : d.march} done={done.map((x) => x.march ?? "")} />
         </div>
         <div className="card stack" style={{ padding: 0, overflow: "hidden" }}>
-          {/* Art only on the first step, so the answers stay above the fold on a phone. */}
-          {index === 0 ? <SceneArt phase={d.phase} /> : null}
           <div className="stack" style={{ padding: "0.9rem 1rem 1rem", gap: "0.4rem" }}>
             <span className="eyebrow">{PHASE_LABEL[d.phase]}</span>
+            {index === 0 && <p className="muted">{SCENARIO.intro}</p>}
             <p>{d.situation}</p>
           </div>
         </div>
         <h2 style={{ fontSize: "1.3rem" }}>{d.question}</h2>
-        <div className="stack" role="radiogroup" aria-label={d.question}>
+        <div className="stack" role="group" aria-label={d.question}>
           {d.options.map((o, i) => (
-            <button key={o.id} type="button" role="radio" aria-checked={pick === o.id} className={`answer${pick === o.id ? " selected" : ""}`} onClick={() => setPick(o.id)}>
+            <button key={o.id} type="button" className="answer" onClick={() => onAnswer(o.id)}>
               <span className="key">{String.fromCharCode(65 + i)}</span>
               {o.text}
             </button>
           ))}
         </div>
       </div>
-      <Footer>
-        <button type="button" className="btn btn-primary btn-block" disabled={!pick} onClick={onConfirm}>
-          Apstiprināt izvēli
-        </button>
-      </Footer>
     </>
   );
 }

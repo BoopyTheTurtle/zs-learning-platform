@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon, SimBadge } from "../ui";
+import { Icon, SimBadge, Topo } from "../ui";
 
 export interface DeskNavItem {
   id: string;
@@ -47,7 +47,13 @@ export function DeskShell({
           <SimBadge>Lomas un piekļuve: simulēta</SimBadge>
         </div>
       </aside>
-      <main className="desk-main">{children}</main>
+      <main className="desk-main">
+        <div className="crumbs" aria-label="Atrašanās vieta">
+          <span>ZS mācību platforma</span>/<span>{role}</span>/<b>{nav.find((n) => n.id === active)?.label}</b>
+        </div>
+        <Topo seed={9} height={48} label={role.toUpperCase()} />
+        {children}
+      </main>
     </div>
   );
 }

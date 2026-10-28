@@ -63,24 +63,45 @@ function Queue({ proposals }: { proposals: Proposal[] }) {
           </div>
         }
       />
-      <div className="grid-split">
-        <div className="stack" style={{ gap: "0.5rem" }}>
-          {list.map((p) => (
-            <button key={p.id} type="button" className={`queue-item${current?.id === p.id ? " active" : ""}`} onClick={() => setSelected(p.id)}>
-              <div className="row-between">
-                <span className="tiny faint">
-                  {p.id} · v{p.version} · {fmtDate(p.createdAt)}
-                </span>
-                <span className={`badge ${STATUS[p.status].cls}`}>{STATUS[p.status].label}</span>
-              </div>
-              <strong>{p.title}</strong>
-              <span className="small muted">
-                {p.kind === "learner_question" ? "Kursanta jautājums" : "AI scenārija stāsts"} · {topicOf(p.topic).title}
-              </span>
-            </button>
-          ))}
-          {list.length === 0 && <div className="card muted">Rinda ir tukša.</div>}
-        </div>
+      <div className="table-wrap" style={{ marginBottom: "1.75rem" }}>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nosaukums</th>
+              <th>Veids</th>
+              <th>Tēma</th>
+              <th>Versija</th>
+              <th>Izveidots</th>
+              <th>Statuss</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((p) => (
+              <tr
+                key={p.id}
+                className={`row-link${current?.id === p.id ? " row-on" : ""}`}
+                onClick={() => setSelected(p.id)}
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && setSelected(p.id)}
+                aria-selected={current?.id === p.id}
+              >
+                <td className="mono">{p.id}</td>
+                <td>{p.title}</td>
+                <td className="muted">{p.kind === "learner_question" ? "Kursanta jautājums" : "AI scenārija stāsts"}</td>
+                <td className="muted">{topicOf(p.topic).title}</td>
+                <td className="mono">v{p.version}</td>
+                <td className="mono muted">{fmtDate(p.createdAt)}</td>
+                <td>
+                  <span className={`badge ${STATUS[p.status].cls}`}>{STATUS[p.status].label}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {list.length === 0 && <p className="muted" style={{ padding: "1rem 0" }}>Rinda ir tukša.</p>}
+      </div>
+      <div>
         {current && <Review key={current.id} p={current} />}
       </div>
     </>
