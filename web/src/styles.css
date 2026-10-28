@@ -228,3 +228,44 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* Assistant (AST-01, AST-02): quoted passages with their sources, and the hosted label. */
+.assistant-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+}
+
+.assistant-form textarea {
+  font: inherit;
+  padding: 0.6rem;
+  border: 1px solid #8a948b;
+  border-radius: 6px;
+}
+
+.citations {
+  padding-left: 1.5rem;
+}
+
+.citations blockquote {
+  margin: 0.5rem 0 0.25rem;
+  padding: 0.25rem 0.75rem;
+  border-left: 4px solid #3d5a3d;
+  background: #fff;
+}
+
+.citation-source {
+  margin: 0 0 1rem;
+}
+
+.assistant-refusal {
+  padding: 0.5rem 1rem;
+  border-left: 4px solid #8a6d1a;
+  background: #fff8e1;
+}
+
+.tag.showcase {
+  display: inline-block;
+  background: #8a6d1a;
+  color: #fff;
+}
