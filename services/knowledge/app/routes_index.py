@@ -1,4 +1,5 @@
-"""Approve a version into the index, and search it (DOC-07, RAG-01, RAG-03, RAG-04, AST-01).
+"""Approve a version into the index, revoke it, and search it (DOC-07, DOC-08, RAG-01, RAG-03,
+RAG-04, AST-01).
 
 Approval is the only door into the index. It embeds the version's chunks through the gateway,
 then in one transaction stores the embeddings, marks the version approved, and supersedes the
@@ -143,6 +144,41 @@ def approve_version(
     return out
 
 
+def revoke_version(
+    engine: Engine, sink: AuditSink, principal: Principal, version_id: uuid.UUID
+) -> VersionOut:
+    """One transaction: the status change and the deletion of the chunks and their embeddings.
+    No reader sees the version without its chunks gone, or its chunks without the status."""
+    with engine.begin() as conn:
+        found = repo.get_version(conn, version_id, principal.clearance, lock=True)
+        if found is None:
+            raise error(404, "version_not_found", "No such version.")
+        if found.status != "approved":
+            raise error(409, "version_not_approved", "Only an approved version can be revoked.")
+        removed = repo.drop_from_index(conn, version_id)
+        repo.set_status(
+            conn, version_id, "revoked", revoked_at=func.now(), revoked_by=principal.sub
+        )
+        out = VersionOut.model_validate(
+            repo.get_version(conn, version_id, principal.clearance), from_attributes=True
+        )
+    emit_safely(
+        sink,
+        AuditEvent(
+            "version.revoke",
+            principal.sub,
+            str(version_id),
+            {
+                "document_id": str(found.document_id),
+                "version_number": found.version_number,
+                "classification": found.classification,
+                "chunks_removed": removed,
+            },
+        ),
+    )
+    return out
+
+
 class SearchBody(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=20)
@@ -229,6 +265,15 @@ def build_index_router(curators: tuple[str, ...]) -> APIRouter:
         return approve_version(
             engine, gateway, sink, settings, principal, parse_version_id(version_id)
         )
+
+    @router.post("/v1/versions/{version_id}/revoke", response_model=VersionOut)
+    def revoke(
+        version_id: str,
+        principal: Curator,
+        engine: Annotated[Engine, Depends(get_engine)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
+    ):
+        return revoke_version(engine, sink, principal, parse_version_id(version_id))
 
     @router.post("/v1/search", response_model=SearchResponse)
     def search(
