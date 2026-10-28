@@ -128,15 +128,22 @@ def test_sec19_an_instructor_cannot_read_a_non_learner_record(login_as):
 # --- other roles ---------------------------------------------------------------------------
 
 
-def test_sec03_an_admin_sees_every_group_and_learner(login_as):
+def test_prn09_an_admin_lists_groups_but_reads_no_learner_data(login_as):
     client = login_as("admin1")
     groups = client.get("/v1/groups").json()
     assert [(g["id"], g["member_role"]) for g in groups] == [(ALPHA, None), (BRAVO, None)]
-    assert ids(client.get(f"/v1/groups/{BRAVO}/learners")) == sorted(
-        [ID["learner3"], ID["learner4"]]
-    )
-    body = client.get(f"/v1/learners/{ID['learner4']}").json()
-    assert [g["id"] for g in body["groups"]] == [ALPHA, BRAVO]
+    assert client.get(f"/v1/groups/{BRAVO}/learners").status_code == 403
+    assert client.get(f"/v1/groups/{ALPHA}/learners").status_code == 403
+    for learner in LEARNERS:
+        assert client.get(f"/v1/learners/{learner}").status_code == 403
+
+
+def test_sec19_an_admin_answer_is_the_same_for_a_real_and_an_unknown_learner(login_as):
+    client = login_as("admin1")
+    real = client.get(f"/v1/learners/{ID['learner1']}")
+    unknown = client.get("/v1/learners/zs-00000000")
+    assert real.status_code == unknown.status_code == 403
+    assert real.json() == unknown.json()
 
 
 def test_sec03_a_content_owner_has_no_group_or_learner_access(login_as):

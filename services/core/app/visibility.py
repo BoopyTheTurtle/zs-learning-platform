@@ -3,7 +3,9 @@
 Rules:
 - A learner sees only their own data.
 - An instructor sees only learners in the groups they are assigned to.
-- An administrator sees every group and learner record.
+- An administrator holds access management only and gets 403 on learner records, answers,
+  results, the group dashboard, and recommendations (PRN-09, SEC-19). The owner decided this on
+  2026-10-28. An administrator still lists group labels and IDs, never a group's learners.
 - Anyone else gets 403 on learner data.
 
 Role failures answer 403. Object failures answer 404 with the same body whether the object does
@@ -23,8 +25,8 @@ from app.deps import get_conn
 from app.identity import Principal, get_principal
 from app.models import groups, memberships, users
 
-LEARNER_DATA_ROLES = ("learner", "instructor", "admin")
-GROUP_ROSTER_ROLES = ("instructor", "admin")
+LEARNER_DATA_ROLES = ("learner", "instructor")
+GROUP_ROSTER_ROLES = ("instructor",)
 
 
 def _not_found() -> HTTPException:
@@ -74,7 +76,7 @@ def resolve_learner_scope(
     ).first()
     if is_learner is None:
         return None
-    if is_admin(principal) or principal.sub == learner_id:
+    if principal.sub == learner_id:
         return LearnerScope(learner_id, None)
     if "instructor" in principal.roles:
         shared = _shared_group_ids(conn, principal.sub, learner_id)
@@ -127,8 +129,6 @@ def instructed_group(
     group = conn.execute(select(groups.c.id).where(groups.c.id == group_id)).first()
     if group is None:
         raise _not_found()
-    if is_admin(principal):
-        return group_id
     assigned = conn.execute(
         select(memberships.c.group_id).where(
             and_(
