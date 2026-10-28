@@ -11,6 +11,7 @@ export type VersionStatus =
   | "approved"
   | "superseded"
   | "revoked"
+  | "rejected"
   | "deleted";
 
 export interface DocVersion {
@@ -32,6 +33,9 @@ export interface DocVersion {
   approved_by: string | null;
   revoked_at: string | null;
   revoked_by: string | null;
+  rejected_at: string | null;
+  rejected_by: string | null;
+  reject_reason: string | null;
 }
 
 export interface Doc {

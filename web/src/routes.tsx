@@ -9,6 +9,7 @@ import LessonPage from "./pages/LessonPage";
 import LessonTestPage from "./pages/LessonTestPage";
 import ProgressPage from "./pages/ProgressPage";
 import RecordPage from "./pages/RecordPage";
+import ReviewPage from "./pages/ReviewPage";
 import StatusPage from "./pages/StatusPage";
 import UploadPage from "./pages/UploadPage";
 
@@ -38,6 +39,7 @@ export const routes: AppRoute[] = [
   { path: "/assistant", labelKey: "nav.assistant", roles: "any", element: <AssistantPage /> },
   { path: "/documents", labelKey: "nav.documents", roles: ["instructor", "content_owner", "admin"], element: <DocumentsPage /> },
   { path: "/documents/upload", labelKey: "nav.upload", roles: ["instructor", "content_owner"], element: <UploadPage /> },
+  { path: "/documents/review/:versionId", labelKey: "nav.review", roles: ["content_owner", "admin"], element: <ReviewPage />, nav: false },
   { path: "/status", labelKey: "nav.status", roles: ["admin"], element: <StatusPage /> },
 ];
 
