@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Questions in a first attempt. Every critical question is in, even past this number.
     quiz_test_size: int = Field(default=6, ge=1)
 
+    # Rule R7 (spec 7, LRN-03): wrong answers on one topic that put it on the weak list.
+    weak_topic_misses: int = Field(default=2, ge=1)
+
     # Dev identity provider only (ADR-0006). All seeded users share this password.
     dev_user_password: str = Field(default="change-me-dev", validation_alias="DEV_USER_PASSWORD")
 

@@ -109,6 +109,10 @@ class VersionOut(BaseModel):
     scanner: str
     created_at: datetime
     created_by: str
+    approved_at: datetime | None = None
+    approved_by: str | None = None
+    revoked_at: datetime | None = None
+    revoked_by: str | None = None
 
 
 class DocumentOut(BaseModel):

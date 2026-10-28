@@ -9,7 +9,7 @@ Issue 14, [ADR-0007](../adr/0007-eval-driven-model-selection.md). Harness and da
 - Both ground, cite, and quote well. Gemma answers slightly more often (28 of 29 against 26) and refuses medic-level questions every time (9 of 9 against 7). Ministral resisted injections slightly better (8 of 9 against 7).
 - Neither writes good Latvian in its own words. The automated Latvian proxies score both at 0.99 because both copy the passages; they miss the errors listed below. The human rating has not been done.
 - The embedding model `embeddinggemma-2:270m` finds the gold passage in the top three for 35 of 36 questions (97%). A plain lexical baseline does as well or better on this small corpus.
-- The hosted ceiling (Mistral Large 3) is not run: the showcase gates are off and the API terms are unconfirmed (O15). TildeOpen is a base model with no instruct build or GGUF, so no local run is possible.
+- The hosted ceiling (Mistral Large 4) is not run: the showcase gates are off in this session and the owner has not said to run it. Large 4 is an API preview; the owner accepted the O15 risk for public content (ADR-0014). TildeOpen is a base model with no instruct build or GGUF, so no local run is possible.
 - The set separates "meets the refusal bar" from "does not" and shows what kind of error remains. It cannot separate these two small models: 66 cases give wide intervals.
 
 ## What was run
@@ -82,7 +82,7 @@ The one embedding miss is the short question ans-28 ("Kas apstiprina dokumenta v
 
 | Item | Why |
 |---|---|
-| Hosted ceiling (Mistral Large 3) | Showcase gates are off; no API key; terms unconfirmed (O15). The harness refuses a hosted gateway without the flag and without `EVAL_ALLOW_HOSTED=1`. |
+| Hosted ceiling (Mistral Large 4) | Showcase gates are off in this session; the owner has not said to run it; API preview, written terms still open (O15). The harness refuses a hosted gateway without the flag and without `EVAL_ALLOW_HOSTED=1`. |
 | TildeOpen-30b | Base model, no official instruct build, no GGUF; about 19 GB at 4 bit. |
 | Mistral Small 3.2 24B | Not pulled; needs the owner's approval and a server. |
 | Human fluency rating | Needs a native Latvian reader. The sheet and rubric are ready. |

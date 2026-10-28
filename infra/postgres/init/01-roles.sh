@@ -14,12 +14,13 @@ CREATE ROLE knowledge_ai_ro   LOGIN PASSWORD '${KNOWLEDGE_AI_RO_DB_PASSWORD}';
 CREATE SCHEMA core      AUTHORIZATION core_app;
 CREATE SCHEMA knowledge AUTHORIZATION knowledge_rw;
 
--- The retrieval path reads; it never writes.
+-- The retrieval path reads; it never writes. It holds no grant on the base tables: a migration
+-- grants SELECT on each view it may read, one by one (ticket 33), so a new table stays closed
+-- until someone opens it on purpose.
 GRANT USAGE ON SCHEMA knowledge TO knowledge_ai_ro;
-GRANT SELECT ON ALL TABLES IN SCHEMA knowledge TO knowledge_ai_ro;
-ALTER DEFAULT PRIVILEGES FOR ROLE knowledge_rw IN SCHEMA knowledge
-  GRANT SELECT ON TABLES TO knowledge_ai_ro;
 
--- No service may use the shared public schema or another service's schema.
+-- No service may create objects in the shared public schema or use another service's schema.
+-- Knowledge needs USAGE on public only to name the pgvector type and operators installed there.
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO knowledge_rw, knowledge_ai_ro;
 SQL

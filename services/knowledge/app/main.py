@@ -1,11 +1,11 @@
 from contextlib import asynccontextmanager
-from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI
 
 from app.config import get_settings
-from app.identity import Principal, get_principal, require_roles
+from app.routes_answer import build_answer_router
 from app.routes_documents import build_router
+from app.routes_index import build_index_router
 
 
 @asynccontextmanager
@@ -24,31 +24,13 @@ UPLOADERS = ("instructor", "content_owner", "admin")
 # Upload, document list, and version list (ticket 08).
 app.include_router(build_router(UPLOADERS))
 
+# Approval into the index, revocation, and hybrid search (tickets 11, 12, and 33).
+app.include_router(build_index_router(CURATORS))
 
-def not_implemented() -> HTTPException:
-    return HTTPException(status_code=501, detail="not implemented yet")
+# Cited answers and refusals (ticket 11).
+app.include_router(build_answer_router())
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@app.post("/v1/versions/{version_id}/approve")
-def approve_version(version_id: str, _: Annotated[Principal, Depends(require_roles(*CURATORS))]):
-    raise not_implemented()
-
-
-@app.post("/v1/versions/{version_id}/revoke")
-def revoke_version(version_id: str, _: Annotated[Principal, Depends(require_roles(*CURATORS))]):
-    raise not_implemented()
-
-
-@app.post("/v1/search")
-def search(_: Annotated[Principal, Depends(get_principal)]):
-    raise not_implemented()
-
-
-@app.post("/v1/answer")
-def answer(_: Annotated[Principal, Depends(get_principal)]):
-    raise not_implemented()

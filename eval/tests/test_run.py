@@ -138,7 +138,7 @@ def test_every_models_yaml_row_exists_in_the_register():
 
 
 def test_hosted_runs_need_the_showcase_flag_and_explicit_confirmation(monkeypatch):
-    hosted = {**INFO, "locality": "public_cloud", "chat_model": "mistral-large-2512"}
+    hosted = {**INFO, "locality": "public_cloud", "chat_model": "mistral-large-4"}
     monkeypatch.delenv("EVAL_ALLOW_HOSTED", raising=False)
     with pytest.raises(Refused, match="showcase flag"):
         check_target(hosted, None, DATA)

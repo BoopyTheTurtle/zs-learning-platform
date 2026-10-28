@@ -14,8 +14,8 @@ from tests.test_db import alembic_config
 
 def test_the_migration_history_has_one_head_chained_from_the_baseline(pg):
     script = ScriptDirectory.from_config(alembic_config(pg.url_for("knowledge_rw")))
-    assert script.get_heads() == ["0002"]
-    assert [rev.down_revision for rev in script.walk_revisions()] == ["0001", None]
+    assert script.get_heads() == ["0003"]
+    assert [rev.down_revision for rev in script.walk_revisions()] == ["0002", "0001", None]
 
 
 def test_migrations_match_the_table_definitions(migrated):
@@ -66,15 +66,65 @@ def seed(engine) -> uuid.UUID:
 
 
 @pytest.mark.parametrize("table", ["documents", "document_versions", "chunks"])
-def test_the_read_only_role_can_select_the_document_tables(migrated, table):
+def test_the_read_only_role_cannot_select_the_document_tables(migrated, table):
+    """Ticket 33: the AI role reads the view of approved chunks and nothing else."""
     rw = db.make_engine(migrated.url_for("knowledge_rw"))
     ro = db.make_engine(migrated.url_for("knowledge_ai_ro"))
     try:
         seed(rw)
-        with ro.connect() as conn:
-            assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 1
+        with pytest.raises(ProgrammingError, match="permission denied"):
+            with ro.connect() as conn:
+                conn.execute(text(f"SELECT count(*) FROM {table}"))
     finally:
         rw.dispose()
+        ro.dispose()
+
+
+def test_the_view_shows_a_chunk_only_once_its_version_is_approved(migrated):
+    rw = db.make_engine(migrated.url_for("knowledge_rw"))
+    ro = db.make_engine(migrated.url_for("knowledge_ai_ro"))
+    try:
+        seed(rw)
+        count = text("SELECT count(*) FROM approved_chunks")
+        with ro.connect() as conn:
+            assert conn.execute(count).scalar_one() == 0
+        for status in ("approved", "superseded", "revoked", "in_review"):
+            with rw.begin() as conn:
+                conn.execute(text("UPDATE document_versions SET status = :s"), {"s": status})
+            with ro.connect() as conn:
+                assert conn.execute(count).scalar_one() == (1 if status == "approved" else 0)
+    finally:
+        rw.dispose()
+        ro.dispose()
+
+
+def test_migration_0003_downgrades_and_upgrades_again(pg):
+    """A downgrade restores the grants of 0002 and drops what 0003 added; an upgrade redoes it."""
+    from alembic import command
+
+    config = alembic_config(pg.url_for("knowledge_rw"))
+    command.upgrade(config, "head")
+    command.downgrade(config, "0002")
+    rw = db.make_engine(pg.url_for("knowledge_rw"))
+    ro = db.make_engine(pg.url_for("knowledge_ai_ro"))
+    try:
+        with ro.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM chunks")).scalar_one() >= 0
+        inspector = inspect(rw)
+        assert "chunk_embeddings" not in inspector.get_table_names(db.SCHEMA)
+        assert "tsv" not in {c["name"] for c in inspector.get_columns("chunks", db.SCHEMA)}
+    finally:
+        rw.dispose()
+        ro.dispose()
+    command.upgrade(config, "head")
+    ro = db.make_engine(pg.url_for("knowledge_ai_ro"))
+    try:
+        with pytest.raises(ProgrammingError, match="permission denied"):
+            with ro.connect() as conn:
+                conn.execute(text("SELECT count(*) FROM chunks"))
+        with ro.connect() as conn:
+            conn.execute(text("SELECT count(*) FROM approved_chunks"))
+    finally:
         ro.dispose()
 
 

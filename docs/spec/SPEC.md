@@ -299,4 +299,4 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 | O12 | Is a GPU available on military servers for a local model, and what size? A large model such as Mistral Large 3 needs a multi-GPU node (one third-party guide says 8 H200 or 8 A100). | IT |
 | O13 | Reuse rights for US DHA slides, tccc.org.ua, and Latvian materials? | Legal |
 | O14 | Does the customer accept the model provenance rule (ADR-0013), or does it tighten the list of allowed origins? | Security officer |
-| O15 | What are the current terms of the hosted Mistral API: training use of customer data, zero data retention, retention period, EU-only processing? Confirm in writing before any data goes to it (ADR-0014). | Legal, security officer |
+| O15 | What are the current terms of the hosted Mistral API: training use of customer data, zero data retention, retention period, EU-only processing? Confirm in writing before any data goes to it (ADR-0014). Open: the owner proceeds on public data only and accepts the risk meanwhile. | Legal, security officer |

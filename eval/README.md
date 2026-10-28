@@ -61,7 +61,7 @@ The mock echoes its input. The run proves the pipeline and is marked `smoke_only
 
 ### Against the hosted showcase (ADR-0014)
 
-Only when the gateway itself passes its gates: `GATEWAY_HOSTED_SHOWCASE=true`, the host in `GATEWAY_EXTERNAL_HOSTS`, an API key, and `docker-compose.showcase.yml`. The data is public and synthetic, and the harness sends it with the `public` classification. The harness adds its own gate: it reads `/v1/models`, refuses a hosted gateway without the showcase flag, and refuses to run unless `EVAL_ALLOW_HOSTED=1`. Do not set the key before the provider's written terms arrive (open question O15).
+Only when the gateway itself passes its gates: `GATEWAY_HOSTED_SHOWCASE=true`, the host in `GATEWAY_EXTERNAL_HOSTS`, an API key, and `docker-compose.showcase.yml`. The data is public and synthetic, and the harness sends it with the `public` classification. The harness adds its own gate: it reads `/v1/models`, refuses a hosted gateway without the showcase flag, and refuses to run unless `EVAL_ALLOW_HOSTED=1`. Run it only when the owner says to. ADR-0014 records the owner's decision to proceed on public content before the written terms arrive (open question O15); the spending cap and the public-only data are the safeguards.
 
 ```bash
 EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval run --label hosted-ceiling

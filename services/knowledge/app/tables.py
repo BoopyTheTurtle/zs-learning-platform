@@ -2,14 +2,16 @@
 import from here.
 
 A document is the stable identity; a version is one uploaded file. Chunks belong to a version
-and carry the metadata retrieval filters on. Chunks hold no embeddings yet, and only an
-approved version may ever be searched (spec 5.1).
+and carry the metadata retrieval filters on. A chunk gets an embedding only when its version is
+approved, and only an approved version may ever be searched (spec 5.1). The AI read path sees
+the view `approved_chunks`, never these tables (ticket 33).
 """
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Column,
+    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -19,7 +21,8 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
+from sqlalchemy.types import UserDefinedType
 
 from app.db import SCHEMA, metadata
 
@@ -35,6 +38,15 @@ STATUSES = (
     "deleted",
 )
 FORMATS = ("pdf", "docx", "txt", "html")
+
+
+class Vector(UserDefinedType):
+    """pgvector's `vector` type. Reads and writes go through text casts in app/index.py."""
+
+    cache_ok = True
+
+    def get_col_spec(self, **kw) -> str:
+        return "public.vector"
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -72,6 +84,10 @@ versions = Table(
     Column("stage_times", JSONB, nullable=False),  # when each lifecycle stage finished
     Column("created_by", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("approved_at", DateTime(timezone=True)),
+    Column("approved_by", Text),
+    Column("revoked_at", DateTime(timezone=True)),
+    Column("revoked_by", Text),
     UniqueConstraint("document_id", "version_number", name="uq_versions_document_number"),
     UniqueConstraint("document_id", "sha256", name="uq_versions_document_sha256"),
     CheckConstraint("version_number >= 1", name="ck_versions_number"),
@@ -102,7 +118,26 @@ chunks = Table(
     Column("classification", Text, nullable=False),
     Column("source_sha256", Text, nullable=False),  # of the original file
     Column("token_estimate", Integer, nullable=False),
+    # Keyword index. The 'simple' configuration keeps Latvian word forms; search matches by prefix.
+    Column("tsv", TSVECTOR, Computed("to_tsvector('simple', text)", persisted=True)),
     UniqueConstraint("version_id", "ordinal", name="uq_chunks_version_ordinal"),
     CheckConstraint(_in("classification", CLASSIFICATIONS), name="ck_chunks_classification"),
     Index("ix_chunks_document", "document_id"),
+)
+
+# One embedding per chunk, written when the version is approved and deleted with its chunk.
+chunk_embeddings = Table(
+    "chunk_embeddings",
+    metadata,
+    Column(
+        "chunk_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.chunks.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("model_id", Text, nullable=False),  # the model the gateway reported
+    Column("dimensions", Integer, nullable=False),
+    Column("embedding", Vector, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Index("ix_chunk_embeddings_model", "model_id"),
 )

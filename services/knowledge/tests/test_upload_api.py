@@ -108,12 +108,11 @@ def test_doc02_a_file_the_scanner_flags_is_rejected_and_nothing_is_stored(instru
     assert blobs(upload_env) == []
 
 
-def test_doc05_the_version_list_shows_in_review_and_nothing_is_searchable(instructor, upload_env):
+def test_doc05_the_version_list_shows_in_review(instructor, upload_env):
     document = upload(instructor).json()["document"]
     listed = instructor.get(f"/v1/documents/{document['id']}/versions").json()
     assert [v["status"] for v in listed] == ["in_review"]
     assert instructor.get("/v1/documents").json()[0]["latest_version"]["status"] == "in_review"
-    assert instructor.post("/v1/search", json={"query": "žņaugs"}).status_code == 501
     with upload_env.engine.connect() as conn:
         approved = conn.execute(
             text("SELECT count(*) FROM document_versions WHERE status = 'approved'")
