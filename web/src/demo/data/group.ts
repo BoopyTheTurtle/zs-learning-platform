@@ -20,17 +20,25 @@ export interface LearnerView {
   asks: AskLog[];
 }
 
-const OTHERS: { id: string; squad: string; level: number; lastActive: number }[] = [
-  { id: "ZS-1307", squad: "2. vads", level: 0.35, lastActive: 6 },
-  { id: "ZS-2276", squad: "1. vads", level: 0.8, lastActive: 1 },
-  { id: "ZS-3048", squad: "3. vads", level: 0.55, lastActive: 3 },
-  { id: "ZS-0453", squad: "2. vads", level: 0.9, lastActive: 2 },
-  { id: "ZS-5590", squad: "2. vads", level: 0.1, lastActive: 19 },
-  { id: "ZS-6625", squad: "2. vads", level: 0.65, lastActive: 4 },
-  { id: "ZS-7719", squad: "Štāba nodaļa", level: 0.25, lastActive: 11 },
-  { id: "ZS-8812", squad: "3. vads", level: 0.7, lastActive: 1 },
-  { id: "ZS-9134", squad: "1. vads", level: 1, lastActive: 0 },
+// Each demo learner: lessons read (of 8) and roughly what share of test answers they get wrong.
+const OTHERS: { id: string; squad: string; level: number; readN: number; err: number; lastActive: number }[] = [
+  { id: "ZS-1307", squad: "2. vads", level: 0.35, readN: 3, err: 32, lastActive: 6 },
+  { id: "ZS-2276", squad: "1. vads", level: 0.72, readN: 7, err: 22, lastActive: 1 },
+  { id: "ZS-3048", squad: "3. vads", level: 0.55, readN: 5, err: 27, lastActive: 3 },
+  { id: "ZS-0453", squad: "2. vads", level: 0.78, readN: 8, err: 24, lastActive: 2 },
+  { id: "ZS-5590", squad: "2. vads", level: 0.1, readN: 1, err: 40, lastActive: 19 },
+  { id: "ZS-6625", squad: "2. vads", level: 0.65, readN: 5, err: 36, lastActive: 4 },
+  { id: "ZS-7719", squad: "Štāba nodaļa", level: 0.25, readN: 2, err: 35, lastActive: 11 },
+  { id: "ZS-8812", squad: "3. vads", level: 0.7, readN: 7, err: 18, lastActive: 1 },
+  { id: "ZS-9134", squad: "1. vads", level: 0.86, readN: 7, err: 17, lastActive: 0 },
 ];
+
+/** A stable 0–99 number per learner and question, so the demo looks the same on every load. */
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return Math.abs(h) % 100;
+}
 
 const ASKED = [
   { q: "Kur jāuzliek žņaugs?", answered: true },
@@ -56,13 +64,13 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().sl
 function generate(o: (typeof OTHERS)[number], k: number, course: CourseModule[]): LearnerView {
   const r = rng(1000 + k * 77);
   const lessons = course.flatMap((m) => m.lessons);
-  const read = lessons.slice(0, Math.round(lessons.length * Math.min(1, o.level + 0.15))).map((l) => l.id);
+  const read = lessons.slice(0, o.readN).map((l) => l.id);
   const tests: Record<number, ModuleResult> = {};
   for (const m of course) {
     if (!m.lessons.every((l) => read.includes(l.id))) continue;
     const answers: AnswerLog[] = m.lessons.flatMap((l) =>
       l.qs.map((q) => {
-        const ok = r() > (1 - o.level) * 0.55;
+        const ok = hash(o.id + q.id) >= o.err;
         const chosen = ok ? q.a : (q.a + 1) % q.o.length;
         return { q: q.q, chosen: q.o[chosen], right: q.o[q.a], ok, lesson: l.id };
       }),
@@ -73,7 +81,7 @@ function generate(o: (typeof OTHERS)[number], k: number, course: CourseModule[])
   const runs: ScenarioRun[] =
     o.level > 0.4
       ? SCENARIOS.slice(0, o.level > 0.75 ? 2 : 1).map((sc) => {
-          const pct = Math.round(45 + o.level * 45 + r() * 10);
+          const pct = Math.round(38 + o.level * 42 + r() * 12);
           const lessonsInScenario = [...new Set(sc.levels.flatMap((l) => l.steps.flatMap((s) => s.rubric.map((c) => c.lesson))))];
           return { scenario: sc.id, date: daysAgo(o.lastActive), pct, missed: pct < 70 ? lessonsInScenario.slice(0, 2) : [] };
         })

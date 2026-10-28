@@ -2,7 +2,7 @@ import { useState } from "react";
 import { approveProposal, publishProposal, rejectProposal, requestChanges, topicOf, useDb } from "../api";
 import { SCENARIO, refLabel } from "../data/content";
 import type { Proposal, ProposalStatus } from "../data/types";
-import { Icon, SimBadge } from "../ui";
+import { Icon } from "../ui";
 import ContentEditor from "./ContentEditor";
 import { DeskHead, DeskShell, fmtDate } from "./DeskShell";
 import InstructorOverview from "./InstructorOverview";
@@ -30,7 +30,7 @@ export default function InstructorPage() {
         { id: "parskats", label: "Pārskats instruktoram", icon: "users" },
         { id: "saturs", label: "Mācību saturs", icon: "layers" },
         { id: "rinda", label: "AI melnraksti", icon: "inbox", count: waiting },
-        { id: "audits", label: "Audita žurnāls", icon: "list" },
+        { id: "audits", label: "Darbību vēsture", icon: "list" },
       ]}
     >
       {tab === "parskats" && <InstructorOverview />}
@@ -51,7 +51,7 @@ function Queue({ proposals }: { proposals: Proposal[] }) {
     <>
       <DeskHead
         title="Pārskatīšanas rinda"
-        sub="AI sagatavo tikai melnrakstus. Publicēt var tikai pārskatītu un apstiprinātu materiālu, un katra darbība nonāk audita žurnālā."
+        sub="AI sagatavo tikai melnrakstus. Publicēt var tikai pārskatītu un apstiprinātu materiālu, un katra darbība tiek pierakstīta darbību vēsturē."
         right={
           <div className="seg" role="group" aria-label="Filtrs">
             <button type="button" className={filter === "open" ? "on" : ""} onClick={() => setFilter("open")}>
@@ -250,7 +250,7 @@ function Audit() {
   const { audit } = useDb();
   return (
     <>
-      <DeskHead title="Audita žurnāls" sub="Katra apstiprināšana, publicēšana, atsaukšana un lomas maiņa. Ierakstus nevar labot." right={<SimBadge />} />
+      <DeskHead title="Darbību vēsture" sub="Kas, kad un ko apstiprināja, publicēja, atsauca vai atvēra. Ierakstus nevar labot vai dzēst." />
       <div className="card table-wrap">
         <table>
           <thead>

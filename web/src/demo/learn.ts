@@ -56,7 +56,7 @@ export interface Learn {
   asks: AskLog[];
 }
 
-const KEY = "zs.demo.learn.v3";
+const KEY = "zs.demo.learn.v4";
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 
@@ -72,12 +72,12 @@ function seed(): Learn {
   };
 }
 
-/** Demo history: module 3 test with every question of lesson 3.2 answered wrong. */
+/** Demo history: module 3 test with half of the lesson 3.2 questions answered wrong. */
 function seedModule3(): ModuleResult {
   const m = SEED_COURSE.find((x) => x.n === 3)!;
   const answers: AnswerLog[] = m.lessons.flatMap((l) =>
-    l.qs.map((q) => {
-      const chosen = l.id === "3.2" ? (q.a + 1) % q.o.length : q.a;
+    l.qs.map((q, i) => {
+      const chosen = l.id === "3.2" && i % 2 === 0 ? (q.a + 1) % q.o.length : q.a;
       return { q: q.q, chosen: q.o[chosen], right: q.o[q.a], ok: chosen === q.a, lesson: l.id };
     }),
   );

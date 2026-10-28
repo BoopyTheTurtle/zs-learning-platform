@@ -6,7 +6,7 @@ import { useCourse } from "../courseStore";
 import { groupLearners } from "../data/group";
 import { useLearn } from "../learn";
 import { DemoBadge, Icon, LineChart, SimBadge } from "../ui";
-import { DeskHead, DeskShell } from "./DeskShell";
+import { DeskHead, DeskShell, Kpi } from "./DeskShell";
 
 const STATUS_CLS: Record<Readiness, string> = { Gatavs: "badge-ok", Jāatkārto: "badge-warn", "Nav novērtēts": "badge-neutral" };
 const COMMANDER = "kmd-02";
@@ -66,74 +66,82 @@ function Overview({ onPeople }: { onPeople: () => void }) {
     <>
       <DeskHead title="Rotas gatavība" sub="Cik zemessargu ir apguvuši TCCC pamatus un nokārtojuši moduļu testus. Atsevišķu cilvēku atbildes šeit neredz." right={<DemoBadge />} />
 
-      <section className="panel-box" style={{ marginBottom: "1.25rem" }}>
-        <span className="eyebrow">1. kājnieku rota (demo)</span>
-        <p className="headline">
-          <b style={{ color: COLORS.ready }}>{pct}%</b> gatavi · {ready} no {total} zemessargiem
-        </p>
-        <Split ready={ready} refresh={refresh} none={none} total={total} />
-        <div className="legend">
-          <span>
-            <i style={{ background: COLORS.ready }} /> Gatavi {ready}
-          </span>
-          <span>
-            <i style={{ background: COLORS.refresh }} /> Jāatkārto {refresh}
-          </span>
-          <span>
-            <i style={{ background: COLORS.none }} /> Nav sākuši {none}
-          </span>
-        </div>
-      </section>
+      <div className="kpis" style={{ marginBottom: "1.5rem" }}>
+        <Kpi label="Gatavi" value={`${pct}%`} note={`${ready} no ${total} zemessargiem`} tone="ok" />
+        <Kpi label="Jāatkārto" value={`${Math.round((refresh / total) * 100)}%`} note={`${refresh} zemessargi`} />
+        <Kpi label="Nav sākuši" value={`${Math.round((none / total) * 100)}%`} note={`${none} zemessargi`} />
+        <Kpi label="12 nedēļās" value={`+${COMPLETION_TREND[COMPLETION_TREND.length - 1] - COMPLETION_TREND[0]} pp`} note={`${COMPLETION_TREND[0]}% → ${COMPLETION_TREND[COMPLETION_TREND.length - 1]}% gatavi`} />
+      </div>
+
+      <h2 style={{ marginBottom: "0.6rem" }}>Pa vadiem</h2>
+      <div className="table-wrap panel-table" style={{ marginBottom: "1.5rem" }}>
+        <table>
+          <thead>
+            <tr>
+              <th>Vads</th>
+              <th>Gatavi</th>
+              <th>Sadalījums</th>
+              <th>Jāatkārto</th>
+              <th>Nav sākuši</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...SQUADS]
+              .sort((x, y) => x.meeting / x.members - y.meeting / y.members)
+              .map((s) => {
+                const p = Math.round((s.meeting / s.members) * 100);
+                return (
+                  <tr key={s.id} className={p < 60 ? "row-flag" : ""}>
+                    <td>{s.label}</td>
+                    <td className="mono" style={{ color: p >= 70 ? "var(--accent)" : "var(--flag)" }}>
+                      {p}% <span className="muted">· {s.meeting} no {s.members}</span>
+                    </td>
+                    <td style={{ minWidth: 160 }}>
+                      <Split ready={s.meeting} refresh={s.refresher} none={s.notAssessed} total={s.members} />
+                    </td>
+                    <td className="mono">{s.refresher}</td>
+                    <td className="mono">{s.notAssessed}</td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+      </div>
 
       <div className="grid-2" style={{ alignItems: "start" }}>
         <section className="panel-box">
-          <h2>Pa vadiem</h2>
-          {SQUADS.map((s) => (
-            <div key={s.id} className="stack" style={{ gap: "0.35rem" }}>
-              <div className="row-between">
-                <span>{s.label}</span>
-                <span className="small">
-                  <b className="mono" style={{ fontWeight: 500 }}>{Math.round((s.meeting / s.members) * 100)}%</b> · {s.meeting} no {s.members}
-                </span>
-              </div>
-              <Split ready={s.meeting} refresh={s.refresher} none={s.notAssessed} total={s.members} />
-              <span className="tiny faint">
-                {s.refresher} jāatkārto · {s.notAssessed} nav sākuši
-              </span>
-            </div>
-          ))}
-        </section>
-
-        <section className="panel-box">
           <h2>Ko ieteicams darīt</h2>
-          <ol className="todo">
+          <ol className="plain-list">
             <li>
-              Ieplānot atkārtošanas nodarbību <b>{weakest.label.replace(/vads$/, "vadam").replace(/nodaļa$/, "nodaļai")}</b>: gatavi tikai {Math.round((weakest.meeting / weakest.members) * 100)}%.
+              <span className="grow">
+                Ieplānot atkārtošanas nodarbību {weakest.label.replace(/vads$/, "vadam").replace(/nodaļa$/, "nodaļai")}
+                <small>Gatavi tikai {Math.round((weakest.meeting / weakest.members) * 100)}%</small>
+              </span>
             </li>
             {topTitle && (
               <li>
-                Nodarbībā pārrunāt tēmu <b>{topTitle}</b>: tajā rotā visbiežāk kļūdās.
+                <span className="grow">
+                  Pārrunāt tēmu «{topTitle}»
+                  <small>Tajā rotā visbiežāk kļūdās</small>
+                </span>
               </li>
             )}
             <li>
-              Atgādināt <b>{none}</b> zemessargiem sākt mācības lietotnē.
+              <span className="grow">
+                Atgādināt {none} zemessargiem sākt mācības
+                <small>Vēl nav atvēruši lietotni</small>
+              </span>
             </li>
           </ol>
-          <button type="button" className="btn btn-secondary" style={{ justifySelf: "start" }} onClick={onPeople}>
-            <Icon name="lock" size={16} /> Kam jāatkārto (personu saraksts)
+          <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: "start" }} onClick={onPeople}>
+            <Icon name="lock" size={14} /> Kam jāatkārto
           </button>
         </section>
-      </div>
-
-      <section className="panel-box" style={{ marginTop: "1.25rem" }}>
-        <div className="row-between">
+        <section className="panel-box">
           <h2>Kā mainās gatavība</h2>
-          <span className="small muted">
-            12 nedēļās: {COMPLETION_TREND[0]}% → {COMPLETION_TREND[COMPLETION_TREND.length - 1]}%
-          </span>
-        </div>
-        <LineChart points={COMPLETION_TREND} labels={COMPLETION_TREND.map((_, i) => (i === 11 ? "šonedēļ" : i % 3 === 0 ? `pirms ${11 - i} ned.` : ""))} height={180} min={0} max={100} />
-      </section>
+          <LineChart points={COMPLETION_TREND} labels={COMPLETION_TREND.map((_, i) => (i === 11 ? "šonedēļ" : i % 3 === 0 ? `pirms ${11 - i} ned.` : ""))} height={180} min={0} max={100} />
+        </section>
+      </div>
 
       <p className="tiny faint" style={{ marginTop: "1rem" }}>
         Dati paredzēti tikai mācību plānošanai, ne disciplinārām darbībām. Gatavība nozīmē nokārtotus testus lietotnē, ne pārbaudītas praktiskās prasmes.
@@ -157,7 +165,7 @@ function People() {
             <Icon name="lock" size={28} />
           </span>
           <h2>Saraksts ar personām</h2>
-          <p className="small muted">Redzi tikai savas vienības zemessargus. Katru atvēršanu pieraksta audita žurnālā.</p>
+          <p className="small muted">Redzi tikai savas vienības zemessargus. Katru atvēršanu pieraksta darbību vēsturē.</p>
           <button
             type="button"
             className="btn btn-primary"

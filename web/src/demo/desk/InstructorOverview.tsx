@@ -58,7 +58,7 @@ export default function InstructorOverview() {
         if (!a.ok) e.wrong++;
         misses.set(a.q, e);
       }
-  const topMisses = [...misses.values()].filter((m) => m.wrong > 0).sort((a, b) => b.wrong / b.total - a.wrong / a.total).slice(0, 6);
+  const topMisses = [...misses.values()].filter((m) => m.wrong > 0 && m.total >= 3).sort((a, b) => b.wrong / b.total - a.wrong / a.total).slice(0, 6);
 
   const asked = new Map<string, { q: string; n: number; answered: boolean }>();
   for (const l of group) for (const a of l.asks) asked.set(a.q, { q: a.q, n: (asked.get(a.q)?.n ?? 0) + 1, answered: a.answered });
