@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { recordAttempt, saveProfile } from "../api";
 import { BASELINE, ROLES, UNITS, refShort } from "../data/content";
+import { DEMO_LEARNER_ID } from "../data/seed";
 import { Icon, SimBadge } from "../ui";
 
 const LAST_CLS = ["Pēdējo 3 mēnešu laikā", "Pirms 3–6 mēnešiem", "Pirms 6–12 mēnešiem", "Vairāk nekā pirms gada", "Neesmu apmeklējis"];
@@ -13,7 +14,6 @@ const LAST_CLS = ["Pēdējo 3 mēnešu laikā", "Pirms 3–6 mēnešiem", "Pirms
 export default function OnboardingScreen() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const [nickname, setNickname] = useState("");
   const [unit, setUnit] = useState(UNITS[0]);
   const [role, setRole] = useState(ROLES[0]);
   const [lastCls, setLastCls] = useState("");
@@ -30,7 +30,7 @@ export default function OnboardingScreen() {
     for (const q of BASELINE) {
       recordAttempt({ decisionId: q.id, topic: q.topic, chosen: answers[q.id], correct: answers[q.id] === q.sourceKey, at: new Date().toISOString(), kind: "check" }, 0);
     }
-    await saveProfile({ nickname: nickname.trim() || "Zemessargs", unit, role, lastCls, baseline: { correct, total: BASELINE.length } });
+    await saveProfile({ unit, role, lastCls, baseline: { correct, total: BASELINE.length } });
     navigate("/demo/m", { replace: true });
   }
 
@@ -63,11 +63,11 @@ export default function OnboardingScreen() {
               <h1>Uzturi zināšanas, kas glābj dzīvību</h1>
               <p className="muted">Treniņš aizņem 3–5 minūtes. Tu redzi, ko atceries labi un kas jāatkārto. Kļūdas šeit ir daļa no mācīšanās.</p>
             </div>
-            <label className="stack small">
-              Kā tevi uzrunāt? (nav obligāti)
-              <input value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="Piemēram, Mārtiņš" autoComplete="off" />
-              <span className="faint tiny">Vārds paliek tikai šajā ierīcē. Platformā tu esi pseidonīms.</span>
-            </label>
+            <div className="card stack small">
+              <span className="eyebrow">Tavs pseidonīms</span>
+              <strong>{DEMO_LEARNER_ID}</strong>
+              <span className="faint tiny">Vārdu nejautājam. Platformā tu esi tikai šis ID.</span>
+            </div>
           </>
         )}
 

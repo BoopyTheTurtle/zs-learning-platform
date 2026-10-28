@@ -88,7 +88,6 @@ export interface Attempt {
 }
 
 export interface Profile {
-  nickname: string;
   unit: string;
   role: string;
   lastCls: string;

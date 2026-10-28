@@ -15,7 +15,6 @@ export function daysAgo(n: number, hour = 9): string {
 export const DEMO_LEARNER_ID = "ZS-4821";
 
 export const DEMO_PROFILE: Profile = {
-  nickname: "Mārtiņš",
   unit: "1. kājnieku rota (demo)",
   role: "Strēlnieks",
   lastCls: "2026-03",

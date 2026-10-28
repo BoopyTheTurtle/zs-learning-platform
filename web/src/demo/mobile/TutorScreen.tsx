@@ -16,7 +16,7 @@ interface Message {
   escalated?: boolean;
 }
 
-const SUGGESTIONS = ["Kur jāuzliek žņaugs?", "Kāda ir MARCH PAWS secība?", "Vai zem uguns aprūpē elpceļus?", "Kāda morfija deva jādod?"];
+const SUGGESTIONS = ["Kur jāuzliek žņaugs?", "Kāda ir MARCH PAWS secība?", "Vai zem uguns aprūpē elpceļus?"];
 
 /**
  * The AI tutor (UC2, AST-01/02/06). It answers only with quoted passages from the training

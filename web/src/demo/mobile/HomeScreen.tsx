@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { nextTopic, readiness, setOffline, streak, topicOf, topicStats, useDb, weakTopics } from "../api";
 import { PHASE_LABEL, SCENARIO } from "../data/content";
+import { DEMO_LEARNER_ID } from "../data/seed";
 import { Bars, DemoBadge, Icon, Ring, SimBadge } from "../ui";
 
 const DAYS = ["P", "O", "T", "C", "Pk", "S", "Sv"];
@@ -30,7 +31,7 @@ export default function HomeScreen() {
       <div className="row-between" style={{ paddingTop: "0.25rem" }}>
         <div>
           <p className="muted small">{hello},</p>
-          <h1 style={{ fontSize: "1.45rem" }}>{db.profile?.nickname}</h1>
+          <h1 style={{ fontSize: "1.45rem" }}>{DEMO_LEARNER_ID}</h1>
         </div>
         <button
           type="button"

@@ -142,7 +142,8 @@ function DecisionView({ d, pick, setPick, onConfirm, index, done }: { d: Decisio
           <MarchRail current={d.phase === "TACEVAC" ? undefined : d.march} done={done.map((x) => x.march ?? "")} />
         </div>
         <div className="card stack" style={{ padding: 0, overflow: "hidden" }}>
-          {index === 0 || d.phase !== "CUF" ? <SceneArt phase={d.phase} /> : null}
+          {/* Art only on the first step, so the answers stay above the fold on a phone. */}
+          {index === 0 ? <SceneArt phase={d.phase} /> : null}
           <div className="stack" style={{ padding: "0.9rem 1rem 1rem", gap: "0.4rem" }}>
             <span className="eyebrow">{PHASE_LABEL[d.phase]}</span>
             <p>{d.situation}</p>
@@ -172,6 +173,12 @@ function Feedback({ d, chosen, last, onNext }: { d: Decision; chosen: string; la
   const match = chosen === d.sourceKey;
   const mine = d.options.find((o) => o.id === chosen);
   const key = d.options.find((o) => o.id === d.sourceKey);
+  // "Turpināt" sits where "Apstiprināt izvēli" was: hold it briefly so a double tap cannot skip the feedback.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), 700);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <>
       <div className="phone-scroll stack-lg">
@@ -232,7 +239,7 @@ function Feedback({ d, chosen, last, onNext }: { d: Decision; chosen: string; la
           <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate(`/demo/m/ai?lemums=${d.id}`)}>
             <Icon name="chat" size={18} /> Uzdot jautājumu AI instruktoram
           </button>
-          <button type="button" className="btn btn-primary btn-block" onClick={onNext}>
+          <button type="button" className="btn btn-primary btn-block" disabled={!ready} onClick={onNext}>
             {last ? "Pabeigt" : "Turpināt"}
           </button>
         </div>
