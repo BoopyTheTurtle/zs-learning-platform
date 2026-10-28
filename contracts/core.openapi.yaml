@@ -30,6 +30,26 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/TokenResponse"}
         "401": {description: Bad credentials}
+  /v1/auth/refresh:
+    post:
+      summary: Renew a session by exchanging a still-valid bearer token for a new one
+      description: >
+        The web app calls this shortly before the token expires, after the user chose to stay
+        signed in. The server checks the presented token exactly as every other call does, then
+        reads the user again: a deactivated user is refused, and the new token carries the roles
+        and clearance as they stand now. The new token lives for the normal token lifetime but
+        never past the maximum session length, counted from the original sign-in (the
+        `auth_time` claim; a token without it counts from `iat`). A refresh at or after that
+        limit, with an expired token, or with a bad token answers 401, and the user signs in
+        again with the password. No password and no long-lived refresh token is involved.
+      security: [{bearer: []}]
+      responses:
+        "200":
+          description: New token
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TokenResponse"}
+        "401": {description: Missing, invalid, or expired token; deactivated user; or the maximum session length is reached}
   /v1/me:
     get:
       summary: The authenticated principal, as the server reads it from the token
@@ -463,9 +483,14 @@ components:
       type: object
       required: [access_token, token_type, expires_in]
       properties:
-        access_token: {type: string, description: "HS256 JWT with sub, roles, clearance, iat, exp"}
+        access_token: {type: string, description: "HS256 JWT with sub, roles, clearance, iat, exp, auth_time"}
         token_type: {type: string, enum: [bearer]}
-        expires_in: {type: integer, description: Lifetime in seconds}
+        expires_in: {type: integer, description: Lifetime of this token in seconds}
+        session_expires_in:
+          type: integer
+          description: >
+            Seconds until the maximum session length ends. A refresh cannot extend a token past
+            it. Absent from services that do not enforce a maximum.
     Me:
       type: object
       required: [sub, roles, clearance]
