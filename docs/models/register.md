@@ -1,6 +1,6 @@
 # Model register
 
-Policy: [ADR-0013](../adr/0013-model-provenance.md). A model enters the gateway configuration, an evaluation, or a demo only after a row exists here. No model is approved for production yet. One hosted showcase is approved (Mistral Large 3, public content only, ADR-0014). Research date: 2026-10-27, from vendor pages, Hugging Face model cards, arXiv papers, and the EuroEval Latvian leaderboard. Evaluation order set by the owner: Mistral, then Tilde, then Gemma.
+Policy: [ADR-0013](../adr/0013-model-provenance.md). A model enters the gateway configuration, an evaluation, or a demo only after a row exists here. No model is approved for production yet. One hosted showcase is approved (Mistral Large 4, public content only, ADR-0014), with the hosted `mistral-embed` embedder for the same showcase. Research date: 2026-10-27, from vendor pages, Hugging Face model cards, arXiv papers, and the EuroEval Latvian leaderboard. Evaluation order set by the owner: Mistral, then Tilde, then Gemma.
 
 ## Candidates
 
@@ -13,6 +13,7 @@ Policy: [ADR-0013](../adr/0013-model-provenance.md). A model enters the gateway 
 | TildeOpen-30b (base) | Tilde | Latvia | Trained from scratch on LUMI; base model only, no official instruct release | CC-BY-4.0 | Hugging Face (TildeAI); no official GGUF | candidate 2, pilot server (about 19 GB at 4-bit) |
 | Gemma 4 E2B, E4B, 12B, 26B-A4B, 31B | Google DeepMind | United States | No excluded lineage found; post-training data undisclosed | Apache 2.0 per model card (Google's license pages are inconsistent: archive the text as published) | Hugging Face, Ollama `gemma4` | candidate 3; E2B approved to pull for laptop tests |
 | EmbeddingGemma 2 | Google | United States | Not fully verified | Apache 2.0 per model card | Hugging Face, Ollama `embeddinggemma-2` | candidate (embedding); 270m text-only build approved to pull |
+| Mistral Embed (`mistral-embed`) | Mistral AI | France | No excluded lineage found; training data undisclosed | Proprietary, API terms only (written terms unconfirmed, O15) | Mistral API; no weights | hosted showcase embedder, public content only (ADR-0014); chosen by the owner 2026-10-28; 1024 dimensions and 8k context per Mistral's docs, confirm before relying on them |
 | Granite Embedding 311M Multilingual R2 | IBM | United States | IBM encoder; distillation teachers Mistral-7B-Instruct-v0.2 and Granite 3.3 8B; synthetic data by gpt-oss-120b; the paper states no Qwen, BGE, or GTE; some judge models unnamed | Apache 2.0 | Hugging Face (ibm-granite) | candidate (embedding); Ollama cannot run it, so use llama.cpp, vLLM, or sentence-transformers |
 
 ## Not shortlisted or needing a decision
