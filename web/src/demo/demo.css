@@ -716,3 +716,49 @@ body:has(.zs) { background: #13201a; }
 
 .zs td.mono { white-space: nowrap; }
 .zs .desk-main { min-width: 0; overflow-x: hidden; }
+
+/* ---------- learning: course page, lesson, quiz ---------- */
+.zs .module { display: grid; gap: 0.75rem; padding-top: 1.1rem; border-top: 1px solid var(--line-strong); }
+.zs .module header { display: grid; gap: 0.3rem; }
+.zs .lessons { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.zs .lessons a { display: grid; grid-template-columns: 2.2rem 1fr; gap: 0.2rem 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.zs .lessons a:hover { color: var(--accent); }
+.zs .lessons .acts { grid-column: 2; display: flex; gap: 1.1rem; font: 400 0.72rem var(--f-mono); color: var(--muted); letter-spacing: 0.03em; }
+.zs .lessons .acts span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.zs .mark { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: none; }
+.zs .mark-done { background: var(--accent); border-color: var(--accent); }
+.zs .mark-low { border-color: var(--amber); background: linear-gradient(90deg, var(--amber) 50%, transparent 50%); }
+.zs .keypoint { font-size: 1.2rem; line-height: 1.45; letter-spacing: -0.015em; border-left: 2px solid var(--accent); padding-left: 0.9rem; }
+.zs .lesson-sec { display: grid; gap: 0.55rem; padding-top: 1rem; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+.zs .lesson-sec ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.zs .src-line { font: 400 0.7rem var(--f-mono); color: var(--faint); letter-spacing: 0.03em; }
+.zs .quiz { padding-top: 1.25rem; border-top: 1px solid var(--line-strong); }
+.zs .result { padding: 1rem 0; border-top: 1px solid var(--line); }
+
+/* ---------- scenarios ---------- */
+.zs .levels { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.zs .levels li { display: flex; gap: 0.75rem; align-items: baseline; padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+.zs .levelbar { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
+.zs .levelbar > div { display: grid; gap: 0.15rem; padding: 0.5rem 0.6rem; font-size: 0.78rem; color: var(--faint); line-height: 1.25; }
+.zs .levelbar > div + div { border-left: 1px solid var(--line); }
+.zs .levelbar > div .mono { font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.zs .levelbar > .done { color: var(--muted); box-shadow: inset 0 -2px 0 var(--olive-muted); }
+.zs .levelbar > .now { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); background: var(--surface); }
+.zs .situation { display: grid; gap: 0.4rem; padding: 0.9rem 1rem; border-left: 2px solid var(--text); background: var(--surface); }
+.zs .situation p { font-size: 1.05rem; }
+.zs .debrief { padding-top: 1rem; border-top: 1px solid var(--line); }
+.zs .good { color: var(--accent); }
+.zs .bad { color: var(--red); }
+.zs .follow { border-left: 2px solid var(--amber); padding-left: 0.7rem; }
+
+/* ---------- home ---------- */
+.zs .list-link { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.zs .list-link:hover { color: var(--accent); }
+.zs .list-rows > a.modrow { align-items: center; }
+.zs .tabbar a { padding-top: 0.55rem; }
+
+/* grid children must be allowed to shrink, or one long label widens the whole page */
+.zs .phone-scroll > *, .zs .stack > *, .zs .stack-lg > * { min-width: 0; }
+.zs .phone-scroll { overflow-x: hidden; }
+.zs .badge { white-space: normal; }
+.zs .eyebrow, .zs .src-line { overflow-wrap: anywhere; }

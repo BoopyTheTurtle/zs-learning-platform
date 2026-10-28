@@ -41,7 +41,7 @@ export default function LibraryScreen() {
 
   return (
     <>
-      <AppBar title="Rokasgrāmata" />
+      <AppBar title="Uzziņas" />
       <div className="phone-scroll stack-lg">
         <div className="card-quiet small">
           <strong>Tikai mācību materiāls.</strong> <span className="muted">Šeit nav scenāriju teksta. Katrai kartītei ir modulis un slaids. Pieejams arī bezsaistē.</span>

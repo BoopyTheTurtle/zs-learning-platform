@@ -5,24 +5,24 @@ import { Icon } from "../ui";
 import HomeScreen from "./HomeScreen";
 import LibraryScreen from "./LibraryScreen";
 import OnboardingScreen from "./OnboardingScreen";
-import ProgressScreen from "./ProgressScreen";
-import ScenarioScreen from "./ScenarioScreen";
+import LearnScreen, { LessonScreen, ModuleTestScreen } from "./LearnScreen";
+import ScenariosScreen, { ScenarioPlayer } from "./ScenariosScreen";
 import TutorScreen from "./TutorScreen";
-import WeakTopicsScreen from "./WeakTopicsScreen";
 
 const TABS = [
   { to: "/demo/m", label: "Sākums", icon: "home" as const, end: true },
-  { to: "/demo/m/trenins", label: "Treniņš", icon: "play" as const },
+  { to: "/demo/m/macibas", label: "Mācības", icon: "book" as const },
+  { to: "/demo/m/scenariji", label: "Scenāriji", icon: "play" as const },
   { to: "/demo/m/ai", label: "AI palīgs", icon: "chat" as const },
-  { to: "/demo/m/progress", label: "Progress", icon: "chart" as const },
-  { to: "/demo/m/biblioteka", label: "Rokasgrāmata", icon: "book" as const },
+  { to: "/demo/m/uzzinas", label: "Uzziņas", icon: "list" as const },
 ];
 
 /** The guardsman's phone app: 390 px wide, one-handed, tab bar at the thumb. */
 export default function MobileShell() {
   const { profile } = useDb();
   const { pathname } = useLocation();
-  const focus = pathname.startsWith("/demo/m/sakt") || pathname.startsWith("/demo/m/trenins");
+  // The tab bar stays visible everywhere except onboarding, so you never lose your way.
+  const focus = pathname.startsWith("/demo/m/sakt");
 
   return (
     <div className="phone-stage">
@@ -50,11 +50,13 @@ function AppRoutes() {
   return (
     <Routes>
       <Route index element={<HomeScreen />} />
-      <Route path="trenins" element={<ScenarioScreen />} />
+      <Route path="macibas" element={<LearnScreen />} />
+      <Route path="macibas/modulis/:n" element={<ModuleTestScreen />} />
+      <Route path="macibas/:id" element={<LessonScreen />} />
+      <Route path="scenariji" element={<ScenariosScreen />} />
+      <Route path="scenariji/:id" element={<ScenarioPlayer />} />
       <Route path="ai" element={<TutorScreen />} />
-      <Route path="temas" element={<WeakTopicsScreen />} />
-      <Route path="progress" element={<ProgressScreen />} />
-      <Route path="biblioteka" element={<LibraryScreen />} />
+      <Route path="uzzinas" element={<LibraryScreen />} />
       <Route path="*" element={<Navigate to="/demo/m" replace />} />
     </Routes>
   );

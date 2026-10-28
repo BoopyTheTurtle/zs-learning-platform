@@ -1,5 +1,6 @@
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { resetDemo } from "./api";
+import { resetLearn } from "./learn";
 import CommanderPage from "./desk/CommanderPage";
 import InstructorPage from "./desk/InstructorPage";
 import PilotPage from "./desk/PilotPage";
@@ -50,6 +51,7 @@ function Landing() {
   const navigate = useNavigate();
   const start = (withProfile: boolean) => {
     resetDemo(withProfile);
+    resetLearn();
     navigate(withProfile ? "/demo/m" : "/demo/m/sakt");
   };
   return (
@@ -58,21 +60,21 @@ function Landing() {
         <span className="eyebrow">Zemessardze · TCCC / CLS atkārtošana</span>
         <h1 style={{ fontSize: "2.1rem", maxWidth: 720 }}>Īsi, reālistiski treniņi, kas uztur pirmās palīdzības zināšanas starp kursiem</h1>
         <p className="muted" style={{ maxWidth: 680 }}>
-          Klikšķināms prototips. Saturs balstās uz oficiālajiem LV TCCC moduļiem 1–8 ar precīzām slaidu atsaucēm. Atbildes un
+          Klikšķināms prototips. Saturs balstās uz trim oficiālajiem LV TCCC moduļiem (3., 4., 6.) ar precīzām slaidu atsaucēm. Atbildes un
           skaidrojumi ir melnraksti, līdz tos apstiprina instruktors. AI, drošība un sinhronizācija šeit ir simulēti.
         </p>
       </div>
 
-      <Topo seed={5} height={64} label="LV TCCC · MODUĻI 1–8" />
+      <Topo seed={5} height={64} label="LV_3 · LV_4 · LV_6" />
 
       <div className="grid-2">
         <section className="card stack">
           <h2>3 minūšu demonstrācija</h2>
           <ol className="demo-path">
             <li>Zemessargs atver lietotni</li>
-            <li>Sāk 5 minūšu atkārtošanas scenāriju</li>
-            <li>Pieņem lēmumu un saņem atgriezenisko saiti ar avotu</li>
-            <li>Redz personalizētas tēmas atkārtošanai</li>
+            <li>Mācībās izlasa nodarbību un pilda testu</li>
+            <li>Scenārijā iziet 3 līmeņus un saņem atgriezenisko saiti</li>
+            <li>Sākumlapā redz progresu un tēmas, kas jāatkārto</li>
             <li>Instruktors pārskata un apstiprina AI melnrakstu</li>
             <li>Komandiera gatavības pārskats un pilota rādītāji</li>
           </ol>
