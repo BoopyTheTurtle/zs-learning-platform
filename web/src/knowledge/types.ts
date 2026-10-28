@@ -28,10 +28,6 @@ export interface DocVersion {
   scanner: string;
   created_at: string;
   created_by: string;
-  approved_at: string | null;
-  approved_by: string | null;
-  revoked_at: string | null;
-  revoked_by: string | null;
 }
 
 export interface Doc {
@@ -53,45 +49,3 @@ export interface UploadResult {
 /** Same default as the service (KNOWLEDGE_MAX_UPLOAD_BYTES); the service has the last word. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 export const ACCEPTED_EXTENSIONS = ".pdf,.docx,.txt,.html,.htm";
-
-/** Shapes of POST /v1/answer in contracts/knowledge.openapi.yaml. */
-export type RefusalReason =
-  | "medic_level"
-  | "off_topic"
-  | "no_source"
-  | "invalid_answer"
-  | "answer_incomplete"
-  | "ai_unavailable";
-
-export interface Citation {
-  marker: number;
-  quote: string;
-  chunk_id: string;
-  document_id: string;
-  document_title: string;
-  version_id: string;
-  version_number: number;
-  page_start: number | null;
-  page_end: number | null;
-  heading_path: string[];
-}
-
-export interface AnswerResult {
-  status: "answered" | "refused";
-  answer: string | null;
-  citations: Citation[];
-  refusal: {
-    reason: RefusalReason;
-    message: string;
-    pointer: { lesson_id: string; blocks: string[] } | null;
-  } | null;
-  /** Where the model ran; show a label when `showcase` is true (ADR-0014). */
-  ai: { locality: "local" | "private_cloud" | "public_cloud"; showcase: boolean } | null;
-}
-
-/** What a lesson test result hands to "explain this concept" (core Feedback fields). */
-export interface LessonContext {
-  lesson_id: string;
-  blocks: string[];
-  source: { doc: string; date: string; section: string };
-}

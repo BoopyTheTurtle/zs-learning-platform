@@ -1,8 +1,5 @@
 {
-  "app": {
-    "title": "ZS mācību platforma",
-    "subtitle": "Prototips"
-  },
+  "app": { "title": "ZS mācību platforma", "subtitle": "Prototips" },
   "auth": {
     "loginTitle": "Pieteikšanās",
     "username": "Lietotājvārds",
@@ -21,8 +18,7 @@
     "lesson": "Stunda",
     "status": "Pakalpojumu stāvoklis",
     "documents": "Dokumenti",
-    "upload": "Augšupielādēt dokumentu",
-    "assistant": "Asistents"
+    "upload": "Augšupielādēt dokumentu"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -41,9 +37,7 @@
     "roles": "Loma",
     "clearance": "Pielaide"
   },
-  "record": {
-    "title": "Mans ieraksts"
-  },
+  "record": { "title": "Mans ieraksts" },
   "quiz": {
     "title": "Stundas tests",
     "takeTest": "Pildīt stundas testu",
@@ -87,8 +81,7 @@
     "poolTooSmall": "Šajā stundā vairs nav jaunu jautājumu. Daži jautājumi atkārtojas.",
     "criticalReturn": "Kritiskie jautājumi, uz kuriem atbildējāt nepareizi, atgriežas nākamajā komplektā.",
     "covers": "Aplūkots {{lesson}}. stundā: {{blocks}}",
-    "wholeLessonShort": "visa stunda",
-    "explain": "Paskaidrot ar avotiem"
+    "wholeLessonShort": "visa stunda"
   },
   "progress": {
     "title": "Mans progress",
@@ -116,7 +109,7 @@
     "title": "Dokumenti",
     "upload": "Augšupielādēt jaunu dokumentu",
     "none": "Nav dokumentu.",
-    "notSearchable": "Dokuments kļūst meklējams tikai pēc satura atbildīgās personas apstiprinājuma. Atsaukta versija meklēšanā un atbildēs vairs neparādās.",
+    "notSearchable": "Dokuments kļūst meklējams tikai pēc satura atbildīgās personas apstiprinājuma.",
     "summary": "Versiju skaits: {{count}}; jaunākā versija: {{latest}}",
     "showVersions": "Rādīt versijas",
     "hideVersions": "Slēpt versijas",
@@ -135,21 +128,6 @@
       "superseded": "Aizstāts",
       "revoked": "Atsaukts",
       "deleted": "Dzēsts"
-    },
-    "actions": "Darbības",
-    "approve": "Apstiprināt",
-    "approving": "Apstiprina…",
-    "revoke": "Atsaukt",
-    "revokeConfirm": "Atsaukt šo versiju? Tā uzreiz pazudīs no meklēšanas.",
-    "revokeYes": "Jā, atsaukt",
-    "revokeNo": "Nē",
-    "curateErrors": {
-      "version_not_in_review": "Versija vairs nav pārskatīšanā.",
-      "version_not_approved": "Atsaukt var tikai apstiprinātu versiju.",
-      "embedding_unavailable": "Modelis nav pieejams. Mēģiniet vēlreiz vēlāk.",
-      "embedding_policy_refused": "Modeļu vārteja nepieņem šādas klasifikācijas dokumentu.",
-      "version_not_found": "Versija nav atrasta.",
-      "role_not_permitted": "Jums nav tiesību šai darbībai."
     }
   },
   "upload": {
@@ -193,9 +171,7 @@
       "storage_unavailable": "Datņu krātuve šobrīd nav pieejama. Mēģiniet vēlāk."
     }
   },
-  "common": {
-    "loading": "Ielādē…"
-  },
+  "common": { "loading": "Ielādē…" },
   "errors": {
     "generic": "Radās kļūda. Mēģiniet vēlreiz.",
     "forbidden": "Jums nav piekļuves šai lapai."
@@ -206,11 +182,7 @@
     "down": "nav pieejams",
     "checking": "pārbauda…"
   },
-  "language": {
-    "label": "Valoda",
-    "lv": "Latviešu",
-    "en": "English"
-  },
+  "language": { "label": "Valoda", "lv": "Latviešu", "en": "English" },
   "lesson": {
     "notFound": "Šī stunda nav pieejama.",
     "keyPoint": "Galvenā doma",
@@ -222,20 +194,5 @@
     "source": "Avots",
     "sourceLine": "{{doc}}, {{date}}, {{section}}",
     "version": "Satura versija {{version}}"
-  },
-  "assistant": {
-    "title": "Asistents",
-    "intro": "Uzdodiet jautājumu par kursa saturu. Atbilde sastāv no citātiem no apstiprinātiem avotiem, un katram ir norādīts dokuments un versija. Ja avots neatbalsta atbildi, asistents atsakās atbildēt.",
-    "question": "Jūsu jautājums",
-    "ask": "Jautāt",
-    "asking": "Meklē avotos…",
-    "answer": "Atbilde no apstiprinātiem avotiem",
-    "source": "Avots: {{document}}, {{version}}. versija",
-    "page": "{{pages}}. lpp.",
-    "refusedTitle": "Atbilde nav sniegta",
-    "toLesson": "Atvērt stundu {{lesson}}",
-    "fromLesson": "Jautājums par stundu {{lesson}}: {{section}}",
-    "hosted": "Šo atbildi sagatavoja ārēji mitināts modelis demonstrācijai. Tikai publiski materiāli.",
-    "explainPrefill": "Paskaidrojiet: {{section}}"
   }
 }

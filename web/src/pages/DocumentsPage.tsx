@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import UploadForm from "../knowledge/UploadForm";
 import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
@@ -16,65 +15,9 @@ function Status({ status }: { status: DocVersion["status"] }) {
   return <span className={`tag status-${status}`}>{t(`documents.status.${status}`)}</span>;
 }
 
-/** Approve a version in review, or revoke an approved one; content owners and admins only (DOC-07, DOC-08). */
-function CurateButtons({ version, onChanged }: { version: DocVersion; onChanged: () => void }) {
-  const { t } = useTranslation();
-  const { knowledge } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function run(action: "approve" | "revoke") {
-    setBusy(true);
-    setError(null);
-    try {
-      await knowledge(`/v1/versions/${version.id}/${action}`, { method: "POST" });
-      setConfirming(false);
-      onChanged();
-    } catch (failure) {
-      const code = failure instanceof ApiError ? failure.body?.code : undefined;
-      setError(code && t(`documents.curateErrors.${code}`, { defaultValue: "" }) || t("errors.generic"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (version.status === "in_review") {
-    return (
-      <>
-        <button type="button" disabled={busy} onClick={() => run("approve")}>
-          {busy ? t("documents.approving") : t("documents.approve")}
-        </button>
-        {error && <span role="alert" className="error"> {error}</span>}
-      </>
-    );
-  }
-  if (version.status === "approved") {
-    return confirming ? (
-      <>
-        <span>{t("documents.revokeConfirm")} </span>
-        <button type="button" disabled={busy} onClick={() => run("revoke")}>
-          {t("documents.revokeYes")}
-        </button>{" "}
-        <button type="button" disabled={busy} onClick={() => setConfirming(false)}>
-          {t("documents.revokeNo")}
-        </button>
-        {error && <span role="alert" className="error"> {error}</span>}
-      </>
-    ) : (
-      <button type="button" onClick={() => setConfirming(true)}>
-        {t("documents.revoke")}
-      </button>
-    );
-  }
-  return null;
-}
-
 /** Every version of one document, newest first, each with its status (DOC-05). */
-function Versions({ documentId, onChanged }: { documentId: string; onChanged: () => void }) {
+function Versions({ documentId }: { documentId: string }) {
   const { t, i18n } = useTranslation();
-  const { hasRole } = useAuth();
-  const canCurate = hasRole("content_owner", "admin");
   const versions = useKnowledgeGet<DocVersion[]>(`/v1/documents/${documentId}/versions`);
   if (versions.state === "loading") return <p className="muted">{t("common.loading")}</p>;
   if (versions.state === "error") return <p role="alert">{t("errors.generic")}</p>;
@@ -88,7 +31,6 @@ function Versions({ documentId, onChanged }: { documentId: string; onChanged: ()
             <th>{t("documents.file")}</th>
             <th>{t("documents.chunks")}</th>
             <th>{t("documents.uploaded")}</th>
-            {canCurate && <th>{t("documents.actions")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -103,17 +45,6 @@ function Versions({ documentId, onChanged }: { documentId: string; onChanged: ()
               </td>
               <td>{v.chunk_count}</td>
               <td>{new Date(v.created_at).toLocaleString(i18n.language)}</td>
-              {canCurate && (
-                <td>
-                  <CurateButtons
-                    version={v}
-                    onChanged={() => {
-                      versions.reload();
-                      onChanged();
-                    }}
-                  />
-                </td>
-              )}
             </tr>
           ))}
         </tbody>
@@ -160,7 +91,7 @@ function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
         />
       )}
       {message && <p role="status" className="notice">{message}</p>}
-      {showVersions && <Versions key={refresh} documentId={doc.id} onChanged={onChanged} />}
+      {showVersions && <Versions key={refresh} documentId={doc.id} />}
     </li>
   );
 }

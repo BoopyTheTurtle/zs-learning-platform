@@ -1,8 +1,5 @@
 {
-  "app": {
-    "title": "ZS Learning Platform",
-    "subtitle": "Prototype"
-  },
+  "app": { "title": "ZS Learning Platform", "subtitle": "Prototype" },
   "auth": {
     "loginTitle": "Sign in",
     "username": "Username",
@@ -21,8 +18,7 @@
     "lesson": "Lesson",
     "status": "Service status",
     "documents": "Documents",
-    "upload": "Upload a document",
-    "assistant": "Assistant"
+    "upload": "Upload a document"
   },
   "roles": {
     "learner": "Learner",
@@ -41,9 +37,7 @@
     "roles": "Role",
     "clearance": "Clearance"
   },
-  "record": {
-    "title": "My record"
-  },
+  "record": { "title": "My record" },
   "quiz": {
     "title": "Lesson test",
     "takeTest": "Take the lesson test",
@@ -87,8 +81,7 @@
     "poolTooSmall": "There are no more new questions on this lesson. Some questions repeat earlier ones.",
     "criticalReturn": "The critical questions you missed come back in the next set.",
     "covers": "Covered in lesson {{lesson}}: {{blocks}}",
-    "wholeLessonShort": "the whole lesson",
-    "explain": "Explain with sources"
+    "wholeLessonShort": "the whole lesson"
   },
   "progress": {
     "title": "My progress",
@@ -116,7 +109,7 @@
     "title": "Documents",
     "upload": "Upload a new document",
     "none": "No documents.",
-    "notSearchable": "A document becomes searchable only after the content owner approves it. A revoked version no longer appears in search or answers.",
+    "notSearchable": "A document becomes searchable only after a content owner approves it.",
     "summary": "Versions: {{count}}; latest version: {{latest}}",
     "showVersions": "Show versions",
     "hideVersions": "Hide versions",
@@ -135,21 +128,6 @@
       "superseded": "Superseded",
       "revoked": "Revoked",
       "deleted": "Deleted"
-    },
-    "actions": "Actions",
-    "approve": "Approve",
-    "approving": "Approving…",
-    "revoke": "Revoke",
-    "revokeConfirm": "Revoke this version? It leaves search at once.",
-    "revokeYes": "Yes, revoke",
-    "revokeNo": "No",
-    "curateErrors": {
-      "version_not_in_review": "The version is no longer in review.",
-      "version_not_approved": "Only an approved version can be revoked.",
-      "embedding_unavailable": "The model is unavailable. Try again later.",
-      "embedding_policy_refused": "The model gateway does not accept a document with this classification.",
-      "version_not_found": "Version not found.",
-      "role_not_permitted": "You may not do this."
     }
   },
   "upload": {
@@ -193,9 +171,7 @@
       "storage_unavailable": "The file store is unavailable. Try again later."
     }
   },
-  "common": {
-    "loading": "Loading…"
-  },
+  "common": { "loading": "Loading…" },
   "errors": {
     "generic": "Something went wrong. Try again.",
     "forbidden": "You do not have access to this page."
@@ -206,11 +182,7 @@
     "down": "unavailable",
     "checking": "checking…"
   },
-  "language": {
-    "label": "Language",
-    "lv": "Latviešu",
-    "en": "English"
-  },
+  "language": { "label": "Language", "lv": "Latviešu", "en": "English" },
   "lesson": {
     "notFound": "This lesson is not available.",
     "keyPoint": "Key point",
@@ -222,20 +194,5 @@
     "source": "Source",
     "sourceLine": "{{doc}}, {{date}}, {{section}}",
     "version": "Content version {{version}}"
-  },
-  "assistant": {
-    "title": "Assistant",
-    "intro": "Ask about the course content. The answer is made of quotes from approved sources, each with its document and version. When no source supports an answer, the assistant declines.",
-    "question": "Your question",
-    "ask": "Ask",
-    "asking": "Searching the sources…",
-    "answer": "Answer from approved sources",
-    "source": "Source: {{document}}, version {{version}}",
-    "page": "p. {{pages}}",
-    "refusedTitle": "No answer given",
-    "toLesson": "Open lesson {{lesson}}",
-    "fromLesson": "Question about lesson {{lesson}}: {{section}}",
-    "hosted": "A hosted model prepared this answer as a demonstration. Public material only.",
-    "explainPrefill": "Explain: {{section}}"
   }
 }
