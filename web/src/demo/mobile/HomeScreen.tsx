@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { setOffline, useDb } from "../api";
 import { COURSE, lessonById, SCENARIOS } from "../data/course";
 import { DEMO_LEARNER_ID } from "../data/seed";
-import { moduleProgress, nextLesson, overall, PASS, toReview, useLearn } from "../learn";
+import { moduleProgress, nextStep, overall, PASS, toReview, useLearn } from "../learn";
 import { Bars, DemoBadge, Icon, SimBadge, Topo } from "../ui";
 
 const DAYS = ["P", "O", "T", "C", "Pk", "S", "Sv"];
@@ -20,7 +20,7 @@ export default function HomeScreen() {
   const db = useDb();
   const s = useLearn();
   const o = overall(s);
-  const next = nextLesson(s);
+  const next = nextStep(s);
   const review = toReview(s);
   const minutes = db.minutesByDay.reduce((a, b) => a + b, 0);
   const hour = new Date().getHours();
@@ -52,12 +52,11 @@ export default function HomeScreen() {
         <span className="eyebrow">Statuss</span>
         <h1>{review.length > 0 ? `Jāatkārto ${review.length} ${review.length === 1 ? "tēma" : "tēmas"}` : o.read === o.total ? "Viela apgūta" : "Mācības turpinās"}</h1>
         <p className="small muted">
-          Izlasītas {o.read} no {o.total} nodarbībām · testu vidējais {o.avg ?? "—"}
-          {o.avg !== null && "%"} · scenāriji {o.runs}
+          Izlasītas {o.read} no {o.total} nodarbībām · moduļu testi {o.tested}/{o.modules} · scenāriji {o.runs}
         </p>
         {next && (
-          <Link to={`/demo/m/macibas/${next.id}`} className="btn btn-primary btn-block" style={{ marginTop: "0.4rem" }}>
-            Turpināt: {next.id} {next.title}
+          <Link to={next.to} className="btn btn-primary btn-block" style={{ marginTop: "0.4rem" }}>
+            Turpināt: {next.label}
             <span className="arrow-box">
               <Icon name="arrow" size={14} />
             </span>
@@ -68,7 +67,7 @@ export default function HomeScreen() {
       <section className="stack review" style={{ gap: "0.6rem" }} aria-label="Jāatkārto">
         <div className="row-between">
           <h2>Jāatkārto</h2>
-          <span className="tiny faint">tests zem {PASS}% vai izlaists scenārijā</span>
+          <span className="tiny faint">kļūdas moduļa testā vai scenārijā</span>
         </div>
         {review.length === 0 ? (
           <p className="small muted">Šobrīd nekas. Labs darbs.</p>
@@ -102,7 +101,7 @@ export default function HomeScreen() {
             </span>
           </div>
           <div>
-            <span className="eyebrow">Testi</span>
+            <span className="eyebrow">Moduļu testi</span>
             <span className="figure">
               {o.avg ?? "—"}
               {o.avg !== null && <small>%</small>}
@@ -124,13 +123,7 @@ export default function HomeScreen() {
                 <span className="tiny faint" style={{ textAlign: "right" }}>
                   {p.read}/{p.total} izlasītas
                   <br />
-                  tests {p.avg === null ? "—" : `${p.avg}%`}
-                  {p.moduleTest && (
-                    <>
-                      <br />
-                      moduļa tests {p.moduleTest.pct}%
-                    </>
-                  )}
+                  tests {p.test ? `${p.test.pct}%` : "—"}
                 </span>
               </Link>
             );

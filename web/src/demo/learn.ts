@@ -11,6 +11,11 @@ export interface Result {
   date: string; // YYYY-MM-DD, no time of day
 }
 
+/** A module test result, with the lessons behind the wrong answers. */
+export interface ModuleResult extends Result {
+  weak: string[];
+}
+
 export interface ScenarioRun {
   scenario: string;
   date: string;
@@ -21,20 +26,18 @@ export interface ScenarioRun {
 
 export interface Learn {
   read: Record<string, string>;
-  tests: Record<string, Result>;
-  moduleTests: Record<number, Result>;
+  moduleTests: Record<number, ModuleResult>;
   runs: ScenarioRun[];
 }
 
-const KEY = "zs.demo.learn.v1";
+const KEY = "zs.demo.learn.v2";
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 
 function seed(): Learn {
   return {
     read: { "3.1": daysAgo(4), "3.2": daysAgo(3), "3.3": daysAgo(2), "4.1": daysAgo(1) },
-    tests: { "3.1": { pct: 100, date: daysAgo(4) }, "3.2": { pct: 0, date: daysAgo(3) }, "3.3": { pct: 100, date: daysAgo(2) } },
-    moduleTests: {},
+    moduleTests: { 3: { pct: 61, date: daysAgo(2), weak: ["3.2"] } },
     runs: [],
   };
 }
@@ -80,12 +83,8 @@ export function markRead(lessonId: string): void {
   if (!state.read[lessonId]) save({ ...state, read: { ...state.read, [lessonId]: today() } });
 }
 
-export function saveTest(lessonId: string, pct: number): void {
-  save({ ...state, read: { [lessonId]: today(), ...state.read }, tests: { ...state.tests, [lessonId]: { pct, date: today() } } });
-}
-
-export function saveModuleTest(n: number, pct: number): void {
-  save({ ...state, moduleTests: { ...state.moduleTests, [n]: { pct, date: today() } } });
+export function saveModuleTest(n: number, pct: number, weak: string[]): void {
+  save({ ...state, moduleTests: { ...state.moduleTests, [n]: { pct, date: today(), weak } } });
 }
 
 export function saveRun(run: Omit<ScenarioRun, "date">): void {
@@ -97,24 +96,26 @@ export function saveRun(run: Omit<ScenarioRun, "date">): void {
 export const PASS = 70;
 
 export function moduleProgress(m: CourseModule, s: Learn) {
-  const ids = m.lessons.map((l) => l.id);
-  const read = ids.filter((id) => s.read[id]).length;
-  const scores = ids.map((id) => s.tests[id]?.pct).filter((p): p is number => p !== undefined);
-  const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-  return { read, total: ids.length, tested: scores.length, avg, moduleTest: s.moduleTests[m.n] ?? null };
+  const read = m.lessons.filter((l) => s.read[l.id]).length;
+  return { read, total: m.lessons.length, test: s.moduleTests[m.n] ?? null };
 }
 
 export function overall(s: Learn) {
   const total = LESSONS.length;
   const read = LESSONS.filter((l) => s.read[l.id]).length;
-  const scores = LESSONS.map((l) => s.tests[l.id]?.pct).filter((p): p is number => p !== undefined);
+  const scores = COURSE.map((m) => s.moduleTests[m.n]?.pct).filter((p): p is number => p !== undefined);
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-  return { read, total, pct: Math.round((read / total) * 100), avg, runs: s.runs.length };
+  return { read, total, pct: Math.round((read / total) * 100), avg, tested: scores.length, modules: COURSE.length, runs: s.runs.length };
 }
 
-/** The next lesson to open: first unread, else first read but untested. */
-export function nextLesson(s: Learn) {
-  return LESSONS.find((l) => !s.read[l.id]) ?? LESSONS.find((l) => !s.tests[l.id]) ?? null;
+/** The next step: the first unread lesson, or the test of a module whose lessons are all read. */
+export function nextStep(s: Learn): { label: string; to: string } | null {
+  for (const m of COURSE) {
+    const unread = m.lessons.find((l) => !s.read[l.id]);
+    if (unread) return { label: `${unread.id} ${unread.title}`, to: `/demo/m/macibas/${unread.id}` };
+    if (!s.moduleTests[m.n]) return { label: `${m.n}. moduļa tests`, to: `/demo/m/macibas/modulis/${m.n}` };
+  }
+  return null;
 }
 
 export interface Review {
@@ -122,12 +123,12 @@ export interface Review {
   why: string;
 }
 
-/** What to revise, most urgent first: failed tests, then lessons behind missed scenario criteria. */
+/** What to revise: lessons behind wrong module-test answers, then behind missed scenario criteria. */
 export function toReview(s: Learn): Review[] {
   const out: Review[] = [];
-  for (const l of LESSONS) {
-    const t = s.tests[l.id];
-    if (t && t.pct < PASS) out.push({ lessonId: l.id, why: `Tests ${t.pct}%` });
+  for (const m of COURSE) {
+    const t = s.moduleTests[m.n];
+    for (const id of t?.weak ?? []) out.push({ lessonId: id, why: `Moduļa tests ${t!.pct}%` });
   }
   const last = s.runs[s.runs.length - 1];
   for (const id of last?.missed ?? []) {

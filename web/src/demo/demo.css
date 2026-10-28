@@ -898,3 +898,19 @@ body[data-zs-theme="light"]:has(.zs) { background: #e9e4d8; }
 .zs .review .list-rows { background: var(--warn-bg); border-color: var(--warn-line); border-left: 3px solid var(--warn-line); }
 .zs .review .list-rows > a { border-bottom-color: color-mix(in srgb, var(--warn-line) 35%, transparent); }
 .zs .review .list-rows .tiny { color: var(--amber) !important; font-weight: 500; }
+
+/* ---------- Mācības: calmer list, reading progress ---------- */
+.zs .module { gap: 0.9rem; }
+.zs .module header { gap: 0.45rem; }
+.zs .readbar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem; }
+.zs .readbar .bar { height: 6px; }
+.zs .lessons a { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.85rem 0; font-size: 1rem; line-height: 1.4; }
+.zs .lessons a .mono { min-width: 2rem; }
+.zs .lessons a.is-read .grow { color: var(--muted); }
+.zs .lessons a.is-read .small { color: var(--accent); }
+.zs .lessons .test-row { font-weight: 500; border-bottom: 0; }
+.zs .lessons .test-row .mono { color: var(--accent); }
+.zs .answer.selected { border-color: var(--text); background: var(--answer-hover); }
+.zs .answer.selected .key { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.zs .progress-steps { display: flex; gap: 4px; }
+.zs .progress-steps i { height: 4px; }
