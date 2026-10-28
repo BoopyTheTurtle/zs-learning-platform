@@ -199,9 +199,9 @@ paths:
       description: >
         Streams the bytes of the uploaded file, unchanged. The content type follows the stored
         format. A PDF is sent `Content-Disposition: inline` so a viewer can show it; every other
-        format is sent as an attachment, always with `X-Content-Type-Options: nosniff` and a
-        sandboxing content-security-policy, so an HTML original never runs in the service's
-        origin. Same access rule as the version itself.
+        format is sent as an attachment. Every response carries `X-Content-Type-Options: nosniff`
+        and `Cache-Control: private, no-store`; every non-PDF response also carries a sandboxing
+        content-security-policy, so an HTML original never runs in the service's origin. Same access rule as the version itself.
       security: [{bearer: []}]
       parameters:
         - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -350,7 +350,9 @@ components:
         409 version_not_in_review (approve, reject, classification),
         version_not_approved (revoke), classification_locked (another version of the document
         is approved),
-        embedding_policy_refused (the gateway refused the chunks' classification);
+        embedding_policy_refused (the gateway refused the chunks' classification),
+        classification_changed (a curator reclassified the version while it was embedding;
+        approve again);
         503 embedding_unavailable (the gateway or its model failed; nothing changed).
         Review - 403 role_not_permitted, classification_above_clearance (classification);
         404 version_not_found; 422 classification_invalid, reject_reason_invalid;
@@ -465,19 +467,21 @@ components:
         scanned_at: {type: [string, "null"], format: date-time}
     ExtractionResult:
       type: object
-      required: [extracted_at, language, page_count, chunk_count, token_estimate, pages_without_text]
+      required: [extracted_at, language, page_count, chunk_count, token_estimate, pages_uncovered]
       properties:
         extracted_at: {type: [string, "null"], format: date-time}
         language: {type: string}
         page_count: {type: [integer, "null"]}
         chunk_count: {type: integer}
         token_estimate: {type: integer, description: Sum of the chunks' token estimates}
-        pages_without_text:
+        pages_uncovered:
           type: [array, "null"]
           items: {type: integer, minimum: 1}
           description: >
-            PDF pages (counted from 1) that no chunk covers: a scan or a picture the extractor
-            could not read. Null for formats without pages.
+            PDF pages (counted from 1) outside every chunk's page range: a scan or a picture the
+            extractor could not read, at the start, at the end, or between chunks. A chunk that
+            runs across a blank page covers it, so the list shows the gaps the chunks leave, not
+            every empty page. Null for formats without pages.
     VersionDetail:
       description: A version with what the review screen needs to judge it.
       allOf:
