@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { askAboutDecision, askAssistant, escalateQuestion } from "../api";
 import { SCENARIO, refLabel } from "../data/content";
 import type { Answer } from "../data/types";
-import { Icon, SimBadge } from "../ui";
+import { Icon } from "../ui";
 import { AppBar } from "./MobileShell";
 
 interface Message {
@@ -67,14 +67,11 @@ export default function TutorScreen() {
 
   return (
     <>
-      <AppBar title="AI instruktors" back={decisionId ? true : undefined} action={<SimBadge />} />
+      <AppBar title="AI palīgs" back={decisionId ? true : undefined} />
       <div className="phone-scroll stack">
-        <div className="card-quiet stack" style={{ gap: "0.35rem" }}>
-          <span className="small">
-            <strong>Atbild tikai no mācību materiāla</strong> un vienmēr norāda avotu. Ja avota nav, to pasaka. Nemaina un neizdomā apstiprinātās
-            atbildes, un neko neapstiprina.
-          </span>
-          <span className="tiny faint">Darbojas ar lokāli izvietotu latviešu valodas modeli vai līdzvērtīgu. Šajā prototipā atbildes ir simulētas.</span>
+        <div className="ai-intro">
+          <span>Atbild tikai no kursa materiāliem un vienmēr norāda avotu.</span>
+          <span className="tiny faint">Prototipā atbildes ir simulētas.</span>
         </div>
 
         {messages.length === 0 && !busy && (

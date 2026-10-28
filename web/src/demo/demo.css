@@ -914,3 +914,27 @@ body[data-zs-theme="light"]:has(.zs) { background: #e9e4d8; }
 .zs .answer.selected .key { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .zs .progress-steps { display: flex; gap: 4px; }
 .zs .progress-steps i { height: 4px; }
+
+/* ---------- home: one status block, left-aligned, no orange ---------- */
+.zs { --flag: #e08a92; --flag-bg: #2e2226; }
+.zs[data-theme="light"] { --flag: #a3303a; --flag-bg: #f7e6e6; }
+.zs .status { border-left: 3px solid var(--accent); text-align: left; justify-items: start; }
+.zs .status.warn { border-left-color: var(--flag); }
+.zs .status.warn h1 { color: var(--flag); }
+.zs .status .btn-block { justify-self: stretch; }
+.zs .review-list { display: grid; width: 100%; margin-top: 0.3rem; border-top: 1px solid var(--line); }
+.zs .review-list a { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+.zs .review-list a:hover { color: var(--flag); }
+.zs .review-list small { display: block; font-size: 0.78rem; color: var(--flag); margin-top: 0.1rem; }
+.zs .list-rows > a, .zs .stat-row > * { text-align: left; }
+.zs .modrow .tiny { text-align: left !important; min-width: 6.5rem; }
+
+/* ---------- AI helper: follows the theme ---------- */
+.zs .composer { background: var(--panel); border-top: 1px solid var(--panel-line); padding: 0.6rem 1rem; }
+.zs .composer input { background: var(--page); border-color: var(--line-strong); border-radius: var(--radius); }
+.zs .composer .btn { border-radius: var(--radius); min-width: 48px; }
+.zs .msg-user { background: var(--primary); color: var(--on-primary); }
+.zs .msg-ai { background: var(--panel); border: 1px solid var(--panel-line); }
+.zs .msg-refused { border-style: solid; border-left: 3px solid var(--flag); }
+.zs .ai-intro { display: grid; gap: 0.3rem; padding: 0.9rem 1rem; background: var(--panel); border: 1px solid var(--panel-line); }
+.zs .chip { background: var(--panel); border-color: var(--line-strong); font-family: var(--f-sans); font-size: 0.9rem; letter-spacing: 0; text-align: left; height: auto; min-height: 38px; padding: 0.45rem 0.75rem; }

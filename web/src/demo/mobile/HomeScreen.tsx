@@ -48,12 +48,26 @@ export default function HomeScreen() {
 
       <Topo seed={3} height={40} label={`${COURSE.map((m) => `${m.n}.`).join(", ")} modulis`} />
 
-      <section className={`status${review.length === 0 && o.avg !== null && o.avg >= PASS ? " ok" : ""}`} aria-label="Statuss">
+      {/* One block: where you stand, what to revise (each a direct link), and the next step. Nothing repeats below. */}
+      <section className={`status${review.length ? " warn" : ""}`} aria-label="Statuss">
         <span className="eyebrow">Statuss</span>
         <h1>{review.length > 0 ? `Jāatkārto ${review.length} ${review.length === 1 ? "tēma" : "tēmas"}` : o.read === o.total ? "Viela apgūta" : "Mācības turpinās"}</h1>
         <p className="small muted">
           Izlasītas {o.read} no {o.total} nodarbībām · moduļu testi {o.tested}/{o.modules} · scenāriji {o.runs}
         </p>
+        {review.length > 0 && (
+          <div className="review-list">
+            {review.map((r) => (
+              <Link key={r.lessonId} to={`/demo/m/macibas/${r.lessonId}`}>
+                <span className="grow">
+                  {lessonById(r.lessonId)?.title}
+                  <small>{r.why}</small>
+                </span>
+                <Icon name="arrow" size={16} />
+              </Link>
+            ))}
+          </div>
+        )}
         {next && (
           <Link to={next.to} className="btn btn-primary btn-block" style={{ marginTop: "0.4rem" }}>
             Turpināt: {next.label}
@@ -61,32 +75,6 @@ export default function HomeScreen() {
               <Icon name="arrow" size={14} />
             </span>
           </Link>
-        )}
-      </section>
-
-      <section className="stack review" style={{ gap: "0.6rem" }} aria-label="Jāatkārto">
-        <div className="row-between">
-          <h2>Jāatkārto</h2>
-          <span className="tiny faint">kļūdas moduļa testā vai scenārijā</span>
-        </div>
-        {review.length === 0 ? (
-          <p className="small muted">Šobrīd nekas. Labs darbs.</p>
-        ) : (
-          <div className="list-rows">
-            {review.map((r) => {
-              const l = lessonById(r.lessonId);
-              return (
-                <Link key={r.lessonId} to={`/demo/m/macibas/${r.lessonId}`}>
-                  <span className="mono faint">{r.lessonId}</span>
-                  <span className="grow">{l?.title}</span>
-                  <span className="tiny" style={{ color: "var(--amber)" }}>
-                    {r.why}
-                  </span>
-                  <Icon name="arrow" size={16} />
-                </Link>
-              );
-            })}
-          </div>
         )}
       </section>
 
