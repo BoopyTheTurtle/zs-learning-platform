@@ -39,6 +39,8 @@ interface Auth {
   getBlob: (path: string) => Promise<Blob>;
   /** Call the knowledge service with the bearer token. A 401 ends the session. */
   knowledge: <T>(path: string, init?: RequestInit) => Promise<T>;
+  /** GET a file from the knowledge service (the original of a version) with the bearer token. */
+  knowledgeBlob: (path: string) => Promise<Blob>;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -139,6 +141,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [logout],
   );
 
+  const knowledgeBlob = useCallback(
+    async (path: string) => {
+      try {
+        return await requestBlob(path, token.current, KNOWLEDGE);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) logout();
+        throw error;
+      }
+    },
+    [logout],
+  );
+
   const value = useMemo<Auth>(
     () => ({
       status,
@@ -150,8 +164,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       post,
       getBlob,
       knowledge,
+      knowledgeBlob,
     }),
-    [status, user, login, logout, get, post, getBlob, knowledge],
+    [status, user, login, logout, get, post, getBlob, knowledge, knowledgeBlob],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

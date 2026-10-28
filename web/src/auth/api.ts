@@ -45,11 +45,11 @@ export async function request<T>(
   return (await response.json()) as T;
 }
 
-/** Fetch a file (a picture) with the bearer token; an <img> tag cannot send one. */
-export async function requestBlob(path: string, token?: string | null): Promise<Blob> {
+/** Fetch a file (a picture, a PDF) with the bearer token; an <img> or <iframe> cannot send one. */
+export async function requestBlob(path: string, token?: string | null, base: string = CORE): Promise<Blob> {
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${CORE}${path}`, { headers });
+  const response = await fetch(`${base}${path}`, { headers });
   if (!response.ok) throw await failure(response);
   return response.blob();
 }

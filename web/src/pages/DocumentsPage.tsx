@@ -24,7 +24,7 @@ function CurateButtons({ version, onChanged }: { version: DocVersion; onChanged:
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function run(action: "approve" | "revoke") {
+  async function run(action: "revoke") {
     setBusy(true);
     setError(null);
     try {
@@ -40,14 +40,9 @@ function CurateButtons({ version, onChanged }: { version: DocVersion; onChanged:
   }
 
   if (version.status === "in_review") {
-    return (
-      <>
-        <button type="button" disabled={busy} onClick={() => run("approve")}>
-          {busy ? t("documents.approving") : t("documents.approve")}
-        </button>
-        {error && <span role="alert" className="error"> {error}</span>}
-      </>
-    );
+    // A curator reads the extracted text and the original before approving, so approval lives
+    // on the review page and nowhere else.
+    return <Link to={`/documents/review/${version.id}`}>{t("documents.openReview")}</Link>;
   }
   if (version.status === "approved") {
     return confirming ? (
