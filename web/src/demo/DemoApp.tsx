@@ -57,7 +57,7 @@ function DemoStrip({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
         <NavLink to="/demo/m">Zemessargs</NavLink>
         <NavLink to="/demo/instruktors">Instruktors</NavLink>
         <NavLink to="/demo/komandieris">Komandieris</NavLink>
-        <NavLink to="/demo/pilots">Pilota rādītāji</NavLink>
+        <NavLink to="/demo/pilots">Rādītāji</NavLink>
       </nav>
       <button type="button" className="theme-btn" onClick={onTheme} aria-label={theme === "dark" ? "Ieslēgt gaišo režīmu" : "Ieslēgt tumšo režīmu"}>
         {theme === "dark" ? "Gaišs" : "Tumšs"}

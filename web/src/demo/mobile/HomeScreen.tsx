@@ -81,12 +81,7 @@ export default function HomeScreen() {
       </section>
 
       <section className="stack" style={{ gap: "0.6rem" }} aria-label="Progress pa moduļiem">
-        <div className="row-between">
-          <h2>Progress pa moduļiem</h2>
-          <Link to="/demo/m/progress" className="small" style={{ color: "var(--accent)" }}>
-            Atbildes un kļūdas →
-          </Link>
-        </div>
+        <h2>Progress pa moduļiem</h2>
         <div className="stat-row">
           <div>
             <span className="eyebrow">Viela</span>
@@ -124,6 +119,10 @@ export default function HomeScreen() {
             );
           })}
         </div>
+        <Link to="/demo/m/progress" className="list-link">
+          <span className="grow">Atbildes un kļūdas</span>
+          <Icon name="arrow" size={16} />
+        </Link>
       </section>
 
 

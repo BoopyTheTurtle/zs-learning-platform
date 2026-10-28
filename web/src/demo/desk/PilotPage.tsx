@@ -15,10 +15,10 @@ export default function PilotPage() {
       role="Pilota novērtējums"
       active="pilots"
       onNav={() => undefined}
-      nav={[{ id: "pilots", label: "Efektivitātes rādītāji", icon: "chart" }]}
+      nav={[{ id: "pilots", label: "Rādītāji", icon: "chart" }]}
     >
       <DeskHead
-        title="Pilota efektivitātes rādītāji"
+        title="Rādītāji"
         sub="Vai īsi digitāli treniņi uztur TCCC/CLS zināšanas starp kursiem?"
         right={
           <div className="seg" role="group" aria-label="Datu avots">
