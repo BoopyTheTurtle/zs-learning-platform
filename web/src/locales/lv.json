@@ -14,16 +14,18 @@
   "nav": {
     "label": "Galvenā navigācija",
     "home": "Sākums",
-    "record": "Mans ieraksts",
-    "progress": "Mans progress",
     "test": "Stundas tests",
-    "groups": "Grupas",
     "lesson": "Stunda",
-    "status": "Pakalpojumu stāvoklis",
+    "status": "Pakalpojumi",
     "documents": "Dokumenti",
     "upload": "Augšupielādēt dokumentu",
-    "assistant": "Asistents",
+    "assistant": "AI palīgs",
     "dashboard": "Grupas panelis",
+    "learn": "Mācības",
+    "scenarios": "Scenāriji",
+    "admin": "AI slēdzis",
+    "audit": "Audita žurnāls",
+    "access": "Piekļuve",
     "review": "Pārskatīšana"
   },
   "roles": {
@@ -38,13 +40,21 @@
     "restricted": "Ierobežotas pieejamības informācija"
   },
   "home": {
-    "title": "Sākums",
-    "id": "Jūsu ID",
-    "roles": "Loma",
-    "clearance": "Pielaide"
-  },
-  "record": {
-    "title": "Mans ieraksts"
+    "status": "Statuss",
+    "mapLabel": "ZS · TCCC",
+    "noContent": "Mācību saturs vēl nav apstiprināts",
+    "noContentHint": "Nodarbības parādās, kad satura atbildīgā persona tās ir apstiprinājusi.",
+    "review_zero": "Jāatkārto {{count}} tēmas",
+    "review_one": "Jāatkārto {{count}} tēma",
+    "review_other": "Jāatkārto {{count}} tēmas",
+    "allDone": "Viela apgūta",
+    "going": "Mācības turpinās",
+    "passedOf": "Nokārtotas {{passed}} no {{total}} nodarbībām",
+    "passedShort": "{{passed}}/{{total}} nokārtotas",
+    "continue": "Turpināt: {{title}}",
+    "byModule": "Progress pa moduļiem",
+    "material": "Viela",
+    "testAverage": "Testu vidējais"
   },
   "quiz": {
     "title": "Stundas tests",
@@ -93,14 +103,7 @@
     "explain": "Paskaidrot ar avotiem"
   },
   "progress": {
-    "title": "Mans progress",
-    "empty": "Pagaidām nav pieejamu stundu.",
-    "next": "Nākamā stunda",
     "locked": "Slēgta",
-    "score": "Pēdējais rezultāts: {{percent}}%",
-    "attempts": "Mēģinājumi: {{count}}",
-    "read": "Lasīt stundu",
-    "test": "Pildīt testu",
     "status": {
       "not_started": "Nav sākta",
       "in_progress": "Procesā",
@@ -133,7 +136,12 @@
     "flagsNote": "Atzīme instruktoram. Lēmumu pieņem instruktors; mācību secība netiek mainīta automātiski.",
     "flagLine": "nepareizi {{misses}} no {{answers}} atbildēm",
     "criticalMisses": "Kritiskie jautājumi: {{count}}",
-    "lessons": "Stundas"
+    "lessons": "Stundas",
+    "recTitle": "Ieteikums instruktoram",
+    "kpiLearners": "Audzēkņi",
+    "kpiAnswers": "Atbildes",
+    "kpiMisses": "Nepareizas atbildes",
+    "noLearners": "Grupā nav audzēkņu."
   },
   "recommendation": {
     "title": "Ieteikums jums",
@@ -142,11 +150,7 @@
     "readAgain": "Izlasiet šīs stundas vēlreiz. Tas ir ieteikums; mācību secība nemainās."
   },
   "groups": {
-    "title": "Grupas",
-    "none": "Nav grupu.",
-    "noLearners": "Grupā nav audzēkņu.",
-    "showLearners": "Rādīt audzēkņus",
-    "hideLearners": "Slēpt audzēkņus"
+    "none": "Nav grupu."
   },
   "documents": {
     "title": "Dokumenti",
@@ -188,7 +192,10 @@
       "embedding_policy_refused": "Modeļu vārteja nepieņem šādas klasifikācijas dokumentu.",
       "version_not_found": "Versija nav atrasta.",
       "role_not_permitted": "Jums nav tiesību šai darbībai."
-    }
+    },
+    "waiting_zero": "Pārskatīšanu gaida {{count}} dokumenti.",
+    "waiting_one": "Pārskatīšanu gaida {{count}} dokuments.",
+    "waiting_other": "Pārskatīšanu gaida {{count}} dokumenti."
   },
   "review": {
     "back": "Atpakaļ uz dokumentiem",
@@ -292,7 +299,8 @@
     }
   },
   "common": {
-    "loading": "Ielādē…"
+    "loading": "Ielādē…",
+    "simulated": "Simulēts"
   },
   "errors": {
     "generic": "Radās kļūda. Mēģiniet vēlreiz.",
@@ -319,10 +327,11 @@
     "remember": "Atceries",
     "source": "Avots",
     "sourceLine": "{{doc}}, {{date}}, {{section}}",
-    "version": "Satura versija {{version}}"
+    "version": "Satura versija {{version}}",
+    "back": "Mācības"
   },
   "assistant": {
-    "title": "Asistents",
+    "title": "AI palīgs",
     "intro": "Uzdodiet jautājumu par kursa saturu. Atbilde sastāv no citātiem no apstiprinātiem avotiem, un katram ir norādīts dokuments un versija. Ja avots neatbalsta atbildi, asistents atsakās atbildēt.",
     "question": "Jūsu jautājums",
     "ask": "Jautāt",
@@ -334,6 +343,70 @@
     "toLesson": "Atvērt stundu {{lesson}}",
     "fromLesson": "Jautājums par stundu {{lesson}}: {{section}}",
     "hosted": "Šo atbildi sagatavoja ārēji mitināts modelis demonstrācijai. Tikai publiski materiāli.",
-    "explainPrefill": "Paskaidrojiet: {{section}}"
+    "explainPrefill": "Paskaidrojiet: {{section}}",
+    "off": "Administrators ir izslēdzis AI funkcijas. Nodarbības un testi darbojas kā parasti."
+  },
+  "shell": {
+    "codeLabel": "Jūsu kods"
+  },
+  "theme": {
+    "toLight": "Gaišs",
+    "toDark": "Tumšs"
+  },
+  "learn": {
+    "title": "Mācības",
+    "module": "{{n}}. modulis",
+    "passedOf": "{{passed}} no {{total}} nokārtotas",
+    "empty": "Apstiprinātu nodarbību vēl nav.",
+    "emptyHint": "Nodarbības parādās, kad satura atbildīgā persona tās ir apstiprinājusi."
+  },
+  "scenarios": {
+    "title": "Scenāriji",
+    "body": "Scenāriji ar AI vērtēšanu šajā prototipā vēl nav pieejami.",
+    "note": "Šis ekrāns ir vietturis. Tajā nav īstu datu."
+  },
+  "admin": {
+    "title": "AI slēdzis",
+    "aiTitle": "AI funkcijas",
+    "aiBody": "Izslēdzot AI, asistents pārstāj atbildēt. Nodarbības un testi turpina darboties.",
+    "aiOn": "Ieslēgtas",
+    "aiOff": "Izslēgtas",
+    "aiAudit": "Katra pārslēgšana tiek ierakstīta audita žurnālā.",
+    "noLearnerData": "Administrators pārvalda piekļuvi un AI slēdzi. Audzēkņu atbildes un rezultāti administratoram nav redzami."
+  },
+  "audit": {
+    "title": "Audita žurnāls",
+    "intro": "Žurnāls tikai papildinās, un katrs ieraksts ir saistīts ar iepriekšējo ar jaucējkodu. Ieraksti satur tikai kodētas vērtības, nevis vārdus.",
+    "refresh": "Atjaunot",
+    "valid": "Ķēde ir vesela: pārbaudīti {{count}} ieraksti.",
+    "broken": "Ķēde ir bojāta ierakstā nr. {{seq}}.",
+    "none": "Žurnālā vēl nav ierakstu.",
+    "time": "Laiks",
+    "actor": "Veicējs",
+    "action": "Darbība",
+    "target": "Mērķis",
+    "model": "Modelis",
+    "detail": "Dati"
+  },
+  "access": {
+    "title": "Piekļuve",
+    "body": "Piekļuves tiesības un pieprasījumi ar beigu datumu (biļete #58) šajā prototipā ir simulēti.",
+    "note": "Īstais galapunkts maina tikai lomas un pielaidi, un administrators nevar mainīt savu piekļuvi."
+  },
+  "demo": {
+    "title": "Demonstrācijas profili",
+    "devOnly": "Tikai izstrādei",
+    "introSignIn": "Izvēlieties profilu, lai pieteiktos kā šis lietotājs.",
+    "introFill": "Izvēlieties profilu, lai ievadītu lietotājvārdu, un ierakstiet paroli.",
+    "learner1": "Audzēknis, grupa Alpha",
+    "learner2": "Audzēknis, grupa Alpha",
+    "learner3": "Audzēknis, grupa Bravo",
+    "learner4": "Audzēknis, abas grupas",
+    "instructor1": "Instruktors, grupa Alpha",
+    "instructor2": "Instruktors, grupa Bravo",
+    "owner1": "Apstiprina dokumentus, atsauc avotus",
+    "admin1": "Piekļuve, AI slēdzis, audits",
+    "commander": "Komandieris",
+    "commanderNote": "Komandiera skats un gatavība"
   }
 }

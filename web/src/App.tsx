@@ -5,6 +5,8 @@ import Shell from "./components/Shell";
 import LoginPage from "./pages/LoginPage";
 import { routes } from "./routes";
 import "./styles.css";
+import "./quiz.css";
+import "./desk.css";
 
 // Pages and their roles live in routes.tsx; keep this file thin.
 export default function App() {

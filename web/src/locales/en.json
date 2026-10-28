@@ -14,16 +14,18 @@
   "nav": {
     "label": "Main navigation",
     "home": "Home",
-    "record": "My record",
-    "progress": "My progress",
     "test": "Lesson test",
-    "groups": "Groups",
     "lesson": "Lesson",
-    "status": "Service status",
+    "status": "Services",
     "documents": "Documents",
     "upload": "Upload a document",
-    "assistant": "Assistant",
+    "assistant": "AI helper",
     "dashboard": "Group dashboard",
+    "learn": "Learning",
+    "scenarios": "Scenarios",
+    "admin": "AI switch",
+    "audit": "Audit log",
+    "access": "Access",
     "review": "Review"
   },
   "roles": {
@@ -38,13 +40,20 @@
     "restricted": "Limited-access information"
   },
   "home": {
-    "title": "Home",
-    "id": "Your ID",
-    "roles": "Role",
-    "clearance": "Clearance"
-  },
-  "record": {
-    "title": "My record"
+    "status": "Status",
+    "mapLabel": "ZS · TCCC",
+    "noContent": "No course content is approved yet",
+    "noContentHint": "Lessons appear once the content owner approves them.",
+    "review_one": "{{count}} topic to repeat",
+    "review_other": "{{count}} topics to repeat",
+    "allDone": "Material complete",
+    "going": "Learning continues",
+    "passedOf": "{{passed}} of {{total}} lessons passed",
+    "passedShort": "{{passed}}/{{total}} passed",
+    "continue": "Continue: {{title}}",
+    "byModule": "Progress by module",
+    "material": "Material",
+    "testAverage": "Test average"
   },
   "quiz": {
     "title": "Lesson test",
@@ -93,14 +102,7 @@
     "explain": "Explain with sources"
   },
   "progress": {
-    "title": "My progress",
-    "empty": "No lessons are available yet.",
-    "next": "Next lesson",
     "locked": "Locked",
-    "score": "Last score: {{percent}}%",
-    "attempts": "Attempts: {{count}}",
-    "read": "Read the lesson",
-    "test": "Take the test",
     "status": {
       "not_started": "Not started",
       "in_progress": "In progress",
@@ -133,7 +135,12 @@
     "flagsNote": "A flag for the instructor. The instructor decides; nothing changes the learning sequence automatically.",
     "flagLine": "wrong {{misses}} of {{answers}} answers",
     "criticalMisses": "Critical questions: {{count}}",
-    "lessons": "Lessons"
+    "lessons": "Lessons",
+    "recTitle": "Recommendation for the instructor",
+    "kpiLearners": "Learners",
+    "kpiAnswers": "Answers",
+    "kpiMisses": "Wrong answers",
+    "noLearners": "The group has no learners."
   },
   "recommendation": {
     "title": "A suggestion for you",
@@ -142,11 +149,7 @@
     "readAgain": "Read these lessons again. This is a suggestion; your learning sequence does not change."
   },
   "groups": {
-    "title": "Groups",
-    "none": "No groups.",
-    "noLearners": "This group has no learners.",
-    "showLearners": "Show learners",
-    "hideLearners": "Hide learners"
+    "none": "No groups."
   },
   "documents": {
     "title": "Documents",
@@ -188,7 +191,9 @@
       "embedding_policy_refused": "The model gateway does not accept a document with this classification.",
       "version_not_found": "Version not found.",
       "role_not_permitted": "You may not do this."
-    }
+    },
+    "waiting_one": "{{count}} document waits for review.",
+    "waiting_other": "{{count}} documents wait for review."
   },
   "review": {
     "back": "Back to the documents",
@@ -292,7 +297,8 @@
     }
   },
   "common": {
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "simulated": "Simulated"
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
@@ -319,10 +325,11 @@
     "remember": "Remember",
     "source": "Source",
     "sourceLine": "{{doc}}, {{date}}, {{section}}",
-    "version": "Content version {{version}}"
+    "version": "Content version {{version}}",
+    "back": "Learning"
   },
   "assistant": {
-    "title": "Assistant",
+    "title": "AI helper",
     "intro": "Ask about the course content. The answer is made of quotes from approved sources, each with its document and version. When no source supports an answer, the assistant declines.",
     "question": "Your question",
     "ask": "Ask",
@@ -334,6 +341,70 @@
     "toLesson": "Open lesson {{lesson}}",
     "fromLesson": "Question about lesson {{lesson}}: {{section}}",
     "hosted": "A hosted model prepared this answer as a demonstration. Public material only.",
-    "explainPrefill": "Explain: {{section}}"
+    "explainPrefill": "Explain: {{section}}",
+    "off": "The administrator has switched the AI features off. Lessons and tests work as usual."
+  },
+  "shell": {
+    "codeLabel": "Your code"
+  },
+  "theme": {
+    "toLight": "Light",
+    "toDark": "Dark"
+  },
+  "learn": {
+    "title": "Learning",
+    "module": "Module {{n}}",
+    "passedOf": "{{passed}} of {{total}} passed",
+    "empty": "No approved lessons yet.",
+    "emptyHint": "Lessons appear once the content owner approves them."
+  },
+  "scenarios": {
+    "title": "Scenarios",
+    "body": "Scenarios with AI grading are not available in this prototype yet.",
+    "note": "This screen is a placeholder. It holds no real data."
+  },
+  "admin": {
+    "title": "AI switch",
+    "aiTitle": "AI features",
+    "aiBody": "With the AI off, the assistant stops answering. Lessons and tests keep working.",
+    "aiOn": "On",
+    "aiOff": "Off",
+    "aiAudit": "Every switch is written to the audit log.",
+    "noLearnerData": "The administrator manages access and the AI switch. Learner answers and results are not visible to the administrator."
+  },
+  "audit": {
+    "title": "Audit log",
+    "intro": "The log is append-only, and each entry links to the one before it by hash. Entries hold coded values, never names.",
+    "refresh": "Refresh",
+    "valid": "The chain is intact: {{count}} entries checked.",
+    "broken": "The chain is broken at entry {{seq}}.",
+    "none": "The log has no entries yet.",
+    "time": "Time",
+    "actor": "Actor",
+    "action": "Action",
+    "target": "Target",
+    "model": "Model",
+    "detail": "Details"
+  },
+  "access": {
+    "title": "Access",
+    "body": "Access grants and requests with an end date (ticket #58) are simulated in this prototype.",
+    "note": "The real endpoint changes roles and clearance only, and an administrator cannot change their own access."
+  },
+  "demo": {
+    "title": "Demo profiles",
+    "devOnly": "Development only",
+    "introSignIn": "Pick a profile to sign in as that user.",
+    "introFill": "Pick a profile to fill in the username, then type the password.",
+    "learner1": "Learner, group Alpha",
+    "learner2": "Learner, group Alpha",
+    "learner3": "Learner, group Bravo",
+    "learner4": "Learner, both groups",
+    "instructor1": "Instructor, group Alpha",
+    "instructor2": "Instructor, group Bravo",
+    "owner1": "Approves documents, revokes sources",
+    "admin1": "Access, AI switch, audit",
+    "commander": "Commander",
+    "commanderNote": "Commander view and readiness"
   }
 }

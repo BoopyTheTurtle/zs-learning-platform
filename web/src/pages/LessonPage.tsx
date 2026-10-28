@@ -1,8 +1,12 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useCoreGet } from "../auth/useCoreGet";
-import "../quiz.css";
+import AuthImage from "../quiz/AuthImage";
+import { pictureUrl } from "../ui/code";
+import Icon from "../ui/Icon";
+import { ArrowBox } from "../ui/marks";
 
 // A lesson as core serves it (contracts/core.openapi.yaml, GET /v1/lessons/{lesson_id}).
 export interface Lesson {
@@ -25,10 +29,11 @@ export interface Lesson {
   source: { doc: string; date: string; section: string };
 }
 
-function Block({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function Section({ n, id, title, children }: { n: number; id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} style={{ margin: "1.25rem 0" }}>
-      <h2 id={id} style={{ fontSize: "1.1rem", margin: "0 0 0.25rem" }}>
+    <section className="lesson-sec" aria-labelledby={id}>
+      <h2 id={id}>
+        <span className="mono">{String(n).padStart(2, "0")}</span>
         {title}
       </h2>
       {children}
@@ -48,9 +53,25 @@ export default function LessonPage() {
 
   if (lesson.state === "loading") return <p className="muted">{t("common.loading")}</p>;
   if (lesson.state === "error") {
-    return <p role="alert">{lesson.status === 404 ? t("lesson.notFound") : t("errors.generic")}</p>;
+    return (
+      <>
+        <BackLink />
+        <p role="alert">{lesson.status === 404 ? t("lesson.notFound") : t("errors.generic")}</p>
+      </>
+    );
   }
   return <LessonBody lesson={lesson.data} lang={lang} />;
+}
+
+function BackLink() {
+  const { t } = useTranslation();
+  const { hasRole } = useAuth();
+  return (
+    <Link className="back" to={hasRole("learner") ? "/learn" : "/"}>
+      <Icon name="back" size={18} />
+      {t("lesson.back")}
+    </Link>
+  );
 }
 
 function LessonBody({ lesson, lang }: { lesson: Lesson; lang: string }) {
@@ -59,50 +80,49 @@ function LessonBody({ lesson, lang }: { lesson: Lesson; lang: string }) {
   const { blocks, source } = lesson;
   const p = `lesson-${lesson.id}`;
   return (
-    <article lang={lang}>
-      <p className="muted">
-        {lesson.course.title} / {lesson.module.title} / {lesson.topic.title}
-      </p>
-      <h1>
-        {lesson.id} {lesson.title}
-      </h1>
-      <Block id={`${p}-key-point`} title={t("lesson.keyPoint")}>
-        <p style={{ fontWeight: 600 }}>{blocks.key_point}</p>
-      </Block>
-      <Block id={`${p}-explanation`} title={t("lesson.explanation")}>
+    <article lang={lang} className="stack-lg">
+      <div className="stack">
+        <BackLink />
+        <span className="eyebrow">
+          {lesson.module.title} / {lesson.topic.title}
+        </span>
+        <h1>
+          <span className="mono faint">{lesson.id}</span> {lesson.title}
+        </h1>
+      </div>
+      <p className="keypoint">{blocks.key_point}</p>
+      <Section n={1} id={`${p}-explanation`} title={t("lesson.explanation")}>
         <p>{blocks.explanation}</p>
-      </Block>
-      <Block id={`${p}-steps`} title={t("lesson.steps")}>
+      </Section>
+      <Section n={2} id={`${p}-steps`} title={t("lesson.steps")}>
         <ol>
           {blocks.steps.map((step, i) => (
             <li key={i}>{step}</li>
           ))}
         </ol>
-      </Block>
-      <Block id={`${p}-picture`} title={t("lesson.picture")}>
-        <figure style={{ margin: 0, padding: "1rem", border: "1px dashed #999" }}>
-          <figcaption>{blocks.picture.alt}</figcaption>
-          <small className="muted">{blocks.picture.path}</small>
+      </Section>
+      <Section n={3} id={`${p}-picture`} title={t("lesson.picture")}>
+        <figure>
+          <AuthImage path={pictureUrl(blocks.picture.path)} alt={blocks.picture.alt} className="quiz-picture" />
+          <figcaption className="small muted">{blocks.picture.alt}</figcaption>
         </figure>
-      </Block>
-      <Block id={`${p}-common-mistake`} title={t("lesson.commonMistake")}>
+      </Section>
+      <Section n={4} id={`${p}-common-mistake`} title={t("lesson.commonMistake")}>
         <p>{blocks.common_mistake}</p>
-      </Block>
-      <Block id={`${p}-remember`} title={t("lesson.remember")}>
+      </Section>
+      <Section n={5} id={`${p}-remember`} title={t("lesson.remember")}>
         <p>{blocks.remember}</p>
-      </Block>
-      <footer>
-        <Block id={`${p}-source`} title={t("lesson.source")}>
-          <p>{t("lesson.sourceLine", { doc: source.doc, date: source.date, section: source.section })}</p>
-          <small className="muted">{t("lesson.version", { version: lesson.version })}</small>
-        </Block>
+      </Section>
+      <footer className="stack" style={{ gap: "0.3rem" }}>
+        <span className="eyebrow">{t("lesson.source")}</span>
+        <p className="src-line">{t("lesson.sourceLine", { doc: source.doc, date: source.date, section: source.section })}</p>
+        <p className="src-line">{t("lesson.version", { version: lesson.version })}</p>
       </footer>
       {hasRole("learner") && (
-        <p>
-          <Link className="quiz-link-button" to={`/lessons/${encodeURIComponent(lesson.id)}/test`}>
-            {t("quiz.takeTest")}
-          </Link>
-        </p>
+        <Link className="btn btn-primary btn-block" to={`/lessons/${encodeURIComponent(lesson.id)}/test`}>
+          <span>{t("quiz.takeTest")}</span>
+          <ArrowBox />
+        </Link>
       )}
     </article>
   );
