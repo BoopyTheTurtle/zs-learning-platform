@@ -41,14 +41,13 @@ def principal_from_claims(claims: dict) -> Principal:
     return Principal(sub=sub, roles=frozenset(roles), clearance=clearance)
 
 
-def get_principal(
-    request: Request, settings: Annotated[Settings, Depends(get_settings)]
-) -> Principal:
+def verified_claims(request: Request, settings: Settings) -> dict:
+    """Verify the bearer token (signature, exp, iat, sub) and return its claims, or answer 401."""
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(status_code=401, detail="missing bearer token")
     try:
-        claims = jwt.decode(
+        return jwt.decode(
             token,
             settings.jwt_secret,
             algorithms=["HS256"],
@@ -56,7 +55,12 @@ def get_principal(
         )
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="invalid token") from exc
-    return principal_from_claims(claims)
+
+
+def get_principal(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> Principal:
+    return principal_from_claims(verified_claims(request, settings))
 
 
 def require_roles(*allowed: str):

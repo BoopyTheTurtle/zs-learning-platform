@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     gateway_url: str = "http://ai-gateway:8003"
 
     token_ttl_s: int = 900
+    # A refresh never carries a session past this age, counted from the password sign-in.
+    session_max_s: int = Field(default=8 * 3600, ge=1)
 
     # Where the content loader reads course files (ADR-0010). Compose mounts ./content here.
     content_dir: str = "/content"
