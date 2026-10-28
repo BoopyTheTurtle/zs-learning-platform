@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { logView } from "../accessStore";
 import { logAccess } from "../api";
 import { useCourse } from "../courseStore";
 import { groupLearners } from "../data/group";
@@ -26,6 +27,7 @@ export default function CommanderPage() {
   return (
     <DeskShell
       role="Komandieris"
+      me={{ id: "kmd-02", role: "Komandieris" }}
       active={tab}
       onNav={setTab}
       nav={[
@@ -172,6 +174,7 @@ function People({ roster }: { roster: RosterRow[] }) {
     if (!logged.current) {
       logged.current = true;
       logAccess(COMMANDER, "1. kājnieku rota (demo)");
+      logView(COMMANDER, "1. kājnieku rota · zemessargu saraksts");
     }
   }, []);
 

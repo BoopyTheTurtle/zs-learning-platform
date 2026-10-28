@@ -7,6 +7,7 @@ import OnboardingScreen from "./OnboardingScreen";
 import LearnScreen, { LessonScreen, ModuleTestScreen } from "./LearnScreen";
 import ScenariosScreen, { ScenarioPlayer } from "./ScenariosScreen";
 import HistoryScreen from "./HistoryScreen";
+import ProfileScreen from "./ProfileScreen";
 import TutorScreen from "./TutorScreen";
 
 const TABS = [
@@ -56,6 +57,7 @@ function AppRoutes() {
       <Route path="scenariji/:id" element={<ScenarioPlayer />} />
       <Route path="ai" element={<TutorScreen />} />
       <Route path="progress" element={<HistoryScreen />} />
+      <Route path="profils" element={<ProfileScreen />} />
       <Route path="*" element={<Navigate to="/demo/m" replace />} />
     </Routes>
   );

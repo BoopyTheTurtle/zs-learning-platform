@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import AdminPage from "./desk/AdminPage";
 import CommanderPage from "./desk/CommanderPage";
 import InstructorPage from "./desk/InstructorPage";
 import PilotPage from "./desk/PilotPage";
@@ -43,6 +44,7 @@ export default function DemoApp() {
         <Route path="instruktors" element={<InstructorPage />} />
         <Route path="komandieris" element={<CommanderPage />} />
         <Route path="pilots" element={<PilotPage />} />
+        <Route path="admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/demo" replace />} />
       </Routes>
     </div>
@@ -58,6 +60,7 @@ function DemoStrip({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
         <NavLink to="/demo/instruktors">Instruktors</NavLink>
         <NavLink to="/demo/komandieris">Komandieris</NavLink>
         <NavLink to="/demo/pilots">Rādītāji</NavLink>
+        <NavLink to="/demo/admin">Administrators</NavLink>
       </nav>
       <button type="button" className="theme-btn" onClick={onTheme} aria-label={theme === "dark" ? "Ieslēgt gaišo režīmu" : "Ieslēgt tumšo režīmu"}>
         {theme === "dark" ? "Gaišs" : "Tumšs"}

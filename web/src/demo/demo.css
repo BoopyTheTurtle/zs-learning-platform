@@ -1044,3 +1044,14 @@ body[data-zs-theme="light"]:has(.zs) { background: #e9e4d8; }
 /* buttons with an arrow: text on the left, arrow on the right */
 .zs .btn-block:has(.arrow-box) { justify-content: space-between; text-align: left; padding-inline: 1rem 0.6rem; }
 .zs .btn-block .arrow-box { margin-left: 0.75rem; flex: none; }
+
+.zs small.block, .zs .block { display: block; }
+.zs .list-link small { font-size: 0.8rem; margin-top: 0.1rem; }
+
+.zs .side-foot { margin-top: auto; display: grid; gap: 0.6rem; }
+.zs .profile-btn { display: flex; align-items: center; gap: 0.6rem; min-height: 40px; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); text-align: left; font-size: 0.9rem; }
+.zs .profile-btn:hover, .zs .profile-btn.active { border-color: var(--accent); }
+
+.zs table.matrix td.yes { color: var(--text); }
+.zs table.matrix td.no { color: var(--faint); }
+.zs table.matrix td:not(:first-child) { font-size: 0.85rem; }

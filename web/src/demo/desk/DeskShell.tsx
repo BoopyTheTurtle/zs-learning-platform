@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import type { Role } from "../accessStore";
+import DeskProfile from "./DeskProfile";
 import { Icon, SimBadge, Topo } from "../ui";
 
 export interface DeskNavItem {
@@ -14,14 +16,17 @@ export function DeskShell({
   nav,
   active,
   onNav,
+  me,
   children,
 }: {
   role: string;
+  me?: { id: string; role: Role };
   nav: DeskNavItem[];
   active: string;
   onNav: (id: string) => void;
   children: ReactNode;
 }) {
+  const [profile, setProfile] = useState(false);
   return (
     <div className="desk">
       <aside className="desk-side">
@@ -31,23 +36,33 @@ export function DeskShell({
         </div>
         <nav aria-label={`${role} navigācija`}>
           {nav.map((n) => (
-            <button key={n.id} type="button" className={active === n.id ? "active" : ""} aria-current={active === n.id ? "page" : undefined} onClick={() => onNav(n.id)}>
+            <button key={n.id} type="button" className={!profile && active === n.id ? "active" : ""} aria-current={!profile && active === n.id ? "page" : undefined} onClick={() => {
+                setProfile(false);
+                onNav(n.id);
+              }}>
               <Icon name={n.icon} size={18} />
               <span className="grow">{n.label}</span>
               {n.count ? <span className="badge badge-warn">{n.count}</span> : null}
             </button>
           ))}
         </nav>
-        <div className="side-extra" style={{ marginTop: "auto" }}>
+        <div className="side-foot">
+          {me && (
+            <button type="button" className={`profile-btn${profile ? " active" : ""}`} onClick={() => setProfile(true)}>
+              <Icon name="users" size={16} />
+              <span className="grow">Profils</span>
+              <span className="mono faint">{me.id}</span>
+            </button>
+          )}
           <SimBadge>Demo</SimBadge>
         </div>
       </aside>
       <main className="desk-main">
         <div className="crumbs" aria-label="Atrašanās vieta">
-          <span>ZS mācību platforma</span>/<span>{role}</span>/<b>{nav.find((n) => n.id === active)?.label}</b>
+          <span>ZS mācību platforma</span>/<span>{role}</span>/<b>{profile ? "Profils" : nav.find((n) => n.id === active)?.label}</b>
         </div>
         <Topo seed={9} height={48} label={role.toUpperCase()} />
-        {children}
+        {profile && me ? <DeskProfile id={me.id} role={me.role} /> : children}
       </main>
     </div>
   );

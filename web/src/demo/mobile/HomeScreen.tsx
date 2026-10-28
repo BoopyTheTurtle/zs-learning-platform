@@ -156,6 +156,14 @@ export default function HomeScreen() {
         <Bars values={db.minutesByDay} labels={weekLabels()} height={64} highlightLast unit=" min" />
       </section>
 
+      <Link to="/demo/m/profils" className="list-link">
+        <span className="grow">
+          Profils un privātums
+          <small className="block muted">Kas redz tavus datus</small>
+        </span>
+        <Icon name="arrow" size={16} />
+      </Link>
+
       <div className="row wrap">
         <SimBadge>Bezsaiste simulēta</SimBadge>
         <DemoBadge>Vēsture: demo dati</DemoBadge>

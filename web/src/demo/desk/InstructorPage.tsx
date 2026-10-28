@@ -24,6 +24,7 @@ export default function InstructorPage() {
   return (
     <DeskShell
       role="Instruktors"
+      me={{ id: "I-07", role: "Instruktors" }}
       active={tab}
       onNav={setTab}
       nav={[

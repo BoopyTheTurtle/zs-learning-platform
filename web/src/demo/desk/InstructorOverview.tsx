@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { logView } from "../accessStore";
 import { useCourse } from "../courseStore";
 import { SCENARIOS } from "../data/course";
 import { groupLearners, type LearnerView } from "../data/group";
@@ -22,6 +23,10 @@ export default function InstructorOverview() {
   const [query, setQuery] = useState("");
   const person = all.find((g) => g.id === open);
   if (person) return <LearnerDetail l={person} onBack={() => setOpen(null)} />;
+  const openPerson = (id: string) => {
+    logView("I-07", `${id} · atbildes un kļūdas`);
+    setOpen(id);
+  };
 
   const squads = [...new Set(all.map((l) => l.squad))].sort();
   const needsReview = (l: LearnerView) => Object.values(l.tests).some((t) => t.pct < PASS) || l.runs.some((r) => r.pct < PASS);
@@ -117,7 +122,7 @@ export default function InstructorOverview() {
           </thead>
           <tbody>
             {sorted.map((l) => (
-              <tr key={l.id} className={`row-link${needsReview(l) ? " row-flag" : ""}`} tabIndex={0} onClick={() => setOpen(l.id)} onKeyDown={(e) => e.key === "Enter" && setOpen(l.id)}>
+              <tr key={l.id} className={`row-link${needsReview(l) ? " row-flag" : ""}`} tabIndex={0} onClick={() => openPerson(l.id)} onKeyDown={(e) => e.key === "Enter" && openPerson(l.id)}>
                 <td className="mono">
                   {l.id}
                   {l.live && <span className="badge badge-ok">tava ierīce</span>}
