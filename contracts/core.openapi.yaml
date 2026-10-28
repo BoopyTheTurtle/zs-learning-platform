@@ -45,7 +45,7 @@ paths:
     get:
       summary: >
         Groups the caller belongs to (learner) or instructs (instructor); administrators see
-        all groups
+        every group's label and ID for access management, never its learners
       security: [{bearer: []}]
       responses:
         "200":
@@ -59,8 +59,8 @@ paths:
   /v1/groups/{group_id}/learners:
     get:
       summary: >
-        Learners of one group, by pseudonymous ID. Instructors of that group and administrators
-        only.
+        Learners of one group, by pseudonymous ID. Instructors of that group only;
+        administrators get 403 (PRN-09, SEC-19).
       security: [{bearer: []}]
       parameters:
         - {name: group_id, in: path, required: true, schema: {type: string}}
@@ -73,13 +73,13 @@ paths:
                 type: array
                 items: {$ref: "#/components/schemas/LearnerRef"}
         "401": {description: Missing or invalid token}
-        "403": {description: Caller holds no instructor or administrator role}
+        "403": {description: Caller holds no instructor role (an administrator gets 403, PRN-09)}
         "404": {description: No such group, or the caller does not instruct it}
   /v1/groups/{group_id}/dashboard:
     get:
       summary: >
         Live progress of one group: its learners and its most-missed questions (instructors of
-        that group and administrators only)
+        that group only; administrators get 403, PRN-09, SEC-19)
       description: >
         Derived from submitted answers at request time, so a new answer shows on the next call
         (ANA-07, NFR-12: within 10 seconds; the web page polls every 5 seconds). The answer
@@ -101,14 +101,15 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/GroupDashboard"}
         "401": {description: Missing or invalid token}
-        "403": {description: Caller holds no instructor or administrator role}
+        "403": {description: Caller holds no instructor role (an administrator gets 403, PRN-09)}
         "404": {description: No such group, or the caller does not instruct it}
         "422": {description: Unsupported language, or a limit out of range}
   /v1/learners/{learner_id}:
     get:
       summary: >
         One learner's record. A learner reads only their own. An instructor reads learners of
-        their own groups and sees only those groups. Administrators read any.
+        their own groups and sees only those groups. Administrators get 403: the
+        administrator holds access management and never reads learner records (PRN-09, SEC-19).
       security: [{bearer: []}]
       parameters:
         - {name: learner_id, in: path, required: true, schema: {type: string}}
@@ -337,15 +338,15 @@ paths:
   /v1/learners/{learner_id}/recommendations:
     get:
       summary: >
-        The instructor's recommendation about one learner: flags for review (instructors and
-        administrators only)
+        The instructor's recommendation about one learner: flags for review (instructors of
+        the learner's group only)
       description: >
         Output 2 of 3 (LRN-04). It flags the learner's weak topics (rule R7) for the instructor,
         who decides what to do; it changes nothing. It is separate from the learner's own
         recommendation at `/v1/me/recommendations` and carries different content. Same
         visibility as the learner record: an instructor reaches learners of their own groups
-        and an administrator any learner (SEC-19). A learner gets 403 here, also for their own
-        ID. The answer carries no automatic sequence change.
+        (SEC-19). A learner gets 403 here, also for their own ID, and so does an administrator
+        (PRN-09). The answer carries no automatic sequence change.
       security: [{bearer: []}]
       parameters:
         - {name: learner_id, in: path, required: true, schema: {type: string}}
@@ -357,7 +358,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/InstructorRecommendation"}
         "401": {description: Missing or invalid token}
-        "403": {description: Caller holds no instructor or administrator role}
+        "403": {description: Caller holds no instructor role (an administrator gets 403, PRN-09)}
         "404": {description: No such learner, or the caller may not see them}
         "422": {description: Unsupported language}
   /v1/audit:
@@ -428,7 +429,8 @@ paths:
       summary: Change a user's roles and clearance (administrators only)
       description: >
         Records a `user.access` audit event with the old and new values. The AI service
-        principal gets 403 (PRN-09).
+        principal gets 403 (PRN-09). An administrator cannot change their own access: a
+        request for their own ID gets 403, so a second administrator makes the change (SEC-19).
       security: [{bearer: []}]
       parameters:
         - {name: user_id, in: path, required: true, schema: {type: string}}
@@ -444,7 +446,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/AccessChange"}
         "401": {description: Missing or invalid bearer token}
-        "403": {description: Caller is not an administrator}
+        "403": {description: "Caller is not an administrator, or the user_id is the caller's own"}
         "404": {description: No such user}
         "422": {description: Unknown role or clearance}
 components:
@@ -482,7 +484,7 @@ components:
         member_role:
           type: [string, "null"]
           enum: [learner, instructor, null]
-          description: The caller's role in the group; null for an administrator who is not a member
+          description: The caller's role in the group; null for an administrator, who is no member
     LearnerRef:
       type: object
       required: [id]
