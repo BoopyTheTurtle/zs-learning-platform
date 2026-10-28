@@ -99,6 +99,13 @@ def approve_version(
             raise error(
                 409, "version_not_in_review", "Only a version that is in review can be approved."
             )
+        if current.classification != found.classification:
+            # The chunks went to the gateway under the old level. Embed again under the new one.
+            raise error(
+                409,
+                "classification_changed",
+                "The classification changed while the version was being approved. Approve again.",
+            )
         repo.lock_document(conn, current.document_id)
         previous = repo.approved_version_of(conn, current.document_id)
         if previous is not None:
