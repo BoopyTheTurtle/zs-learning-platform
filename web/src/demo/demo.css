@@ -1022,3 +1022,7 @@ body[data-zs-theme="light"]:has(.zs) { background: #e9e4d8; }
 .zs .chips button.on .mono { color: inherit; }
 .zs .chips button:disabled { opacity: 0.4; }
 .zs tr.row-flag td:first-child { box-shadow: inset 3px 0 0 var(--flag); }
+
+.zs .desk-main td { white-space: nowrap; }
+.zs .desk-main td:nth-child(2):not(.mono) { white-space: nowrap; }
+.zs .panel-table td:has(.split) { white-space: normal; }
