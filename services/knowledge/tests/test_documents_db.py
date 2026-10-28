@@ -14,8 +14,8 @@ from tests.test_db import alembic_config
 
 def test_the_migration_history_has_one_head_chained_from_the_baseline(pg):
     script = ScriptDirectory.from_config(alembic_config(pg.url_for("knowledge_rw")))
-    assert script.get_heads() == ["0003"]
-    assert [rev.down_revision for rev in script.walk_revisions()] == ["0002", "0001", None]
+    assert script.get_heads() == ["0004"]
+    assert [rev.down_revision for rev in script.walk_revisions()] == ["0003", "0002", "0001", None]
 
 
 def test_migrations_match_the_table_definitions(migrated):

@@ -113,6 +113,9 @@ class VersionOut(BaseModel):
     approved_by: str | None = None
     revoked_at: datetime | None = None
     revoked_by: str | None = None
+    rejected_at: datetime | None = None
+    rejected_by: str | None = None
+    reject_reason: str | None = None
 
 
 class DocumentOut(BaseModel):

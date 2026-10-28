@@ -220,6 +220,23 @@ def test_prn11_a_role_change_writes_an_audit_event(login_as, core_engine):
         admin.put(ACCESS, json=LEARNER_ACCESS)
 
 
+def test_sec19_an_administrator_cannot_change_their_own_access(login_as, core_engine):
+    admin = login_as("admin1")
+    own = "/v1/admin/users/zs-r5q8w3t6/access"
+    before = tail(core_engine)
+    for body in (
+        {"roles": ["admin"], "clearance": "restricted"},
+        {"roles": ["learner"], "clearance": "public"},
+    ):
+        assert admin.put(own, json=body).status_code == 403
+    assert tail(core_engine) == before  # a refused change writes nothing
+    with core_engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT roles, clearance FROM core.users WHERE id = 'zs-r5q8w3t6'")
+        ).one()
+    assert (row.roles, row.clearance) == (["admin"], "restricted")
+
+
 def test_access_change_validates_input(login_as):
     admin = login_as("admin1")
     unknown = admin.put("/v1/admin/users/nobody/access", json=LEARNER_ACCESS)
