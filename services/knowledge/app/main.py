@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from app.config import get_settings
 from app.identity import Principal, get_principal
-from app.routes_documents import build_router, require_manager
+from app.routes_documents import build_router
 from app.routes_index import build_index_router
 
 
@@ -25,7 +25,7 @@ UPLOADERS = ("instructor", "content_owner", "admin")
 # Upload, document list, and version list (ticket 08).
 app.include_router(build_router(UPLOADERS))
 
-# Approval into the index, and hybrid search (tickets 11 and 33).
+# Approval into the index, revocation, and hybrid search (tickets 11, 12, and 33).
 app.include_router(build_index_router(CURATORS))
 
 
@@ -36,12 +36,6 @@ def not_implemented() -> HTTPException:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@app.post("/v1/versions/{version_id}/revoke")
-def revoke_version(version_id: str, principal: Annotated[Principal, Depends(get_principal)]):
-    require_manager(principal, CURATORS)
-    raise not_implemented()
 
 
 @app.post("/v1/answer")
