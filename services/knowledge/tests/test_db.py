@@ -49,7 +49,7 @@ def test_upgrade_records_the_head_revision_in_the_knowledge_schema(pg):
     command.upgrade(alembic_config(url), "head")
     with psycopg.connect(url) as conn:
         rows = conn.execute("SELECT version_num FROM knowledge.alembic_version").fetchall()
-    assert rows == [("0002",)]
+    assert rows == [("0003",)]
 
 
 def test_upgrade_can_run_twice(pg):
@@ -69,9 +69,14 @@ def test_both_engines_scope_queries_to_the_knowledge_schema(pg, role):
         engine.dispose()
 
 
-def test_read_only_role_reads_tables_the_writer_creates(pg, probe_table):
+def test_read_only_role_reads_nothing_the_writer_creates_until_granted(pg, probe_table):
+    """Ticket 33: no default privilege hands new tables to the AI role."""
     ro = db.make_engine(pg.url_for("knowledge_ai_ro"))
     try:
+        with pytest.raises(ProgrammingError, match="permission denied"):
+            run_as(ro, f"SELECT body FROM {probe_table} WHERE id = 1")
+        with psycopg.connect(pg.url_for("knowledge_rw"), autocommit=True) as conn:
+            conn.execute(f"GRANT SELECT ON {probe_table} TO knowledge_ai_ro")
         body = run_as(ro, f"SELECT body FROM {probe_table} WHERE id = 1").scalar()
     finally:
         ro.dispose()

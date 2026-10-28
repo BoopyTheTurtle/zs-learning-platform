@@ -23,6 +23,24 @@ class Settings(BaseSettings):
     database_url_ai_ro: str = ""
 
     gateway_url: str = "http://ai-gateway:8003"
+    # Local CPU inference loads and runs slowly, so the wait is long.
+    gateway_timeout_s: float = 300.0
+
+    # Indexing and search. Model names stay in the gateway: the service records the embedding
+    # model the gateway reports and filters on it (principle 3).
+    embed_batch_size: int = 16
+    search_candidates: int = 20  # per ranker, before fusion
+    # Latvian inflects heavily and Postgres ships no Latvian stemmer, so keyword search matches
+    # the first N letters of each query word as a prefix.
+    stem_length: int = 5
+    # What a query is classed as when the gateway decides where it may go. Learner free text
+    # stays on the local model (SEC-23): the default is `restricted`. A showcase operator who
+    # scripts the questions sets `public` (ADR-0014).
+    query_classification: Literal["public", "internal", "restricted"] = "restricted"
+
+    # Audit events leave the service through a sink chosen by name. `log` writes one JSON
+    # line; a sink that reports to core's audit log replaces it by configuration.
+    audit_sink: str = "log"
 
     # Ingestion. Each adapter is chosen by name, so a ClamAV or S3-compatible adapter drops in
     # by configuration (principle 3).
