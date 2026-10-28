@@ -10,7 +10,7 @@
 # Never load this for the closed-mode proof or in production.
 #
 # The overlay also tells the knowledge service to class learner questions as `public`, so the
-# gateway lets them reach the hosted model, and to ask a reasoning model for `low` effort. Use it
+# gateway lets them reach the hosted model, and to send reasoning effort `none`; Mistral Large 4 accepts only `none` or `high`. Use it
 # only with scripted questions over public documents (ADR-0014); without it, questions stay
 # `restricted` and the gateway refuses to send them out.
 
@@ -25,4 +25,4 @@ services:
   knowledge:
     environment:
       KNOWLEDGE_QUERY_CLASSIFICATION: public
-      KNOWLEDGE_ANSWER_REASONING_EFFORT: low
+      KNOWLEDGE_ANSWER_REASONING_EFFORT: none
