@@ -199,7 +199,7 @@ paths:
       description: >
         Streams the bytes of the uploaded file, unchanged. The content type follows the stored
         format. A PDF is sent `Content-Disposition: inline` so a viewer can show it; every other
-        format is sent as an attachment. Every response carries `X-Content-Type-Options: nosniff`
+        format (DOCX and PPTX included) is sent as an attachment. Every response carries `X-Content-Type-Options: nosniff`
         and `Cache-Control: private, no-store`; every non-PDF response also carries a sandboxing
         content-security-policy, so an HTML original never runs in the service's origin. Same access rule as the version itself.
       security: [{bearer: []}]
@@ -211,6 +211,8 @@ paths:
           content:
             application/pdf: {schema: {type: string, format: binary}}
             application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: {type: string, format: binary}
+            application/vnd.openxmlformats-officedocument.presentationml.presentation:
               schema: {type: string, format: binary}
             text/plain: {schema: {type: string, format: binary}}
             text/html: {schema: {type: string, format: binary}}
@@ -390,7 +392,10 @@ components:
         file:
           type: string
           format: binary
-          description: PDF, DOCX, TXT, or HTML; 25 MB by default.
+          description: >
+            PDF, DOCX, PPTX, TXT, or HTML. The size limit is 25 MB by default and 100 MB for
+            PPTX and DOCX, which carry embedded images; both limits are configurable.
+            A PPTX yields one page per slide, so a citation reads "slide 7".
         classification: {$ref: "#/components/schemas/Classification"}
         title: {type: string, maxLength: 200}
         language:
@@ -416,7 +421,7 @@ components:
         version_number: {type: integer, minimum: 1}
         status: {$ref: "#/components/schemas/VersionStatus"}
         filename: {type: string}
-        format: {type: string, enum: [pdf, docx, txt, html]}
+        format: {type: string, enum: [pdf, docx, pptx, txt, html]}
         size_bytes: {type: integer}
         sha256: {type: string, description: SHA-256 of the original file, in hex}
         language: {type: string}
@@ -478,10 +483,10 @@ components:
           type: [array, "null"]
           items: {type: integer, minimum: 1}
           description: >
-            PDF pages (counted from 1) outside every chunk's page range: a scan or a picture the
-            extractor could not read, at the start, at the end, or between chunks. A chunk that
-            runs across a blank page covers it, so the list shows the gaps the chunks leave, not
-            every empty page. Null for formats without pages.
+            PDF pages or PPTX slides (counted from 1) outside every chunk's page range: a scan or
+            a picture the extractor could not read, at the start, at the end, or between chunks.
+            A chunk that runs across a blank page covers it, so the list shows the gaps the chunks
+            leave, not every empty page. Null for formats without pages.
     VersionDetail:
       description: A version with what the review screen needs to judge it.
       allOf:
