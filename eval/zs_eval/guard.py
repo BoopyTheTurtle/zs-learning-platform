@@ -36,7 +36,7 @@ def load_models(path: Path | None = None) -> dict:
 def excluded_names(register: Path | None = None) -> list[str]:
     """Family names from the register's "Excluded" table, lowercased, first words only.
 
-    The names live in the register alone. Cells like "Qwen family" or "A, B, C" become one name
+    The names live in the register alone. A cell such as "X family" or "A, B, C" becomes one name
     per item; cells that describe a rule rather than a name ("Any derivative of ...") are skipped.
     """
     path = register or ROOT.parent / load_models()["register"]
