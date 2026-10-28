@@ -889,3 +889,12 @@ body[data-zs-theme="light"]:has(.zs) { background: #e9e4d8; }
 .zs .lesson-sec ul { padding-left: 1.1rem; gap: 0.45rem; }
 .zs .lesson-sec li { line-height: 1.5; }
 .zs .lesson-sec li::marker { color: var(--accent); }
+
+/* "Jāatkārto" stands out in the warning colour */
+.zs .stat-row { grid-template-columns: repeat(2, 1fr); }
+.zs { --warn-bg: #3a3220; --warn-line: #b8994f; }
+.zs[data-theme="light"] { --warn-bg: #f6ead0; --warn-line: #a87a1c; }
+.zs .review h2 { color: var(--amber); }
+.zs .review .list-rows { background: var(--warn-bg); border-color: var(--warn-line); border-left: 3px solid var(--warn-line); }
+.zs .review .list-rows > a { border-bottom-color: color-mix(in srgb, var(--warn-line) 35%, transparent); }
+.zs .review .list-rows .tiny { color: var(--amber) !important; font-weight: 500; }

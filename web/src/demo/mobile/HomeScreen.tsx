@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { setOffline, streak, useDb } from "../api";
+import { setOffline, useDb } from "../api";
 import { COURSE, lessonById, SCENARIOS } from "../data/course";
 import { DEMO_LEARNER_ID } from "../data/seed";
 import { moduleProgress, nextLesson, overall, PASS, toReview, useLearn } from "../learn";
@@ -23,7 +23,6 @@ export default function HomeScreen() {
   const next = nextLesson(s);
   const review = toReview(s);
   const minutes = db.minutesByDay.reduce((a, b) => a + b, 0);
-  const days = streak(db.minutesByDay);
   const hour = new Date().getHours();
   const hello = hour < 11 ? "Labrīt" : hour < 18 ? "Labdien" : "Labvakar";
 
@@ -66,6 +65,32 @@ export default function HomeScreen() {
         )}
       </section>
 
+      <section className="stack review" style={{ gap: "0.6rem" }} aria-label="Jāatkārto">
+        <div className="row-between">
+          <h2>Jāatkārto</h2>
+          <span className="tiny faint">tests zem {PASS}% vai izlaists scenārijā</span>
+        </div>
+        {review.length === 0 ? (
+          <p className="small muted">Šobrīd nekas. Labs darbs.</p>
+        ) : (
+          <div className="list-rows">
+            {review.map((r) => {
+              const l = lessonById(r.lessonId);
+              return (
+                <Link key={r.lessonId} to={`/demo/m/macibas/${r.lessonId}`}>
+                  <span className="mono faint">{r.lessonId}</span>
+                  <span className="grow">{l?.title}</span>
+                  <span className="tiny" style={{ color: "var(--amber)" }}>
+                    {r.why}
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       <section className="stack" style={{ gap: "0.6rem" }} aria-label="Progress pa moduļiem">
         <h2>Progress pa moduļiem</h2>
         <div className="stat-row">
@@ -81,13 +106,6 @@ export default function HomeScreen() {
             <span className="figure">
               {o.avg ?? "—"}
               {o.avg !== null && <small>%</small>}
-            </span>
-          </div>
-          <div>
-            <span className="eyebrow">Sērija</span>
-            <span className="figure">
-              {days}
-              <small>d.</small>
             </span>
           </div>
         </div>
@@ -120,31 +138,6 @@ export default function HomeScreen() {
         </div>
       </section>
 
-      <section className="stack" style={{ gap: "0.6rem" }} aria-label="Jāatkārto">
-        <div className="row-between">
-          <h2>Jāatkārto</h2>
-          <span className="tiny faint">tests zem {PASS}% vai izlaists scenārijā</span>
-        </div>
-        {review.length === 0 ? (
-          <p className="small muted">Šobrīd nekas. Labs darbs.</p>
-        ) : (
-          <div className="list-rows">
-            {review.map((r) => {
-              const l = lessonById(r.lessonId);
-              return (
-                <Link key={r.lessonId} to={`/demo/m/macibas/${r.lessonId}`}>
-                  <span className="mono faint">{r.lessonId}</span>
-                  <span className="grow">{l?.title}</span>
-                  <span className="tiny" style={{ color: "var(--amber)" }}>
-                    {r.why}
-                  </span>
-                  <Icon name="arrow" size={16} />
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
 
       <section className="stack" style={{ gap: "0.6rem" }} aria-label="Scenāriji">
         <h2>Scenāriji</h2>
