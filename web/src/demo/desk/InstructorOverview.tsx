@@ -8,16 +8,34 @@ import { DeskHead, Kpi } from "./DeskShell";
 
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
 const pctColor = (p: number | null | undefined) => (p === null || p === undefined ? "var(--faint)" : p >= PASS ? "var(--accent)" : "var(--flag)");
+const fmtPct = (p: number | null) => (p === null ? "—" : `${p}%`);
 const ago = (d: number) => (d === 0 ? "šodien" : d === 1 ? "vakar" : `pirms ${d} d.`);
 
 /** Instructor overview: the whole group at a glance, then any learner by pseudonym. */
 export default function InstructorOverview() {
   const { course, lessons } = useCourse();
   const live = useLearn();
-  const group = useMemo(() => groupLearners(course, live), [course, live]);
+  const all = useMemo(() => groupLearners(course, live), [course, live]);
   const [open, setOpen] = useState<string | null>(null);
-  const person = group.find((g) => g.id === open);
+  const [squad, setSquad] = useState("");
+  const [status, setStatus] = useState("");
+  const [query, setQuery] = useState("");
+  const person = all.find((g) => g.id === open);
   if (person) return <LearnerDetail l={person} onBack={() => setOpen(null)} />;
+
+  const squads = [...new Set(all.map((l) => l.squad))].sort();
+  const needsReview = (l: LearnerView) => Object.values(l.tests).some((t) => t.pct < PASS) || l.runs.some((r) => r.pct < PASS);
+  const noTests = (l: LearnerView) => Object.keys(l.tests).length === 0;
+  const STATUS_FILTERS: Record<string, { label: string; test: (l: LearnerView) => boolean }> = {
+    review: { label: "Jāatkārto", test: needsReview },
+    notests: { label: "Nav kārtojuši testus", test: noTests },
+    inactive: { label: "Neaktīvi 7+ dienas", test: (l) => l.lastActive >= 7 },
+    unanswered: { label: "Jautājuši bez atbildes", test: (l) => l.asks.some((a) => !a.answered) },
+  };
+  // Every number and list below follows the filters.
+  const group = all.filter(
+    (l) => (!squad || l.squad === squad) && (!status || STATUS_FILTERS[status].test(l)) && (!query.trim() || l.id.toLowerCase().includes(query.trim().toLowerCase())),
+  );
 
   const readPct = (l: LearnerView) => Math.round((l.read.filter((id) => lessons.some((x) => x.id === id)).length / lessons.length) * 100);
   const testAvg = (l: LearnerView) => avg(course.map((m) => l.tests[m.n]?.pct).filter((p): p is number => p !== undefined));
@@ -41,11 +59,57 @@ export default function InstructorOverview() {
 
   return (
     <>
-      <DeskHead title="Pārskats instruktoram" sub={`1. kājnieku rota (demo) · ${group.length} zemessargi · tikai pseidonīmi`} right={<DemoBadge>Demo grupa · ZS-4821 ir tava ierīce</DemoBadge>} />
+      <DeskHead title="Pārskats instruktoram" sub={`1. kājnieku rota (demo) · ${all.length} zemessargi · tikai pseidonīmi`} right={<DemoBadge>Demo grupa · ZS-4821 ir tava ierīce</DemoBadge>} />
+      <div className="filters" role="search">
+        <label>
+          Vads
+          <select value={squad} onChange={(e) => setSquad(e.target.value)}>
+            <option value="">Visi</option>
+            {squads.map((q) => (
+              <option key={q}>{q}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Statuss
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Visi</option>
+            {Object.entries(STATUS_FILTERS).map(([k, f]) => (
+              <option key={k} value={k}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Kods
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="piem., ZS-48" />
+        </label>
+        <span className="small muted">
+          Rāda {group.length} no {all.length}
+          {(squad || status || query) && (
+            <>
+              {" · "}
+              <button
+                type="button"
+                className="small"
+                style={{ color: "var(--accent)" }}
+                onClick={() => {
+                  setSquad("");
+                  setStatus("");
+                  setQuery("");
+                }}
+              >
+                Notīrīt
+              </button>
+            </>
+          )}
+        </span>
+      </div>
       <div className="kpis" style={{ marginBottom: "1.5rem" }}>
-        <Kpi label="Viela izlasīta (vidēji)" value={`${avg(group.map(readPct))}%`} />
-        <Kpi label="Moduļu testi (vidēji)" value={`${avg(group.map(testAvg).filter((p): p is number => p !== null)) ?? "—"}%`} />
-        <Kpi label="Scenāriji (vidēji)" value={`${avg(group.map(runAvg).filter((p): p is number => p !== null)) ?? "—"}%`} />
+        <Kpi label="Viela izlasīta" value={group.length ? `${avg(group.map(readPct))}%` : "—"} note={`vidēji · ${group.length} zemessargi`} />
+        <Kpi label="Moduļu testi" value={fmtPct(avg(group.map(testAvg).filter((p): p is number => p !== null)))} note={`kārtojuši ${group.filter((l) => !noTests(l)).length} no ${group.length}`} />
+        <Kpi label="Scenāriji" value={fmtPct(avg(group.map(runAvg).filter((p): p is number => p !== null)))} note={`izgājuši ${group.filter((l) => l.runs.length).length} no ${group.length}`} />
         <Kpi label="Jautājumi AI palīgam" value={group.reduce((a, l) => a + l.asks.length, 0)} note={`${topAsked.filter((a) => !a.answered).length} bez atbildes avotos`} />
       </div>
 
@@ -95,6 +159,7 @@ export default function InstructorOverview() {
             ))}
           </tbody>
         </table>
+        {group.length === 0 && <p className="small muted" style={{ padding: "1rem" }}>Neviens zemessargs neatbilst filtriem.</p>}
       </div>
 
       <div className="grid-2">

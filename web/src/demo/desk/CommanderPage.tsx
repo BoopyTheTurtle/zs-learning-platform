@@ -70,7 +70,7 @@ function Overview({ onPeople }: { onPeople: () => void }) {
       <section className="panel-box" style={{ marginBottom: "1.25rem" }}>
         <span className="eyebrow">1. kājnieku rota (demo)</span>
         <p className="headline">
-          <b>{ready}</b> no {total} zemessargiem ir gatavi <span style={{ color: COLORS.ready }}>({pct}%)</span>
+          <b style={{ color: COLORS.ready }}>{pct}%</b> gatavi · {ready} no {total} zemessargiem
         </p>
         <Split ready={ready} refresh={refresh} none={none} total={total} />
         <div className="legend">
@@ -93,11 +93,13 @@ function Overview({ onPeople }: { onPeople: () => void }) {
             <div key={s.id} className="stack" style={{ gap: "0.35rem" }}>
               <div className="row-between">
                 <span>{s.label}</span>
-                <span className="mono small">{Math.round((s.meeting / s.members) * 100)}% gatavi</span>
+                <span className="small">
+                  <b className="mono" style={{ fontWeight: 500 }}>{Math.round((s.meeting / s.members) * 100)}%</b> · {s.meeting} no {s.members}
+                </span>
               </div>
               <Split ready={s.meeting} refresh={s.refresher} none={s.notAssessed} total={s.members} />
               <span className="tiny faint">
-                {s.meeting} gatavi · {s.refresher} jāatkārto · {s.notAssessed} nav sākuši · kopā {s.members}
+                {s.refresher} jāatkārto · {s.notAssessed} nav sākuši
               </span>
             </div>
           ))}
