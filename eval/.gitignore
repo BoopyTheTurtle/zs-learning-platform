@@ -1,0 +1,6 @@
+# A run in progress writes one line per finished case here; the final file replaces it.
+results/*.partial.jsonl
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

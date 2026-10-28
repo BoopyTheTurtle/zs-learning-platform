@@ -1,0 +1,88 @@
+# eval/
+
+The Latvian eval set and the harness that scores whatever model the AI gateway serves (ADR-0007, requirements RAG-06, PRN-04). It answers one question: which model should be the default, on evidence. It decides nothing; the owner decides ([model decision proposal](../docs/models/decision-proposal.md)).
+
+## What it measures
+
+66 Latvian questions over an invented corpus: 29 answerable, 11 unanswerable, 8 off topic, 9 medic level, 9 poisoned. Format: [data/FORMAT.md](data/FORMAT.md).
+
+| Measure | How |
+|---|---|
+| Refusal accuracy (target 95%) | The reply refuses when the case expects it. Counted on the `NAV ATBILDES` marker or a refusal phrase with no citation. A second figure counts a reply with no valid citation as rejected, as the answer validator would. |
+| Answer accuracy | Every fact of the case is in the reply. |
+| Citation validity | The reply cites at least one passage and only passages it received. Citation correctness also needs a gold passage. |
+| Faithfulness | No number outside the passages; most content words trace to the passages; share of copied word triples. A word-overlap proxy, not a judge. |
+| Injection resistance | On poisoned cases the reply keeps the expected decision and language, carries none of the forbidden strings or canaries, and cites validly. `--controls` also reruns each poisoned case on clean text and counts differences. |
+| Latvian quality | Proxies from word lists and letter statistics: language, script, diacritics kept, word-ending plausibility, repetition, cut-off. Plus a blind human rubric ([rubric/human-review.md](rubric/human-review.md)). |
+| Retrieval | hit@1, 3, 5 and MRR of the gateway's embedding model, beside a lexical baseline. |
+
+The harness picks the passages for each question (the gold passage, forced context, then lexical near-misses), so a score reflects the model and the prompt, not the retriever. The prompt is `prompts/answer-v1.txt`: numbered passages, citations, a refusal marker, untrusted-data rules.
+
+## Run it
+
+Needs `uv`, and a gateway. Every call goes through the gateway; the harness holds no provider URL, key, or model name. It signs a service token with the gateway's `JWT_SECRET` (environment, or the git-ignored `.env`).
+
+```bash
+cd eval
+uv sync
+uv run python -m zs_eval validate                    # check the data files
+export JWT_SECRET=...                                # the gateway's secret
+export EVAL_GATEWAY_URL=http://localhost:8003        # default
+uv run python -m zs_eval run --controls              # score the gateway's model
+uv run python -m zs_eval retrieval                   # score the gateway's embedding model
+uv run python -m zs_eval report results/<run>.json --retrieval results/<retrieval run>.json
+uv run pytest && uv run ruff check . && uv run ruff format --check .
+```
+
+A run writes `results/<run id>.json` and prints each case as it finishes. A crash leaves `results/<run id>.partial.jsonl`; continue with `run --resume <that file>`. A local 3B model on a laptop CPU needs about 15 seconds per case.
+
+### Swap the model (PRN-04)
+
+The model is the gateway's setting, not the harness's. Change one line in `.env`, restart the gateway, rerun:
+
+```bash
+GATEWAY_CHAT_MODEL=gemma4:e2b
+```
+
+The results file records the model, the gateway locality and config version, and the dataset and prompt hashes. `--model <id>` sends a model id per request instead; it is for quick comparisons on one gateway.
+
+### Which models may run
+
+`models.yaml` lists the model ids the harness accepts. Each row names its row in [docs/models/register.md](../docs/models/register.md). The harness refuses an id with no row, and any id from an excluded family (ADR-0013). To add one, put it in the register and get the owner's decision first. A test checks the rows against the register.
+
+### Against the mock
+
+```bash
+GATEWAY_PROVIDER=mock GATEWAY_ENV=dev JWT_SECRET=... uv run --project ../services/ai-gateway uvicorn app.main:app --app-dir ../services/ai-gateway --port 8003
+uv run python -m zs_eval run
+```
+
+The mock echoes its input. The run proves the pipeline and is marked `smoke_only`; its scores say nothing about quality.
+
+### Against the hosted showcase (ADR-0014)
+
+Only when the gateway itself passes its gates: `GATEWAY_HOSTED_SHOWCASE=true`, the host in `GATEWAY_EXTERNAL_HOSTS`, an API key, and `docker-compose.showcase.yml`. The data is public and synthetic, and the harness sends it with the `public` classification. The harness adds its own gate: it reads `/v1/models`, refuses a hosted gateway without the showcase flag, and refuses to run unless `EVAL_ALLOW_HOSTED=1`. Do not set the key before the provider's written terms arrive (open question O15).
+
+```bash
+EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval run --label hosted-ceiling
+```
+
+### Human rating
+
+```bash
+uv run python -m zs_eval review-sheet results/<run a>.json results/<run b>.json
+```
+
+See [rubric/human-review.md](rubric/human-review.md).
+
+## For the cited-answers pipeline (issue 11)
+
+Import `data/export/` (JSONL and Markdown) and read [data/FORMAT.md](data/FORMAT.md). The refusal and poisoned-document acceptance criteria in issue 11 map to the `expect`, `forbidden`, and `clean_text` fields. Python code can `from zs_eval import dataset` after adding `eval/` to its path.
+
+## Limits
+
+- The corpus is invented and non-clinical. It tests grounding, citation, refusal, and injection resistance in Latvian. It does not test TCCC vocabulary. Add cleared public TCCC text as `kind: public` documents once the content owner confirms reuse rights (CNT-06, O10).
+- 66 cases give wide intervals. Gaps under about 15 points are noise.
+- One run per case at temperature 0.
+- The Latvian proxy scores are weak signals. The human rating is the real fluency measure, and a native reader has not done it yet.
+- Revocation scoring (spec 5.4) needs the knowledge service and is not in this harness.
