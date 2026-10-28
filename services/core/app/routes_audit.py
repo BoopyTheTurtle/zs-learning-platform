@@ -71,6 +71,9 @@ def switch_ai(body: AiStatus, admin: Admin, conn: Conn) -> AiStatus:
 
 @router.put("/v1/admin/users/{user_id}/access")
 def change_access(user_id: str, body: AccessChange, admin: Admin, conn: Conn) -> AccessChange:
+    if user_id == admin.sub:
+        # A second administrator makes the change, so no one raises or lowers their own access.
+        raise HTTPException(status_code=403, detail="administrators cannot change their own access")
     if not body.roles or not set(body.roles) <= set(ROLES) or body.clearance not in CLEARANCES:
         raise HTTPException(status_code=422, detail="unknown role or clearance")
     old = conn.execute(

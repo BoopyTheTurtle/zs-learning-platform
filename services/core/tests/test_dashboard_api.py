@@ -207,7 +207,8 @@ def test_sec19_another_groups_dashboard_answers_like_one_that_does_not_exist(wor
 def test_sec19_a_learner_and_other_roles_are_refused(world, login_as):
     assert dashboard(login_as("learner1")).status_code == 403
     assert dashboard(login_as("owner1")).status_code == 403
-    assert dashboard(login_as("admin1"), BRAVO).status_code == 200  # an administrator sees all
+    assert dashboard(login_as("admin1"), BRAVO).status_code == 403  # PRN-09: access only
+    assert dashboard(login_as("admin1"), ALPHA).status_code == 403
 
 
 def test_sec19_an_instructor_cannot_read_a_foreign_learners_recommendation(world, login_as):
@@ -278,9 +279,9 @@ def test_lrn04_each_audience_reaches_only_its_own_output(world, login_as):
     learner, instructor = login_as("learner1"), login_as("instructor1")
     assert learner.get(f"/v1/learners/{ID['learner1']}/recommendations").status_code == 403
     assert instructor.get("/v1/me/recommendations").status_code == 403
-    assert (
-        login_as("admin1").get(f"/v1/learners/{ID['learner1']}/recommendations").status_code == 200
-    )
+    admin = login_as("admin1")  # PRN-09: the administrator reads neither output
+    assert admin.get(f"/v1/learners/{ID['learner1']}/recommendations").status_code == 403
+    assert admin.get("/v1/me/recommendations").status_code == 403
     # Another learner's ID looks like an ID that does not exist.
     other = login_as("learner2").get(f"/v1/learners/{ID['learner1']}/recommendations")
     assert other.status_code == 404
