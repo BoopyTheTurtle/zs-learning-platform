@@ -18,6 +18,16 @@ from app.repo import vector_literal, visible_classifications
 RRF_K = 60  # the usual reciprocal-rank-fusion constant
 WORD = re.compile(r"[^\W_]+")
 
+# Question words and other function words that would match nearly any passage. A long list is not
+# the goal: these are the ones learners type most.
+STOPWORDS = frozenset(
+    "kāda kāds kādi kādas kādā kādu kādiem kurš kura kuru kuri kuras kurā kāpēc kādēļ lūdzu "
+    "vajag jāveic jādara tiek būtu bija ārī jābūt kopā tikai vairāk mazāk starp pēc kamēr "
+    "kādreiz katru katrs visu viss mums jums viņš viņa viņi "
+    "what which when where does with that this have should into from about please "
+    "explain tell mean".split()
+)
+
 
 @dataclass(frozen=True)
 class Passage:
@@ -36,18 +46,23 @@ class Passage:
     keyword_match: bool
 
 
-def keyword_query(query: str, stem_length: int) -> str:
-    """A tsquery that ORs the prefix of every content word. Words shorter than four letters
-    (Latvian function words such as `un`, `ir`, `kā`, `kad`) are dropped unless they hold a
-    digit. Only letters and digits survive, so the string cannot carry tsquery syntax."""
+def content_stems(query: str, stem_length: int) -> list[str]:
+    """The prefix of every content word. Words shorter than four letters (Latvian function words
+    such as `un`, `ir`, `kā`, `kad`) and the stop words are dropped unless they hold a digit."""
     stems: list[str] = []
     for word in WORD.findall(query.lower()):
-        if len(word) < 4 and not any(ch.isdigit() for ch in word):
+        if word in STOPWORDS or (len(word) < 4 and not any(ch.isdigit() for ch in word)):
             continue
         stem = word[:stem_length]
         if stem not in stems:
             stems.append(stem)
-    return " | ".join(f"{stem}:*" for stem in stems)
+    return stems
+
+
+def keyword_query(query: str, stem_length: int) -> str:
+    """A tsquery that ORs the stems. Only letters and digits survive, so the string cannot carry
+    tsquery syntax."""
+    return " | ".join(f"{stem}:*" for stem in content_stems(query, stem_length))
 
 
 def search_passages(
