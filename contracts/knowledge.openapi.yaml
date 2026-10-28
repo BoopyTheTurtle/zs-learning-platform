@@ -5,8 +5,9 @@ info:
   description: >
     Document ingestion, versioning, approval, indexing, access-aware search, and grounded
     answers. Draft contract v0: shapes firm up as the team fills in each endpoint.
-    Approval, revocation, and supersession write audit events (`version.approve`,
-    `version.revoke`, `version.supersede`) through a sink inside the service. Proposed
+    Approval, revocation, supersession, rejection, and reclassification write audit events
+    (`version.approve`, `version.revoke`, `version.supersede`, `version.reject`,
+    `version.classify`) through a sink inside the service. Proposed
     follow-up: core accepts them on a service-principal endpoint (`POST /v1/audit/events`,
     permission `audit:append`, one idempotency key per event) so they join the hash chain.
 servers:
@@ -143,6 +144,135 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}:
+    get:
+      summary: Read one version with its scan and extraction result (curators only)
+      description: >
+        For the review screen. Any status; the answer carries what a content owner needs before
+        approving: the file, the scanner and the extraction result, the classification, and who
+        uploaded it. Only the content_owner and admin roles may call it; service principals,
+        including the AI principal, get 403 (ADR-0003). A version whose document is classified
+        above the caller's clearance is a 404.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The version in detail
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/VersionDetail"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/chunks:
+    get:
+      summary: Read the extracted text of a version, chunk by chunk (curators only)
+      description: >
+        The only way to read the chunks of a version that is not yet approved. Search and
+        answers never see them (RAG-01, ADR-0003). Chunks come in ordinal order, `limit` at a
+        time; pass the previous page's `next_after` as `after` to continue. Same access rule as
+        the version itself.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: after
+          in: query
+          required: false
+          description: Return chunks with an ordinal greater than this one. Omit to start at the first.
+          schema: {type: integer, minimum: 0}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        "200":
+          description: One page of chunks
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChunkPage"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {description: "`after` or `limit` is out of range"}
+  /v1/versions/{version_id}/original:
+    get:
+      summary: Download the stored original file (curators only)
+      description: >
+        Streams the bytes of the uploaded file, unchanged. The content type follows the stored
+        format. A PDF is sent `Content-Disposition: inline` so a viewer can show it; every other
+        format is sent as an attachment, always with `X-Content-Type-Options: nosniff` and a
+        sandboxing content-security-policy, so an HTML original never runs in the service's
+        origin. Same access rule as the version itself.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The original file
+          content:
+            application/pdf: {schema: {type: string, format: binary}}
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: {type: string, format: binary}
+            text/plain: {schema: {type: string, format: binary}}
+            text/html: {schema: {type: string, format: binary}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/classification:
+    put:
+      summary: Set the classification of a version in review (curators only)
+      description: >
+        Changes the classification of the version's document and of the version's chunks, only
+        while the version is in_review, and never above the caller's clearance. It is refused
+        when another version of the document is approved, because that version's classification
+        would change under the people reading it. Setting the level the document already has
+        changes nothing and writes no event. Success writes the audit event
+        `version.classify` with the old and the new level.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ClassificationChange"}
+      responses:
+        "200":
+          description: The version with its new classification
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/VersionDetail"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/reject:
+    post:
+      summary: Reject a version in review; it never becomes searchable (curators only)
+      description: >
+        Moves a version from in_review to rejected, a terminal status. A coded reason is
+        required and no free text is accepted, so the audit event holds no personal data
+        (ADR-0012). The extracted text and the original stay in the store for the record; the
+        index never gets them. The same file cannot be uploaded again as a version of the same
+        document, because the version keeps its hash. Success writes the audit event
+        `version.reject`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RejectRequest"}
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Version"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
   /v1/search:
     post:
       summary: Hybrid search over approved, current chunks the caller may read
@@ -217,9 +347,14 @@ components:
         413 file_too_large; 409 duplicate_version;
         404 document_not_found; 403 classification_above_clearance; 503 scanner_unavailable,
         storage_unavailable. Approve and revoke - 403 role_not_permitted; 404 version_not_found;
-        409 version_not_in_review (approve), version_not_approved (revoke),
+        409 version_not_in_review (approve, reject, classification),
+        version_not_approved (revoke), classification_locked (another version of the document
+        is approved),
         embedding_policy_refused (the gateway refused the chunks' classification);
         503 embedding_unavailable (the gateway or its model failed; nothing changed).
+        Review - 403 role_not_permitted, classification_above_clearance (classification);
+        404 version_not_found; 422 classification_invalid, reject_reason_invalid;
+        503 storage_unavailable (original); 501 not_implemented (until the review PR lands).
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -240,10 +375,12 @@ components:
       description: Classified state secrets never enter the platform; see the spec, section 4.3.
     VersionStatus:
       type: string
-      enum: [uploaded, scanned, extracted, in_review, approved, superseded, revoked, deleted]
+      enum: [uploaded, scanned, extracted, in_review, approved, superseded, revoked, rejected, deleted]
       description: >
         Lifecycle of the spec, section 5.1. Ingestion ends at in_review. Only approved
-        versions are searchable.
+        versions are searchable. `rejected` is a curator's decision on a version in review. It
+        differs from `revoked` (withdrawn after approval), so the record shows the version
+        never served anyone.
     UploadForm:
       type: object
       required: [file, classification, title]
@@ -290,6 +427,88 @@ components:
         approved_by: {type: [string, "null"], description: Pseudonymous ID of the approver}
         revoked_at: {type: [string, "null"], format: date-time}
         revoked_by: {type: [string, "null"], description: Pseudonymous ID of the revoker}
+        rejected_at: {type: [string, "null"], format: date-time}
+        rejected_by: {type: [string, "null"], description: Pseudonymous ID of the curator who rejected}
+        reject_reason:
+          anyOf:
+            - {$ref: "#/components/schemas/RejectReason"}
+            - {type: "null"}
+    RejectReason:
+      type: string
+      enum: [content_wrong, extraction_poor, outdated, duplicate, out_of_scope, other]
+      description: >
+        content_wrong - the content is incorrect or unsuitable; extraction_poor - the extracted
+        text is garbled or incomplete; outdated - a newer source replaces it; duplicate - the
+        material is already in the platform; out_of_scope - it does not belong in the knowledge
+        base; other - none of these.
+    RejectRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {$ref: "#/components/schemas/RejectReason"}
+    ClassificationChange:
+      type: object
+      required: [classification]
+      additionalProperties: false
+      properties:
+        classification: {$ref: "#/components/schemas/Classification"}
+    ScanResult:
+      type: object
+      required: [scanner, verdict, scanned_at]
+      properties:
+        scanner: {type: string}
+        verdict:
+          type: string
+          enum: [clean]
+          description: Only clean files are stored; a flagged file is rejected at upload.
+        scanned_at: {type: [string, "null"], format: date-time}
+    ExtractionResult:
+      type: object
+      required: [extracted_at, language, page_count, chunk_count, token_estimate, pages_without_text]
+      properties:
+        extracted_at: {type: [string, "null"], format: date-time}
+        language: {type: string}
+        page_count: {type: [integer, "null"]}
+        chunk_count: {type: integer}
+        token_estimate: {type: integer, description: Sum of the chunks' token estimates}
+        pages_without_text:
+          type: [array, "null"]
+          items: {type: integer, minimum: 1}
+          description: >
+            PDF pages (counted from 1) that no chunk covers: a scan or a picture the extractor
+            could not read. Null for formats without pages.
+    VersionDetail:
+      description: A version with what the review screen needs to judge it.
+      allOf:
+        - $ref: "#/components/schemas/Version"
+        - type: object
+          required: [document_title, classification, scan, extraction]
+          properties:
+            document_title: {type: string}
+            classification: {$ref: "#/components/schemas/Classification"}
+            scan: {$ref: "#/components/schemas/ScanResult"}
+            extraction: {$ref: "#/components/schemas/ExtractionResult"}
+    ReviewChunk:
+      type: object
+      required: [id, ordinal, page_start, page_end, heading_path, text, token_estimate]
+      properties:
+        id: {type: string, format: uuid}
+        ordinal: {type: integer, minimum: 0, description: "Position in the version, from 0"}
+        page_start: {type: [integer, "null"]}
+        page_end: {type: [integer, "null"]}
+        heading_path: {type: array, items: {type: string}}
+        text: {type: string}
+        token_estimate: {type: integer}
+    ChunkPage:
+      type: object
+      required: [items, total, next_after]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/ReviewChunk"}}
+        total: {type: integer, description: Number of chunks in the version}
+        next_after:
+          type: [integer, "null"]
+          description: Pass as `after` for the next page; null on the last page.
     Document:
       type: object
       required: [id, title, classification, language, created_at, created_by, version_count,
