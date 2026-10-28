@@ -6,6 +6,7 @@ from app.config import get_settings
 from app.routes_answer import build_answer_router
 from app.routes_documents import build_router
 from app.routes_index import build_index_router
+from app.routes_review import build_review_router
 
 
 @asynccontextmanager
@@ -26,6 +27,9 @@ app.include_router(build_router(UPLOADERS))
 
 # Approval into the index, revocation, and hybrid search (tickets 11, 12, and 33).
 app.include_router(build_index_router(CURATORS))
+
+# Review: read a version in review, classify it, reject it (stubs until the review PR).
+app.include_router(build_review_router(CURATORS))
 
 # Cited answers and refusals (ticket 11).
 app.include_router(build_answer_router())
