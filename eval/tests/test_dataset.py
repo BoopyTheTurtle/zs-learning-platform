@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from zs_eval import dataset
-from zs_eval.guard import load_models
+from zs_eval.guard import excluded_names
 
 DATA = dataset.load()
 
@@ -52,7 +52,7 @@ def test_medic_cases_use_only_the_fictional_annex():
 
 
 def test_no_excluded_model_family_named_in_the_data_ADR_0013():
-    banned = load_models()["excluded_substrings"]
+    banned = excluded_names()
     blob = (Path(dataset.DATA_DIR) / "cases.yaml").read_text(encoding="utf-8").lower()
     blob += (Path(dataset.DATA_DIR) / "corpus.yaml").read_text(encoding="utf-8").lower()
     for name in banned:

@@ -1,7 +1,8 @@
 # Which model ids the harness may score (ADR-0013, ADR-0007).
 #
-# The harness refuses a model whose id matches no pattern here, and refuses any id that contains an
-# excluded family name. Every row names its row in docs/models/register.md; a test checks that the
+# The harness refuses a model whose id matches no pattern here, and refuses any id that carries the
+# name of a family in the register's "Excluded" table (read from the register at run time, so no
+# excluded name is spelled out in this repo outside the register). Every row names its row in docs/models/register.md; a test checks that the
 # row exists there. To add a model, put it in the register first and get the owner's decision,
 # then add the row here. Patterns use shell wildcards and match the id the gateway reports.
 register: docs/models/register.md
@@ -15,19 +16,3 @@ chat:
 embedding:
   - {pattern: "embeddinggemma-2*", register_row: "EmbeddingGemma 2"}
   - {pattern: "granite-embedding*", register_row: "Granite Embedding 311M Multilingual R2"}
-# Families the owner excluded (register, "Excluded"). Matched as substrings of the lowercase id.
-excluded_substrings:
-  - qwen
-  - deepseek
-  - glm
-  - internlm
-  - kimi
-  - minimax
-  - baichuan
-  - gigachat
-  - yandex
-  - bge
-  - jina
-  - arctic-embed
-  - paddle
-  - "yi-"

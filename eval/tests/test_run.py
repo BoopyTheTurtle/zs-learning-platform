@@ -6,7 +6,14 @@ import pytest
 from fakes import CONFIG, DATA, INFO, gateway, obedient, oracle
 
 from zs_eval import report, retrieval, run
-from zs_eval.guard import Refused, check_model, check_target, load_models
+from zs_eval.guard import (
+    Refused,
+    check_model,
+    check_target,
+    excluded_names,
+    is_excluded,
+    load_models,
+)
 
 REGISTER = Path(__file__).resolve().parents[2] / "docs" / "models" / "register.md"
 
@@ -86,12 +93,25 @@ def test_report_builds_from_results(tmp_path):
 # ---- provenance and hosted gates ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "model", ["qwen3:4b", "deepseek-r1:8b", "bge-m3", "jina-embeddings-v3", "gigachat-20b"]
-)
-def test_excluded_families_are_refused_ADR_0013(model):
-    with pytest.raises(Refused, match="excluded"):
-        check_model(model)
+def test_register_exclusions_are_read_at_run_time_ADR_0013():
+    names = excluded_names()
+    assert len(names) >= 10 and all(n == n.lower() and " " not in n for n in names)
+    for name in names:
+        for model_id in (f"{name}", f"{name}3:4b", f"org/{name}-instruct", f"{name}-embed-v2"):
+            with pytest.raises(Refused, match="excluded"):
+                check_model(model_id)
+        assert is_excluded(f"{name}-x", names) == name
+
+
+def test_allowed_ids_do_not_trip_the_exclusion_check():
+    names = excluded_names()
+    for model_id in (
+        "ministral-3:3b",
+        "gemma4:e2b",
+        "mistral-small3.2:24b",
+        "embeddinggemma-2:270m",
+    ):
+        assert is_excluded(model_id, names) is None
 
 
 @pytest.mark.parametrize("model", ["gemma3:4b", "llama3.3:70b", "mistral-nemo:12b", "phi4"])

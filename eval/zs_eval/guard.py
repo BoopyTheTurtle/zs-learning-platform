@@ -2,6 +2,7 @@
 
 import fnmatch
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,16 +33,53 @@ def load_models(path: Path | None = None) -> dict:
     return yaml.safe_load((path or ROOT / "models.yaml").read_text(encoding="utf-8"))
 
 
+def excluded_names(register: Path | None = None) -> list[str]:
+    """Family names from the register's "Excluded" table, lowercased, first words only.
+
+    The names live in the register alone. Cells like "Qwen family" or "A, B, C" become one name
+    per item; cells that describe a rule rather than a name ("Any derivative of ...") are skipped.
+    """
+    path = register or ROOT.parent / load_models()["register"]
+    text = path.read_text(encoding="utf-8")
+    section = re.search(r"^## Excluded\n(.*?)(?=^## )", text, re.M | re.S)
+    names: list[str] = []
+    for line in (section.group(1) if section else "").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2 or cells[0] in ("Model or family", "---") or set(cells[0]) <= {"-"}:
+            continue
+        first = re.sub(r"\(.*?\)", "", cells[0])
+        if first.lower().startswith("any "):
+            continue
+        for item in re.split(r",| and ", first):
+            word = re.sub(r"[^A-Za-z0-9 ]", "", item).strip().split(" ")[0].lower()
+            if re.fullmatch(r"v\d+|finetunes|models", word) or not word or word in names:
+                continue
+            names.append(word)
+    return names
+
+
+def is_excluded(model: str, names: list[str]) -> str | None:
+    """The excluded name an id carries, if any: a token equal to it, or the name plus digits."""
+    tokens = [t for t in re.split(r"[^a-z0-9]+", model.lower()) if t]
+    for name in names:
+        for token in tokens:
+            if token == name or re.fullmatch(re.escape(name) + r"\d+[a-z]?", token):
+                return name
+            if len(name) >= 4 and token.startswith(name):
+                return name
+    return None
+
+
 def check_model(model: str, kind: str = "chat", allowed: dict | None = None) -> str:
     """Return the register row of an allowed model id, or raise Refused."""
     allowed = allowed or load_models()
     lowered = model.lower()
-    for banned in allowed["excluded_substrings"]:
-        if banned in lowered:
-            raise Refused(
-                f"model '{model}' matches the excluded family '{banned}' (ADR-0013); "
-                "the harness will not run it"
-            )
+    banned = is_excluded(lowered, excluded_names())
+    if banned:
+        raise Refused(
+            f"model '{model}' matches the excluded family '{banned}' in the register (ADR-0013); "
+            "the harness will not run it"
+        )
     for row in allowed[kind]:
         if fnmatch.fnmatchcase(lowered, row["pattern"].lower()):
             return row["register_row"]
