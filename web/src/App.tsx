@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireAuth, RequireRole } from "./components/RequireAuth";
 import Shell from "./components/Shell";
+import DemoApp from "./demo/DemoApp";
 import LoginPage from "./pages/LoginPage";
 import { routes } from "./routes";
 import "./styles.css";
@@ -13,6 +14,8 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          {/* Clickable prototype on simulated services; needs no sign-in. */}
+          <Route path="/demo/*" element={<DemoApp />} />
           <Route element={<RequireAuth />}>
             <Route element={<Shell />}>
               {routes.map((route) => (
