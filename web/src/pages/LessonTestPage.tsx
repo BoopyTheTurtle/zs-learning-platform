@@ -233,6 +233,19 @@ function ResultView({
                 })}
               </p>
             )}
+            {!item.correct && (
+              <p>
+                <Link
+                  to="/assistant"
+                  state={{
+                    question: t("assistant.explainPrefill", { section: item.source.section }),
+                    context: { lesson_id: item.lesson_id, blocks: item.blocks, source: item.source },
+                  }}
+                >
+                  {t("quiz.explain")}
+                </Link>
+              </p>
+            )}
           </li>
         ))}
       </ol>

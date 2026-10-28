@@ -5,6 +5,10 @@ info:
   description: >
     Document ingestion, versioning, approval, indexing, access-aware search, and grounded
     answers. Draft contract v0: shapes firm up as the team fills in each endpoint.
+    Approval, revocation, and supersession write audit events (`version.approve`,
+    `version.revoke`, `version.supersede`) through a sink inside the service. Proposed
+    follow-up: core accepts them on a service-principal endpoint (`POST /v1/audit/events`,
+    permission `audit:append`, one idempotency key per event) so they join the hash chain.
 servers:
   - url: http://localhost:8002
 paths:
@@ -95,25 +99,60 @@ paths:
         "503": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/approve:
     post:
-      summary: Approve a version; indexes it and supersedes the previous one (content owner only)
+      summary: Approve a version; embeds and indexes its chunks and supersedes the previous one (content owner only)
+      description: >
+        Moves a version from in_review to approved. In one transaction the service stores an
+        embedding for every chunk, marks the version approved, and, when the document has an
+        older approved version, deletes that version's chunks and embeddings and marks it
+        superseded (spec 5.1). Chunks are embedded through the ai-gateway before the
+        transaction opens; if that fails, nothing changes and the version stays in_review.
+        The caller must hold the content_owner or admin role. Every service principal,
+        including the AI principal, gets 403 (ADR-0003). Success writes the audit events
+        `version.approve` and, when a version was replaced, `version.supersede`.
       security: [{bearer: []}]
       parameters:
-        - {name: version_id, in: path, required: true, schema: {type: string}}
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        "200": {description: Approved and indexed}
-        "403": {description: Caller lacks an approving role}
+        "200":
+          description: Approved and indexed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Version"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/revoke:
     post:
       summary: Revoke a version; removes its chunks and embeddings at once (content owner only)
+      description: >
+        Moves an approved version to revoked. The status change and the deletion of the
+        version's chunks and embeddings happen in one transaction, so no search sees a
+        revoked version, even for an instant (DOC-07, DOC-08, AST-06). The caller must hold
+        the content_owner or admin role; service principals get 403. Success writes the audit
+        event `version.revoke`.
       security: [{bearer: []}]
       parameters:
-        - {name: version_id, in: path, required: true, schema: {type: string}}
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        "200": {description: Revoked and removed from the index}
-        "403": {description: Caller lacks an approving role}
+        "200":
+          description: Revoked and removed from the index
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Version"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
   /v1/search:
     post:
       summary: Hybrid search over approved, current chunks the caller may read
+      description: >
+        Dense (vector) and keyword search, merged by reciprocal rank fusion (RAG-03). The
+        service returns only chunks of an approved, current version whose classification is
+        at or below the caller's clearance (RAG-01, RAG-04). When the embedding model is
+        unreachable or the gateway refuses the query's classification, the service falls back
+        to keyword search and says so in `mode`. Any authenticated principal may search,
+        including the AI service principal (`knowledge:read`).
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -121,10 +160,28 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/SearchRequest"}
       responses:
-        "200": {description: Ranked passages with citations}
+        "200":
+          description: Ranked passages, best first; an empty list when nothing matches
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SearchResponse"}
+        "401": {description: Missing or invalid bearer token}
+        "422": {description: The query is empty or too long}
   /v1/answer:
     post:
-      summary: Grounded answer with citations, or a refusal when no approved source supports one
+      summary: Grounded answer built from quoted approved passages, or a refusal
+      description: >
+        The answer is a list of verbatim quotes from approved passages the caller may read,
+        each with its document and version (AST-01, AST-02, ADR-0011). The model chooses the
+        quotes; the service rejects the whole answer when any quote is missing from the passage
+        it cites, when no quote is valid, or when a quote cites a passage the model did not
+        receive. Text outside the validated quotes never reaches the caller. The service
+        refuses, with 200 and status `refused`, a medic-level question, a question no passage
+        supports, and an answer that fails validation (AST-06, SCN-05). Passages are treated
+        as untrusted data (RAG-05). With `context` set (the "explain this concept" action from
+        a lesson test result) a refusal also carries a pointer back to the lesson, and the
+        answer never reveals which option of a test question is correct. The response names
+        where the model ran, so the UI can label a hosted showcase (ADR-0014).
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -132,7 +189,13 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/AnswerRequest"}
       responses:
-        "200": {description: Answer with citations (document, version, page) or refusal}
+        "200":
+          description: Answer with citations, or a refusal
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnswerResponse"}
+        "401": {description: Missing or invalid bearer token}
+        "422": {description: The question is empty or too long}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -153,7 +216,10 @@ components:
         extraction_failed, extraction_timeout, archive_rejected, invalid_content, no_text;
         413 file_too_large; 409 duplicate_version;
         404 document_not_found; 403 classification_above_clearance; 503 scanner_unavailable,
-        storage_unavailable.
+        storage_unavailable. Approve and revoke - 403 role_not_permitted; 404 version_not_found;
+        409 version_not_in_review (approve), version_not_approved (revoke),
+        embedding_policy_refused (the gateway refused the chunks' classification);
+        503 embedding_unavailable (the gateway or its model failed; nothing changed).
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -220,6 +286,10 @@ components:
         scanner: {type: string, description: Name of the scanner that cleared the file}
         created_at: {type: string, format: date-time}
         created_by: {type: string, description: Pseudonymous ID of the uploader}
+        approved_at: {type: [string, "null"], format: date-time}
+        approved_by: {type: [string, "null"], description: Pseudonymous ID of the approver}
+        revoked_at: {type: [string, "null"], format: date-time}
+        revoked_by: {type: [string, "null"], description: Pseudonymous ID of the revoker}
     Document:
       type: object
       required: [id, title, classification, language, created_at, created_by, version_count,
@@ -243,11 +313,130 @@ components:
       type: object
       required: [query]
       properties:
+        query: {type: string, minLength: 1, maxLength: 1000}
+        top_k: {type: integer, minimum: 1, maximum: 20, default: 5}
+        document_id:
+          type: string
+          format: uuid
+          description: Optional. Search inside one document only.
+    Passage:
+      type: object
+      description: A chunk of an approved, current version, with what a citation needs.
+      required: [chunk_id, document_id, document_title, version_id, version_number,
+                 classification, page_start, page_end, heading_path, text, score,
+                 dense_similarity, keyword_match]
+      properties:
+        chunk_id: {type: string, format: uuid}
+        document_id: {type: string, format: uuid}
+        document_title: {type: string}
+        version_id: {type: string, format: uuid}
+        version_number: {type: integer, minimum: 1}
+        classification: {$ref: "#/components/schemas/Classification"}
+        page_start: {type: [integer, "null"]}
+        page_end: {type: [integer, "null"]}
+        heading_path: {type: array, items: {type: string}}
+        text: {type: string}
+        score: {type: number, description: Reciprocal rank fusion score; compare within one response only}
+        dense_similarity:
+          type: [number, "null"]
+          description: Cosine similarity of the query and the chunk; null in keyword mode
+        keyword_match: {type: boolean, description: True when a query term matched the chunk text}
+    SearchResponse:
+      type: object
+      required: [query, mode, results]
+      properties:
         query: {type: string}
-        top_k: {type: integer, default: 5}
+        mode:
+          type: string
+          enum: [hybrid, keyword]
+          description: keyword when the query could not be embedded (see the endpoint description)
+        results:
+          type: array
+          items: {$ref: "#/components/schemas/Passage"}
+    LessonContext:
+      type: object
+      description: >
+        Where the learner came from: the fields of a lesson test result (core Feedback). The
+        request never carries a test question's options or its correct option.
+      required: [lesson_id]
+      properties:
+        lesson_id: {type: string, example: "1.4"}
+        blocks:
+          type: array
+          items: {type: string, enum: [key_point, explanation, steps, picture, common_mistake, remember]}
+        source:
+          type: object
+          required: [doc, date, section]
+          properties:
+            doc: {type: string}
+            date: {type: string, format: date}
+            section: {type: string}
     AnswerRequest:
       type: object
       required: [question]
       properties:
-        question: {type: string}
-        language: {type: string, default: lv}
+        question: {type: string, minLength: 1, maxLength: 1000}
+        language: {type: string, enum: [lv, en], default: lv, description: Language of the refusal text}
+        context: {$ref: "#/components/schemas/LessonContext"}
+    Citation:
+      type: object
+      description: One validated quote and the version it came from.
+      required: [marker, quote, chunk_id, document_id, document_title, version_id,
+                 version_number, page_start, page_end, heading_path]
+      properties:
+        marker: {type: integer, minimum: 1, description: "Number used in `answer` as [n]"}
+        quote: {type: string, description: Verbatim text of the approved passage}
+        chunk_id: {type: string, format: uuid}
+        document_id: {type: string, format: uuid}
+        document_title: {type: string}
+        version_id: {type: string, format: uuid}
+        version_number: {type: integer, minimum: 1}
+        page_start: {type: [integer, "null"]}
+        page_end: {type: [integer, "null"]}
+        heading_path: {type: array, items: {type: string}}
+    Refusal:
+      type: object
+      required: [reason, message, pointer]
+      properties:
+        reason:
+          type: string
+          enum: [medic_level, off_topic, no_source, invalid_answer, answer_incomplete, ai_unavailable]
+          description: >
+            medic_level - beyond Combat Lifesaver scope; off_topic - no approved passage is
+            even related; no_source - passages exist but none supports an answer;
+            invalid_answer - the model's answer failed the validator; answer_incomplete - the
+            model ran out of tokens; ai_unavailable - the gateway or model failed.
+        message: {type: string, description: Plain text for the learner, in the requested language}
+        pointer:
+          type: [object, "null"]
+          description: Set when the request had a context. Sends the learner back to the lesson.
+          properties:
+            lesson_id: {type: string}
+            blocks: {type: array, items: {type: string}}
+    AiLabel:
+      type: object
+      description: Where the answering model ran (ADR-0014). The UI shows a label when showcase is true.
+      required: [locality, showcase]
+      properties:
+        locality: {type: string, enum: [local, private_cloud, public_cloud]}
+        showcase: {type: boolean}
+    AnswerResponse:
+      type: object
+      required: [status, answer, citations, refusal, ai]
+      properties:
+        status: {type: string, enum: [answered, refused]}
+        answer:
+          type: [string, "null"]
+          description: The quotes in order, each followed by its marker, for example «…» [1]
+        citations:
+          type: array
+          items: {$ref: "#/components/schemas/Citation"}
+        refusal:
+          oneOf:
+            - {$ref: "#/components/schemas/Refusal"}
+            - {type: "null"}
+        ai:
+          oneOf:
+            - {$ref: "#/components/schemas/AiLabel"}
+            - {type: "null"}
+          description: Null when no model was called (for example a refusal before retrieval)
