@@ -11,8 +11,8 @@ Drafts are stored but never served; `app.content_repo` is the only read path and
 
 Approval seam: when a load makes an `approved` version current, the loader calls
 `on_approved` with an `ApprovalEvent` after the transaction commits. The default sink writes
-one JSON log line. The audit log (a later ticket) swaps in a sink that appends an audit event;
-nothing else in the loader changes.
+one JSON log line. The command line swaps in `app.audit.approval_sink`, which appends an audit
+event; nothing else in the loader changes.
 """
 
 from __future__ import annotations
@@ -269,6 +269,7 @@ def load_content(
 
 
 def main(argv: list[str] | None = None) -> int:
+    from app.audit import approval_sink
     from app.config import get_settings
     from app.db import get_engine
 
@@ -285,7 +286,8 @@ def main(argv: list[str] | None = None) -> int:
             print(issue, file=sys.stderr)
         return 1 if errors(issues) else 0
     try:
-        result, issues = load_content(get_engine(), root)
+        engine = get_engine()
+        result, issues = load_content(engine, root, on_approved=approval_sink(engine))
     except ContentInvalid as exc:
         for issue in exc.issues:
             print(issue, file=sys.stderr)

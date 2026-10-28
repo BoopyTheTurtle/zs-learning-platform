@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useCoreGet } from "../auth/useCoreGet";
+import LearnerRecommendationCard from "../quiz/LearnerRecommendation";
 import type { Progress } from "../quiz/types";
 import "../quiz.css";
 
@@ -13,6 +14,7 @@ export default function ProgressPage() {
   return (
     <div className="quiz">
       <h1>{t("progress.title")}</h1>
+      <LearnerRecommendationCard />
       {progress.state === "loading" && <p className="muted">{t("common.loading")}</p>}
       {progress.state === "error" && <p role="alert">{t("errors.generic")}</p>}
       {progress.state === "ready" && progress.data.lessons.length === 0 && <p>{t("progress.empty")}</p>}
