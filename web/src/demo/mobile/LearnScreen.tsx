@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { COURSE, lessonById, type Question } from "../data/course";
-import { markRead, moduleProgress, PASS, saveModuleTest, useLearn } from "../learn";
+import type { Question } from "../data/course";
+import { useCourse } from "../courseStore";
+import { markRead, moduleProgress, PASS, saveModuleTest, useLearn, type AnswerLog } from "../learn";
 import { DraftBadge, Icon } from "../ui";
 import { AppBar } from "./MobileShell";
 
 /** Course page: modules with a reading progress bar, their lessons, and a test at the end. */
 export default function LearnScreen() {
   const s = useLearn();
+  const { course: COURSE } = useCourse();
   return (
     <>
       <AppBar title="Mācības" />
@@ -64,6 +66,7 @@ export default function LearnScreen() {
 export function LessonScreen() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const { lessonById } = useCourse();
   const lesson = lessonById(id);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -150,7 +153,8 @@ function Paragraph({ text }: { text: string }) {
 /** The module test: every question of the module's lessons. Wrong answers name the lesson to reread. */
 export function ModuleTestScreen() {
   const { n = "" } = useParams();
-  const m = COURSE.find((x) => String(x.n) === n);
+  const { course } = useCourse();
+  const m = course.find((x) => String(x.n) === n);
   if (!m) return <AppBar title="Modulis nav atrasts" back="/demo/m/macibas" />;
   return (
     <>
@@ -159,7 +163,7 @@ export function ModuleTestScreen() {
         <p className="small muted">{m.title}. Pēc katras atbildes redzi, vai tā ir pareiza un kur to pārlasīt.</p>
         <Quiz
           questions={m.lessons.flatMap((l) => l.qs.map((q) => ({ q, lesson: l.id, where: `${l.id} ${l.title}` })))}
-          onDone={(pct, weak) => saveModuleTest(m.n, pct, weak)}
+          onDone={(pct, weak, answers) => saveModuleTest(m.n, pct, weak, answers)}
           after={
             <Link to="/demo/m/macibas" className="btn btn-primary btn-block">
               Uz kursu
@@ -178,7 +182,7 @@ interface QuizItem {
 }
 
 /** Questions one after another; one tap answers and shows right or wrong at once. */
-function Quiz({ questions, onDone, after }: { questions: QuizItem[]; onDone: (pct: number, weak: string[]) => void; after: ReactNode }) {
+function Quiz({ questions, onDone, after }: { questions: QuizItem[]; onDone: (pct: number, weak: string[], answers: AnswerLog[]) => void; after: ReactNode }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const done = questions.every((it) => answers[it.q.id] !== undefined);
   const wrong = questions.filter((it) => answers[it.q.id] !== undefined && answers[it.q.id] !== it.q.a);
@@ -189,9 +193,13 @@ function Quiz({ questions, onDone, after }: { questions: QuizItem[]; onDone: (pc
   useEffect(() => {
     if (done && !saved.current) {
       saved.current = true;
-      onDone(pct, weak);
+      onDone(
+        pct,
+        weak,
+        questions.map((it) => ({ q: it.q.q, chosen: it.q.o[answers[it.q.id]], right: it.q.o[it.q.a], ok: answers[it.q.id] === it.q.a, lesson: it.lesson })),
+      );
     }
-  }, [done, pct, weak, onDone]);
+  }, [done, pct, weak, onDone, questions, answers]);
 
   return (
     <section className="quiz stack-lg" aria-label="Tests">

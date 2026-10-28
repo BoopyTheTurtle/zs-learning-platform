@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { approveProposal, publishProposal, rejectProposal, requestChanges, topicOf, useDb } from "../api";
-import { MODULES, SCENARIO, refLabel } from "../data/content";
-import { ENGAGEMENT, TOPIC_ERRORS } from "../data/seed";
+import { SCENARIO, refLabel } from "../data/content";
 import type { Proposal, ProposalStatus } from "../data/types";
-import { DemoBadge, DraftBadge, Icon, Meter, SimBadge } from "../ui";
-import { DeskHead, DeskShell, Kpi, fmtDate } from "./DeskShell";
+import { Icon, SimBadge } from "../ui";
+import ContentEditor from "./ContentEditor";
+import { DeskHead, DeskShell, fmtDate } from "./DeskShell";
+import InstructorOverview from "./InstructorOverview";
 
 export const STATUS: Record<ProposalStatus, { label: string; cls: string }> = {
   draft: { label: "Gaida pārskatīšanu", cls: "badge-draft" },
@@ -17,7 +18,7 @@ export const STATUS: Record<ProposalStatus, { label: string; cls: string }> = {
 /** Instructor dashboard: the human gate for every AI draft (PRN-07, AUT-07). */
 export default function InstructorPage() {
   const db = useDb();
-  const [tab, setTab] = useState("rinda");
+  const [tab, setTab] = useState("parskats");
   const waiting = db.proposals.filter((p) => p.status === "draft").length;
 
   return (
@@ -27,15 +28,15 @@ export default function InstructorPage() {
       active={tab}
       onNav={setTab}
       nav={[
-        { id: "rinda", label: "Pārskatīšanas rinda", icon: "inbox", count: waiting },
+        { id: "parskats", label: "Pārskats instruktoram", icon: "users" },
         { id: "saturs", label: "Mācību saturs", icon: "layers" },
-        { id: "analitika", label: "Kļūdas un iesaiste", icon: "chart" },
+        { id: "rinda", label: "AI melnraksti", icon: "inbox", count: waiting },
         { id: "audits", label: "Audita žurnāls", icon: "list" },
       ]}
     >
+      {tab === "parskats" && <InstructorOverview />}
+      {tab === "saturs" && <ContentEditor />}
       {tab === "rinda" && <Queue proposals={db.proposals} />}
-      {tab === "saturs" && <Content />}
-      {tab === "analitika" && <Analytics />}
       {tab === "audits" && <Audit />}
     </DeskShell>
   );
@@ -243,79 +244,6 @@ function Review({ p }: { p: Proposal }) {
         </ol>
       </div>
     </section>
-  );
-}
-
-function Content() {
-  return (
-    <>
-      <DeskHead
-        title="Mācību saturs"
-        sub="Saturs glabājas kā versiju faili; satura atbildīgā persona to apstiprina ar izmaiņu pieprasījumu. Melnraksti kursantiem netiek rādīti kā apstiprināti."
-        right={<SimBadge>Saturs no repozitorija: simulēts</SimBadge>}
-      />
-      <div className="card table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Modulis</th>
-              <th>Nosaukums</th>
-              <th>Slaidi</th>
-              <th>LV teksts</th>
-              <th>Jautājumi</th>
-              <th>Statuss</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MODULES.map((m) => (
-              <tr key={m.number} style={{ opacity: m.available ? 1 : 0.6 }}>
-                <td>
-                  <strong>{m.number}.</strong>
-                </td>
-                <td>{m.available ? m.title : "Nav saņemts"}</td>
-                <td>{m.available ? m.slides : "—"}</td>
-                <td>{m.available ? "Avots ir; teksts nav apstiprināts" : "—"}</td>
-                <td>{m.number === 1 ? "4 melnraksti" : m.available ? "0" : "—"}</td>
-                <td>{m.available ? <DraftBadge>Melnraksts</DraftBadge> : <span className="badge badge-neutral">Gaida verifikāciju</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="small muted" style={{ marginTop: "1rem" }}>
-        Scenāriju lēmumi atsaucas uz jautājumu bankas melnrakstiem (q-1.4-01, q-1.4-03, q-1.4-04) un slaidiem. Kamēr tie nav apstiprināti, kursants
-        redz atzīmi «gaida instruktora apstiprinājumu».
-      </p>
-    </>
-  );
-}
-
-function Analytics() {
-  return (
-    <>
-      <DeskHead title="Kļūdas un iesaiste" sub="Tikai savas grupas dati. Kursanti ir pseidonīmi." right={<DemoBadge />} />
-      <div className="kpis" style={{ marginBottom: "1rem" }}>
-        <Kpi label="Aktīvi kursanti (30 d.)" value={`${ENGAGEMENT.activeLearners}/${ENGAGEMENT.enrolled}`} />
-        <Kpi label="Scenāriju pabeigšana" value={`${ENGAGEMENT.completion}%`} />
-        <Kpi label="Vidējais treniņš" value={`${ENGAGEMENT.avgSessionMin} min`} />
-        <Kpi label="Visbiežāk kļūdainais" value="q-1.4-03" note="Žņauga novietojums" tone="crit" />
-      </div>
-      <section className="card stack">
-        <h2>Kļūdu biežums pa tēmām</h2>
-        {TOPIC_ERRORS.map((t) => (
-          <div key={t.topic} className="stack" style={{ gap: "0.3rem" }}>
-            <div className="row-between small">
-              <span>{topicOf(t.topic).title}</span>
-              <span className="muted">
-                {t.rate}% · {t.attempts} mēģinājumi
-              </span>
-            </div>
-            <Meter value={t.rate} crit={t.rate >= 35} label={`${topicOf(t.topic).title}: ${t.rate}%`} />
-          </div>
-        ))}
-        <p className="tiny faint">Instruktora ieteikums: tēmas virs 30% ieteicams iekļaut nākamajā klātienes nodarbībā. Lēmumu pieņem instruktors.</p>
-      </section>
-    </>
   );
 }
 

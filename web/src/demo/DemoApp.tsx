@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { resetDemo } from "./api";
-import { resetLearn } from "./learn";
+import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import CommanderPage from "./desk/CommanderPage";
 import InstructorPage from "./desk/InstructorPage";
 import PilotPage from "./desk/PilotPage";
 import MobileShell from "./mobile/MobileShell";
-import { Icon, Topo } from "./ui";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./demo.css";
@@ -41,7 +38,7 @@ export default function DemoApp() {
     <div className="zs" lang="lv" data-theme={theme}>
       <DemoStrip theme={theme} onTheme={() => setTheme(theme === "dark" ? "light" : "dark")} />
       <Routes>
-        <Route index element={<Landing />} />
+        <Route index element={<Navigate to="/demo/m" replace />} />
         <Route path="m/*" element={<MobileShell />} />
         <Route path="instruktors" element={<InstructorPage />} />
         <Route path="komandieris" element={<CommanderPage />} />
@@ -57,9 +54,6 @@ function DemoStrip({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
     <div className="demo-strip" role="note">
       <strong style={{ whiteSpace: "nowrap" }}>PROTOTIPS</strong>
       <nav aria-label="Demonstrācijas lomas">
-        <NavLink to="/demo" end>
-          Par prototipu
-        </NavLink>
         <NavLink to="/demo/m">Zemessargs</NavLink>
         <NavLink to="/demo/instruktors">Instruktors</NavLink>
         <NavLink to="/demo/komandieris">Komandieris</NavLink>
@@ -69,60 +63,5 @@ function DemoStrip({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
         {theme === "dark" ? "Gaišs" : "Tumšs"}
       </button>
     </div>
-  );
-}
-
-function Landing() {
-  const navigate = useNavigate();
-  const start = (withProfile: boolean) => {
-    resetDemo(withProfile);
-    resetLearn();
-    navigate(withProfile ? "/demo/m" : "/demo/m/sakt");
-  };
-  return (
-    <main className="landing stack-lg">
-      <div className="stack">
-        <span className="eyebrow">Zemessardze · TCCC / CLS atkārtošana</span>
-        <h1 style={{ fontSize: "2.1rem", maxWidth: 720 }}>Īsi, reālistiski treniņi, kas uztur pirmās palīdzības zināšanas starp kursiem</h1>
-        <p className="muted" style={{ maxWidth: 680 }}>
-          Klikšķināms prototips. Saturs balstās uz trim oficiālajiem LV TCCC moduļiem (3., 4., 6.) ar precīzām slaidu atsaucēm. Atbildes un
-          skaidrojumi ir melnraksti, līdz tos apstiprina instruktors. AI, drošība un sinhronizācija šeit ir simulēti.
-        </p>
-      </div>
-
-      <Topo seed={5} height={64} label="3., 4., 6. modulis" />
-
-      <div className="grid-2">
-        <section className="card stack">
-          <h2>3 minūšu demonstrācija</h2>
-          <ol className="demo-path">
-            <li>Zemessargs atver lietotni</li>
-            <li>Mācībās izlasa nodarbību un pilda testu</li>
-            <li>Scenārijā iziet 3 līmeņus un saņem atgriezenisko saiti</li>
-            <li>Sākumlapā redz progresu un tēmas, kas jāatkārto</li>
-            <li>Instruktors pārskata un apstiprina AI melnrakstu</li>
-            <li>Komandiera gatavības pārskats un pilota rādītāji</li>
-          </ol>
-          <button type="button" className="btn btn-primary btn-block" onClick={() => start(true)}>
-            Sākt demonstrāciju <Icon name="arrow" size={18} />
-          </button>
-          <button type="button" className="btn btn-secondary btn-block" onClick={() => start(false)}>
-            Sākt ar reģistrāciju un sākuma testu
-          </button>
-        </section>
-
-        <section className="card stack">
-          <h2>Principi, kas šeit ir redzami</h2>
-          <ul className="stack small" style={{ margin: 0, paddingLeft: "1.1rem" }}>
-            <li>AI tikai stāsta un citē; lēmumus un atbildes nosaka apstiprināts saturs.</li>
-            <li>AI rezultāts ir melnraksts. Publicē tikai cilvēks, un katra darbība nonāk audita žurnālā.</li>
-            <li>Valoda: lokāli izvietots latviešu valodas modelis vai līdzvērtīgs; slēgtā režīmā nekas neiziet ārpus tīkla.</li>
-            <li>Kursanti ir pseidonīmi; komandieris redz vienības gatavību, nevis rezultātus vai medicīnisku informāciju.</li>
-            <li>5. modulis nav saņemts un ir atzīmēts kā nepieejams.</li>
-          </ul>
-        </section>
-      </div>
-
-    </main>
   );
 }

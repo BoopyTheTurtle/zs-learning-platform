@@ -5,6 +5,7 @@ import { askAboutDecision, askAssistant, escalateQuestion } from "../api";
 import { SCENARIO, refLabel } from "../data/content";
 import type { Answer } from "../data/types";
 import { Icon } from "../ui";
+import { logAsk } from "../learn";
 import { AppBar } from "./MobileShell";
 
 interface Message {
@@ -50,6 +51,7 @@ export default function TutorScreen() {
     setInput("");
     setBusy(true);
     const answer = await ask();
+    logAsk(text, !answer.refused);
     setMessages((m) => [...m, { id: Date.now() + 1, from: "ai", text: answer.text, answer, question: text }]);
     setBusy(false);
   }

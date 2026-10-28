@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { lessonById, SCENARIOS, type Step } from "../data/course";
+import { SCENARIOS, type Step } from "../data/course";
+import { findLesson as lessonById } from "../courseStore";
 import { evaluate, saveRun, useLearn, type Evaluation } from "../learn";
 import { Icon, SimBadge, Topo } from "../ui";
 import { AppBar } from "./MobileShell";
@@ -75,7 +76,12 @@ export function ScenarioPlayer() {
       // Evaluated and saved only once, when the learner submits at the end.
       const pct = Math.round(next.reduce((a, x, i) => a + (x.kind === "choice" ? (x.i === steps[i].a ? 100 : 0) : x.ev.pct), 0) / steps.length);
       const missed = next.flatMap((x, i) => (x.kind === "choice" ? (x.i === steps[i].a ? [] : steps[i].rubric.map((c) => c.lesson)) : x.ev.miss.map((c) => c.lesson)));
-      saveRun({ scenario: sc!.id, pct, missed: [...new Set(missed)] });
+      const logs = next.map((x, i) =>
+        x.kind === "choice"
+          ? { q: steps[i].q, answer: steps[i].o[x.i], pct: x.i === steps[i].a ? 100 : 0, note: x.i === steps[i].a ? "" : `Pareizi: ${steps[i].o[steps[i].a]}` }
+          : { q: steps[i].q, answer: x.text, pct: x.ev.pct, note: x.ev.miss.map((c) => `Trūkst: ${c.label}`).join("; ") },
+      );
+      saveRun({ scenario: sc!.id, pct, missed: [...new Set(missed)], steps: logs });
       setSubmitted(true);
     }
   }

@@ -2,8 +2,11 @@ import { useState } from "react";
 import { logAccess } from "../api";
 import { COMPLETION_TREND, MEMBERS, SQUADS } from "../data/seed";
 import type { Readiness } from "../data/seed";
-import { DemoBadge, DraftBadge, Icon, LineChart, SimBadge } from "../ui";
-import { DeskHead, DeskShell, Kpi } from "./DeskShell";
+import { useCourse } from "../courseStore";
+import { groupLearners } from "../data/group";
+import { useLearn } from "../learn";
+import { DemoBadge, Icon, LineChart, SimBadge } from "../ui";
+import { DeskHead, DeskShell } from "./DeskShell";
 
 const STATUS_CLS: Record<Readiness, string> = { Gatavs: "badge-ok", Jāatkārto: "badge-warn", "Nav novērtēts": "badge-neutral" };
 const COMMANDER = "kmd-02";
@@ -21,8 +24,8 @@ export default function CommanderPage() {
       active={tab}
       onNav={setTab}
       nav={[
-        { id: "parskats", label: "Gatavības pārskats", icon: "shield" },
-        { id: "personas", label: "Personu statuss", icon: "users" },
+        { id: "parskats", label: "Rotas gatavība", icon: "shield" },
+        { id: "personas", label: "Kam jāatkārto", icon: "users" },
       ]}
     >
       {tab === "parskats" ? <Overview onPeople={() => setTab("personas")} /> : <People />}
@@ -30,86 +33,109 @@ export default function CommanderPage() {
   );
 }
 
+const COLORS = { ready: "var(--accent)", refresh: "var(--flag)", none: "var(--surface-3)" };
+
+function Split({ ready, refresh, none, total }: { ready: number; refresh: number; none: number; total: number }) {
+  return (
+    <span className="split" role="img" aria-label={`Gatavi ${ready}, jāatkārto ${refresh}, nav sākuši ${none}`}>
+      <span style={{ width: `${(ready / total) * 100}%`, background: COLORS.ready }} />
+      <span style={{ width: `${(refresh / total) * 100}%`, background: COLORS.refresh }} />
+      <span style={{ width: `${(none / total) * 100}%`, background: COLORS.none }} />
+    </span>
+  );
+}
+
+/** Plain-language readiness: how many are ready, where the gaps are, and what to do next. */
 function Overview({ onPeople }: { onPeople: () => void }) {
-  const members = SQUADS.reduce((a, s) => a + s.members, 0);
-  const meeting = SQUADS.reduce((a, s) => a + s.meeting, 0);
-  const refresher = SQUADS.reduce((a, s) => a + s.refresher, 0);
-  const notAssessed = SQUADS.reduce((a, s) => a + s.notAssessed, 0);
-  const overdue = MEMBERS.reduce((a, m) => a + m.overdue, 0) + 6;
-  const pct = Math.round((meeting / members) * 100);
+  const { course } = useCourse();
+  const live = useLearn();
+  const total = SQUADS.reduce((a, s) => a + s.members, 0);
+  const ready = SQUADS.reduce((a, s) => a + s.meeting, 0);
+  const refresh = SQUADS.reduce((a, s) => a + s.refresher, 0);
+  const none = SQUADS.reduce((a, s) => a + s.notAssessed, 0);
+  const pct = Math.round((ready / total) * 100);
+  const weakest = [...SQUADS].sort((a, b) => a.meeting / a.members - b.meeting / b.members)[0];
+
+  // Topic-level only: which lessons the unit gets wrong most, never who.
+  const byLesson = new Map<string, number>();
+  for (const l of groupLearners(course, live))
+    for (const t of Object.values(l.tests)) for (const a of t.answers ?? []) if (!a.ok) byLesson.set(a.lesson, (byLesson.get(a.lesson) ?? 0) + 1);
+  const topLesson = [...byLesson.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const topTitle = course.flatMap((m) => m.lessons).find((l) => l.id === topLesson)?.title;
 
   return (
     <>
-      <DeskHead
-        title="1. kājnieku rota (demo): TCCC/CLS gatavība"
-        sub="Gatavība nozīmē atbilstību instruktora apstiprinātiem kritērijiem digitālajās zināšanu pārbaudēs. Tā nepierāda praktiskās prasmes."
-        right={
-          <div className="row wrap">
-            <DemoBadge />
-            <DraftBadge>Kritēriji: melnraksts</DraftBadge>
-          </div>
-        }
-      />
-      <div className="kpis" style={{ marginBottom: "1rem" }}>
-        <Kpi label="Atbilst kritērijiem" value={`${pct}%`} note={`${meeting} no ${members} zemessargiem`} tone="ok" />
-        <Kpi label="Jāatkārto" value={refresher} note="ieteicams atkārtošanas treniņš" />
-        <Kpi label="Nav novērtēts" value={notAssessed} note="nav veikta sākuma pārbaude" />
-        <Kpi label="Kavēti uzdevumi" value={overdue} note="termiņš pagājis" tone="crit" />
-      </div>
+      <DeskHead title="Rotas gatavība" sub="Cik zemessargu ir apguvuši TCCC pamatus un nokārtojuši moduļu testus. Atsevišķu cilvēku atbildes šeit neredz." right={<DemoBadge />} />
 
-      <div className="grid-2">
-        <section className="card stack">
-          <div className="row-between">
-            <h2>Atbilstība kritērijiem pa nedēļām</h2>
-            <span className="small muted">12 ned.</span>
-          </div>
-          <LineChart points={COMPLETION_TREND} labels={COMPLETION_TREND.map((_, i) => (i === 11 ? "šī ned." : i % 3 === 0 ? `−${11 - i} ned.` : ""))} height={200} min={0} max={100} />
-          <span className="tiny faint">Rotas zemessargu daļa, kas atbilst kritērijiem.</span>
-        </section>
+      <section className="panel-box" style={{ marginBottom: "1.25rem" }}>
+        <span className="eyebrow">1. kājnieku rota (demo)</span>
+        <p className="headline">
+          <b>{ready}</b> no {total} zemessargiem ir gatavi <span style={{ color: COLORS.ready }}>({pct}%)</span>
+        </p>
+        <Split ready={ready} refresh={refresh} none={none} total={total} />
+        <div className="legend">
+          <span>
+            <i style={{ background: COLORS.ready }} /> Gatavi {ready}
+          </span>
+          <span>
+            <i style={{ background: COLORS.refresh }} /> Jāatkārto {refresh}
+          </span>
+          <span>
+            <i style={{ background: COLORS.none }} /> Nav sākuši {none}
+          </span>
+        </div>
+      </section>
 
-        <section className="card stack">
-          <h2>Apakšvienības</h2>
+      <div className="grid-2" style={{ alignItems: "start" }}>
+        <section className="panel-box">
+          <h2>Pa vadiem</h2>
           {SQUADS.map((s) => (
             <div key={s.id} className="stack" style={{ gap: "0.35rem" }}>
-              <div className="row-between small">
-                <strong>{s.label}</strong>
-                <span className="muted">
-                  {Math.round((s.meeting / s.members) * 100)}% · {s.members} pers.
-                </span>
+              <div className="row-between">
+                <span>{s.label}</span>
+                <span className="mono small">{Math.round((s.meeting / s.members) * 100)}% gatavi</span>
               </div>
-              <div style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", background: "var(--surface-3)" }} role="img" aria-label={`${s.label}: gatavi ${s.meeting}, jāatkārto ${s.refresher}, nav novērtēti ${s.notAssessed}`}>
-                <span style={{ width: `${(s.meeting / s.members) * 100}%`, background: "var(--olive-muted)" }} />
-                <span style={{ width: `${(s.refresher / s.members) * 100}%`, background: "var(--sand)" }} />
-                <span style={{ width: `${(s.notAssessed / s.members) * 100}%`, background: "#5b6157" }} />
-              </div>
+              <Split ready={s.meeting} refresh={s.refresher} none={s.notAssessed} total={s.members} />
+              <span className="tiny faint">
+                {s.meeting} gatavi · {s.refresher} jāatkārto · {s.notAssessed} nav sākuši · kopā {s.members}
+              </span>
             </div>
           ))}
-          <div className="row wrap tiny muted" style={{ gap: "1rem" }}>
-            <span className="row" style={{ gap: 6 }}>
-              <i className="dot" style={{ background: "var(--olive-muted)" }} /> Gatavs
-            </span>
-            <span className="row" style={{ gap: 6 }}>
-              <i className="dot" style={{ background: "var(--sand)" }} /> Jāatkārto
-            </span>
-            <span className="row" style={{ gap: 6 }}>
-              <i className="dot" style={{ background: "#5b6157" }} /> Nav novērtēts
-            </span>
-          </div>
+        </section>
+
+        <section className="panel-box">
+          <h2>Ko ieteicams darīt</h2>
+          <ol className="todo">
+            <li>
+              Ieplānot atkārtošanas nodarbību <b>{weakest.label.replace(/vads$/, "vadam").replace(/nodaļa$/, "nodaļai")}</b>: gatavi tikai {Math.round((weakest.meeting / weakest.members) * 100)}%.
+            </li>
+            {topTitle && (
+              <li>
+                Nodarbībā pārrunāt tēmu <b>{topTitle}</b>: tajā rotā visbiežāk kļūdās.
+              </li>
+            )}
+            <li>
+              Atgādināt <b>{none}</b> zemessargiem sākt mācības lietotnē.
+            </li>
+          </ol>
+          <button type="button" className="btn btn-secondary" style={{ justifySelf: "start" }} onClick={onPeople}>
+            <Icon name="lock" size={16} /> Kam jāatkārto (personu saraksts)
+          </button>
         </section>
       </div>
 
-      <section className="card row-between wrap" style={{ marginTop: "1rem" }}>
-        <div className="stack" style={{ gap: "0.25rem" }}>
-          <strong>{refresher + notAssessed} zemessargiem ieteicams atkārtošanas treniņš</strong>
-          <span className="small muted">Personu saraksts pieejams pēc lomas. Atvēršana tiek reģistrēta audita žurnālā.</span>
+      <section className="panel-box" style={{ marginTop: "1.25rem" }}>
+        <div className="row-between">
+          <h2>Kā mainās gatavība</h2>
+          <span className="small muted">
+            12 nedēļās: {COMPLETION_TREND[0]}% → {COMPLETION_TREND[COMPLETION_TREND.length - 1]}%
+          </span>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={onPeople}>
-          <Icon name="lock" size={18} /> Personu statuss
-        </button>
+        <LineChart points={COMPLETION_TREND} labels={COMPLETION_TREND.map((_, i) => (i === 11 ? "šonedēļ" : i % 3 === 0 ? `pirms ${11 - i} ned.` : ""))} height={180} min={0} max={100} />
       </section>
 
       <p className="tiny faint" style={{ marginTop: "1rem" }}>
-        Mācību dati kalpo tikai mācību plānošanai. Tos neizmanto disciplinārām vai citām nelabvēlīgām darbībām.
+        Dati paredzēti tikai mācību plānošanai, ne disciplinārām darbībām. Gatavība nozīmē nokārtotus testus lietotnē, ne pārbaudītas praktiskās prasmes.
       </p>
     </>
   );
@@ -120,8 +146,8 @@ function People() {
   return (
     <>
       <DeskHead
-        title="Personu statuss"
-        sub="Tikai pseidonīmi un gatavības statuss. Bez rezultātiem, atbildēm vai medicīniskas informācijas."
+        title="Kam jāatkārto"
+        sub="Tikai kodi un statuss. Rezultātus, atbildes un veselības informāciju komandieris neredz."
         right={<SimBadge>Lomu pārbaude: simulēta</SimBadge>}
       />
       {!open ? (
@@ -129,10 +155,8 @@ function People() {
           <span style={{ color: "var(--sand)" }}>
             <Icon name="lock" size={28} />
           </span>
-          <h2>Ierobežotas pieejamības informācija</h2>
-          <p className="small muted">
-            Personu līmeņa statuss pieejams komandierim tikai savas vienības ietvaros. Skatījums tiks reģistrēts audita žurnālā ar tavu ID un laiku.
-          </p>
+          <h2>Saraksts ar personām</h2>
+          <p className="small muted">Redzi tikai savas vienības zemessargus. Katru atvēršanu pieraksta audita žurnālā.</p>
           <button
             type="button"
             className="btn btn-primary"
@@ -142,7 +166,7 @@ function People() {
               setOpen(true);
             }}
           >
-            Atvērt un reģistrēt piekļuvi
+            Atvērt sarakstu
           </button>
         </section>
       ) : (
@@ -150,11 +174,11 @@ function People() {
           <table>
             <thead>
               <tr>
-                <th>Pseidonīms</th>
-                <th>Apakšvienība</th>
+                <th>Kods</th>
+                <th>Vads</th>
                 <th>Statuss</th>
                 <th>Pēdējā aktivitāte</th>
-                <th>Kavēti uzdevumi</th>
+                <th>Nokavēti uzdevumi</th>
               </tr>
             </thead>
             <tbody>
@@ -174,7 +198,7 @@ function People() {
             </tbody>
           </table>
           <p className="tiny faint" style={{ marginTop: "0.75rem" }}>
-            Rādīti tikai zemessargi, kuriem ieteicams treniņš. Vārdus sasaista ar pseidonīmiem tikai vienības personāla sistēmā.
+            Rādīti tikai tie, kam ieteicams atkārtot. Kodu ar vārdu sasaista tikai vienības personāla sistēmā.
           </p>
         </div>
       )}

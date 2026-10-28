@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { setOffline, useDb } from "../api";
-import { COURSE, lessonById, SCENARIOS } from "../data/course";
+import { SCENARIOS } from "../data/course";
+import { useCourse } from "../courseStore";
 import { DEMO_LEARNER_ID } from "../data/seed";
 import { moduleProgress, nextStep, overall, PASS, toReview, useLearn } from "../learn";
 import { Bars, DemoBadge, Icon, SimBadge, Topo } from "../ui";
@@ -19,6 +20,7 @@ export function weekLabels(): string[] {
 export default function HomeScreen() {
   const db = useDb();
   const s = useLearn();
+  const { course: COURSE, lessonById } = useCourse();
   const o = overall(s);
   const next = nextStep(s);
   const review = toReview(s);
@@ -79,7 +81,12 @@ export default function HomeScreen() {
       </section>
 
       <section className="stack" style={{ gap: "0.6rem" }} aria-label="Progress pa moduļiem">
-        <h2>Progress pa moduļiem</h2>
+        <div className="row-between">
+          <h2>Progress pa moduļiem</h2>
+          <Link to="/demo/m/progress" className="small" style={{ color: "var(--accent)" }}>
+            Atbildes un kļūdas →
+          </Link>
+        </div>
         <div className="stat-row">
           <div>
             <span className="eyebrow">Viela</span>
