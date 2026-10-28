@@ -95,6 +95,7 @@ def _row(case: Case, passages, result, score: dict) -> dict:
         "locality": result.locality,
         "showcase": result.showcase,
         "error": result.error,
+        "retries": result.retries,
         "score": score,
     }
 

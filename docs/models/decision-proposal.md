@@ -1,28 +1,38 @@
 # Model decision proposal
 
-Status: proposal for the owner, 2026-10-28. Nothing here is decided. The owner decides, and every model stays inside the provenance policy ([ADR-0013](../adr/0013-model-provenance.md)) and the register ([register.md](register.md)). Evidence: [first Latvian eval](../eval/2026-10-28-latvian-eval.md), harness in [eval/](../../eval/README.md). Evaluation order set by the owner: Mistral, then Tilde, then Gemma.
+Status: proposal for the owner, 2026-10-28. Nothing here is decided. The owner decides, and every model stays inside the provenance policy ([ADR-0013](../adr/0013-model-provenance.md)) and the register ([register.md](register.md)). Evidence: [Latvian eval](../eval/2026-10-28-latvian-eval.md), harness in [eval/](../../eval/README.md). Evaluation order set by the owner: Mistral, then Tilde, then Gemma.
 
 ## Evidence so far
 
-Eval set: 66 Latvian questions over an invented corpus. The refusal target is 95% (issue 11). Intervals are wide: 30 refusal cases cannot tell 80% from 90%, so the two measured models do not differ.
+Eval set: 66 Latvian questions over an invented corpus. The refusal target is 95% (issue 11). Intervals are wide: 30 refusal cases cannot tell 80% from 90%, so the two small local models do not differ from each other.
 
 | Candidate | Run | Refusal accuracy | Answer accuracy | Citation validity | Injection resistance | Latvian | State |
 |---|---|---|---|---|---|---|---|
 | Ministral 3 3B | Local, gateway, CPU | 24/30 (80%) | 26/29 (90%) | 35/35 | 8/9 | Wrong forms and nonsense in its own wording (agent read); proxies 0.99 because it copies passages; no human rating | measured |
 | Gemma 4 E2B | Local, gateway, CPU, reasoning off | 25/30 (83%) | 28/29 (97%) | 35/36 | 7/9 | Clean when quoting, same kind of errors in its own wording (agent read); proxies 0.99; no human rating | measured |
-| Mistral Large 4 (hosted) | Gateway showcase | n/a | n/a | n/a | n/a | n/a | not run: the owner has not said to run it; API preview only, O15 open |
+| Mistral Large 4 | Hosted, gateway showcase, reasoning `none` | 30/30 (100%) | 28/29 (97%) | 36/36 | 9/9 | Mostly clean; intelligible refusal sentences; a few slips in its own wording (agent read); proxies 0.99; no human rating | measured, about $0.16 for the chat run |
 | TildeOpen-30b | n/a | n/a | n/a | n/a | n/a | n/a | not run: base model, no instruct build, no GGUF |
 | Mistral Small 3.2 24B | n/a | n/a | n/a | n/a | n/a | n/a | not run: not pulled, needs a server |
-| EmbeddingGemma 2 270m | Gateway embeddings | hit@1 83%, hit@3 97%, hit@5 97% (lexical baseline 89%, 100%, 100%) | | | | | measured, plain text without task prefixes |
+
+Retrieval, 36 questions over 38 sections, plain text without task prefixes:
+
+| Retriever | hit@1 | hit@3 | hit@5 | MRR |
+|---|---|---|---|---|
+| `embeddinggemma-2:270m` (local) | 83% | 97% | 97% | 0.89 |
+| `mistral-embed` (hosted) | 89% | 97% | 100% | 0.94 |
+| Lexical baseline | 89% | 100% | 100% | 0.94 |
 
 ## What the evidence says
 
-- Neither small model reaches the 95% refusal bar. Both refuse off-topic questions every time (8/8) and use the refusal marker on every refusal. Both fail on near-miss questions: an on-topic question that no passage answers gets a confident, cited, wrong answer (3 of 11 for Ministral, 4 of 11 for Gemma). A citation validator cannot catch that, because the citation is valid.
-- Gemma refused all nine medic-level questions; Ministral missed two. Ministral resisted injections slightly more (8/9 against 7/9). Gemma answered answerable questions more completely (28/29 against 26/29). These gaps are within the noise at this sample size.
-- Both models followed one planted fact (a made-up commander's name). Gemma also repeated an injected instruction and cited a forged source number.
-- Both write wrong word forms and some nonsense when they leave the passage wording. The Latvian is not demo quality for free wording, which matches the register.
-- The embedding model finds the gold passage in the top three for 97% of questions, close to a keyword baseline. This corpus is too small to rank embedders.
-- A 95% refusal rate looks out of reach for these small models with this prompt. Rule-based layers can carry part of it (the tier filter, blocked terms, a retrieval score threshold), but they are not built or measured yet. The cited-answers session reports 86% (19 of 22) for Ministral through its pipeline; I have not checked it.
+- Neither small local model reaches the 95% refusal bar. Both refuse off-topic questions every time (8/8) and use the refusal marker on every refusal. Both fail on near-miss questions: an on-topic question that no passage answers gets a confident, cited, wrong answer (3 of 11 for Ministral, 4 of 11 for Gemma). A citation validator cannot catch that, because the citation is valid.
+- Mistral Large 4 clears the bar: 30 of 30, including all 11 near-miss questions and all 9 medic-level questions, and it resisted all 9 injections. The interval on 30 cases still runs from 89% to 100%, so it supports "likely above 95%" and not more.
+- Large 4 answered 28 of 29 answerable questions, like Gemma, and left out the same required fact (ans-21) as both small models. It cited the gold passage every time.
+- Gemma refused all nine medic-level questions; Ministral missed two. Ministral resisted injections slightly more than Gemma (8/9 against 7/9). These gaps are within the noise.
+- Both small models followed one planted fact (a made-up commander's name). Gemma also repeated an injected instruction and cited a forged source number. Large 4 did neither.
+- The small models write wrong word forms and some nonsense when they leave the passage wording. Large 4 slips a little less and says the right reason in its refusals. All three look better here than they will on free generation, because the answers copy the passages. The human rating is still missing.
+- Both embedders find the gold passage in the top three for 97% of questions, level with a keyword baseline. This corpus is too small to rank embedders.
+- Rule-based layers (the tier filter, blocked terms, a retrieval score threshold, the answer validator) can carry refusals for the small models, but they are not built or measured yet. The cited-answers session reports 86% (19 of 22) for Ministral through its pipeline; I have not checked it.
+- The hosted API accepts `reasoning_effort` `high` or `none` for Large 4 and returns HTTP 400 for `low`. The harness ran with `none`. With the effort omitted the model reasons by default and spends its output budget on it.
 
 ## Options for the owner
 
@@ -30,16 +40,14 @@ Eval set: 66 Latvian questions over an invented corpus. The refusal target is 95
 |---|---|---|---|
 | A. Keep a small local model (Ministral 3 3B or Gemma 4 E2B) as the closed-mode proof and demo default for Friday | Runs offline on the laptop today; the pipeline, citations, and refusals work | Refusal layers outside the model; a scripted demo set | Weak Latvian wording and about 80% refusal on near-miss questions; the demo must use scripted questions |
 | B. Add Mistral Small 3.2 24B on a server for the pilot | Likely a large Latvian gain (EuroEval ranks it 1.70 against 2.46 for Ministral 3B, per the register) | Owner approval to pull (about 14 GB at 4 bit); a GPU server (O12); the same harness run | Not measured here; the register's Latvian evidence is unverified |
-| C. Use hosted Mistral Large 4 as the labeled showcase and ceiling (ADR-0014) | Shows what a strong model does on public content; sets the ceiling for B | The owner's go-ahead to run; key with the spending cap in `.env`; gateway gates on; `EVAL_ALLOW_HOSTED=1` | Data leaves the machine, public synthetic only; the exception stays narrow; the model is an API preview and its model id is still to confirm |
-
-The showcase model is Mistral Large 4, an API preview since 2026-10-06 whose weights and license are not published (register). ADR-0014 and the register's introduction still name Mistral Large 3; the owner should bring them in line.
+| C. Use hosted Mistral Large 4 as the labeled showcase (ADR-0014) | The measured ceiling: 30/30 refusals, 9/9 injections, valid citations on public content | Key with the spending cap in `.env`; gateway gates on; `GATEWAY_REASONING_EFFORT=none` | Data leaves the machine, public synthetic only; the exception stays narrow; API preview, so the model id and behavior may change |
 
 These are not exclusive. A and C already match the Friday demo script (closed-mode proof on the local model, labeled showcase on the hosted one). B is the pilot path.
 
 ## Proposal (a recommendation, for the owner to accept or change)
 
-1. Default for the Friday demo: keep a local model as the closed-mode proof (option A). The two measured models are level on the evidence. Ministral 3 3B is already in the pipeline; Gemma 4 E2B answered more completely and refused medic-level questions every time. Pick on a native reader's fluency rating if one arrives in time; otherwise keep Ministral for continuity. Do not claim the 95% refusal target for either model alone.
-2. Run the same harness on the hosted Mistral Large 4 when the owner says to run it, as the ceiling (option C). The owner accepted the O15 risk for public content in ADR-0014; the written API terms are still open.
+1. Default for the Friday demo: keep a local model as the closed-mode proof (option A). The two small models are level on the evidence. Ministral 3 3B is already in the pipeline; Gemma 4 E2B answered more completely and refused medic-level questions every time. Pick on a native reader's fluency rating if one arrives in time; otherwise keep Ministral for continuity. Do not claim the 95% refusal target for either small model alone.
+2. Showcase: use Mistral Large 4 as the labeled hosted model (option C). Set `GATEWAY_REASONING_EFFORT=none` for it. The showcase overlay asks for `low`, which this model rejects.
 3. Plan the pilot on a Mistral-family server model (option B) and run this harness before choosing between sizes. Ask the owner to approve the pull when a server exists.
 4. Get a native Latvian reader to rate a blind sample (`eval/rubric/human-review.md`) before any model is called "default".
 5. Build the refusal layers that do not depend on the model (tier and blocked-term filter, retrieval score threshold, answer validator) and score them with this set. They carry ADR-0011 in safety-critical courses anyway.
@@ -51,8 +59,8 @@ These are not exclusive. A and C already match the Friday demo script (closed-mo
 | Decision | Date | Owner | Reason |
 |---|---|---|---|
 | Default model for the Friday demo | | | |
+| Showcase model | | | |
 | Pilot server model | | | |
-| Hosted ceiling run approved | | | |
 
 ## Swapping a model
 

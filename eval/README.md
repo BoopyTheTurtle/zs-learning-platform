@@ -61,11 +61,14 @@ The mock echoes its input. The run proves the pipeline and is marked `smoke_only
 
 ### Against the hosted showcase (ADR-0014)
 
-Only when the gateway itself passes its gates: `GATEWAY_HOSTED_SHOWCASE=true`, the host in `GATEWAY_EXTERNAL_HOSTS`, an API key, and `docker-compose.showcase.yml`. The data is public and synthetic, and the harness sends it with the `public` classification. The harness adds its own gate: it reads `/v1/models`, refuses a hosted gateway without the showcase flag, and refuses to run unless `EVAL_ALLOW_HOSTED=1`. Run it only when the owner says to. ADR-0014 records the owner's decision to proceed on public content before the written terms arrive (open question O15); the spending cap and the public-only data are the safeguards.
+Only when the gateway itself passes its gates: `GATEWAY_HOSTED_SHOWCASE=true`, the host in `GATEWAY_EXTERNAL_HOSTS`, an API key, and `docker-compose.showcase.yml`. The data is public and synthetic, and the harness sends it with the `public` classification. The harness adds its own gate: it reads `/v1/models`, refuses a hosted gateway without the showcase flag, and refuses to run unless `EVAL_ALLOW_HOSTED=1`. The public-only data and the provider spending cap are the safeguards (ADR-0014).
 
 ```bash
-EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval run --label hosted-ceiling
+EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval run --controls --reasoning-effort none --label mistral-large-4
+EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval retrieval
 ```
+
+Mistral Large 4 accepts `reasoning_effort` `high` or `none`; `low` returns HTTP 400. Use `none`. A dropped connection, HTTP 429, or HTTP 503 is retried twice before it counts as an error. A full run is 75 chat requests, about 50,000 tokens, and costs roughly 8 US cents.
 
 ### Human rating
 
