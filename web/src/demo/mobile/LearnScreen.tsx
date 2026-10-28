@@ -61,8 +61,9 @@ export default function LearnScreen() {
                   );
                 })}
               </ol>
-              <Link to={`/demo/m/macibas/modulis/${m.n}`} className="btn btn-secondary btn-block btn-sm">
+              <Link to={`/demo/m/macibas/modulis/${m.n}`} className="module-test">
                 {p.moduleTest ? `Moduļa tests · ${p.moduleTest.pct}% · kārtot vēlreiz` : `Moduļa tests · ${m.lessons.reduce((a, l) => a + l.qs.length, 0)} jautājumi`}
+                <Icon name="arrow" size={16} />
               </Link>
             </section>
           );
@@ -105,8 +106,11 @@ export function LessonScreen() {
 
         {lesson.secs.map((sec, i) => (
           <section key={i} id={`sec-${i}`} className="lesson-sec">
-            <h2>{sec.h}</h2>
-            {sec.p && <p>{sec.p}</p>}
+            <h2>
+              <span className="mono">{i + 1}/{lesson.secs.length}</span>
+              {sec.h}
+            </h2>
+            {sec.p && <Paragraph text={sec.p} />}
             {sec.li && (
               <ul>
                 {sec.li.map((x) => (
@@ -145,6 +149,19 @@ export function LessonScreen() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Long paragraphs read better as short points: one sentence per bullet. */
+function Paragraph({ text }: { text: string }) {
+  const parts = text.split(/(?<=[.!])\s+(?=[A-ZĀČĒĢĪĶĻŅŠŪŽ“"«])/);
+  if (parts.length < 2) return <p>{text}</p>;
+  return (
+    <ul>
+      {parts.map((x) => (
+        <li key={x}>{x}</li>
+      ))}
+    </ul>
   );
 }
 

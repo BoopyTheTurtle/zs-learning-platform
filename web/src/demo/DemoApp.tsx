@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { resetDemo } from "./api";
 import { resetLearn } from "./learn";
 import CommanderPage from "./desk/CommanderPage";
@@ -58,7 +58,7 @@ function DemoStrip({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
       <strong style={{ whiteSpace: "nowrap" }}>PROTOTIPS</strong>
       <nav aria-label="Demonstrācijas lomas">
         <NavLink to="/demo" end>
-          Sākums
+          Par prototipu
         </NavLink>
         <NavLink to="/demo/m">Zemessargs</NavLink>
         <NavLink to="/demo/instruktors">Instruktors</NavLink>
@@ -123,24 +123,6 @@ function Landing() {
         </section>
       </div>
 
-      <div className="role-grid">
-        <RoleCard to="/demo/m" icon="shield" title="Zemessargs" text="Mobilā lietotne: treniņš, atgriezeniskā saite, AI instruktors, progress." />
-        <RoleCard to="/demo/instruktors" icon="inbox" title="Instruktors" text="Melnrakstu pārskatīšana, saturs, versijas un audita žurnāls." />
-        <RoleCard to="/demo/komandieris" icon="users" title="Komandieris" text="Vienības gatavība, atkārtošanas vajadzība, kavētie uzdevumi." />
-        <RoleCard to="/demo/pilots" icon="chart" title="Pilota rādītāji" text="Efektivitātes mērījumi: dalība, atgriešanās, zināšanu noturība." />
-      </div>
     </main>
-  );
-}
-
-function RoleCard({ to, icon, title, text }: { to: string; icon: Parameters<typeof Icon>[0]["name"]; title: string; text: string }) {
-  return (
-    <Link to={to} className="card card-link stack">
-      <span style={{ color: "var(--sand)" }}>
-        <Icon name={icon} size={26} />
-      </span>
-      <h3>{title}</h3>
-      <p className="small muted">{text}</p>
-    </Link>
   );
 }
