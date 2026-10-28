@@ -44,6 +44,20 @@ jobs:
           uv export --frozen --no-dev --no-hashes -o requirements.txt
           uvx pip-audit -r requirements.txt --no-deps --disable-pip
 
+  eval:
+    name: eval
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+
   web:
     name: web
     runs-on: ubuntu-latest
