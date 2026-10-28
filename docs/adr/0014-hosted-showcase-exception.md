@@ -19,6 +19,10 @@ The owner allows a labeled showcase on a hosted Mistral model, on public content
 - **Terms first.** No data goes to the API until the current terms are confirmed in writing: training use, zero data retention, retention period, EU endpoint (open question O15). The key lives in `.env`, never in git, with a spending cap at the provider.
 - **Endpoint.** Use the provider's EU endpoint; the allow-list names it explicitly.
 
+## Update, 2026-10-27: owner accepts the risk for public data
+
+The owner chose to proceed before the written API terms arrived: all data in the prototype is public, the spending cap is set, and open question O15 stays open. Nothing about Mistral is baked into the code. The gateway takes the provider, URL, host allow-list, key, and model name from configuration, so the showcase model can change without a code change.
+
 ## Consequences
 
 - The demo has two modes. Closed mode (local model, network off) proves the customer's requirement. The showcase shows quality, labeled as hosted.

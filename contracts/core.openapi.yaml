@@ -360,6 +360,93 @@ paths:
         "403": {description: Caller holds no instructor or administrator role}
         "404": {description: No such learner, or the caller may not see them}
         "422": {description: Unsupported language}
+  /v1/audit:
+    get:
+      summary: Read the audit log, oldest first (administrators only)
+      description: >
+        The log is append-only and hash-chained (SEC-25, NFR-09). Entries carry pseudonymous
+        IDs and coded details, never names or free text from users. Page with `after`, the
+        `seq` of the last entry already read.
+      security: [{bearer: []}]
+      parameters:
+        - {name: after, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        "200":
+          description: Entries with `seq` greater than `after`
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuditPage"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not an administrator}
+  /v1/audit/verify:
+    get:
+      summary: Recompute the hash chain and report the first broken entry (administrators only)
+      security: [{bearer: []}]
+      responses:
+        "200":
+          description: Result of the verification
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuditVerification"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not an administrator}
+  /v1/ai/status:
+    get:
+      summary: Whether the AI features are switched on (any signed-in caller)
+      description: >
+        Clients hide or grey out the assistant when `enabled` is false. Lessons and tests never
+        depend on it (SCN-06).
+      security: [{bearer: []}]
+      responses:
+        "200":
+          description: Current switch position
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AiStatus"}
+        "401": {description: Missing or invalid bearer token}
+  /v1/admin/ai:
+    put:
+      summary: Switch all AI features on or off (administrators only)
+      description: Records an `ai.switch` audit event with the new position.
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AiStatus"}
+      responses:
+        "200":
+          description: The switch position after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AiStatus"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not an administrator; the AI service principal never is}
+  /v1/admin/users/{user_id}/access:
+    put:
+      summary: Change a user's roles and clearance (administrators only)
+      description: >
+        Records a `user.access` audit event with the old and new values. The AI service
+        principal gets 403 (PRN-09).
+      security: [{bearer: []}]
+      parameters:
+        - {name: user_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AccessChange"}
+      responses:
+        "200":
+          description: The user's access after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AccessChange"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not an administrator}
+        "404": {description: No such user}
+        "422": {description: Unknown role or clearance}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -832,3 +919,42 @@ components:
         next_lesson_id:
           type: [string, "null"]
           description: The first open lesson that is not passed; null when all are passed
+    AuditEntry:
+      type: object
+      required: [seq, at, actor, action, target, detail, prev_hash, hash]
+      properties:
+        seq: {type: integer, minimum: 1}
+        at: {type: string, format: date-time}
+        actor: {type: string, description: "Pseudonymous ID, or service:<name> for a service principal"}
+        action: {type: string, example: content.approve, description: "Dotted event code"}
+        target: {type: string, description: "ID of the thing acted on; a pseudonymous ID when it is a user"}
+        detail: {type: object, description: "Coded values only; no names or free text from users"}
+        prev_hash: {type: string, description: "Hash of the previous entry; 64 zeros for the first"}
+        hash: {type: string, description: "SHA-256 hex over the entry's fields and prev_hash"}
+    AuditPage:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items: {$ref: "#/components/schemas/AuditEntry"}
+    AuditVerification:
+      type: object
+      required: [valid, entries, broken_at]
+      properties:
+        valid: {type: boolean}
+        entries: {type: integer, description: Entries checked}
+        broken_at: {type: [integer, "null"], description: "seq of the first entry that fails the check; null when valid"}
+    AiStatus:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    AccessChange:
+      type: object
+      required: [roles, clearance]
+      properties:
+        roles:
+          type: array
+          items: {type: string, enum: [learner, instructor, content_owner, admin]}
+        clearance: {type: string, enum: [public, internal, restricted]}
