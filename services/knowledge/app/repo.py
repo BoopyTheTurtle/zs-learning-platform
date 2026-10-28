@@ -3,7 +3,7 @@ caller decides the transaction. Ingestion writes through the knowledge_rw engine
 
 import uuid
 
-from sqlalchemy import Connection, Row, func, insert, select
+from sqlalchemy import Connection, Row, func, insert, select, text, update
 
 from app.identity import CLEARANCES
 from app.ingestion.pipeline import Ingested
@@ -126,6 +126,10 @@ _VERSION_COLUMNS = [
     versions.c.scanner,
     versions.c.created_at,
     versions.c.created_by,
+    versions.c.approved_at,
+    versions.c.approved_by,
+    versions.c.revoked_at,
+    versions.c.revoked_by,
 ]
 
 
@@ -150,3 +154,84 @@ def list_documents(conn: Connection, clearance: str) -> list[tuple[Row, list[Row
     ).all()
     grouped = list_versions(conn, [doc.id for doc in docs])
     return [(doc, grouped[doc.id]) for doc in docs]
+
+
+# --- approval, supersession, and revocation (tickets 11 and 12) ---
+
+
+def get_version(
+    conn: Connection, version_id: uuid.UUID, clearance: str, *, lock: bool = False
+) -> Row | None:
+    """The version with its document's classification, or None when it does not exist or its
+    document sits above the caller's clearance (the two look the same on purpose)."""
+    query = (
+        select(*_VERSION_COLUMNS, documents.c.classification, documents.c.title)
+        .join(documents, documents.c.id == versions.c.document_id)
+        .where(
+            versions.c.id == version_id,
+            documents.c.classification.in_(visible_classifications(clearance)),
+        )
+    )
+    if lock:
+        query = query.with_for_update(of=versions)
+    return conn.execute(query).first()
+
+
+def lock_document(conn: Connection, document_id: uuid.UUID) -> None:
+    """Serialise approvals within one document, so two cannot both supersede the same version."""
+    conn.execute(select(documents.c.id).where(documents.c.id == document_id).with_for_update())
+
+
+def chunk_texts(conn: Connection, version_id: uuid.UUID) -> list[tuple[uuid.UUID, str]]:
+    rows = conn.execute(
+        select(chunks.c.id, chunks.c.text)
+        .where(chunks.c.version_id == version_id)
+        .order_by(chunks.c.ordinal)
+    )
+    return [(row.id, row.text) for row in rows]
+
+
+def approved_version_of(conn: Connection, document_id: uuid.UUID) -> Row | None:
+    return conn.execute(
+        select(versions.c.id, versions.c.version_number).where(
+            versions.c.document_id == document_id, versions.c.status == "approved"
+        )
+    ).first()
+
+
+def drop_from_index(conn: Connection, version_id: uuid.UUID) -> int:
+    """Delete a version's chunks; their embeddings go with them (ON DELETE CASCADE). Returns the
+    number of chunks removed."""
+    return conn.execute(chunks.delete().where(chunks.c.version_id == version_id)).rowcount
+
+
+def set_status(conn: Connection, version_id: uuid.UUID, status: str, **columns) -> None:
+    conn.execute(
+        update(versions).where(versions.c.id == version_id).values(status=status, **columns)
+    )
+
+
+def store_embeddings(
+    conn: Connection, rows: list[tuple[uuid.UUID, str]], vectors: list[list[float]], model: str
+) -> None:
+    """One embedding per chunk. The vector travels as pgvector's text form and is cast in SQL, so
+    the service needs no pgvector client library."""
+    conn.execute(
+        text(
+            "INSERT INTO chunk_embeddings (chunk_id, model_id, dimensions, embedding)"
+            " VALUES (:chunk_id, :model_id, :dimensions, CAST(:embedding AS public.vector))"
+        ),
+        [
+            {
+                "chunk_id": chunk_id,
+                "model_id": model,
+                "dimensions": len(vector),
+                "embedding": vector_literal(vector),
+            }
+            for (chunk_id, _), vector in zip(rows, vectors, strict=True)
+        ],
+    )
+
+
+def vector_literal(values: list[float]) -> str:
+    return "[" + ",".join(f"{value:.8g}" for value in values) + "]"

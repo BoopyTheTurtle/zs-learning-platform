@@ -92,3 +92,98 @@ def stuck_worker(monkeypatch):
     from tests import files
 
     monkeypatch.setattr(isolated, "worker_argv", lambda fmt, arguments: files.NEVER_FINISHES)
+
+
+class FakeGateway:
+    """A stand-in for the ai-gateway. Embeddings are hashed bags of word stems, so texts that
+    share words are close, which is enough to tell dense ranking from keyword ranking."""
+
+    DIMENSIONS = 256
+    MODEL = "fake-embed-1"
+
+    def __init__(self):
+        self.embed_calls: list[tuple[list[str], str]] = []
+        self.chat_calls: list[dict] = []
+        self.fail_embeddings: Exception | None = None
+        self.replies: list[str] = []  # chat replies, consumed in order; the last repeats
+        self.finish_reason = "stop"
+        self.chat_error: Exception | None = None
+        self.locality = "local"
+        self.showcase = False
+
+    def embed(self, texts, classification):
+        from app.gateway import Embeddings
+
+        self.embed_calls.append((list(texts), classification))
+        if self.fail_embeddings is not None:
+            raise self.fail_embeddings
+        return Embeddings(self.MODEL, [self.vector(t) for t in texts])
+
+    @classmethod
+    def vector(cls, text: str) -> list[float]:
+        import hashlib
+        import math
+        import re
+
+        vec = [0.0] * cls.DIMENSIONS
+        for word in re.findall(r"[^\W_]+", text.lower()):
+            if len(word) < 4:
+                continue
+            vec[int(hashlib.sha256(word[:5].encode()).hexdigest(), 16) % cls.DIMENSIONS] += 1.0
+        norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+        return [x / norm for x in vec]
+
+    def chat(self, messages, classification, *, max_tokens, reasoning_effort=None, temperature=0.0):
+        from app.gateway import Completion
+
+        self.chat_calls.append(
+            {
+                "messages": messages,
+                "classification": classification,
+                "max_tokens": max_tokens,
+                "reasoning_effort": reasoning_effort,
+            }
+        )
+        if self.chat_error is not None:
+            raise self.chat_error
+        reply = self.replies.pop(0) if len(self.replies) > 1 else (self.replies or [""])[0]
+        return Completion(reply, self.finish_reason, self.locality, self.showcase)
+
+
+class ListSink:
+    def __init__(self):
+        self.events = []
+
+    def emit(self, event):
+        self.events.append(event)
+
+    def actions(self) -> list[str]:
+        return [e.action for e in self.events]
+
+
+@pytest.fixture
+def index_env(upload_env, migrated):
+    """The upload environment plus a read-only engine, a fake gateway, and an audit list."""
+    from types import SimpleNamespace
+
+    from app.audit import get_audit_sink
+    from app.db import make_engine
+    from app.gateway import get_gateway
+    from app.routes_index import get_engine as index_engine
+    from app.routes_index import get_ro_engine
+
+    ro_engine = make_engine(migrated.url_for("knowledge_ai_ro"))
+    gateway, sink = FakeGateway(), ListSink()
+    app.dependency_overrides[index_engine] = lambda: upload_env.engine
+    app.dependency_overrides[get_ro_engine] = lambda: ro_engine
+    app.dependency_overrides[get_gateway] = lambda: gateway
+    app.dependency_overrides[get_audit_sink] = lambda: sink
+    yield SimpleNamespace(
+        engine=upload_env.engine,
+        ro_engine=ro_engine,
+        gateway=gateway,
+        sink=sink,
+        settings=upload_env.settings,
+        blob_dir=upload_env.blob_dir,
+    )
+    ro_engine.dispose()

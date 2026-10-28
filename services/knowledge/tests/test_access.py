@@ -24,11 +24,7 @@ def test_learner_cannot_approve_or_revoke(client_as, path):
     assert client_as("learner1", "learner").post(path).status_code == 403
 
 
-def test_content_owner_passes_the_role_check(client_as):
-    response = client_as("owner1", "content_owner").post("/v1/versions/v1/approve")
-    assert response.status_code == 501  # authorized; logic not built yet
-
-
-def test_ai_service_may_search(client_as):
-    response = client_as("service:ai", "ai_service").post("/v1/search", json={"query": "x"})
-    assert response.status_code == 501
+def test_a_service_principal_cannot_curate_even_with_a_curator_role(client_as):
+    for path in ("approve", "revoke"):
+        response = client_as("service:ai", "content_owner").post(f"/v1/versions/v1/{path}")
+        assert response.status_code == 403
