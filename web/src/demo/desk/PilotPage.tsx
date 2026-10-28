@@ -13,7 +13,6 @@ export default function PilotPage() {
   return (
     <DeskShell
       role="Pilota novērtējums"
-      who="Aizsardzības ministrija · skatītājs (demo)"
       active="pilots"
       onNav={() => undefined}
       nav={[{ id: "pilots", label: "Efektivitātes rādītāji", icon: "chart" }]}

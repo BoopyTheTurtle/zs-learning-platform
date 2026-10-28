@@ -20,7 +20,6 @@ export default function CommanderPage() {
   return (
     <DeskShell
       role="Komandieris"
-      who={`${COMMANDER} · 1. kājnieku rota (demo)`}
       active={tab}
       onNav={setTab}
       nav={[

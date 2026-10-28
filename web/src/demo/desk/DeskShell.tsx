@@ -11,14 +11,12 @@ export interface DeskNavItem {
 /** Desktop layout shared by the instructor, commander, and pilot views. */
 export function DeskShell({
   role,
-  who,
   nav,
   active,
   onNav,
   children,
 }: {
   role: string;
-  who: string;
   nav: DeskNavItem[];
   active: string;
   onNav: (id: string) => void;
@@ -40,11 +38,8 @@ export function DeskShell({
             </button>
           ))}
         </nav>
-        <div className="stack side-extra small" style={{ marginTop: "auto", gap: "0.5rem" }}>
-          <span className="row">
-            <Icon name="lock" size={16} /> {who}
-          </span>
-          <SimBadge>Lomas un piekļuve: simulēta</SimBadge>
+        <div className="side-extra" style={{ marginTop: "auto" }}>
+          <SimBadge>Demo</SimBadge>
         </div>
       </aside>
       <main className="desk-main">

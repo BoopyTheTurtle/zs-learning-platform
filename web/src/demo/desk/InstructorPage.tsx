@@ -24,7 +24,6 @@ export default function InstructorPage() {
   return (
     <DeskShell
       role="Instruktors"
-      who="instr-07 · 1. kājnieku rota (demo)"
       active={tab}
       onNav={setTab}
       nav={[
