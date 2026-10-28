@@ -8,10 +8,13 @@ selects it. The choice of object store stays open.
 
 import os
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol
 
 from app.config import Settings
+
+STREAM_PIECE_BYTES = 64 * 1024
 
 
 class BlobError(Exception):
@@ -22,6 +25,11 @@ class BlobStore(Protocol):
     def put(self, key: str, data: bytes) -> None: ...
 
     def get(self, key: str) -> bytes: ...
+
+    def stream(self, key: str) -> tuple[int, Iterator[bytes]]:
+        """The size in bytes and the content in pieces. A missing blob raises here, before the
+        caller starts a response."""
+        ...
 
     def delete(self, key: str) -> None: ...
 
@@ -57,6 +65,20 @@ class LocalBlobStore:
             return self._path(key).read_bytes()
         except OSError as exc:
             raise BlobError(f"cannot read blob: {exc.strerror}") from exc
+
+    def stream(self, key: str) -> tuple[int, Iterator[bytes]]:
+        try:
+            handle = self._path(key).open("rb")
+            size = os.fstat(handle.fileno()).st_size
+        except OSError as exc:
+            raise BlobError(f"cannot read blob: {exc.strerror}") from exc
+
+        def pieces() -> Iterator[bytes]:
+            with handle:
+                while piece := handle.read(STREAM_PIECE_BYTES):
+                    yield piece
+
+        return size, pieces()
 
     def delete(self, key: str) -> None:
         try:

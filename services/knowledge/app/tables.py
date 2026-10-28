@@ -35,7 +35,16 @@ STATUSES = (
     "approved",
     "superseded",
     "revoked",
+    "rejected",
     "deleted",
+)
+REJECT_REASONS = (
+    "content_wrong",
+    "extraction_poor",
+    "outdated",
+    "duplicate",
+    "out_of_scope",
+    "other",
 )
 FORMATS = ("pdf", "docx", "txt", "html")
 
@@ -88,10 +97,22 @@ versions = Table(
     Column("approved_by", Text),
     Column("revoked_at", DateTime(timezone=True)),
     Column("revoked_by", Text),
+    Column("rejected_at", DateTime(timezone=True)),
+    Column("rejected_by", Text),
+    Column("reject_reason", Text),  # a code from REJECT_REASONS, never free text
     UniqueConstraint("document_id", "version_number", name="uq_versions_document_number"),
     UniqueConstraint("document_id", "sha256", name="uq_versions_document_sha256"),
     CheckConstraint("version_number >= 1", name="ck_versions_number"),
     CheckConstraint(_in("status", STATUSES), name="ck_versions_status"),
+    CheckConstraint(
+        f"reject_reason IS NULL OR {_in('reject_reason', REJECT_REASONS)}",
+        name="ck_versions_reject_reason",
+    ),
+    CheckConstraint(
+        "(status = 'rejected') = (rejected_at IS NOT NULL AND rejected_by IS NOT NULL"
+        " AND reject_reason IS NOT NULL)",
+        name="ck_versions_rejected_fields",
+    ),
     CheckConstraint(_in("format", FORMATS), name="ck_versions_format"),
 )
 

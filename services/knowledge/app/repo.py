@@ -130,6 +130,9 @@ _VERSION_COLUMNS = [
     versions.c.approved_by,
     versions.c.revoked_at,
     versions.c.revoked_by,
+    versions.c.rejected_at,
+    versions.c.rejected_by,
+    versions.c.reject_reason,
 ]
 
 
@@ -165,7 +168,13 @@ def get_version(
     """The version with its document's classification, or None when it does not exist or its
     document sits above the caller's clearance (the two look the same on purpose)."""
     query = (
-        select(*_VERSION_COLUMNS, documents.c.classification, documents.c.title)
+        select(
+            *_VERSION_COLUMNS,
+            versions.c.blob_key,
+            versions.c.stage_times,
+            documents.c.classification,
+            documents.c.title,
+        )
         .join(documents, documents.c.id == versions.c.document_id)
         .where(
             versions.c.id == version_id,
@@ -175,6 +184,77 @@ def get_version(
     if lock:
         query = query.with_for_update(of=versions)
     return conn.execute(query).first()
+
+
+# --- review (curators read what they approve) ---
+
+
+def chunk_page(conn: Connection, version_id: uuid.UUID, after: int | None, limit: int) -> list[Row]:
+    """Chunks in ordinal order after the given ordinal. Reads the base table, which only the
+    knowledge_rw role may do; the AI role sees approved chunks through a view."""
+    query = (
+        select(
+            chunks.c.id,
+            chunks.c.ordinal,
+            chunks.c.page_start,
+            chunks.c.page_end,
+            chunks.c.heading_path,
+            chunks.c.text,
+            chunks.c.token_estimate,
+        )
+        .where(chunks.c.version_id == version_id)
+        .order_by(chunks.c.ordinal)
+        .limit(limit)
+    )
+    if after is not None:
+        query = query.where(chunks.c.ordinal > after)
+    return list(conn.execute(query))
+
+
+def chunk_totals(conn: Connection, version_id: uuid.UUID) -> tuple[int, int]:
+    """(number of chunks, sum of their token estimates)."""
+    row = conn.execute(
+        select(func.count(), func.coalesce(func.sum(chunks.c.token_estimate), 0)).where(
+            chunks.c.version_id == version_id
+        )
+    ).one()
+    return int(row[0]), int(row[1])
+
+
+def chunk_page_spans(conn: Connection, version_id: uuid.UUID) -> list[tuple[int, int]]:
+    """(page_start, page_end) of every chunk that has pages."""
+    rows = conn.execute(
+        select(chunks.c.page_start, chunks.c.page_end).where(
+            chunks.c.version_id == version_id, chunks.c.page_start.is_not(None)
+        )
+    )
+    return [(row.page_start, row.page_end or row.page_start) for row in rows]
+
+
+def has_other_approved_version(
+    conn: Connection, document_id: uuid.UUID, version_id: uuid.UUID
+) -> bool:
+    found = conn.execute(
+        select(versions.c.id).where(
+            versions.c.document_id == document_id,
+            versions.c.status == "approved",
+            versions.c.id != version_id,
+        )
+    ).first()
+    return found is not None
+
+
+def set_classification(conn: Connection, document_id: uuid.UUID, classification: str) -> None:
+    """The document's level and its chunks' copy of it change together, in the caller's
+    transaction (spec 5.1)."""
+    conn.execute(
+        update(documents).where(documents.c.id == document_id).values(classification=classification)
+    )
+    conn.execute(
+        update(chunks)
+        .where(chunks.c.document_id == document_id)
+        .values(classification=classification)
+    )
 
 
 def lock_document(conn: Connection, document_id: uuid.UUID) -> None:
