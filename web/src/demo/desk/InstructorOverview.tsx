@@ -28,9 +28,9 @@ export default function InstructorOverview() {
   const noTests = (l: LearnerView) => Object.keys(l.tests).length === 0;
   const STATUS_FILTERS: Record<string, { label: string; test: (l: LearnerView) => boolean }> = {
     review: { label: "Jāatkārto", test: needsReview },
-    notests: { label: "Nav kārtojuši testus", test: noTests },
-    inactive: { label: "Neaktīvi 7+ dienas", test: (l) => l.lastActive >= 7 },
-    unanswered: { label: "Jautājuši bez atbildes", test: (l) => l.asks.some((a) => !a.answered) },
+    notests: { label: "Bez testiem", test: noTests },
+    inactive: { label: "Neaktīvi 7+ d.", test: (l) => l.lastActive >= 7 },
+    unanswered: { label: "AI bez atbildes", test: (l) => l.asks.some((a) => !a.answered) },
   };
   // Every number and list below follows the filters.
   const group = all.filter(
@@ -40,6 +40,13 @@ export default function InstructorOverview() {
   const readPct = (l: LearnerView) => Math.round((l.read.filter((id) => lessons.some((x) => x.id === id)).length / lessons.length) * 100);
   const testAvg = (l: LearnerView) => avg(course.map((m) => l.tests[m.n]?.pct).filter((p): p is number => p !== undefined));
   const runAvg = (l: LearnerView) => avg(l.runs.map((r) => r.pct));
+
+  // Default order: who needs help first (needs review, then lowest test average, then longest inactive).
+  const rank = (l: LearnerView) => [needsReview(l) ? 0 : noTests(l) ? 1 : 2, testAvg(l) ?? -1, -l.lastActive] as const;
+  const sorted = [...group].sort((x, y) => {
+    const a = rank(x), b = rank(y);
+    return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  });
 
   // Most missed questions across the group.
   const misses = new Map<string, { q: string; lesson: string; wrong: number; total: number }>();
@@ -61,50 +68,26 @@ export default function InstructorOverview() {
     <>
       <DeskHead title="Pārskats instruktoram" sub={`1. kājnieku rota (demo) · ${all.length} zemessargi · tikai pseidonīmi`} right={<DemoBadge>Demo grupa · ZS-4821 ir tava ierīce</DemoBadge>} />
       <div className="filters" role="search">
-        <label>
-          Vads
-          <select value={squad} onChange={(e) => setSquad(e.target.value)}>
-            <option value="">Visi</option>
-            {squads.map((q) => (
-              <option key={q}>{q}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Statuss
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Visi</option>
-            {Object.entries(STATUS_FILTERS).map(([k, f]) => (
-              <option key={k} value={k}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Kods
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="piem., ZS-48" />
-        </label>
-        <span className="small muted">
-          Rāda {group.length} no {all.length}
-          {(squad || status || query) && (
-            <>
-              {" · "}
-              <button
-                type="button"
-                className="small"
-                style={{ color: "var(--accent)" }}
-                onClick={() => {
-                  setSquad("");
-                  setStatus("");
-                  setQuery("");
-                }}
-              >
-                Notīrīt
+        <select value={squad} onChange={(e) => setSquad(e.target.value)} aria-label="Vads">
+          <option value="">Visi vadi</option>
+          {squads.map((q) => (
+            <option key={q}>{q}</option>
+          ))}
+        </select>
+        <div className="chips" role="group" aria-label="Statuss">
+          <button type="button" className={!status ? "on" : ""} onClick={() => setStatus("")}>
+            Visi
+          </button>
+          {Object.entries(STATUS_FILTERS).map(([k, f]) => {
+            const n = all.filter((l) => (!squad || l.squad === squad) && f.test(l)).length;
+            return (
+              <button key={k} type="button" className={status === k ? "on" : ""} onClick={() => setStatus(status === k ? "" : k)} disabled={!n}>
+                {f.label} <span className="mono">{n}</span>
               </button>
-            </>
-          )}
-        </span>
+            );
+          })}
+        </div>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Meklēt kodu" aria-label="Meklēt kodu" />
       </div>
       <div className="kpis" style={{ marginBottom: "1.5rem" }}>
         <Kpi label="Viela izlasīta" value={group.length ? `${avg(group.map(readPct))}%` : "—"} note={`vidēji · ${group.length} zemessargi`} />
@@ -113,7 +96,10 @@ export default function InstructorOverview() {
         <Kpi label="Jautājumi AI palīgam" value={group.reduce((a, l) => a + l.asks.length, 0)} note={`${topAsked.filter((a) => !a.answered).length} bez atbildes avotos`} />
       </div>
 
-      <h2 style={{ marginBottom: "0.6rem" }}>Zemessargi</h2>
+      <div className="row-between" style={{ marginBottom: "0.6rem" }}>
+        <h2>Zemessargi · {group.length}</h2>
+        <span className="small muted">Augšā tie, kam vajag palīdzību</span>
+      </div>
       <div className="table-wrap panel-table" style={{ marginBottom: "2rem" }}>
         <table>
           <thead>
@@ -130,8 +116,8 @@ export default function InstructorOverview() {
             </tr>
           </thead>
           <tbody>
-            {group.map((l) => (
-              <tr key={l.id} className="row-link" tabIndex={0} onClick={() => setOpen(l.id)} onKeyDown={(e) => e.key === "Enter" && setOpen(l.id)}>
+            {sorted.map((l) => (
+              <tr key={l.id} className={`row-link${needsReview(l) ? " row-flag" : ""}`} tabIndex={0} onClick={() => setOpen(l.id)} onKeyDown={(e) => e.key === "Enter" && setOpen(l.id)}>
                 <td className="mono">
                   {l.id}
                   {l.live && <span className="badge badge-ok">tava ierīce</span>}

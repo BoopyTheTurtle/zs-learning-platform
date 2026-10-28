@@ -1009,3 +1009,16 @@ body[data-zs-theme="light"]:has(.zs) { background: #e9e4d8; }
 .zs .headline b { font-size: 1.45rem; margin-right: 0.15rem; }
 .zs .desk-main td, .zs .desk-main .plain-list li { font-size: 0.9rem; }
 .zs .desk-main .figure { font-size: 1.45rem; }
+
+/* compact filter row */
+.zs .filters { align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; }
+.zs .filters select, .zs .filters input { min-width: 0; width: auto; min-height: 32px; padding: 0.25rem 0.55rem; font-size: 0.85rem; }
+.zs .filters select { padding-right: 1.8rem; }
+.zs .filters input { width: 150px; margin-left: auto; }
+.zs .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.zs .chips button { min-height: 32px; padding: 0 0.6rem; border: 1px solid var(--line-strong); border-radius: var(--radius); font-size: 0.84rem; color: var(--text); background: var(--page); }
+.zs .chips button .mono { color: var(--muted); margin-left: 0.2rem; }
+.zs .chips button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.zs .chips button.on .mono { color: inherit; }
+.zs .chips button:disabled { opacity: 0.4; }
+.zs tr.row-flag td:first-child { box-shadow: inset 3px 0 0 var(--flag); }
