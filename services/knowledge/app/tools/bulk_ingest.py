@@ -15,6 +15,7 @@ else in this module calls an approve, revoke, or classification route.
 """
 
 import argparse
+import fnmatch
 import getpass
 import hashlib
 import json
@@ -27,14 +28,23 @@ from pathlib import Path
 
 import httpx
 
-SUPPORTED = {".pdf", ".docx", ".txt", ".html", ".htm"}
-ACRONYMS = {"tccc", "tfc", "cls", "cpr", "iv", "io", "nato", "lv"}
+SUPPORTED = {".pdf", ".docx", ".pptx", ".txt", ".html", ".htm"}
+ACRONYMS = {"tccc", "tfc", "cuf", "cls", "cpr", "iv", "io", "nato", "lv"}
 COPY_MARKER = re.compile(r"\s*\(\d+\)$")
 MODULE_NAME = re.compile(
     r"^(?P<assessment>tccc-cls-skills-assessment-)?module-?0*(?P<number>\d+)[-_ ](?P<rest>.+)$",
     re.I,
 )
 LANGUAGE_SUFFIX = re.compile(r"[-_ ]([a-z]{2})$")
+# Latvian decks: `LV_10. modulis_cirkulācja un asiņošanas kontrole_2026.pptx`, and a double module
+# as `LV_12.-13. modulis_...`. The language leads, the year trails.
+LANGUAGE_PREFIX = re.compile(r"^(lv|en)[_ ]+", re.I)
+LV_MODULE_NAME = re.compile(
+    r"^(?P<number>\d+)\.?(?:\s*-\s*(?P<last>\d+)\.?)?\s*modul(?:is|i)[_ ]+(?P<rest>.+)$", re.I
+)
+YEAR_SUFFIX = re.compile(r"[-_ ]+20\d\d$")
+# Typos in the owner's file names that would otherwise reach a title. Whole words, lower case.
+NAME_CORRECTIONS = {"cirkulācja": "cirkulācija"}
 
 COURSE_MODULE = "course module"
 SKILLS_ASSESSMENT = "skills assessment"
@@ -67,13 +77,30 @@ def _words(slug: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def _correct(words: str) -> str:
+    return " ".join(NAME_CORRECTIONS.get(w.lower(), w) for w in words.split())
+
+
 def derive_meta(path: Path, default_language: str = "en") -> Meta:
     """A title, language, and document type from the file name alone. A name such as
     `module-4-principles-and-application-of-tfc-en.pdf` becomes the course module
-    "TCCC module 4: Principles and application of TFC". The service has no field for the
-    document type, so it travels in the title."""
+    "TCCC module 4: Principles and application of TFC", and
+    `LV_10. modulis_cirkulācja un asiņošanas kontrole_2026.pptx` becomes the Latvian course
+    module "TCCC modulis 10: Cirkulācija un asiņošanas kontrole". A double-module deck
+    (`LV_12.-13. modulis_...`) becomes "TCCC moduļi 12–13: ...". The service has no field for
+    the document type, so it travels in the title."""
     stem = COPY_MARKER.sub("", path.stem).strip()
     language = default_language
+    prefix = LANGUAGE_PREFIX.match(stem)
+    if prefix:
+        language = prefix.group(1).lower()
+        stem = stem[prefix.end() :]
+        lv = LV_MODULE_NAME.match(YEAR_SUFFIX.sub("", stem))
+        if lv:
+            first, last = int(lv.group("number")), lv.group("last")
+            topic = _words(_correct(re.sub(r"[-_\s]+", " ", lv.group("rest"))))
+            label = f"moduļi {first}–{int(last)}" if last else f"modulis {first}"
+            return Meta(f"TCCC {label}: {topic}", language, COURSE_MODULE)
     suffix = LANGUAGE_SUFFIX.search(stem)
     if suffix and suffix.group(1).lower() in {"en", "lv"}:
         language = suffix.group(1).lower()
@@ -101,13 +128,17 @@ class Source:
     duplicate_of: Path | None = None
 
 
-def find_files(directory: Path) -> tuple[list[Path], int]:
-    """Supported files under `directory`, sorted by name, and a count of files left alone."""
+def find_files(directory: Path, include: Sequence[str] = ()) -> tuple[list[Path], int]:
+    """Supported files under `directory`, sorted by name, and a count of files left alone. With
+    `include`, only files whose name matches one of the patterns (`*.pptx`, any case)."""
     found, ignored = [], 0
     for path in sorted(directory.rglob("*"), key=lambda p: str(p).lower()):
         if not path.is_file() or path.name.startswith("."):
             continue
-        if path.suffix.lower() in SUPPORTED:
+        wanted = not include or any(
+            fnmatch.fnmatchcase(path.name.lower(), pattern.lower()) for pattern in include
+        )
+        if wanted and path.suffix.lower() in SUPPORTED:
             found.append(path)
         else:
             ignored += 1
@@ -122,10 +153,12 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def collect(directory: Path, language: str) -> tuple[list[Source], int]:
+def collect(
+    directory: Path, language: str, include: Sequence[str] = ()
+) -> tuple[list[Source], int]:
     """Hash every file and mark byte-for-byte copies. Of identical files the one without a
     ` (1)` copy marker is kept, then the first by name."""
-    paths, ignored = find_files(directory)
+    paths, ignored = find_files(directory, include)
     paths.sort(key=lambda p: (bool(COPY_MARKER.search(p.stem)), str(p).lower()))
     first_by_hash: dict[str, Path] = {}
     sources = []
@@ -236,8 +269,9 @@ def ingest_directory(
     classification: str = "public",
     language: str = "en",
     dry_run: bool = False,
+    include: Sequence[str] = (),
 ) -> tuple[list[Row], int]:
-    sources, ignored = collect(directory, language)
+    sources, ignored = collect(directory, language, include)
     held = {
         doc["latest_version"]["sha256"]: doc for doc in api.documents() if doc.get("latest_version")
     }
@@ -413,6 +447,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="classification of every file (default public)",
     )
     ingest.add_argument("--language", default="en", help="language when the name has no suffix")
+    ingest.add_argument(
+        "--include",
+        action="append",
+        default=[],
+        metavar="PATTERN",
+        help="only files whose name matches (repeatable), such as --include '*.pptx'",
+    )
     ingest.add_argument("--dry-run", action="store_true", help="show what would be uploaded")
     ingest.add_argument("--json", type=Path, help="also write the results to this file")
 
@@ -452,6 +493,7 @@ def run(args: argparse.Namespace, api: Api | None = None, out=sys.stdout, ask=in
                 classification=args.classification,
                 language=args.language,
                 dry_run=args.dry_run,
+                include=args.include,
             )
             if not rows:
                 raise ToolError(f"No supported files under {args.directory}.")

@@ -46,7 +46,7 @@ REJECT_REASONS = (
     "out_of_scope",
     "other",
 )
-FORMATS = ("pdf", "docx", "txt", "html")
+FORMATS = ("pdf", "docx", "pptx", "txt", "html")
 
 
 class Vector(UserDefinedType):

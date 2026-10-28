@@ -20,7 +20,7 @@ export interface DocVersion {
   version_number: number;
   status: VersionStatus;
   filename: string;
-  format: "pdf" | "docx" | "txt" | "html";
+  format: "pdf" | "docx" | "pptx" | "txt" | "html";
   size_bytes: number;
   sha256: string;
   language: string;
@@ -54,9 +54,15 @@ export interface UploadResult {
   version: DocVersion;
 }
 
-/** Same default as the service (KNOWLEDGE_MAX_UPLOAD_BYTES); the service has the last word. */
+/** Same defaults as the service (KNOWLEDGE_MAX_UPLOAD_BYTES, KNOWLEDGE_MAX_UPLOAD_BYTES_OFFICE);
+ * the service has the last word. DOCX and PPTX get the higher limit: they carry images. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
-export const ACCEPTED_EXTENSIONS = ".pdf,.docx,.txt,.html,.htm";
+export const MAX_OFFICE_UPLOAD_BYTES = 100 * 1024 * 1024;
+export const ACCEPTED_EXTENSIONS = ".pdf,.docx,.pptx,.txt,.html,.htm";
+
+export function uploadLimit(filename: string): number {
+  return /\.(docx|pptx)$/i.test(filename) ? MAX_OFFICE_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+}
 
 /** Shapes of POST /v1/answer in contracts/knowledge.openapi.yaml. */
 export type RefusalReason =

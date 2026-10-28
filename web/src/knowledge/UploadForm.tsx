@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../auth/api";
 import type { Clearance } from "../auth/types";
-import { ACCEPTED_EXTENSIONS, CLASSIFICATIONS, MAX_UPLOAD_BYTES } from "./types";
+import { ACCEPTED_EXTENSIONS, CLASSIFICATIONS, uploadLimit } from "./types";
 import type { Doc, UploadResult } from "./types";
 
 interface Props {
@@ -35,7 +35,7 @@ export default function UploadForm({ document, onDone }: Props) {
     const form = new FormData(element);
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) return setError(t("upload.errors.file_required"));
-    if (file.size > MAX_UPLOAD_BYTES) return setError(t("upload.errors.file_too_large"));
+    if (file.size > uploadLimit(file.name)) return setError(t("upload.errors.file_too_large"));
     if (document) form.set("classification", document.classification);
     if (!form.get("classification")) return setError(t("upload.errors.classification_required"));
     if (!document && !String(form.get("title") ?? "").trim()) return setError(t("upload.errors.title_required"));

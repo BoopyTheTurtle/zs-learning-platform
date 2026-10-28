@@ -20,6 +20,8 @@ type detection); nothing else changes.
 """
 
 import io
+import math
+import posixpath
 import re
 from dataclasses import dataclass, field, replace
 from html.parser import HTMLParser
@@ -165,11 +167,11 @@ _EXTRA_TEXT_PARTS = re.compile(r"^word/(header\d*|footer\d*|footnotes|endnotes|c
 _XML = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
 
 
-def _xml(raw: bytes):
+def _xml(raw: bytes, kind: str = "DOCX"):
     try:
         return etree.fromstring(raw, _XML)
     except etree.XMLSyntaxError as exc:
-        raise ExtractionError("The DOCX file is damaged or cannot be read.") from exc
+        raise ExtractionError(f"The {kind} file is damaged or cannot be read.") from exc
 
 
 def _heading_levels(styles) -> dict[str, int]:
@@ -312,6 +314,400 @@ def _inside_fallback(el) -> bool:
     return False
 
 
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+_P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_DGM = "{http://schemas.openxmlformats.org/drawingml/2006/diagram}"
+_MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+_PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+# Placeholders that repeat on every slide by design: footer, slide number, date, header.
+_CHROME = frozenset({"ftr", "sldNum", "dt", "hdr"})
+_TITLES = frozenset({"title", "ctrTitle"})
+# A line counts as deck boilerplate when it sits in a shape in the footer band at the bottom of
+# the slide, on at least this many slides and on at least this share of them. Shorter decks have
+# no boilerplate by this rule, because a line that repeats on three of four slides may be content.
+# A running header at the top is kept: it names the topic, which a short chunk would lack.
+_FOOTER_BAND = 0.88  # a shape starting below this share of the slide height is in the band
+_BOILERPLATE_MIN_SLIDES = 3
+_BOILERPLATE_MIN_SHARE = 0.5
+_BOILERPLATE_MAX_CHARS = 120
+_TITLE_MAX_CHARS = 120
+# A slide without a title placeholder takes as its title the one-line shape with the largest type,
+# the topmost on a tie, if that type is at least this big (hundredths of a point) or the shape
+# starts in the top share of the slide.
+_TITLE_MIN_SIZE = 2400
+_TITLE_ZONE = 0.2
+_THIN_CHARS = 60
+_LAYOUT_PARTS = re.compile(
+    r"^ppt/(slideLayouts|slideMasters|notesMasters|handoutMasters)/[^/]+\.xml$|"
+    r"^ppt/comments/[^/]+\.xml$"
+)
+
+
+@dataclass
+class PptxReport:
+    """What the extractor saw in one deck, for the person who reviews it."""
+
+    slides: int = 0
+    text_slides: int = 0
+    image_only: list[int] = field(default_factory=list)  # pictures or media, no text
+    thin: list[int] = field(default_factory=list)  # pictures and under 60 characters of body text
+    empty: list[int] = field(default_factory=list)  # nothing the extractor can read
+    hidden: list[int] = field(default_factory=list)
+    notes: list[int] = field(default_factory=list)  # slides that carry speaker notes
+    tables: int = 0
+    smartart: int = 0
+    stripped: dict[str, int] = field(default_factory=dict)  # boilerplate line -> slides
+
+
+def _target(base: str, target: str) -> str:
+    """The part a relationship points at, as a package path, from the part that holds it."""
+    if target.startswith("/"):
+        return posixpath.normpath(target[1:])
+    return posixpath.normpath(posixpath.join(posixpath.dirname(base), target))
+
+
+def _relationships(reader: BudgetedReader, members: dict, part: str) -> dict[str, tuple[str, str]]:
+    """Relationship id to (type, package path) for `part`. A part without relationships has none."""
+    folder, name = posixpath.split(part)
+    info = members.get(posixpath.join(folder, "_rels", name + ".rels"))
+    if info is None:
+        return {}
+    out = {}
+    for rel in _xml(reader.read(info), "PPTX").iter(_PKG_REL + "Relationship"):
+        if rel.get("TargetMode") != "External" and rel.get("Id") and rel.get("Target"):
+            out[rel.get("Id")] = (rel.get("Type") or "", _target(part, rel.get("Target")))
+    return out
+
+
+def _paragraph_text(p) -> str:
+    """One DrawingML paragraph as a line. Slide-number and date fields are left out; a line break
+    inside a paragraph becomes a space."""
+    parts: list[str] = []
+    for el in p:
+        if el.tag == _A + "r":
+            parts.append("".join(t.text or "" for t in el.findall(_A + "t")))
+        elif el.tag == _A + "br":
+            parts.append(" ")
+        elif el.tag == _A + "fld":
+            kind = (el.get("type") or "").lower()
+            if not kind.startswith(("slidenum", "datetime")):
+                parts.append("".join(t.text or "" for t in el.findall(_A + "t")))
+    return T.inline("".join(parts))
+
+
+def _bulleted(p) -> bool:
+    props = p.find(_A + "pPr")
+    if props is None:
+        return False
+    if props.find(_A + "buNone") is not None:
+        return False
+    if props.find(_A + "buChar") is not None or props.find(_A + "buAutoNum") is not None:
+        return True
+    level = props.get("lvl", "")
+    return level.isdigit() and int(level) >= 1
+
+
+def _lines(body) -> list[str]:
+    """The lines of a text body, list items marked with a dash."""
+    lines = []
+    for p in body.findall(_A + "p"):
+        text = _paragraph_text(p)
+        if text:
+            lines.append(f"- {text}" if _bulleted(p) else text)
+    return lines
+
+
+def _all_lines(root) -> list[str]:
+    """Every paragraph's text in a part, nothing left out (the state-secret check reads these)."""
+    out = []
+    for p in root.iter(_A + "p"):
+        text = T.inline("".join(t.text or "" for t in p.iter(_A + "t")))
+        if text:
+            out.append(text)
+    return out
+
+
+def _placeholder(shape) -> str | None:
+    el = shape.find(f"{_P}nvSpPr/{_P}nvPr/{_P}ph")
+    return None if el is None else (el.get("type") or "body")
+
+
+class _Slide:
+    """What one slide yields: its title, its text blocks in reading order, and the counts the
+    report needs."""
+
+    def __init__(self) -> None:
+        self.title = ""
+        self.blocks: list[str] = []  # one per shape, table, or SmartArt, lines joined by "\n"
+        self.tops: list[int | None] = []  # each block's top edge; None for a group member or frame
+        self.raw: list[str] = []
+        self.pictures = 0
+        self.tables = 0
+        self.smartart = 0
+        # (-type size, y, x, block index) of the one-line shapes
+        self.candidates: list[tuple[int, int, int, int]] = []
+
+
+def _walk(shapes, slide: _Slide, diagrams: dict[str, list[str]], top: bool = True) -> None:
+    for el in shapes:
+        tag = el.tag
+        if tag == _MC + "AlternateContent":
+            choice = el.find(_MC + "Choice")
+            _walk(
+                choice if choice is not None else el.findall(_MC + "Fallback"), slide, diagrams, top
+            )
+        elif tag == _P + "grpSp":
+            _walk(el, slide, diagrams, top=False)
+        elif tag == _P + "sp":
+            _shape(el, slide, top)
+        elif tag == _P + "graphicFrame":
+            _frame(el, slide, diagrams)
+        elif tag == _P + "pic":
+            slide.pictures += 1
+
+
+def _shape(sp, slide: _Slide, top: bool) -> None:
+    body = sp.find(_P + "txBody")
+    if body is None:
+        return
+    slide.raw += _all_lines(body)
+    kind = _placeholder(sp)
+    if kind in _CHROME:
+        return
+    lines = _lines(body)
+    if not lines:
+        return
+    if kind in _TITLES and not slide.title:
+        slide.title = " ".join(line.removeprefix("- ") for line in lines)
+        return
+    off = sp.find(f"{_P}spPr/{_A}xfrm/{_A}off") if top else None
+    placed = off is not None and (off.get("y") or "").lstrip("-").isdigit()
+    slide.blocks.append("\n".join(lines))
+    slide.tops.append(int(off.get("y")) if placed else None)
+    if top and kind is None and len(lines) == 1 and len(lines[0]) <= _TITLE_MAX_CHARS:
+        if placed:
+            x = off.get("x") or "0"
+            size = max(
+                (int(r.get("sz")) for r in body.iter(_A + "rPr") if (r.get("sz") or "").isdigit()),
+                default=0,
+            )
+            slide.candidates.append(
+                (
+                    -size,
+                    int(off.get("y")),
+                    int(x) if x.lstrip("-").isdigit() else 0,
+                    len(slide.blocks) - 1,
+                )
+            )
+
+
+def _frame(frame, slide: _Slide, diagrams: dict[str, list[str]]) -> None:
+    table = frame.find(f".//{_A}tbl")
+    if table is not None:
+        rows = []
+        for tr in table.findall(_A + "tr"):
+            cells = []
+            for tc in tr.findall(_A + "tc"):
+                if tc.get("hMerge") or tc.get("vMerge"):
+                    continue
+                body = tc.find(_A + "txBody")
+                text = " ".join(_lines(body)) if body is not None else ""
+                if text:
+                    cells.append(text)
+            if cells:
+                rows.append(" | ".join(cells))
+        slide.raw += _all_lines(table)
+        if rows:
+            slide.tables += 1
+            slide.blocks.append("\n".join(rows))
+            slide.tops.append(None)
+        return
+    ids = frame.find(f".//{_DGM}relIds")
+    if ids is not None:
+        lines = diagrams.get(ids.get(_R + "dm", ""), [])
+        slide.raw += lines
+        if lines:
+            slide.smartart += 1
+            slide.blocks.append("\n".join(lines))
+            slide.tops.append(None)
+
+
+def _diagram_lines(root) -> list[str]:
+    """The text of a SmartArt data part: its node points, in document order. Presentation and
+    transition points carry no text of their own."""
+    out = []
+    for pt in root.iter(_DGM + "pt"):
+        if pt.get("type") not in (None, "node"):
+            continue
+        for body in pt.iterfind(_DGM + "t"):
+            out += _lines(body)
+    return out
+
+
+def _notes_lines(root) -> tuple[list[str], list[str]]:
+    """(notes text, every line) of a notes slide. The slide image and the page number carry none."""
+    notes = []
+    raw = []
+    for sp in root.iter(_P + "sp"):
+        body = sp.find(_P + "txBody")
+        if body is None:
+            continue
+        raw += _all_lines(body)
+        if _placeholder(sp) in _CHROME | {"sldImg"}:
+            continue
+        notes += _lines(body)
+    return notes, raw
+
+
+class PptxExtractor:
+    """One page per slide, so a citation reads "slide 7". Each slide becomes a level-1 heading
+    (its title, or "Slide N" when it has none) followed by its text: the title again as the first
+    line, so the chunk text carries it; body shapes in the file's order; tables as rows of cells
+    joined by " | "; SmartArt text; speaker notes under a "Notes:" label. Grouped shapes are read
+    through. Footers, slide numbers, dates, and lines that repeat across most slides are dropped.
+    Pictures are not read (no OCR); a slide with only pictures yields no text and is reported.
+
+    Memory stays bounded by reading only XML parts, one at a time: the media that make a deck
+    large are never inflated here."""
+
+    def extract(self, data: bytes, limits: ExtractLimits = DEFAULT_LIMITS) -> ExtractedDoc:
+        return self.extract_with_report(data, limits)[0]
+
+    def extract_with_report(
+        self, data: bytes, limits: ExtractLimits = DEFAULT_LIMITS
+    ) -> tuple[ExtractedDoc, PptxReport]:
+        try:
+            with BudgetedReader(data, limits.zip_budget) as reader:
+                return self._read(reader, limits)
+        except ArchiveRejected as exc:
+            raise ExtractionError(f"The PPTX file cannot be read: {exc}") from exc
+
+    def _read(
+        self, reader: BudgetedReader, limits: ExtractLimits
+    ) -> tuple[ExtractedDoc, PptxReport]:
+        members = {info.filename: info for info in reader.archive.infolist()}
+        if "ppt/presentation.xml" not in members:
+            raise ExtractionError("The PPTX file has no presentation.")
+        presentation = _xml(reader.read(members["ppt/presentation.xml"]), "PPTX")
+        rels = _relationships(reader, members, "ppt/presentation.xml")
+        order = [
+            rels[ref][1]
+            for s in presentation.iter(_P + "sldId")
+            if (ref := s.get(_R + "id")) in rels and rels[ref][1] in members
+        ]
+        size = presentation.find(_P + "sldSz")
+        height = int(size.get("cy")) if size is not None and (size.get("cy") or "").isdigit() else 0
+
+        report = PptxReport(slides=len(order))
+        slides: list[_Slide] = []
+        notes: dict[int, list[str]] = {}
+        raw_lines: list[str] = []
+        for number, part in enumerate(order, start=1):
+            root = _xml(reader.read(members[part]), "PPTX")
+            if root.get("show") == "0":
+                report.hidden.append(number)
+            slide_rels = _relationships(reader, members, part)
+            diagrams = {
+                rid: _diagram_lines(_xml(reader.read(members[path]), "PPTX"))
+                for rid, (kind, path) in slide_rels.items()
+                if kind.endswith("/diagramData") and path in members
+            }
+            tree = root.find(f"{_P}cSld/{_P}spTree")
+            slide = _Slide()
+            if tree is not None:
+                _walk(tree, slide, diagrams)
+            for kind, path in slide_rels.values():
+                if kind.endswith("/notesSlide") and path in members:
+                    text, raw = _notes_lines(_xml(reader.read(members[path]), "PPTX"))
+                    raw_lines += raw
+                    if text:
+                        notes[number] = text
+                        report.notes.append(number)
+            if not slide.title and slide.candidates and height:
+                size, y, _, index = min(slide.candidates)
+                if -size >= _TITLE_MIN_SIZE or y <= height * _TITLE_ZONE:
+                    slide.title = slide.blocks[index]
+                    slide.blocks[index] = ""
+            raw_lines += slide.raw
+            report.tables += slide.tables
+            report.smartart += slide.smartart
+            slides.append(slide)
+
+        for name, info in members.items():
+            if _LAYOUT_PARTS.match(name):
+                raw_lines += _all_lines(_xml(reader.read(info), "PPTX"))
+
+        report.stripped = _strip_boilerplate(slides, height)
+        units: list[Unit] = []
+
+        def add(unit: Unit) -> None:
+            units.append(unit)
+            if len(units) > limits.max_units:
+                raise _too_many(limits)
+
+        for number, slide in enumerate(slides, start=1):
+            blocks = [block for block in slide.blocks if block]
+            slide_notes = notes.get(number)
+            if not (slide.title or blocks or slide_notes):
+                (report.image_only if slide.pictures else report.empty).append(number)
+                continue
+            report.text_slides += 1
+            body = sum(len(block) for block in blocks) + sum(len(n) for n in slide_notes or [])
+            if slide.pictures and body < _THIN_CHARS:
+                report.thin.append(number)
+            add(Unit("heading", slide.title or f"Slide {number}", 1, number))
+            if slide.title:
+                add(Unit("paragraph", slide.title, page=number))
+            for block in blocks:
+                add(Unit("paragraph", block, page=number))
+            if slide_notes:
+                add(Unit("paragraph", "Notes: " + "\n".join(slide_notes), page=number))
+        return ExtractedDoc(units, page_count=report.slides, raw_lines=raw_lines), report
+
+
+def _in_footer_band(slide: _Slide, index: int, height: int) -> bool:
+    top = slide.tops[index]
+    return top is not None and height > 0 and top >= height * _FOOTER_BAND
+
+
+def _strip_boilerplate(slides: list[_Slide], height: int) -> dict[str, int]:
+    """Remove from every slide the short lines that sit in shapes in the footer band on most
+    slides: a footer or reference code typed into a text box. Returns each stripped line with
+    the number of slides it appeared on. Titles, running headers, and body text are kept, and
+    so are decks too short to judge."""
+    count = len(slides)
+    if count <= _BOILERPLATE_MIN_SLIDES:
+        return {}
+    seen: dict[str, set[int]] = {}
+    for number, slide in enumerate(slides):
+        for index, block in enumerate(slide.blocks):
+            if not _in_footer_band(slide, index, height):
+                continue
+            for line in block.split("\n"):
+                key = line.removeprefix("- ").casefold()
+                if key and len(key) <= _BOILERPLATE_MAX_CHARS:
+                    seen.setdefault(key, set()).add(number)
+    threshold = max(_BOILERPLATE_MIN_SLIDES, math.ceil(count * _BOILERPLATE_MIN_SHARE))
+    repeated = {key: len(where) for key, where in seen.items() if len(where) >= threshold}
+    if not repeated:
+        return {}
+    shown: dict[str, str] = {}
+    for slide in slides:
+        kept = []
+        for index, block in enumerate(slide.blocks):
+            lines = []
+            for line in block.split("\n"):
+                key = line.removeprefix("- ").casefold()
+                if key in repeated and _in_footer_band(slide, index, height):
+                    shown.setdefault(key, line)
+                else:
+                    lines.append(line)
+            kept.append("\n".join(lines))
+        slide.blocks = kept
+    return {shown[key]: repeated[key] for key in shown}
+
+
 _SKIPPED = {"script", "style", "noscript", "template", "svg", "head"}
 _BREAKING = {
     "p", "div", "li", "ul", "ol", "table", "tr", "section", "article", "blockquote", "pre",
@@ -414,6 +810,7 @@ class HtmlExtractor:
 EXTRACTORS: dict[Format, Extractor] = {
     Format.PDF: PdfExtractor(),
     Format.DOCX: DocxExtractor(),
+    Format.PPTX: PptxExtractor(),
     Format.HTML: HtmlExtractor(),
     Format.TXT: TextExtractor(),
 }

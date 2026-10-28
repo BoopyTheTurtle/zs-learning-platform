@@ -16,8 +16,9 @@ from app.config import Settings
 from app.ingestion import classified
 from app.ingestion.chunker import ChunkDraft, chunk
 from app.ingestion.extractors import ExtractionError, ExtractLimits, Unit
-from app.ingestion.filetype import EXTENSIONS, Format, detect_format
+from app.ingestion.filetype import EXTENSIONS, OFFICE_FORMATS, Format, detect_format
 from app.ingestion.isolated import ExtractionTimeout, extract_isolated
+from app.ingestion.officeguard import check_package
 from app.ingestion.scanner import Scanner, ScannerUnavailable, ScanResult
 from app.ingestion.text import detect_language
 from app.ingestion.zipguard import ArchiveRejected, ZipBudget, check_archive
@@ -30,6 +31,8 @@ class IngestConfig:
     """Every limit the pipeline enforces. `from_settings` reads them from the environment."""
 
     max_bytes: int = 25 * 1024 * 1024
+    # DOCX and PPTX carry embedded images, so they get a higher limit than PDF, TXT, and HTML.
+    max_office_bytes: int = 100 * 1024 * 1024
     max_units: int = 50_000
     max_pdf_pages: int = 2000
     zip_budget: ZipBudget = ZipBudget()
@@ -40,6 +43,7 @@ class IngestConfig:
     def from_settings(cls, settings: Settings) -> "IngestConfig":
         return cls(
             max_bytes=settings.max_upload_bytes,
+            max_office_bytes=settings.max_upload_bytes_office,
             max_units=settings.max_units,
             zip_budget=settings.zip_budget(),
             extract_timeout_s=settings.extract_timeout_s,
@@ -87,6 +91,12 @@ def safe_filename(name: str) -> str:
     return base[:200] or "upload"
 
 
+def too_large(limit: int) -> IngestError:
+    return IngestError(
+        413, "file_too_large", f"The file is larger than the {limit // (1024 * 1024)} MB limit."
+    )
+
+
 def sanitize_units(units: list[Unit]) -> list[Unit]:
     """Hook for prompt-injection stripping (spec 5.3, ticket 09). It runs on extracted units
     before chunking, so chunks never hold the stripped text. Today it passes units through."""
@@ -108,18 +118,15 @@ def ingest(
     filename = safe_filename(filename)
     if not data:
         raise IngestError(422, "file_required", "The file is empty.")
-    if len(data) > config.max_bytes:
-        limit_mb = config.max_bytes // (1024 * 1024)
-        raise IngestError(
-            413, "file_too_large", f"The file is larger than the {limit_mb} MB limit."
-        )
+    if len(data) > max(config.max_bytes, config.max_office_bytes):
+        raise too_large(max(config.max_bytes, config.max_office_bytes))
 
     extension = PurePosixPath(filename).suffix.lower()
     claimed = EXTENSIONS.get(extension)
     detected = detect_format(data)
     if claimed is None or detected is None:
         raise IngestError(
-            422, "unsupported_type", "Only PDF, DOCX, TXT, and HTML files are accepted."
+            422, "unsupported_type", "Only PDF, DOCX, PPTX, TXT, and HTML files are accepted."
         )
     if claimed != detected:
         raise IngestError(
@@ -129,13 +136,22 @@ def ingest(
             f"but the content is {detected.value.upper()}.",
         )
 
-    if detected == Format.DOCX:
+    limit = config.max_office_bytes if detected in OFFICE_FORMATS else config.max_bytes
+    if len(data) > limit:
+        raise too_large(limit)
+
+    if detected in OFFICE_FORMATS:
         # Judge the container from its headers before anything inflates a member, the scanner
         # included.
         try:
             check_archive(data, config.zip_budget)
         except ArchiveRejected as exc:
             raise IngestError(422, "archive_rejected", str(exc)) from exc
+    if detected == Format.PPTX:
+        try:
+            check_package(data, config.zip_budget)
+        except ArchiveRejected as exc:
+            raise IngestError(422, "active_content_rejected", str(exc)) from exc
 
     times = {"uploaded": _now()}
     try:
