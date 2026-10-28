@@ -223,9 +223,10 @@ def test_sec03_the_ai_service_principal_has_no_learner_access(db_app, client_as,
 
 def test_sec19_recommendations_follow_the_learner_record_rules(login_as):
     path = lambda who: f"/v1/learners/{ID[who]}/recommendations"  # noqa: E731
-    assert login_as("learner1").get(path("learner1")).status_code == 501  # allowed; stub
+    # The instructor's output: a learner reads their own through /v1/me/recommendations instead.
+    assert login_as("learner1").get(path("learner1")).status_code == 403
     assert login_as("learner1").get(path("learner2")).status_code == 404
-    assert login_as("instructor1").get(path("learner1")).status_code == 501
+    assert login_as("instructor1").get(path("learner1")).status_code == 200
     assert login_as("instructor1").get(path("learner3")).status_code == 404
     assert login_as("owner1").get(path("learner1")).status_code == 403
 

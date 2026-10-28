@@ -1,20 +1,23 @@
-"""Table definitions for identity data. Migration 0002 creates them; queries import from here.
+"""Table definitions for identity, audit, and settings. Migrations create them.
+Queries import from here.
 
 No column holds a name. Users are known by pseudonymous ID (SEC-18); the customer keeps the
 mapping to real people outside this database (ADR-0012).
 """
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     DateTime,
     ForeignKey,
+    String,
     Table,
     Text,
     func,
     true,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from app.db import SCHEMA, metadata
 
@@ -49,4 +52,25 @@ memberships = Table(
     ),
     Column("user_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), primary_key=True),
     Column("member_role", Text, primary_key=True),  # 'learner' or 'instructor'
+)
+
+audit_log = Table(
+    "audit_log",
+    metadata,
+    Column("seq", BigInteger, primary_key=True, autoincrement=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("actor", Text, nullable=False),  # pseudonymous ID, or service:<name>
+    Column("action", Text, nullable=False),
+    Column("target", Text, nullable=False),
+    Column("detail", JSONB, nullable=False),
+    Column("prev_hash", String(64), nullable=False),
+    Column("hash", String(64), nullable=False, unique=True),
+)
+
+app_settings = Table(
+    "app_settings",
+    metadata,
+    Column("key", Text, primary_key=True),
+    Column("value", JSONB, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
