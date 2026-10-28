@@ -22,6 +22,14 @@ class Settings(BaseSettings):
 
     token_ttl_s: int = 900
 
+    # Services that may report audit events (`POST /v1/audit/events`), comma-separated. Their
+    # tokens must expire within `service_token_max_ttl_s` of issue.
+    audit_services: str = "service:knowledge"
+    service_token_max_ttl_s: int = Field(default=300, ge=1)
+
+    def audit_service_set(self) -> frozenset[str]:
+        return frozenset(s.strip() for s in self.audit_services.split(",") if s.strip())
+
     # Where the content loader reads course files (ADR-0010). Compose mounts ./content here.
     content_dir: str = "/content"
 
