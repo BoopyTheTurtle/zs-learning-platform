@@ -22,7 +22,8 @@
     "status": "Pakalpojumu stāvoklis",
     "documents": "Dokumenti",
     "upload": "Augšupielādēt dokumentu",
-    "assistant": "Asistents"
+    "assistant": "Asistents",
+    "dashboard": "Grupas panelis"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -104,6 +105,40 @@
       "in_progress": "Procesā",
       "passed": "Nokārtota"
     }
+  },
+  "dashboard": {
+    "title": "Grupas panelis",
+    "group": "Grupa",
+    "updated": "Atjaunots {{time}}",
+    "stale": "Savienojums pārtraukts. Redzami iepriekšējie dati.",
+    "summary": "Audzēkņi: {{learners}} · atbildes: {{answers}} · nepareizi: {{misses}}",
+    "mostMissed": "Visbiežāk nepareizi atbildētie jautājumi",
+    "noMisses": "Pagaidām nav nepareizu atbilžu.",
+    "missRate": "{{percent}}% nepareizi",
+    "missedOf": "Nepareizi {{misses}} no {{answers}} atbildēm",
+    "lesson": "{{id}}. stunda",
+    "learners": "Audzēkņi",
+    "colLearner": "Audzēknis",
+    "colLessons": "Nokārtotas stundas",
+    "colAnswers": "Atbildes",
+    "colWeak": "Vājās tēmas",
+    "colLast": "Pēdējā atbilde",
+    "colFlags": "Atzīme instruktoram",
+    "lessonsOf": "{{passed}} no {{total}}",
+    "answersOf": "{{misses}} nepareizi no {{answers}}",
+    "showFlags": "Atzīme",
+    "hideFlags": "Slēpt",
+    "noFlags": "Atzīmju nav.",
+    "flagsNote": "Atzīme instruktoram. Lēmumu pieņem instruktors; mācību secība netiek mainīta automātiski.",
+    "flagLine": "nepareizi {{misses}} no {{answers}} atbildēm",
+    "criticalMisses": "Kritiskie jautājumi: {{count}}",
+    "lessons": "Stundas"
+  },
+  "recommendation": {
+    "title": "Ieteikums jums",
+    "intro": "Šajās tēmās atbildēts nepareizi vismaz {{count}} reizes.",
+    "missed": "nepareizi {{misses}} no {{answers}} atbildēm",
+    "readAgain": "Izlasiet šīs stundas vēlreiz. Tas ir ieteikums; mācību secība nemainās."
   },
   "groups": {
     "title": "Grupas",

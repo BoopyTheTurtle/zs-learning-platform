@@ -22,7 +22,8 @@
     "status": "Service status",
     "documents": "Documents",
     "upload": "Upload a document",
-    "assistant": "Assistant"
+    "assistant": "Assistant",
+    "dashboard": "Group dashboard"
   },
   "roles": {
     "learner": "Learner",
@@ -104,6 +105,40 @@
       "in_progress": "In progress",
       "passed": "Passed"
     }
+  },
+  "dashboard": {
+    "title": "Group dashboard",
+    "group": "Group",
+    "updated": "Updated {{time}}",
+    "stale": "Connection lost. Showing the previous data.",
+    "summary": "Learners: {{learners}} · answers: {{answers}} · wrong: {{misses}}",
+    "mostMissed": "Most-missed questions",
+    "noMisses": "No wrong answers yet.",
+    "missRate": "{{percent}}% wrong",
+    "missedOf": "Wrong {{misses}} of {{answers}} answers",
+    "lesson": "Lesson {{id}}",
+    "learners": "Learners",
+    "colLearner": "Learner",
+    "colLessons": "Lessons passed",
+    "colAnswers": "Answers",
+    "colWeak": "Weak topics",
+    "colLast": "Last answer",
+    "colFlags": "Flag for the instructor",
+    "lessonsOf": "{{passed}} of {{total}}",
+    "answersOf": "{{misses}} wrong of {{answers}}",
+    "showFlags": "Flag",
+    "hideFlags": "Hide",
+    "noFlags": "No flags.",
+    "flagsNote": "A flag for the instructor. The instructor decides; nothing changes the learning sequence automatically.",
+    "flagLine": "wrong {{misses}} of {{answers}} answers",
+    "criticalMisses": "Critical questions: {{count}}",
+    "lessons": "Lessons"
+  },
+  "recommendation": {
+    "title": "A suggestion for you",
+    "intro": "You answered these topics wrongly at least {{count}} times.",
+    "missed": "wrong {{misses}} of {{answers}} answers",
+    "readAgain": "Read these lessons again. This is a suggestion; your learning sequence does not change."
   },
   "groups": {
     "title": "Groups",
