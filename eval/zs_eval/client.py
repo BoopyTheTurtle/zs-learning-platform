@@ -10,6 +10,19 @@ from dataclasses import dataclass, field
 import httpx
 import jwt
 
+RETRY_DELAYS_S = (2.0, 6.0)
+TRANSIENT = (
+    "HTTP 429",
+    "HTTP 503",
+    "provider error: RemoteProtocolError",
+    "provider error: ConnectError",
+    "provider error: ReadError",
+)
+
+
+def _is_transient(error: str | None) -> bool:
+    return bool(error) and any(marker in error for marker in TRANSIENT)
+
 
 @dataclass
 class ChatResult:
@@ -23,6 +36,7 @@ class ChatResult:
     showcase: str | None = None
     error: str | None = None
     raw_usage: dict = field(default_factory=dict)
+    retries: int = 0
 
 
 class Gateway:
@@ -54,7 +68,19 @@ class Gateway:
         response.raise_for_status()
         return response.json()
 
-    def chat(
+    def chat(self, *args, **kwargs) -> ChatResult:
+        """Call the gateway; retry a transient provider fault (dropped connection, 429, 503)."""
+        result = self._chat_once(*args, **kwargs)
+        for delay in RETRY_DELAYS_S:
+            if not _is_transient(result.error):
+                break
+            time.sleep(delay)
+            retries = result.retries + 1
+            result = self._chat_once(*args, **kwargs)
+            result.retries = retries
+        return result
+
+    def _chat_once(
         self,
         messages: list[dict[str, str]],
         model: str | None = None,

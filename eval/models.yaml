@@ -15,3 +15,4 @@ chat:
 embedding:
   - {pattern: "embeddinggemma-2*", register_row: "EmbeddingGemma 2"}
   - {pattern: "granite-embedding*", register_row: "Granite Embedding 311M Multilingual R2"}
+  - {pattern: "mistral-embed*", register_row: "Mistral Embed", hosted: true}

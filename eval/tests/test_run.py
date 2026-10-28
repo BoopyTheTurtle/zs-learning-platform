@@ -172,3 +172,30 @@ def test_retrieval_check_scores_embeddings_against_a_lexical_baseline(tmp_path):
         [run.run(DATA, CONFIG, gateway(oracle), out_dir=tmp_path, log=io.StringIO(), limit=2)],
         [path],
     )
+
+
+def test_transient_provider_faults_are_retried_but_other_errors_are_not(monkeypatch):
+    from zs_eval import client
+
+    monkeypatch.setattr(client, "RETRY_DELAYS_S", (0.0, 0.0))
+    calls = []
+
+    def flaky(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) < 3:
+            return client.ChatResult(error="HTTP 502: provider error: RemoteProtocolError")
+        return client.ChatResult(text="ok")
+
+    monkeypatch.setattr(client.Gateway, "_chat_once", flaky)
+    result = gateway(oracle).chat([{"role": "user", "content": "x"}])
+    assert result.text == "ok" and result.retries == 2 and len(calls) == 3
+
+    calls.clear()
+    monkeypatch.setattr(
+        client.Gateway,
+        "_chat_once",
+        lambda self, *a, **k: (
+            calls.append(1) or client.ChatResult(error="HTTP 502: no answer text")
+        ),
+    )
+    assert gateway(oracle).chat([{"role": "user", "content": "x"}]).error and len(calls) == 1
