@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { useDb } from "../api";
+import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { Icon } from "../ui";
 import HomeScreen from "./HomeScreen";
-import OnboardingScreen from "./OnboardingScreen";
 import LearnScreen, { LessonScreen, ModuleTestScreen } from "./LearnScreen";
 import ScenariosScreen, { ScenarioPlayer } from "./ScenariosScreen";
 import HistoryScreen from "./HistoryScreen";
@@ -17,30 +15,23 @@ const TABS = [
   { to: "/demo/m/ai", label: "AI palīgs", icon: "chat" as const },
 ];
 
-/** The guardsman's phone app: 390 px wide, one-handed, tab bar at the thumb. */
+/**
+ * The guardsman's phone app: 390 px wide, one-handed, tab bar at the thumb.
+ * No onboarding: the code links to unit and role in the unit's personnel system.
+ */
 export default function MobileShell() {
-  const { profile } = useDb();
-  const { pathname } = useLocation();
-  // The tab bar stays visible everywhere except onboarding, so you never lose your way.
-  const focus = pathname.startsWith("/demo/m/sakt");
-
   return (
     <div className="phone-stage">
       <div className="phone">
-        <Routes>
-          <Route path="sakt" element={<OnboardingScreen />} />
-          <Route path="*" element={profile ? <AppRoutes /> : <Navigate to="/demo/m/sakt" replace />} />
-        </Routes>
-        {!focus && profile && (
-          <nav className="tabbar" aria-label="Lietotnes navigācija">
-            {TABS.map((t) => (
-              <NavLink key={t.to} to={t.to} end={t.end}>
-                <Icon name={t.icon} size={22} />
-                {t.label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
+        <AppRoutes />
+        <nav className="tabbar" aria-label="Lietotnes navigācija">
+          {TABS.map((t) => (
+            <NavLink key={t.to} to={t.to} end={t.end}>
+              <Icon name={t.icon} size={22} />
+              {t.label}
+            </NavLink>
+          ))}
+        </nav>
       </div>
     </div>
   );

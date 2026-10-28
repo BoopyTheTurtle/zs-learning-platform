@@ -1,4 +1,4 @@
-import type { BaselineQuestion, MarchLetter, Module, Scenario, SlideRef, Topic } from "./types";
+import type { MarchLetter, Module, Scenario, SlideRef, Topic } from "./types";
 
 /*
  * Demo course content. Nothing here is written from memory: every answer key and quote comes from
@@ -158,68 +158,6 @@ export const SCENARIO: Scenario = {
     },
   ],
 };
-
-export const BASELINE: BaselineQuestion[] = [
-  {
-    id: "b1",
-    topic: "tfc-march",
-    question: "Kas MARCH PAWS secībā ir pirmā prioritāte?",
-    options: [
-      { id: "a", text: "M — masīva asiņošana" },
-      { id: "b", text: "A — elpceļu caurlaidība" },
-      { id: "c", text: "R — elpošana" },
-    ],
-    sourceKey: "a",
-    ref: { module: 4, slide: 9 },
-  },
-  {
-    id: "b2",
-    topic: "cuf-fire",
-    question: "Biedrs ievainots, un jūs esat zem efektīvas uguns. Ko dari vispirms?",
-    options: [
-      { id: "a", text: "Skrienu pie cietušā" },
-      { id: "b", text: "Atbildu ar pretuguni un ieņemu aizsegu" },
-      { id: "c", text: "Pārsienu brūci" },
-    ],
-    sourceKey: "b",
-    ref: { module: 3, slide: 4 },
-  },
-  {
-    id: "b3",
-    topic: "cuf-airway",
-    question: "Vai ugunsdarbības zonā aprūpē elpceļu un elpošanas traucējumus?",
-    options: [
-      { id: "a", text: "Jā" },
-      { id: "b", text: "Nē" },
-    ],
-    sourceKey: "b",
-    ref: { module: 8, slide: 9 },
-  },
-  {
-    id: "b4",
-    topic: "ifak",
-    question: "Ko apzīmē saīsinājums IFAK?",
-    options: [
-      { id: "a", text: "Vienības medicīnas soma" },
-      { id: "b", text: "Evakuācijas pieprasījuma forma" },
-      { id: "c", text: "Individuālais paplašinātās pirmās palīdzības komplekts" },
-    ],
-    sourceKey: "c",
-    ref: { module: 2, slide: 3 },
-  },
-  {
-    id: "b5",
-    topic: "tacevac-docs",
-    question: "Ko nozīmē «M» MIST ziņojumā?",
-    options: [
-      { id: "a", text: "Ievainojuma mehānisms" },
-      { id: "b", text: "Medikamenti" },
-      { id: "c", text: "Masīva asiņošana" },
-    ],
-    sourceKey: "a",
-    ref: { module: 1, slide: 16 },
-  },
-];
 
 /** MARCH PAWS as module 4, slide 9 lists it. */
 export const MARCH_PAWS: { letter: MarchLetter; label: string; group: "MARCH" | "PAWS" }[] = [

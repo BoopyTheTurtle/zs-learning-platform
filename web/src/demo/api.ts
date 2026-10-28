@@ -24,11 +24,11 @@ interface Db {
 
 const KEY = "zs.demo.v1";
 
-function fresh(withProfile: boolean): Db {
+function fresh(): Db {
   return {
-    profile: withProfile ? DEMO_PROFILE : null,
-    attempts: withProfile ? seedAttempts() : [],
-    minutesByDay: withProfile ? [...SEED_MINUTES_BY_DAY] : [0, 0, 0, 0, 0, 0, 0],
+    profile: DEMO_PROFILE,
+    attempts: seedAttempts(),
+    minutesByDay: [...SEED_MINUTES_BY_DAY],
     proposals: seedProposals(),
     audit: seedAudit(),
     offline: false,
@@ -41,11 +41,11 @@ function fresh(withProfile: boolean): Db {
 function load(): Db {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...fresh(true), ...(JSON.parse(raw) as Partial<Db>) };
+    if (raw) return { ...fresh(), ...(JSON.parse(raw) as Partial<Db>) };
   } catch {
     // Storage blocked or corrupt: start from the seed.
   }
-  return fresh(true);
+  return fresh();
 }
 
 let db: Db = load();
@@ -73,14 +73,14 @@ export function useDb(): Db {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Demo control: start over, with the prepared profile or from onboarding. */
-export function resetDemo(withProfile: boolean): void {
+/** Demo control: start over with the prepared profile. */
+export function resetDemo(): void {
   try {
     sessionStorage.removeItem("zs.demo.run");
   } catch {
     // Nothing saved.
   }
-  db = fresh(withProfile);
+  db = fresh();
   commit({});
 }
 
@@ -90,12 +90,6 @@ function audit(actor: string, action: string, target: string): AuditEvent[] {
 }
 
 /* ---------- core (contracts/core.openapi.yaml) ---------- */
-
-/** Proposed: PUT /v1/learners/{id}/profile. Nickname stays on the device (ADR-0012). */
-export async function saveProfile(profile: Profile): Promise<void> {
-  await wait(250);
-  commit({ profile });
-}
 
 /** Proposed: POST /v1/attempts (xAPI "answered"). Queued while offline. */
 export function recordAttempt(attempt: Attempt, minutes = 1): void {

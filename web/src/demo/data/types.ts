@@ -69,15 +69,6 @@ export interface Scenario {
   decisions: Decision[];
 }
 
-export interface BaselineQuestion {
-  id: string;
-  topic: string;
-  question: string;
-  options: Option[];
-  sourceKey: string;
-  ref: SlideRef;
-}
-
 export interface Attempt {
   decisionId: string;
   topic: string;
