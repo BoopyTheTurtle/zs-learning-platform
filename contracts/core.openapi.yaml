@@ -476,7 +476,7 @@ components:
         answers: {type: integer, minimum: 1}
         lessons:
           type: array
-          description: Lessons whose questions carry the topic, in lesson order
+          description: Lessons where the learner missed a question on the topic, in lesson order
           items:
             type: object
             required: [id, title]
