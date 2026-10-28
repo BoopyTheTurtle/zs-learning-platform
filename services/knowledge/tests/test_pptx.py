@@ -209,6 +209,16 @@ def test_doc01_a_footer_typed_into_a_text_box_on_most_slides_is_stripped_and_lis
     assert "#TCCC-CLS-PPT-17" in doc.lines()
 
 
+def test_doc01_a_running_header_at_the_top_is_kept_because_it_names_the_topic():
+    slides = [
+        [shape("HIPOTERMIJA", y=200000), title(f"Slaids {n}"), shape(f"Saturs {n}", y=2000000)]
+        for n in range(1, 7)
+    ]
+    doc, report = extract(make_pptx(slides))
+    assert report.stripped == {}
+    assert doc.full_text().count("HIPOTERMIJA") == 6
+
+
 def test_doc01_a_line_on_a_few_slides_is_content_not_boilerplate():
     slides = [[title(f"Slaids {n}"), shape(f"Saturs {n}")] for n in range(1, 9)]
     for n in (0, 1):

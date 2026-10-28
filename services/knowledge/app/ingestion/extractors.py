@@ -323,9 +323,11 @@ _PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 # Placeholders that repeat on every slide by design: footer, slide number, date, header.
 _CHROME = frozenset({"ftr", "sldNum", "dt", "hdr"})
 _TITLES = frozenset({"title", "ctrTitle"})
-# A line counts as deck boilerplate when it sits in a shape on at least this many slides and on at
-# least this share of them. Shorter decks have no boilerplate by this rule, because a line that
-# repeats on three of four slides may be content.
+# A line counts as deck boilerplate when it sits in a shape in the footer band at the bottom of
+# the slide, on at least this many slides and on at least this share of them. Shorter decks have
+# no boilerplate by this rule, because a line that repeats on three of four slides may be content.
+# A running header at the top is kept: it names the topic, which a short chunk would lack.
+_FOOTER_BAND = 0.88  # a shape starting below this share of the slide height is in the band
 _BOILERPLATE_MIN_SLIDES = 3
 _BOILERPLATE_MIN_SHARE = 0.5
 _BOILERPLATE_MAX_CHARS = 120
@@ -438,6 +440,7 @@ class _Slide:
     def __init__(self) -> None:
         self.title = ""
         self.blocks: list[str] = []  # one per shape, table, or SmartArt, lines joined by "\n"
+        self.tops: list[int | None] = []  # each block's top edge; None for a group member or frame
         self.raw: list[str] = []
         self.pictures = 0
         self.tables = 0
@@ -478,10 +481,12 @@ def _shape(sp, slide: _Slide, top: bool) -> None:
     if kind in _TITLES and not slide.title:
         slide.title = " ".join(line.removeprefix("- ") for line in lines)
         return
+    off = sp.find(f"{_P}spPr/{_A}xfrm/{_A}off") if top else None
+    placed = off is not None and (off.get("y") or "").lstrip("-").isdigit()
     slide.blocks.append("\n".join(lines))
+    slide.tops.append(int(off.get("y")) if placed else None)
     if top and kind is None and len(lines) == 1 and len(lines[0]) <= _TITLE_MAX_CHARS:
-        off = sp.find(f"{_P}spPr/{_A}xfrm/{_A}off")
-        if off is not None and (off.get("y") or "").lstrip("-").isdigit():
+        if placed:
             x = off.get("x") or "0"
             size = max(
                 (int(r.get("sz")) for r in body.iter(_A + "rPr") if (r.get("sz") or "").isdigit()),
@@ -516,6 +521,7 @@ def _frame(frame, slide: _Slide, diagrams: dict[str, list[str]]) -> None:
         if rows:
             slide.tables += 1
             slide.blocks.append("\n".join(rows))
+            slide.tops.append(None)
         return
     ids = frame.find(f".//{_DGM}relIds")
     if ids is not None:
@@ -524,6 +530,7 @@ def _frame(frame, slide: _Slide, diagrams: dict[str, list[str]]) -> None:
         if lines:
             slide.smartart += 1
             slide.blocks.append("\n".join(lines))
+            slide.tops.append(None)
 
 
 def _diagram_lines(root) -> list[str]:
@@ -631,7 +638,7 @@ class PptxExtractor:
             if _LAYOUT_PARTS.match(name):
                 raw_lines += _all_lines(_xml(reader.read(info), "PPTX"))
 
-        report.stripped = _strip_boilerplate(slides)
+        report.stripped = _strip_boilerplate(slides, height)
         units: list[Unit] = []
 
         def add(unit: Unit) -> None:
@@ -659,16 +666,24 @@ class PptxExtractor:
         return ExtractedDoc(units, page_count=report.slides, raw_lines=raw_lines), report
 
 
-def _strip_boilerplate(slides: list[_Slide]) -> dict[str, int]:
-    """Remove from every slide the short lines that sit in shapes on most slides: a footer typed
-    into a text box, a confidentiality tag, a running label. Returns each stripped line with the
-    number of slides it appeared on. Titles are kept, and so are decks too short to judge."""
+def _in_footer_band(slide: _Slide, index: int, height: int) -> bool:
+    top = slide.tops[index]
+    return top is not None and height > 0 and top >= height * _FOOTER_BAND
+
+
+def _strip_boilerplate(slides: list[_Slide], height: int) -> dict[str, int]:
+    """Remove from every slide the short lines that sit in shapes in the footer band on most
+    slides: a footer or reference code typed into a text box. Returns each stripped line with
+    the number of slides it appeared on. Titles, running headers, and body text are kept, and
+    so are decks too short to judge."""
     count = len(slides)
     if count <= _BOILERPLATE_MIN_SLIDES:
         return {}
     seen: dict[str, set[int]] = {}
     for number, slide in enumerate(slides):
-        for block in slide.blocks:
+        for index, block in enumerate(slide.blocks):
+            if not _in_footer_band(slide, index, height):
+                continue
             for line in block.split("\n"):
                 key = line.removeprefix("- ").casefold()
                 if key and len(key) <= _BOILERPLATE_MAX_CHARS:
@@ -680,11 +695,11 @@ def _strip_boilerplate(slides: list[_Slide]) -> dict[str, int]:
     shown: dict[str, str] = {}
     for slide in slides:
         kept = []
-        for block in slide.blocks:
+        for index, block in enumerate(slide.blocks):
             lines = []
             for line in block.split("\n"):
                 key = line.removeprefix("- ").casefold()
-                if key in repeated:
+                if key in repeated and _in_footer_band(slide, index, height):
                     shown.setdefault(key, line)
                 else:
                     lines.append(line)
