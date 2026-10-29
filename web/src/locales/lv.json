@@ -31,7 +31,8 @@
     "review": "Pārskatīšana",
     "courses": "Kursi",
     "course": "Kurss",
-    "module": "Modulis"
+    "module": "Modulis",
+    "questions": "Jautājumu rinda"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -566,5 +567,100 @@
     },
     "waitingNote": "Izvērtēšanu gaida brīvā teksta atbildes: {{count}}. Pēc tam rezultāts un moduļa pabeigšana kļūs galīgi.",
     "staysNote": "Modulis paliek pabeigts no iepriekšēja mēģinājuma. Ja vēlaties atkārtot vielu, izlasiet avota lapas par kļūdainajām atbildēm."
+  },
+  "questions": {
+    "title": "Jautājumu rinda",
+    "intro": "Jautājumu melnraksti, ko uzrakstījis cilvēks vai sagatavojis mākslīgais intelekts. Tikai apstiprināts jautājums nonāk pie audzēkņiem. Apstiprināšana tiek ierakstīta audita žurnālā.",
+    "listLabel": "Jautājumu melnraksti",
+    "detail": "Jautājums",
+    "empty": "Neapstiprinātu jautājumu nav.",
+    "count_zero": "{{count}} jautājumu",
+    "count_one": "{{count}} jautājums",
+    "count_other": "{{count}} jautājumi",
+    "refresh": "Atjaunot sarakstu",
+    "module": "{{n}}. modulis: {{title}}",
+    "moduleFallback": "Modulis",
+    "select": "Atlasīt: {{text}}",
+    "filter": {
+      "course": "Kurss",
+      "module": "Modulis",
+      "allCourses": "Visi kursi",
+      "allModules": "Visi moduļi"
+    },
+    "aiDrafted": "MI sagatavots melnraksts",
+    "humanDrafted": "Cilvēka rakstīts",
+    "version": "{{n}}. versija",
+    "critical": "Kritisks",
+    "generation": "Sagatavoja: {{model}} ({{where}}).",
+    "locality": {
+      "local": "vietējs modelis",
+      "hosted_showcase": "demonstrācijas modelis, tikai publiskam saturam"
+    },
+    "type": {
+      "single": "Viena pareiza atbilde",
+      "multi": "Vairākas pareizas atbildes",
+      "free_text": "Brīvā teksta atbilde"
+    },
+    "optionsSingle": "Atbilžu varianti (viens pareizs)",
+    "optionsMulti": "Atbilžu varianti (viens vai vairāki pareizi)",
+    "correct": "pareizi",
+    "expectedPoints": "Atbildē jābūt",
+    "explanation": "Paskaidrojums",
+    "graderIs": "Vērtē: {{grader}}",
+    "grader": {
+      "ai": "MI (atzīmēts un labojams)",
+      "human": "instruktors"
+    },
+    "source": "Avots: {{title}}, {{page}}. lpp.",
+    "backToSource": "Atpakaļ uz avota lapu",
+    "approve": "Apstiprināt",
+    "discard": "Atmest",
+    "discardConfirm": "Atmest šo melnrakstu?",
+    "discardYes": "Jā, atmest",
+    "discardNo": "Atcelt",
+    "approveNote": "Apstiprināšana publicē jautājumu pašreizējā versijā. Labojums pēc apstiprināšanas to atgriež melnrakstos.",
+    "saved": "Labojums saglabāts. Jautājums paliek melnraksts, līdz to apstiprināsiet.",
+    "bulk": {
+      "all": "Atlasīt visus",
+      "approve_zero": "Apstiprināt atlasītos",
+      "approve_one": "Apstiprināt atlasīto ({{count}})",
+      "approve_other": "Apstiprināt atlasītos ({{count}})",
+      "done": "Apstiprināti: {{approved}}. Neizdevās: {{failed}}."
+    },
+    "edit": {
+      "open": "Labot",
+      "title": "Jautājuma labošana",
+      "text": "Jautājuma teksts",
+      "optionsSingle": "Atbilžu varianti (atzīmējiet vienu pareizo)",
+      "optionsMulti": "Atbilžu varianti (atzīmējiet visus pareizos)",
+      "isCorrect": "{{n}}. variants ir pareizs",
+      "optionText": "{{n}}. varianta teksts",
+      "addOption": "Pievienot variantu",
+      "removeOption": "Noņemt",
+      "points": "Ko atbildē jāiekļauj",
+      "pointText": "{{n}}. punkts",
+      "addPoint": "Pievienot punktu",
+      "removePoint": "Noņemt",
+      "grader": "Kas vērtē atbildi",
+      "explanation": "Paskaidrojums",
+      "stillDraft": "Saglabāšana neapstiprina jautājumu. Tas paliek melnraksts, līdz to apstiprināsiet.",
+      "save": "Saglabāt",
+      "cancel": "Atcelt",
+      "invalid": {
+        "text": "Ierakstiet jautājuma tekstu.",
+        "options": "Vajag vismaz divus atbilžu variantus, un neviens nedrīkst būt tukšs.",
+        "correct": "Atzīmējiet vismaz vienu pareizo variantu.",
+        "single": "Šim jautājumam jābūt tieši vienam pareizam variantam.",
+        "points": "Ierakstiet vismaz vienu punktu, kam jābūt atbildē."
+      }
+    },
+    "error": {
+      "generic": "Darbību neizdevās veikt. Mēģiniet vēlreiz.",
+      "notDraft": "Šis melnraksts jau ir izlemts. Atjaunojiet sarakstu.",
+      "inUse": "Šo jautājumu nevar atmest, jo tas ir lietots. Atsauciet to ziņojumu rindā.",
+      "gone": "Šī jautājuma vairs nav. Atjaunojiet sarakstu.",
+      "forbidden": "Jums nav tiesību to darīt.",
+      "invalid": "Jautājumu nevar apstiprināt. Pārbaudiet tekstu, atbildes un avota lapu."
+    }
   }
 }

@@ -42,6 +42,8 @@ export async function request<T>(
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const response = await fetch(`${base}${path}`, { ...init, headers, cache: "no-store" });
   if (!response.ok) throw await failure(response);
+  // A 204 (a discarded draft) has no body.
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
