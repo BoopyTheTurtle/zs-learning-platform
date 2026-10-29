@@ -179,8 +179,10 @@
       "extracted": "Teksts iegūts",
       "in_review": "Gaida pārskatīšanu",
       "approved": "Apstiprināts",
+      "published": "Publicēts",
       "superseded": "Aizstāts",
       "revoked": "Atsaukts",
+      "withdrawn": "Atsaukts",
       "rejected": "Noraidīts",
       "deleted": "Dzēsts"
     },

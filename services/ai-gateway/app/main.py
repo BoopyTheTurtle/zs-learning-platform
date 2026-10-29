@@ -63,6 +63,14 @@ def _is_showcase(settings: Settings) -> bool:
     return settings.provider != "mock" and settings.provider_locality != "local"
 
 
+def _fingerprint(prompt_text: str, classification: str) -> str | None:
+    """A hash of the prompt for public payloads only. A learner's free text rides in a prompt whose
+    other parts are known, so the hash of a short answer could be guessed back (SEC-23)."""
+    if classification != "public":
+        return None
+    return hashlib.sha256(prompt_text.encode()).hexdigest()
+
+
 def _audit(**fields: Any) -> None:
     audit.info(json.dumps({"event": "ai_request", **fields}, ensure_ascii=False))
 
@@ -121,7 +129,7 @@ async def _call(
         reasoning_tokens=reasoning_tokens(result),
         finish_reason=finish_reason,
         latency_ms=round((time.perf_counter() - started) * 1000),
-        prompt_sha256=hashlib.sha256(prompt_text.encode()).hexdigest(),
+        prompt_sha256=_fingerprint(prompt_text, classification),
     )
     return result
 

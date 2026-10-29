@@ -178,8 +178,10 @@
       "extracted": "Text extracted",
       "in_review": "Waiting for review",
       "approved": "Approved",
+      "published": "Published",
       "superseded": "Superseded",
       "revoked": "Revoked",
+      "withdrawn": "Withdrawn",
       "rejected": "Rejected",
       "deleted": "Deleted"
     },

@@ -173,8 +173,11 @@ class PassageOut(BaseModel):
     version_id: uuid.UUID
     version_number: int
     classification: str
+    page: int
     page_start: int | None
     page_end: int | None
+    snippet: str
+    page_image_url: str
     heading_path: list[str]
     text: str
     score: float
