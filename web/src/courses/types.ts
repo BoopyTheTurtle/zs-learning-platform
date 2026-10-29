@@ -1,0 +1,73 @@
+// Shapes of the course operations in contracts/core.openapi.yaml (GET /v1/catalog/courses,
+// /v1/courses/{id}, /v1/modules/{id}, PUT /v1/modules/{id}/viewed-slides/{page}, GET /v1/courses/{id}/progress).
+
+export interface LocalizedText {
+  lv: string;
+  en: string;
+}
+
+export interface CourseSummary {
+  id: string;
+  title: LocalizedText;
+  safety_critical: boolean;
+  status: "draft" | "published";
+  module_count: number;
+  group_ids: string[];
+  updated_at: string;
+}
+
+export interface Module {
+  id: string;
+  course_id: string;
+  /** Counts from 1 and may skip a number when the course lacks that module. */
+  position: number;
+  title: LocalizedText;
+  document_id: string;
+  version_id: string;
+  page_count: number | null;
+  test_id: string;
+}
+
+export interface Course {
+  id: string;
+  title: LocalizedText;
+  description?: LocalizedText | null;
+  safety_critical: boolean;
+  medical_review: "not_performed" | "approved";
+  status: "draft" | "published";
+  group_ids: string[];
+  /** In learning order. */
+  modules: Module[];
+  final_test_id: string | null;
+}
+
+export interface ModuleTestProgress {
+  test_id: string;
+  pass_mark_percent: number;
+  attempts: number;
+  best_score_percent: number | null;
+  last_score_percent: number | null;
+  passed: boolean;
+  awaiting_review: boolean;
+}
+
+export interface ModuleProgress {
+  module_id: string;
+  position: number;
+  title: LocalizedText;
+  status: "not_started" | "in_progress" | "completed";
+  slides_viewed: number;
+  slide_count: number | null;
+  slides_complete: boolean;
+  test: ModuleTestProgress;
+  completed_at: string | null;
+}
+
+export interface CourseProgress {
+  course_id: string;
+  learner_id: string;
+  modules: ModuleProgress[];
+  modules_completed: number;
+  modules_total: number;
+  rule_complete: boolean;
+}
