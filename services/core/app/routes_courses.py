@@ -1,11 +1,11 @@
-"""Courses, modules, questions, tests, attempts, grades, problem reports, and progress.
+"""Courses, modules, questions, tests, attempts, grades, and progress.
 
 Courses, modules, and progress are built (#99). The routes for questions, tests, attempts,
-grades, and problem reports are authorized and answer 501 until their tickets land (#102,
-#104, #105, #106, #107, #109). The role guards already match contracts/core.openapi.yaml, so a
-refused role gets 403 now and the same 403 later (PRN-07, PRN-09, SEC-19). A final test is
-written by instructors and administrators; the module-test case of PATCH and DELETE narrows to
-instructors when the route is built.
+grades are authorized and answer 501 until their tickets land (#102, #104, #105, #106, #109).
+Problem reports live in `routes_reports` (#107). The role guards already match
+contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later (PRN-07,
+PRN-09, SEC-19). A final test is written by instructors and administrators; the module-test
+case of PATCH and DELETE narrows to instructors when the route is built.
 """
 
 from typing import Annotated
@@ -30,7 +30,6 @@ ContentOwner = Annotated[Principal, Depends(require_roles("content_owner"))]
 Learner = Annotated[Principal, Depends(require_roles("learner"))]
 Author = Annotated[Principal, Depends(require_roles("instructor", "content_owner"))]
 TestAuthor = Annotated[Principal, Depends(require_roles("instructor", "admin"))]
-Reporter = Annotated[Principal, Depends(require_roles("learner", "instructor"))]
 Conn = Annotated[Connection, Depends(get_conn)]
 Config = Annotated[Settings, Depends(get_settings)]
 Catalog = Annotated[KnowledgeCatalog, Depends(get_knowledge_catalog)]
@@ -244,21 +243,6 @@ def get_review_queue(_: Instructor):
 
 @router.post("/answers/{answer_id}/grades", status_code=201)
 def post_answers_grades(answer_id: str, _: Instructor):
-    raise not_implemented()
-
-
-@router.post("/problem-reports", status_code=201)
-def post_problem_reports(_: Reporter):
-    raise not_implemented()
-
-
-@router.get("/problem-reports")
-def get_problem_reports(_: ContentOwner):
-    raise not_implemented()
-
-
-@router.post("/problem-reports/{report_id}/close", status_code=201)
-def post_problem_reports_close(report_id: str, _: ContentOwner):
     raise not_implemented()
 
 
