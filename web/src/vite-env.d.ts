@@ -4,5 +4,7 @@ interface ImportMetaEnv {
   /** "1" shows the demo profile list on a production build. The dev server always shows it. */
   readonly VITE_DEMO_PROFILES?: string;
   /** The dev identity provider's shared password (DEV_USER_PASSWORD). Set it in `web/.env.local`, never in git. */
+  /** "1" (or `--mode mock`, `npm run dev:mock`) answers sign-in, search, pages, and answers from sample data in the browser. Off by default. */
+  readonly VITE_MOCK_KNOWLEDGE?: string;
   readonly VITE_DEMO_PASSWORD?: string;
 }

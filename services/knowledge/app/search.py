@@ -1,6 +1,6 @@
-"""Hybrid search over approved chunks: dense vectors plus keyword matching, fused by rank
-(RAG-03). Every query reads the view `approved_chunks` through the read-only role, so only
-approved, current text can come back (RAG-01, ticket 33), and the clearance filter sits in the
+"""Hybrid search over published chunks: dense vectors plus keyword matching, fused by rank
+(RAG-03). Every query reads the view `published_chunks` through the read-only role, so only
+published, current text can come back (RAG-01, ticket 33), and the clearance filter sits in the
 same statement (RAG-04).
 """
 
@@ -90,7 +90,7 @@ def search_passages(
         rows = conn.execute(
             text(
                 "SELECT chunk_id, 1 - (embedding OPERATOR(public.<=>) CAST(:q AS public.vector))"
-                " AS similarity FROM approved_chunks"
+                " AS similarity FROM published_chunks"
                 f" WHERE classification = ANY(:classes) AND embedding_model = :model {scope}"
                 " ORDER BY embedding OPERATOR(public.<=>) CAST(:q AS public.vector), chunk_id"
                 " LIMIT :n"
@@ -106,7 +106,7 @@ def search_passages(
     if tsquery:
         rows = conn.execute(
             text(
-                "SELECT chunk_id, ts_rank_cd(tsv, q) AS rank FROM approved_chunks,"
+                "SELECT chunk_id, ts_rank_cd(tsv, q) AS rank FROM published_chunks,"
                 " to_tsquery('simple', :tsq) AS q"
                 f" WHERE classification = ANY(:classes) AND tsv @@ q {scope}"
                 " ORDER BY rank DESC, chunk_id LIMIT :n"
@@ -129,7 +129,7 @@ def search_passages(
         text(
             "SELECT chunk_id, document_id, document_title, version_id, version_number,"
             " classification, page_start, page_end, heading_path, text,"
-            f" {match} AS keyword_match FROM approved_chunks"
+            f" {match} AS keyword_match FROM published_chunks"
             " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
         ),
         {"ids": best, "classes": classes, **({"tsq": tsquery} if tsquery else {})},

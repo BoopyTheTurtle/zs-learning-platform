@@ -1,19 +1,26 @@
 """Courses, modules, questions, tests, attempts, grades, problem reports, and progress.
 
-Contract first (ADR-0015, issue 98): every route here is authorized and answers 501 until its
-implementation ticket lands (#99, #102, #104, #105, #106, #107, #109). The role guards already
-match contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later
-(PRN-07, PRN-09, SEC-19). A final test is written by instructors and administrators; the
-module-test case of PATCH and DELETE narrows to instructors when the route is built.
+Courses, modules, and progress are built (#99). The routes for questions, tests, attempts,
+grades, and problem reports are authorized and answer 501 until their tickets land (#102,
+#104, #105, #106, #107, #109). The role guards already match contracts/core.openapi.yaml, so a
+refused role gets 403 now and the same 403 later (PRN-07, PRN-09, SEC-19). A final test is
+written by instructors and administrators; the module-test case of PATCH and DELETE narrows to
+instructors when the route is built.
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
+from sqlalchemy import Connection
 
-from app.identity import Principal, get_principal, require_roles
+from app import course_progress, courses_service, proposals_service
+from app.config import Settings, get_settings
+from app.course_schemas import CoursePatch, CourseWrite, ModuleOrder, ModulePatch, ModuleWrite
+from app.deps import get_conn
+from app.identity import Principal, bearer_token, get_principal, require_roles
+from app.knowledge_client import KnowledgeCatalog, get_knowledge_catalog
 from app.routes_dashboard import instructor_scope
-from app.visibility import LearnerScope
+from app.visibility import LearnerScope, acting_learner
 
 router = APIRouter(prefix="/v1")
 
@@ -24,6 +31,10 @@ Learner = Annotated[Principal, Depends(require_roles("learner"))]
 Author = Annotated[Principal, Depends(require_roles("instructor", "content_owner"))]
 TestAuthor = Annotated[Principal, Depends(require_roles("instructor", "admin"))]
 Reporter = Annotated[Principal, Depends(require_roles("learner", "instructor"))]
+Conn = Annotated[Connection, Depends(get_conn)]
+Config = Annotated[Settings, Depends(get_settings)]
+Catalog = Annotated[KnowledgeCatalog, Depends(get_knowledge_catalog)]
+Token = Annotated[str, Depends(bearer_token)]
 
 
 def not_implemented() -> HTTPException:
@@ -31,63 +42,119 @@ def not_implemented() -> HTTPException:
 
 
 @router.get("/catalog/courses")
-def get_catalog_courses(_: Anyone):
-    raise not_implemented()
+def get_catalog_courses(principal: Anyone, conn: Conn):
+    return courses_service.list_catalog(conn, principal)
 
 
 @router.post("/courses", status_code=201)
-def post_courses(_: Instructor):
-    raise not_implemented()
+def post_courses(body: CourseWrite, principal: Instructor, conn: Conn):
+    course = courses_service.create_course(conn, principal, body.model_dump(mode="json"))
+    return courses_service.course_json(conn, course)
 
 
 @router.get("/courses/{course_id}")
-def get_courses(course_id: str, _: Anyone):
-    raise not_implemented()
+def get_courses(course_id: str, principal: Anyone, conn: Conn):
+    course = courses_service.require_course(conn, principal, course_id)
+    return courses_service.course_json(conn, course)
 
 
 @router.patch("/courses/{course_id}")
-def patch_courses(course_id: str, _: Instructor):
-    raise not_implemented()
+def patch_courses(course_id: str, body: CoursePatch, principal: Instructor, conn: Conn):
+    course = courses_service.require_course(conn, principal, course_id)
+    fields = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
+    for required in ("title", "safety_critical", "group_ids"):
+        if fields.get(required, "") is None:
+            raise HTTPException(status_code=422, detail=f"{required} cannot be null")
+    edited = courses_service.edit_course(conn, principal, course, fields)
+    return courses_service.course_json(conn, edited)
 
 
 @router.delete("/courses/{course_id}", status_code=204)
-def delete_courses(course_id: str, _: Instructor):
-    raise not_implemented()
+def delete_courses(course_id: str, principal: Instructor, conn: Conn):
+    courses_service.delete_course(conn, courses_service.require_course(conn, principal, course_id))
 
 
-@router.post("/courses/{course_id}/unpublish", status_code=201)
-def post_courses_unpublish(course_id: str, _: ContentOwner):
-    raise not_implemented()
+@router.post("/courses/{course_id}/unpublish")
+def post_courses_unpublish(course_id: str, principal: ContentOwner, conn: Conn):
+    course = proposals_service.unpublish(conn, principal, course_id)
+    return courses_service.course_json(conn, course)
 
 
 @router.post("/courses/{course_id}/modules", status_code=201)
-def post_courses_modules(course_id: str, _: Instructor):
-    raise not_implemented()
+def post_courses_modules(
+    course_id: str,
+    body: ModuleWrite,
+    principal: Instructor,
+    conn: Conn,
+    catalog: Catalog,
+    token: Token,
+):
+    course = courses_service.require_course(conn, principal, course_id)
+    if course.status == "published":
+        raise courses_service.course_published()
+    linked = courses_service.resolve_document(catalog, token, body.document_id, body.version_id)
+    module = courses_service.add_module(conn, course, body.model_dump(mode="json"), linked)
+    return courses_service.module_json(module)
 
 
 @router.put("/courses/{course_id}/modules/order")
-def put_courses_modules_order(course_id: str, _: Instructor):
-    raise not_implemented()
+def put_courses_modules_order(course_id: str, body: ModuleOrder, principal: Instructor, conn: Conn):
+    course = courses_service.require_course(conn, principal, course_id)
+    modules = courses_service.set_order(conn, course, body.module_ids)
+    return [courses_service.module_json(m) for m in modules]
 
 
 @router.get("/modules/{module_id}")
-def get_modules(module_id: str, _: Anyone):
-    raise not_implemented()
+def get_modules(module_id: str, principal: Anyone, conn: Conn):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    return courses_service.module_json(module)
 
 
 @router.patch("/modules/{module_id}")
-def patch_modules(module_id: str, _: Instructor):
-    raise not_implemented()
+def patch_modules(
+    module_id: str,
+    body: ModulePatch,
+    principal: Instructor,
+    conn: Conn,
+    catalog: Catalog,
+    token: Token,
+):
+    module, course = courses_service.require_module(conn, principal, module_id)
+    if course.status == "published":
+        raise courses_service.course_published()
+    fields = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
+    if fields.get("title", "") is None:
+        raise HTTPException(status_code=422, detail="title cannot be null")
+    linked = None
+    if body.document_id is not None or body.version_id is not None:
+        linked = courses_service.resolve_document(
+            catalog, token, body.document_id or module.document_id, body.version_id
+        )
+    edited = courses_service.edit_module(conn, course, module, fields, linked)
+    return courses_service.module_json(edited)
 
 
 @router.delete("/modules/{module_id}", status_code=204)
-def delete_modules(module_id: str, _: Instructor):
-    raise not_implemented()
+def delete_modules(module_id: str, principal: Instructor, conn: Conn):
+    module, course = courses_service.require_module(conn, principal, module_id)
+    courses_service.remove_module(conn, course, module)
 
 
 @router.put("/modules/{module_id}/viewed-slides/{page}")
-def put_modules_viewed_slides_page(module_id: str, page: int, _: Learner):
-    raise not_implemented()
+def put_modules_viewed_slides_page(
+    module_id: str,
+    page: Annotated[int, Path(ge=1)],
+    scope: Annotated[LearnerScope, Depends(acting_learner)],
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    if module.page_count is not None and page > module.page_count:
+        raise HTTPException(status_code=422, detail="the module has no such slide")
+    return course_progress.record_slide_view(
+        conn, scope.learner_id, module, page, settings.module_pass_mark_percent
+    )
 
 
 @router.get("/modules/{module_id}/questions")
@@ -196,12 +263,31 @@ def post_problem_reports_close(report_id: str, _: ContentOwner):
 
 
 @router.get("/courses/{course_id}/progress")
-def get_courses_progress(course_id: str, _: Learner):
-    raise not_implemented()
+def get_courses_progress(
+    course_id: str,
+    scope: Annotated[LearnerScope, Depends(acting_learner)],
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+):
+    course = courses_service.require_course(conn, principal, course_id)
+    return course_progress.course_progress(
+        conn, scope.learner_id, course.id, settings.module_pass_mark_percent
+    )
 
 
 @router.get("/learners/{learner_id}/courses/{course_id}/progress")
 def get_learners_courses_progress(
-    course_id: str, _: Annotated[LearnerScope, Depends(instructor_scope)]
+    course_id: str,
+    scope: Annotated[LearnerScope, Depends(instructor_scope)],
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
 ):
-    raise not_implemented()
+    course = courses_service.require_course(conn, principal, course_id)
+    taught = set(courses_service.group_ids_of(conn, course.id))
+    if scope.group_ids is not None and not taught & scope.group_ids:
+        raise courses_service.not_found()
+    return course_progress.course_progress(
+        conn, scope.learner_id, course.id, settings.module_pass_mark_percent
+    )

@@ -4,6 +4,7 @@ Synthetic text only (ADR-0008)."""
 import uuid
 
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.main import app
 from tests import files
@@ -55,6 +56,21 @@ def owner(clearance="restricted") -> TestClient:
 
 def approve(version_id, client=None):
     return (client or owner()).post(f"/v1/versions/{version_id}/approve")
+
+
+def leave_in_review(env, version_id=None):
+    """Put a published version (every one, when none is named) back to how it waited before upload
+    published: `processed`, with its chunks and no embeddings. Only a version from before that
+    change looks like this."""
+    with env.engine.begin() as conn:
+        conn.execute(text("DELETE FROM chunk_embeddings"))
+        conn.execute(
+            text(
+                "UPDATE document_versions SET status = 'processed'"
+                " WHERE CAST(:v AS uuid) IS NULL OR id = CAST(:v AS uuid)"
+            ),
+            {"v": version_id},
+        )
 
 
 def upload_and_approve(items, classification="public", title="Dokuments", document_id=None):

@@ -25,7 +25,7 @@ from app.ingestion.scanner import build_scanner
 from app.main import app
 from tests import corpus, files
 from tests.conftest import SECRET
-from tests.corpus import approve, as_user, new_id, owner
+from tests.corpus import as_user, new_id, owner
 
 PNG = b"\x89PNG\r\n\x1a\n"
 LATVIAN = "āčēģīķļņšūž"
@@ -361,7 +361,6 @@ def upload_file(name, data, classification="public", title="Lapas", content_type
 def test_doc11_a_pdf_upload_lists_its_pages_and_serves_each_image_and_the_original(pages_env):
     version = upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
     assert version["page_count"] == 3
-    approve(version["id"])
     reader = as_user("learner", clearance="public")
 
     listing = reader.get(f"/v1/versions/{version['id']}/pages")
@@ -389,7 +388,6 @@ def test_doc11_a_pdf_upload_lists_its_pages_and_serves_each_image_and_the_origin
 
 def test_doc11_a_page_outside_the_document_is_a_404(pages_env):
     version = upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
-    approve(version["id"])
     reader = as_user("learner", clearance="public")
     for n in (0, 4, -1):
         assert reader.get(f"/v1/versions/{version['id']}/pages/{n}/image").status_code == 404
@@ -397,7 +395,6 @@ def test_doc11_a_page_outside_the_document_is_a_404(pages_env):
 
 def test_doc11_pages_check_clearance_on_every_request(pages_env):
     version = upload_file("slepena.pdf", files.make_pdf(PDF_PAGES), classification="restricted")
-    approve(version["id"])
     base = f"/v1/versions/{version['id']}"
     low = as_user("learner", clearance="internal")
     for path in (f"{base}/pages", f"{base}/pages/1/image", f"{base}/pdf"):
@@ -405,17 +402,18 @@ def test_doc11_pages_check_clearance_on_every_request(pages_env):
         assert as_user("learner", clearance="restricted").get(path).status_code == 200, path
 
 
-def test_doc11_a_version_not_yet_approved_is_hidden_from_readers_and_open_to_curators(pages_env):
+def test_doc11_a_withdrawn_version_is_hidden_from_readers_and_open_to_curators(pages_env):
     version = upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
     path = f"/v1/versions/{version['id']}/pages"
+    assert as_user("learner").get(path).status_code == 200
+    assert owner().post(f"/v1/versions/{version['id']}/withdraw").status_code == 200
     assert as_user("learner").get(path).status_code == 404
     assert as_user("instructor").get(path).status_code == 404
-    assert owner().get(path).status_code == 200  # a curator checks the slides before approving
+    assert owner().get(path).status_code == 200  # the record stays readable for a curator
 
 
 def test_doc11_a_service_principal_may_not_read_pages(pages_env):
     version = upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
-    approve(version["id"])
     service = as_user("service", sub="service:ai", clearance="restricted")
     for suffix in ("/pages", "/pages/1/image", "/pdf"):
         assert service.get(f"/v1/versions/{version['id']}{suffix}").status_code == 403
@@ -432,8 +430,6 @@ def test_doc11_a_version_stored_before_rendering_answers_404_not_500(index_env):
     """index_env renders nothing, like the versions uploaded before this stage existed."""
     version = corpus.upload(corpus.BLEEDING)["version"]
     pdf_version = upload_file("lapas.pdf", files.make_pdf(PDF_PAGES), title="Vecā")
-    approve(version["id"])
-    approve(pdf_version["id"])
     reader = as_user("learner")
     assert reader.get(f"/v1/versions/{version['id']}/pages").status_code == 404
     assert reader.get(f"/v1/versions/{version['id']}/pdf").status_code == 404
@@ -449,7 +445,6 @@ def test_doc11_a_deck_upload_stores_the_pdf_and_the_slide_images_beside_the_orig
         content_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
     )
     assert version["page_count"] == 3
-    approve(version["id"])
     reader = as_user("learner")
     pdf = reader.get(f"/v1/versions/{version['id']}/pdf")
     assert pdf.status_code == 200 and len(PdfReader(io.BytesIO(pdf.content)).pages) == 3

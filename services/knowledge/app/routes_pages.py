@@ -24,12 +24,9 @@ from app.routes_review import _counted, _download_name
 
 log = logging.getLogger("knowledge.pages")
 
-# Searchable versions: any reader. The spec renames `approved` to `published` (ADR-0016); both
-# names stay here until the status migration lands, so this module needs no change then.
-PUBLISHED = frozenset({"approved", "published"})
-# The record: curators only. `in_review` lets a curator see the slides before approving; it goes
-# away when upload publishes directly.
-RECORD = frozenset({"superseded", "revoked", "withdrawn", "in_review"})
+# Searchable versions: any reader. The record (superseded and withdrawn): curators only.
+PUBLISHED = frozenset({"published"})
+RECORD = frozenset({"superseded", "withdrawn"})
 
 NO_STORE = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}
 
