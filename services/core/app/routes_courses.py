@@ -3,7 +3,8 @@
 Contract first (ADR-0015, issue 98): every route here is authorized and answers 501 until its
 implementation ticket lands (#99, #102, #104, #105, #106, #107, #109). The role guards already
 match contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later
-(PRN-07, PRN-09, SEC-19).
+(PRN-07, PRN-09, SEC-19). A final test is written by instructors and administrators; the
+module-test case of PATCH and DELETE narrows to instructors when the route is built.
 """
 
 from typing import Annotated
@@ -21,6 +22,7 @@ Instructor = Annotated[Principal, Depends(require_roles("instructor"))]
 ContentOwner = Annotated[Principal, Depends(require_roles("content_owner"))]
 Learner = Annotated[Principal, Depends(require_roles("learner"))]
 Author = Annotated[Principal, Depends(require_roles("instructor", "content_owner"))]
+TestAuthor = Annotated[Principal, Depends(require_roles("instructor", "admin"))]
 Reporter = Annotated[Principal, Depends(require_roles("learner", "instructor"))]
 
 
@@ -129,7 +131,7 @@ def get_modules_test(module_id: str, _: Anyone):
 
 
 @router.post("/courses/{course_id}/final-test", status_code=201)
-def post_courses_final_test(course_id: str, _: Instructor):
+def post_courses_final_test(course_id: str, _: TestAuthor):
     raise not_implemented()
 
 
@@ -139,12 +141,12 @@ def get_tests(test_id: str, _: Anyone):
 
 
 @router.patch("/tests/{test_id}")
-def patch_tests(test_id: str, _: Instructor):
+def patch_tests(test_id: str, _: TestAuthor):
     raise not_implemented()
 
 
 @router.delete("/tests/{test_id}", status_code=204)
-def delete_tests(test_id: str, _: Instructor):
+def delete_tests(test_id: str, _: TestAuthor):
     raise not_implemented()
 
 

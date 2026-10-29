@@ -17,7 +17,8 @@ info:
     Roles. Instructors create and edit courses, modules, questions, and tests, and grade as a
     human. The content owner approves publication and every question (a `proposal`), unpublishes,
     withdraws, and owns the problem-report queue. Administrators manage users and the AI switch,
-    read course structure, and read no learner data (PRN-09). Learners take tests and report
+    read course structure, write final tests alongside instructors, and read no learner data
+    (PRN-09). Learners take tests and report
     problems. Visibility of learner data stays group-scoped (SEC-19).
 
 
@@ -496,8 +497,8 @@ paths:
         A learner sees published courses assigned to one of their groups and nothing else; a
         draft, a course of another group, and a course that does not exist all look the same
         (CNT-03, SEC-19). Instructors and content owners see every course, draft or published.
-        Administrators read courses too but write none, and no response here holds learner data
-        (PRN-09). This list replaces the file-based `GET /v1/courses`, which stays until #99
+        Administrators read courses too and write only final tests, and no response here holds
+        learner data (PRN-09). This list replaces the file-based `GET /v1/courses`, which stays until #99
         removes it.
       security: [{bearer: []}]
       responses:
@@ -900,9 +901,9 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
   /v1/courses/{course_id}/final-test:
     post:
-      summary: Compose the course's final test (instructors only)
+      summary: Compose the course's final test (instructors and administrators)
       description: >
-        A course has at most one final test; a second call answers 409 with code
+        Content owners, learners, and the AI service principal get 403. A course has at most one final test; a second call answers 409 with code
         `final_test_exists`. Composition is `pick` (a fixed list of approved questions from any
         module of the course) or `random_per_module` (N approved questions drawn from each listed
         module on every attempt). Pass mark defaults to 80 and the attempt limit to 2. The test
@@ -942,9 +943,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
     patch:
-      summary: Change a test's pass mark, attempt limit, or composition (instructors only)
+      summary: Change a test's pass mark, attempt limit, or composition (instructors; administrators for a final test)
       description: >
-        A module test accepts `pass_mark_percent` and `max_attempts`; `composition` answers 422.
+        Administrators may change a final test only; on a module test they get 403. A module test accepts `pass_mark_percent` and `max_attempts`; `composition` answers 422.
         A final test accepts all three. A change applies to attempts started afterwards.
       security: [{bearer: []}]
       parameters:
@@ -965,8 +966,11 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/Unprocessable"}
     delete:
-      summary: Delete a final test that nobody has attempted (instructors only)
-      description: A module test cannot be deleted (409 with code `module_test`); a test with an attempt answers 409 with code `has_attempts`.
+      summary: Delete a final test that nobody has attempted (instructors and administrators)
+      description: >
+        A module test cannot be deleted (409 with code `module_test`); a test with an attempt
+        answers 409 with code `has_attempts`. Content owners, learners, and the AI service
+        principal get 403.
       security: [{bearer: []}]
       parameters:
         - {$ref: "#/components/parameters/TestId"}
