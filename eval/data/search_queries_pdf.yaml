@@ -1,0 +1,16 @@
+# Search acceptance queries over the owner's longer PDFs (AST-07, issue #97).
+# Empty on purpose: the owner supplies the PDFs and these queries. Format: data/SEARCH.md.
+# The PDFs stay out of git. Add one entry per query, copying this shape:
+#
+#   - id: pdf-01
+#     status: draft, unreviewed      # change to `reviewed` once the owner has checked it
+#     style: question                # question | keywords
+#     query: "..."
+#     expect:
+#       - document: "<file name or title of the PDF as loaded>"
+#         pages: "12,14-15"          # page numbers of the PDF
+#     evidence: "short pointer for the reviewer"
+format_version: 1
+set_id: zs-lv-search-pdfs
+set_version: 1
+queries: []

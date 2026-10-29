@@ -1,4 +1,4 @@
-"""Command line: validate, export, run, retrieval, report, review-sheet, review-import."""
+"""Command line: validate, export, run, retrieval, search, report, review-sheet, review-import."""
 
 import argparse
 import sys
@@ -84,6 +84,36 @@ def _retrieval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _search(args: argparse.Namespace) -> int:
+    from zs_eval import run as runner
+    from zs_eval import search
+
+    try:
+        queries = search.load([Path(p) for p in args.queries] if args.queries else None)
+    except search.QueryFileError as error:
+        print("query file invalid:", error, file=sys.stderr)
+        return 1
+    if args.only_reviewed:
+        queries = [q for q in queries if q.status == "reviewed"]
+    if not 3 <= args.top_k <= 20:
+        print("--top-k must be 3 to 20: hit@3 needs three results, the contract allows 20")
+        return 1
+    drafts = sum(q.status != "reviewed" for q in queries)
+    print(f"{len(queries)} queries ({drafts} draft, unreviewed)")
+    if args.check:
+        return 0
+    if not queries:
+        print("nothing to run; add queries or drop --only-reviewed", file=sys.stderr)
+        return 1
+    config = runner.load_config()
+    client = search.make_client(config)
+    outcomes = search.run(queries, client, args.top_k)
+    sys.stdout.write(search.format_report(outcomes, args.top_k))
+    if not args.no_save:
+        print(search.save(outcomes, client.url, args.top_k))
+    return 2 if any(o.error for o in outcomes) else 0
+
+
 def _report(args: argparse.Namespace) -> int:
     from zs_eval import report
 
@@ -143,6 +173,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("retrieval", help="hit@k of the gateway's embedding model on the corpus")
     p.add_argument("--model", help="embedding model id to send per request")
     p.set_defaults(func=_retrieval)
+
+    p = sub.add_parser("search", help="hit@1 and hit@3 of POST /v1/search on the real queries")
+    p.add_argument("--queries", nargs="+", help="query files; default data/search_queries*.yaml")
+    p.add_argument("--only-reviewed", action="store_true", help="skip draft, unreviewed queries")
+    p.add_argument("--top-k", type=int, default=5, help="results to request (3 to 20)")
+    p.add_argument("--check", action="store_true", help="validate the query files; no request")
+    p.add_argument("--no-save", action="store_true", help="do not write results/<run>-search.json")
+    p.set_defaults(func=_search)
 
     p = sub.add_parser("report", help="build a Markdown report from results files")
     p.add_argument("results", nargs="+")

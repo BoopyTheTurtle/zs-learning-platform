@@ -78,6 +78,15 @@ uv run python -m zs_eval review-sheet results/<run a>.json results/<run b>.json
 
 See [rubric/human-review.md](rubric/human-review.md).
 
+## Search acceptance on the real decks (AST-07, issue 97)
+
+About 20 real Latvian queries, each with the deck and slides that should rank in the top three of `POST /v1/search`. `data/search_queries.yaml` holds the drafts for the owner to correct; `data/search_queries_pdf.yaml` waits for the owner's PDF queries. Format and the title-matching rule: [data/SEARCH.md](data/SEARCH.md). How to run it and where the baseline goes: [docs/eval/2026-10-29-search-acceptance.md](../docs/eval/2026-10-29-search-acceptance.md).
+
+```bash
+uv run python -m zs_eval search --check     # validate the query files, no request
+uv run python -m zs_eval search             # needs the knowledge service with the decks loaded
+```
+
 ## For the cited-answers pipeline (issue 11)
 
 Import `data/export/` (JSONL and Markdown) and read [data/FORMAT.md](data/FORMAT.md). The refusal and poisoned-document acceptance criteria in issue 11 map to the `expect`, `forbidden`, and `clean_text` fields. Python code can `from zs_eval import dataset` after adding `eval/` to its path.
