@@ -1,14 +1,15 @@
 /**
  * Sample course data for the course pages, answered inside the browser (VITE_MOCK_CORE=1, or
  * `npm run dev:mock`). It stands in for `GET /v1/catalog/courses`, `/v1/courses/{id}`,
- * `/v1/modules/{id}`, `PUT /v1/modules/{id}/viewed-slides/{page}`, and `/v1/courses/{id}/progress`
- * of contracts/core.openapi.yaml. Everything else goes on to the next layer. Off by default and
+ * `/v1/modules/{id}`, `PUT /v1/modules/{id}/viewed-slides/{page}`, `/v1/courses/{id}/progress`, and
+ * the module test operations (coreTest.ts) of contracts/core.openapi.yaml. Everything else goes on to the next layer. Off by default and
  * never part of a normal build. Install it before the knowledge mock so that one answers the
  * sign-in and the slide images for the same sample documents.
  *
  * The course is invented: three modules over public sample documents, with module 3 missing, so the
  * missing-module note shows. Viewed slides last for the browser session (sessionStorage).
  */
+import { bestScore, testRoute } from "./coreTest";
 import { DOCS } from "./knowledge";
 
 const COURSE_ID = "c0000000-0000-4000-8000-000000000001";
@@ -61,11 +62,15 @@ function notFound(): Response {
   return json({ detail: "not found" }, 404);
 }
 
-/** Module 1 starts with its test already passed, so the list shows every state next to the others. */
+/**
+ * Module 1 starts with its test already passed, so the list shows every state next to the others.
+ * A test taken in the browser (coreTest.ts) sets the score of its module.
+ */
 function moduleProgress(module: SampleModule, viewed: Viewed) {
   const seen = viewed[module.id] ?? [];
-  const passed = module.position === 1;
-  const score = passed ? 90 : null;
+  const taken = bestScore.get(module.id) ?? (module.position === 1 ? 90 : null);
+  const passed = taken !== null && taken >= PASS_MARK;
+  const score = taken;
   return {
     module_id: module.id,
     position: module.position,
@@ -87,7 +92,7 @@ function moduleProgress(module: SampleModule, viewed: Viewed) {
   };
 }
 
-function route(path: string, init: RequestInit | undefined): Response | null {
+function route(path: string, lang: "lv" | "en", init: RequestInit | undefined): Response | null {
   const method = (init?.method ?? "GET").toUpperCase();
   const base = "/api/core";
   if (!path.startsWith(`${base}/v1/`)) return null;
@@ -135,6 +140,8 @@ function route(path: string, init: RequestInit | undefined): Response | null {
       rule_complete: false,
     });
   }
+  const tested = testRoute(rest, method, lang, init, MODULES);
+  if (tested) return tested;
   const found = rest.match(/^\/v1\/modules\/([^/]+)(?:\/viewed-slides\/(\d+))?$/);
   if (found) {
     const module = MODULES.find((m) => m.id === found[1]);
@@ -154,12 +161,12 @@ function route(path: string, init: RequestInit | undefined): Response | null {
 export function installCoreMock(): void {
   const real = window.fetch.bind(window);
   window.fetch = async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
-    const path = url.startsWith("http") ? new URL(url).pathname : url.split("?")[0];
-    const response = route(path, init);
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const { pathname, searchParams } = new URL(url, window.location.origin);
+    const response = route(pathname, searchParams.get("lang") === "en" ? "en" : "lv", init);
     if (!response) return real(input, init);
     await new Promise((resolve) => setTimeout(resolve, 200));
     return response;
   };
-  console.info("[mock] sample course data is on: catalog, course, module, and progress are answered in the browser");
+  console.info("[mock] sample course data is on: catalog, course, module, progress, and module tests are answered in the browser");
 }

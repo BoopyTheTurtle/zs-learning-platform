@@ -12,6 +12,7 @@ import HomePage from "./pages/HomePage";
 import LearnPage from "./pages/LearnPage";
 import LessonPage from "./pages/LessonPage";
 import LessonTestPage from "./pages/LessonTestPage";
+import ModuleTestPage from "./pages/ModuleTestPage";
 import ModulePage from "./pages/ModulePage";
 import ScenariosPage from "./pages/ScenariosPage";
 import ReviewPage from "./pages/ReviewPage";
@@ -43,6 +44,7 @@ export const routes: AppRoute[] = [
   { path: "/courses", labelKey: "nav.courses", icon: "book", roles: ["learner"], element: <CatalogPage />, tab: true },
   { path: "/courses/:courseId", labelKey: "nav.course", icon: "book", roles: ["learner"], element: <CoursePage /> },
   { path: "/modules/:moduleId", labelKey: "nav.module", icon: "book", roles: ["learner"], element: <ModulePage /> },
+  { path: "/modules/:moduleId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <ModuleTestPage /> },
   // Legacy lesson pages: routed while the legacy API exists, but no longer in the navigation.
   { path: "/learn", labelKey: "nav.learn", icon: "book", roles: ["learner"], element: <LearnPage /> },
   { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage />, tab: true },

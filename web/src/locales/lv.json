@@ -479,5 +479,47 @@
       "take": "Kārtot testu",
       "again": "Kārtot testu vēlreiz"
     }
+  },
+  "moduleTest": {
+    "title": "Moduļa tests",
+    "back": "Atpakaļ uz kursu",
+    "next": "Kas tālāk",
+    "intro": "Atbildiet uz visiem jautājumiem un pārbaudiet atbildes. Tests ir nokārtots no {{mark}}%; mēģināt var neierobežoti.",
+    "attempt": "{{n}}. mēģinājums.",
+    "progress": "Atbildēts: {{done}} no {{total}}.",
+    "ready": "Uz visiem jautājumiem ir atbildēts.",
+    "yourAnswer": "Jūsu atbilde",
+    "hint": {
+      "single": "Izvēlieties vienu atbildi.",
+      "multi": "Atzīmējiet visas pareizās atbildes. Atbilde ir pareiza tikai tad, ja atzīmētas visas pareizās atbildes un neviena cita.",
+      "free_text": "Uzrakstiet atbildi ar saviem vārdiem (līdz 2000 rakstzīmēm). Pēc iesniegšanas to izvērtēs."
+    },
+    "yourAnswerIs": "Jūsu atbilde",
+    "correctAnswerIs": "Pareizā atbilde",
+    "noAnswer": "Nav atbildes",
+    "awaiting": "Gaida izvērtēšanu",
+    "awaitingNote": "Šī atbilde gaida izvērtēšanu. Moduļa rezultātā to ieskaitīs pēc izvērtēšanas.",
+    "aiEvaluated": "MI izvērtēts",
+    "showSource": "Atvērt avota lapu ({{page}}. lpp.)",
+    "hideSource": "Aizvērt avota lapu",
+    "completeTitle": "Modulis pabeigts",
+    "completeNote": "Modulis paliek pabeigts. Testu var kārtot vēlreiz, lai atkārtotu vielu.",
+    "notYetTitle": "Vēl nenokārtots",
+    "notYetNote": "Moduļa pabeigšanai vajag {{mark}}%. Izlasiet avota lapas par kļūdainajām atbildēm un mēģiniet vēlreiz.",
+    "waitingTitle": "Gaida izvērtēšanu",
+    "waitingScore": "Izvēles jautājumi: {{correct}} no {{total}} pareizi.",
+    "score": "Rezultāts: {{percent}}% ({{correct}} no {{total}} pareizi). Nokārtošanas slieksnis: {{mark}}%.",
+    "retry": "Mēģināt vēlreiz",
+    "again": "Kārtot testu vēlreiz",
+    "exhausted": "Visi šī testa mēģinājumi ir izmantoti.",
+    "problem": {
+      "missing": "Šāda testa nav, vai tajā vēl nav apstiprinātu jautājumu.",
+      "forbidden": "Moduļa testus kārto tikai izglītojamie.",
+      "empty": "Šim testam vēl nav apstiprinātu jautājumu.",
+      "exhausted": "Visi šī testa mēģinājumi ir izmantoti.",
+      "error": "Testu neizdevās ielādēt. Mēģiniet vēlreiz."
+    },
+    "waitingNote": "Izvērtēšanu gaida brīvā teksta atbildes: {{count}}. Pēc tam rezultāts un moduļa pabeigšana kļūs galīgi.",
+    "staysNote": "Modulis paliek pabeigts no iepriekšēja mēģinājuma. Ja vēlaties atkārtot vielu, izlasiet avota lapas par kļūdainajām atbildēm."
   }
 }
