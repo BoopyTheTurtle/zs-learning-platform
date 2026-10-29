@@ -1,0 +1,59 @@
+{
+  "note": "Invented, non-medical page and answers. `model_reply` is what a well-behaved model would return; it is canned, so these cases test the pipeline, not a model. To judge a real model, send `answer` through the grader and compare the verdict with `expected_verdict`.",
+  "page": 7,
+  "page_text": "Ugunskura drošība. Ugunskuru kurina vietā, kas ir vismaz 5 metrus no teltīm. Pirms aiziešanas ugunskuru aplej ar ūdeni un ar roku pārbauda, vai pelni ir auksti. Atstāt ugunskuru bez uzraudzības nedrīkst.",
+  "question": "Ko jādara ar ugunskuru, pirms aiziet?",
+  "expected_points": ["Aplej ar ūdeni", "Pārbauda, vai pelni ir auksti"],
+  "cases": [
+    {
+      "name": "correct",
+      "answer": "Jāaplej ar ūdeni un ar roku jāpārbauda, vai pelni ir auksti.",
+      "expected_verdict": "correct",
+      "model_reply": {
+        "points": [true, true],
+        "reason": "Pareizi: ugunskurs jāaplej ar ūdeni un jāpārbauda, vai pelni ir auksti.",
+        "quote": "Pirms aiziešanas ugunskuru aplej ar ūdeni un ar roku pārbauda, vai pelni ir auksti.",
+        "page": 7
+      }
+    },
+    {
+      "name": "wrong",
+      "answer": "Pietiek ar to, ka liesmas vairs nav redzamas.",
+      "expected_verdict": "incorrect",
+      "model_reply": {
+        "points": [false, false],
+        "reason": "Nepareizi: ugunskurs jāaplej ar ūdeni un jāpārbauda, vai pelni ir auksti.",
+        "quote": "Pirms aiziešanas ugunskuru aplej ar ūdeni un ar roku pārbauda, vai pelni ir auksti.",
+        "page": 7
+      }
+    },
+    {
+      "name": "partial",
+      "answer": "Jāaplej ar ūdeni.",
+      "expected_verdict": "incorrect",
+      "model_reply": {
+        "points": [true, false],
+        "reason": "Daļēji pareizi: trūkst pārbaudes, vai pelni ir auksti.",
+        "quote": "Pirms aiziešanas ugunskuru aplej ar ūdeni un ar roku pārbauda, vai pelni ir auksti.",
+        "page": 7
+      }
+    },
+    {
+      "name": "off_topic",
+      "answer": "Vasarā man patīk peldēties jūrā.",
+      "expected_verdict": "incorrect",
+      "model_reply": {
+        "points": [false, false],
+        "reason": "Atbilde neattiecas uz jautājumu.",
+        "quote": "Pirms aiziešanas ugunskuru aplej ar ūdeni un ar roku pārbauda, vai pelni ir auksti.",
+        "page": 7
+      }
+    },
+    {
+      "name": "empty",
+      "answer": "",
+      "expected_verdict": "incorrect",
+      "model_reply": null
+    }
+  ]
+}

@@ -112,6 +112,8 @@ learning_answers = Table(
     Column("answer_text", Text),
     Column("correct", Boolean),  # null while the answer awaits a grade
     Column("grade_state", Text, nullable=False),  # 'graded' or 'pending' (free text, #105)
+    # Why a pending answer waits: 'grader_human', 'ai_off', or 'ai_unverified'.
+    Column("review_reason", Text),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 
@@ -126,8 +128,14 @@ learning_grades = Table(
         nullable=False,
     ),
     Column("verdict", Text, nullable=False),  # 'correct' or 'incorrect'
-    Column("evaluated_by", Text, nullable=False),  # 'rule' now; 'ai' and 'human' with #105
+    Column("evaluated_by", Text, nullable=False),  # 'rule', 'ai', or 'human'
     Column("graded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("current", Boolean, nullable=False, server_default="true"),
     Column("supersedes", UUID(as_uuid=True)),
+    # An AI grade (#105) always has these five; any other grade has none.
+    Column("reason", Text),
+    Column("quote", Text),
+    Column("source_page", Integer),
+    Column("points", JSONB),  # what the model judged, one boolean per expected point
+    Column("generation", JSONB),  # model, model_version, provider, prompt_version, locality
 )

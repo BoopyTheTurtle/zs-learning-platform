@@ -172,7 +172,7 @@ Selection is then evidence-led ([ADR-0007](../adr/0007-eval-driven-model-selecti
 - one or two multilingual embedding models of allowed origin;
 - an optional reranker of allowed origin.
 
-The gateway logs every request: request id, caller, provider, model id, config version, token counts, latency, and a hash of the prompt. It stores prompt and response text only when the audit level asks for it.
+The gateway logs every request: request id, caller, provider, model id, config version, token counts, latency, and a hash of the prompt (public payloads only, because a hash of a short learner answer can be guessed back). It stores prompt and response text only when the audit level asks for it.
 
 ## 7. Adaptive learning
 

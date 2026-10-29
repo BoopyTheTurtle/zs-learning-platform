@@ -9,7 +9,9 @@ Scoring is by rule and happens at submit:
 - single choice: right when the chosen option is the one correct option;
 - multi select: all or nothing. Right only when the chosen set equals the correct set. A missing
   correct option or an extra wrong one makes the answer wrong; there is no partial credit;
-- free text: stored and left `pending` for a grade (#105). No model is called here.
+- free text: with grader `ai` and the AI switched on, the gateway grades it and core stores the
+  grade only if the quote checks out (`ai_grading`, #105); otherwise, and with grader `human`,
+  the answer is stored and left `pending` for a human. An empty answer is wrong at once.
 A question left out counts as wrong. The score is the share of right answers, in whole percent
 with halves rounded up. While any answer is pending the attempt is `awaiting_review` and has no
 score. The module test passes at the pass mark (default 80); retries are unlimited.
@@ -21,11 +23,13 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Row, func, insert, select, text, update
 
-from app import course_progress
+from app import audit, course_progress
+from app.ai_grading import AiGrade, FreeTextGrader, NoGrade
 from app.course_tables import learning_modules
 from app.courses_service import not_found, parse_uuid, require_module
 from app.errors import DomainError
 from app.identity import Principal
+from app.models import users
 from app.question_tables import (
     learning_answers,
     learning_attempt_questions,
@@ -35,6 +39,7 @@ from app.question_tables import (
 )
 from app.questions_service import CHOICE, fields_of, unprocessable
 from app.quiz_rules import percent
+from app.routes_audit import ai_enabled
 
 
 def localized(value: dict[str, Any], lang: str) -> str:
@@ -215,8 +220,66 @@ def is_right(snapshot: dict[str, Any], chosen: list[str]) -> bool:
     return set(chosen) == correct
 
 
+def _is_demo(conn: Connection, learner_id: str) -> bool:
+    """A fake learner of the showcase. A missing user counts as real: fail safe (SEC-23)."""
+    return bool(conn.execute(select(users.c.demo).where(users.c.id == learner_id)).scalar())
+
+
+def _ai_grade_or_reason(
+    conn: Connection,
+    grader: FreeTextGrader,
+    learner_id: str,
+    snapshot: dict[str, Any],
+    words: str,
+) -> tuple[AiGrade | None, str | None]:
+    """The AI's grade of a non-empty free-text answer, or why it waits for a human."""
+    if snapshot["grader"] != "ai":
+        return None, "grader_human"
+    if not ai_enabled(conn):
+        return None, "ai_off"
+    outcome = grader.grade(snapshot, words, _is_demo(conn, learner_id))
+    if isinstance(outcome, NoGrade):
+        return None, outcome.reason
+    return outcome, None
+
+
+def _store_ai_grade(
+    conn: Connection, learner_id: str, answer_id: UUID, q: Row, grade: AiGrade
+) -> None:
+    conn.execute(
+        insert(learning_grades).values(
+            id=uuid.uuid4(),
+            answer_id=answer_id,
+            verdict=grade.verdict,
+            evaluated_by="ai",
+            reason=grade.reason,
+            quote=grade.quote,
+            source_page=grade.page,
+            points=grade.points,
+            generation=grade.generation,
+        )
+    )
+    audit.append(
+        conn,
+        "service:core",
+        "grade.ai",
+        f"answer/{answer_id}",
+        {
+            **grade.generation,
+            "verdict": grade.verdict,
+            "question_id": str(q.question_id),
+            "question_version": q.question_version,
+            "learner_id": learner_id,
+        },
+    )
+
+
 def submit_attempt(
-    conn: Connection, learner_id: str, attempt: Row, submitted: list[dict[str, Any]]
+    conn: Connection,
+    learner_id: str,
+    attempt: Row,
+    submitted: list[dict[str, Any]],
+    grader: FreeTextGrader,
 ) -> None:
     """Check, score, and store the answers; update the module's progress. Nothing is stored
     when an answer is refused."""
@@ -238,8 +301,18 @@ def submit_attempt(
         answer = given.get(q.question_id, {})
         free = q.snapshot["type"] == "free_text"
         words = (answer.get("text") or "").strip()
-        waits = free and bool(words)  # a free-text answer waits for a grade (#105)
-        right = None if waits else (not free and is_right(q.snapshot, answer.get("option_ids", [])))
+        ai_grade, review_reason = (
+            _ai_grade_or_reason(conn, grader, learner_id, q.snapshot, words)
+            if free and words
+            else (None, None)
+        )
+        waits = free and bool(words) and ai_grade is None  # waits for a human grade
+        if ai_grade is not None:
+            right = ai_grade.verdict == "correct"
+        elif waits:
+            right = None
+        else:
+            right = not free and is_right(q.snapshot, answer.get("option_ids", []))
         answer_id = uuid.uuid4()
         conn.execute(
             insert(learning_answers).values(
@@ -251,12 +324,16 @@ def submit_attempt(
                 answer_text=words if free else None,
                 correct=right,
                 grade_state="pending" if waits else "graded",
+                review_reason=review_reason if waits else None,
             )
         )
         if waits:
             pending += 1
             continue
         correct += right
+        if ai_grade is not None:
+            _store_ai_grade(conn, learner_id, answer_id, q, ai_grade)
+            continue
         conn.execute(
             insert(learning_grades).values(
                 id=uuid.uuid4(),
@@ -287,7 +364,7 @@ def submit_attempt(
 
 
 def _grade_json(grade: Row) -> dict[str, Any]:
-    return {
+    body = {
         "id": str(grade.id),
         "answer_id": str(grade.answer_id),
         "verdict": grade.verdict,
@@ -297,11 +374,20 @@ def _grade_json(grade: Row) -> dict[str, Any]:
         "current": grade.current,
         "supersedes": str(grade.supersedes) if grade.supersedes else None,
     }
+    if grade.evaluated_by == "ai":
+        body |= {
+            "label": "ai_evaluated",
+            "reason": grade.reason,
+            "quote": grade.quote,
+            "source_page": grade.source_page,
+            "generation": grade.generation,
+        }
+    return body
 
 
-def _review(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Why a pending answer waits. Nothing grades free text yet, so `ai` reads as `ai_off`."""
-    reason = "grader_human" if snapshot["grader"] == "human" else "ai_off"
+def _review(answer: Row, snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Why a pending answer waits. One stored before the reason was kept reads from the grader."""
+    reason = answer.review_reason or ("grader_human" if snapshot["grader"] == "human" else "ai_off")
     return {"state": "awaiting_human", "reason": reason}
 
 
@@ -344,7 +430,7 @@ def result_json(
             "grade": current,
             "grade_history": history,
             "review": (
-                _review(snap)
+                _review(answer, snap)
                 if answer.grade_state == "pending"
                 else {"state": "none", "reason": None}
             ),

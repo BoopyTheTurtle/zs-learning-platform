@@ -102,6 +102,7 @@ def test_sec18_users_table_has_no_name_columns(core_engine):
         "roles",
         "clearance",
         "active",
+        "demo",
         "created_at",
     }
 
