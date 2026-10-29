@@ -17,6 +17,12 @@ from app.repo import vector_literal, visible_classifications
 
 RRF_K = 60  # the usual reciprocal-rank-fusion constant
 WORD = re.compile(r"[^\W_]+")
+SNIPPET_MAX = 400  # the contract's maxLength for `snippet`
+SNIPPET_LEAD = 60  # characters of context before the first match
+ELLIPSIS = "…"
+# Private-use code points: PowerPoint bullets in Wingdings and Symbol arrive as U+F071, U+F0A7,
+# U+F0E0 and the like, and draw as boxes in a browser.
+PRIVATE_USE = re.compile("[-]")
 
 # Question words and other function words that would match nearly any passage. A long list is not
 # the goal: these are the ones learners type most.
@@ -37,8 +43,11 @@ class Passage:
     version_id: uuid.UUID
     version_number: int
     classification: str
+    page: int
     page_start: int | None
     page_end: int | None
+    snippet: str
+    page_image_url: str
     heading_path: list[str]
     text: str
     score: float
@@ -63,6 +72,56 @@ def keyword_query(query: str, stem_length: int) -> str:
     """A tsquery that ORs the stems. Only letters and digits survive, so the string cannot carry
     tsquery syntax."""
     return " | ".join(f"{stem}:*" for stem in content_stems(query, stem_length))
+
+
+def excerpt(text: str, stems: list[str], limit: int = SNIPPET_MAX) -> tuple[str, float]:
+    """A short passage of `text` around the best match for the stems, and where in the text the
+    match sits (0 at the start, 1 at the end). The window starts at the match that has the most
+    distinct stems within `limit` characters after it, so the excerpt shows as much of the query
+    as it can. With no match (a hit found by meaning alone) it is the start of the text. Cut at
+    word boundaries, with an ellipsis where text is left out; no generated words (RAG-03)."""
+    clean = " ".join(PRIVATE_USE.sub(" ", text).split())
+    if not clean:
+        return "", 0.0
+    lowered = clean.lower()
+    hits: list[tuple[int, int]] = []  # (position, stem number)
+    for number, stem in enumerate(stems):
+        for found in re.finditer(r"(?<![^\W_])" + re.escape(stem), lowered):
+            hits.append((found.start(), number))
+    hits.sort()
+    anchor = 0
+    if hits:
+        reach = limit - SNIPPET_LEAD
+        anchor = max(
+            (pos for pos, _ in hits),
+            key=lambda pos: (len({n for p, n in hits if pos <= p < pos + reach}), -pos),
+        )
+    start = max(0, anchor - SNIPPET_LEAD)
+    if start > 0 and clean[start - 1] != " ":  # begin on a word, not in the middle of one
+        space = clean.find(" ", start)
+        start = space + 1 if 0 <= space <= anchor else start
+    room = limit - (len(ELLIPSIS) if start > 0 else 0)
+    end = start + room
+    if end >= len(clean):
+        end = len(clean)
+    else:
+        room -= len(ELLIPSIS)
+        end = start + room
+        space = clean.rfind(" ", start, end + 1)
+        end = space if space > anchor else end
+    body = clean[start:end].rstrip()
+    snippet = (ELLIPSIS if start > 0 else "") + body + (ELLIPSIS if end < len(clean) else "")
+    return snippet, anchor / len(clean)
+
+
+def page_of(page_start: int | None, page_end: int | None, position: float) -> int:
+    """The page that holds a point `position` of the way through a chunk. A chunk keeps no
+    boundary between its pages, so a chunk over several pages is read as evenly spread over
+    them. A chunk without page numbers answers 1, so the field always holds a valid page."""
+    if page_start is None:
+        return 1
+    last = max(page_start, page_end if page_end is not None else page_start)
+    return min(last, page_start + int(position * (last - page_start + 1)))
 
 
 def search_passages(
@@ -135,22 +194,32 @@ def search_passages(
         {"ids": best, "classes": classes, **({"tsq": tsquery} if tsquery else {})},
     )
     by_id = {row.chunk_id: row for row in details}
-    return [
-        Passage(
-            chunk_id=cid,
-            document_id=by_id[cid].document_id,
-            document_title=by_id[cid].document_title,
-            version_id=by_id[cid].version_id,
-            version_number=by_id[cid].version_number,
-            classification=by_id[cid].classification,
-            page_start=by_id[cid].page_start,
-            page_end=by_id[cid].page_end,
-            heading_path=list(by_id[cid].heading_path),
-            text=by_id[cid].text,
-            score=scores[cid],
-            dense_similarity=dense.get(cid),
-            keyword_match=bool(by_id[cid].keyword_match),
+    stems = content_stems(query, settings.stem_length)
+    passages = []
+    for cid in best:
+        row = by_id.get(cid)
+        if row is None:
+            continue
+        snippet, position = excerpt(row.text, stems)
+        page = page_of(row.page_start, row.page_end, position)
+        passages.append(
+            Passage(
+                chunk_id=cid,
+                document_id=row.document_id,
+                document_title=row.document_title,
+                version_id=row.version_id,
+                version_number=row.version_number,
+                classification=row.classification,
+                page=page,
+                page_start=row.page_start,
+                page_end=row.page_end,
+                snippet=snippet,
+                page_image_url=f"/v1/versions/{row.version_id}/pages/{page}/image",
+                heading_path=list(row.heading_path),
+                text=row.text,
+                score=scores[cid],
+                dense_similarity=dense.get(cid),
+                keyword_match=bool(row.keyword_match),
+            )
         )
-        for cid in best
-        if cid in by_id
-    ]
+    return passages

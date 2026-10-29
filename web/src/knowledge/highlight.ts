@@ -16,7 +16,8 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function highlight(snippet: string, query: string): Part[] {
+export function highlight(snippet: string | null | undefined, query: string): Part[] {
+  if (!snippet) return [];
   const stems = [...new Set(query.toLowerCase().match(/\p{L}[\p{L}\p{N}]*/gu) ?? [])]
     .filter((term) => term.length >= 3)
     .map((term) => escape(stem(term)));

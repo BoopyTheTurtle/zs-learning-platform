@@ -5,6 +5,7 @@ import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import AnswerView from "../knowledge/AnswerView";
 import { highlight } from "../knowledge/highlight";
+import { withDefaults } from "../knowledge/passage";
 import PageViewer from "../knowledge/PageViewer";
 import type { Passage, SearchResponse } from "../knowledge/types";
 import { useAnswer } from "../knowledge/useAnswer";
@@ -48,12 +49,11 @@ export default function SearchPage() {
     setPhase("busy");
     answer.clear();
     try {
-      setResponse(
-        await knowledge<SearchResponse>("/v1/search", {
-          method: "POST",
-          body: JSON.stringify({ query: q, top_k: 10 }),
-        }),
-      );
+      const found = await knowledge<SearchResponse>("/v1/search", {
+        method: "POST",
+        body: JSON.stringify({ query: q, top_k: 10 }),
+      });
+      setResponse({ ...found, results: (found.results ?? []).map(withDefaults) });
       setPhase("idle");
     } catch (error) {
       setResponse(null);

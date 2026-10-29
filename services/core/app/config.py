@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     knowledge_timeout_s: float = Field(default=5.0, gt=0)
     # Local CPU inference loads and runs slowly, so the wait is long.
     gateway_timeout_s: float = Field(default=300.0, gt=0)
+    ai_grading_max_tokens: int = Field(default=600, ge=100)
 
     token_ttl_s: int = 900
 
