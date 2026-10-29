@@ -27,6 +27,7 @@
     "admin": "AI slēdzis",
     "audit": "Audita žurnāls",
     "access": "Piekļuve",
+    "reports": "Ziņojumi par kļūdām",
     "review": "Pārskatīšana",
     "courses": "Kursi",
     "course": "Kurss",
@@ -382,6 +383,50 @@
     "notFound": "Šis dokuments nav pieejams.",
     "error": "Dokumenta lapas nevar ielādēt. Mēģiniet vēlreiz.",
     "imageError": "Lapas attēls nav pieejams."
+  },
+  "reports": {
+    "button": "Ziņot par kļūdu",
+    "title": "Ziņot par problēmu: {{what}}",
+    "whatQuestion": "jautājums",
+    "whatSlide": "slaids",
+    "noteLabel": "Kas nav kārtībā?",
+    "hint": "Rakstiet īsi. Ziņojumu lasa kursa atbildīgais, nevis mākslīgais intelekts. Tajā redzama jūsu loma, nevis vārds.",
+    "submit": "Nosūtīt ziņojumu",
+    "sending": "Sūta…",
+    "cancel": "Atcelt",
+    "close": "Aizvērt",
+    "sentTitle": "Ziņojums nosūtīts",
+    "sentBody": "Kursa atbildīgais to redzēs savā rindā. Saturs paliek pieejams, līdz atbildīgais izlemj citādi.",
+    "error": "Ziņojumu neizdevās nosūtīt. Mēģiniet vēlreiz.",
+    "errorGone": "Šis elements vairs nav pieejams, tāpēc par to nevar ziņot.",
+    "queue": {
+      "title": "Ziņojumi par kļūdām",
+      "intro": "Ziņojumi par testa jautājumiem un slaidiem pa moduļiem. Ziņojums neizņem saturu no apgrozības; lai to izdarītu, atceliet kursa publicēšanu vai atsauciet jautājumu.",
+      "filter": "Rādīt ziņojumus",
+      "open": "Atvērtie",
+      "closed": "Aizvērtie",
+      "count_zero": "{{count}} ziņojumu",
+      "count_one": "{{count}} ziņojums",
+      "count_other": "{{count}} ziņojumi",
+      "emptyOpen": "Atvērtu ziņojumu nav.",
+      "emptyClosed": "Aizvērtu ziņojumu nav.",
+      "module": "{{n}}. modulis: {{title}}",
+      "moduleFallback": "Modulis",
+      "slide": "{{page}}. slaids",
+      "question": "Testa jautājums",
+      "by": "no: {{role}}",
+      "role": {
+        "learner": "audzēknis",
+        "instructor": "instruktors"
+      },
+      "openSlide": "Atvērt slaidu",
+      "openTest": "Atvērt testu",
+      "closeOpen": "Aizvērt ar piezīmi",
+      "ownerNote": "Piezīme par risinājumu",
+      "closeSubmit": "Aizvērt ziņojumu",
+      "closeError": "Ziņojumu neizdevās aizvērt. Mēģiniet vēlreiz.",
+      "closedWith": "Aizvērts ar piezīmi:"
+    }
   },
   "shell": {
     "codeLabel": "Jūsu kods"

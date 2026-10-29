@@ -82,7 +82,7 @@ export default function ModulePage() {
         </div>
       </header>
 
-      <PageViewer versionId={data.version_id} page={page} onPageChange={onPageChange} />
+      <PageViewer versionId={data.version_id} page={page} onPageChange={onPageChange} reportModuleId={data.id} />
 
       <section className="module-test panel" aria-labelledby="module-test-title">
         <h2 id="module-test-title" className="section-title">{t("courses.test.title")}</h2>
