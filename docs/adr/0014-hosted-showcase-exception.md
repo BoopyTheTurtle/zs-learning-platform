@@ -29,3 +29,7 @@ The owner chose to proceed before the written API terms arrived: all data in the
 - The long-term server candidate is the same model family run on the customer's hardware. Mistral Large 3 is a mixture-of-experts model with 675B total parameters; a third-party guide puts a production node at 8 H200 GPUs (FP8) or 8 A100 GPUs (NVFP4). Open question O12 grows accordingly.
 - The exception is narrow by construction: removing the flag, the allow-list entry, or the overlay returns the stack to closed mode.
 - Our Latvian eval runs on the hosted model too, as the quality ceiling (ADR-0007).
+
+## Update, 2026-10-29: demo accounts
+
+Free-text answers from demo accounts, fake learners created for the showcase, may go to the hosted model for grading. Core classifies them `public`, and the label rules above apply. Real learners' answers never leave the local model (SEC-23).
