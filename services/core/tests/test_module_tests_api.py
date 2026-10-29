@@ -32,10 +32,12 @@ def owner(login_as):
 
 @pytest.fixture
 def module(instructor, owner):
-    """A module of a published course (group Alpha) with no questions yet."""
+    """A module of a published course (group Alpha) with no approved question."""
     course = make_course(instructor)
     made = add_module(instructor, course["id"])
     publish(instructor, owner, course["id"])
+    for seeded in instructor.get(f"/v1/modules/{made['id']}/questions").json():
+        assert owner.post(f"/v1/questions/{seeded['id']}/withdraw").status_code == 200
     return made
 
 
