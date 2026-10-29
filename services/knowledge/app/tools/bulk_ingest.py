@@ -1,17 +1,18 @@
-"""Load a folder of source documents into the knowledge service, and approve them on request.
+"""Load a folder of source documents into the knowledge service.
 
     python -m app.tools.bulk_ingest ingest DIR --as owner1
     python -m app.tools.bulk_ingest approve-pending --as owner1
 
 `ingest` uploads each file through `POST /v1/documents`, the route the web upload page uses, so
-every file is scanned, extracted, and chunked, and lands in `in_review`. It never approves,
-publishes, or changes a classification (principle 4). Re-running skips files whose SHA-256 the
-service already holds. The service address, the login address, and the password come from flags
-and the environment; no secret is written to a file.
+every file is scanned, extracted, chunked, and published (ADR-0016), under the login of the
+uploader. It never changes a classification or withdraws anything (principle 4). Re-running skips
+files whose SHA-256 the service already holds. The service address, the login address, and the
+password come from flags and the environment; no secret is written to a file.
 
-`approve-pending` is a separate command for a human with a curator login. Each approval goes
-through `POST /v1/versions/{id}/approve`, so the service audits it under that curator. Nothing
-else in this module calls an approve, revoke, or classification route.
+`approve-pending` publishes the versions that still wait in review from before upload
+published (status `processed`). It is a separate command for a human with a curator login. Each
+publication goes through `POST /v1/versions/{id}/approve`, so the service audits it under that
+curator. Nothing else in this module calls an approve, withdraw, or classification route.
 """
 
 import argparse
@@ -348,7 +349,7 @@ def pending_versions(api: Api, match: str = "") -> list[tuple[dict, dict]]:
     return [
         (doc, doc["latest_version"])
         for doc in api.documents()
-        if doc["latest_version"]["status"] == "in_review" and needle in doc["title"].lower()
+        if doc["latest_version"]["status"] == "processed" and needle in doc["title"].lower()
     ]
 
 
@@ -438,7 +439,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--timeout", type=float, default=600.0, help="seconds per request")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    ingest = commands.add_parser("ingest", help="upload a folder; every file waits in in_review")
+    ingest = commands.add_parser("ingest", help="upload a folder; every file is published")
     ingest.add_argument("directory", type=Path)
     ingest.add_argument(
         "--classification",
@@ -459,7 +460,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     approve = commands.add_parser(
         "approve-pending",
-        help="approve versions in review; run it as a curator, never from automation",
+        help="publish versions left in review before upload published; run it as a curator",
     )
     approve.add_argument("--match", default="", help="only titles that contain this text")
     approve.add_argument("--dry-run", action="store_true", help="list, approve nothing")
