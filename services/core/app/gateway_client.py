@@ -55,6 +55,18 @@ class Gateway(Protocol):
     ) -> Completion: ...
 
 
+def _reason(response: httpx.Response) -> str:
+    """The gateway's own account of a failure (its `detail`), for the log line that follows.
+
+    The gateway words it from the provider's status or error field, never from a prompt.
+    """
+    try:
+        detail = response.json().get("detail")
+    except (ValueError, AttributeError):
+        return ""
+    return f": {detail[:300]}" if isinstance(detail, str) and detail else ""
+
+
 class HttpGateway:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -87,7 +99,7 @@ class HttpGateway:
         if response.status_code == 403:
             raise GatewayPolicyError("the gateway refused this classification")
         if response.status_code >= 400:
-            raise GatewayError(f"gateway error: HTTP {response.status_code}")
+            raise GatewayError(f"gateway error: HTTP {response.status_code}{_reason(response)}")
         return response
 
     def info(self) -> GatewayInfo:

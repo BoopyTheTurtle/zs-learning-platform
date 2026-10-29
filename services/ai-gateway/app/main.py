@@ -15,7 +15,7 @@ from app.config import Settings, get_settings
 from app.identity import Principal, get_principal
 from app.policy import is_allowed, normalize_classification
 from app.providers import build_provider
-from app.providers.base import Provider
+from app.providers.base import Provider, rejection_reason
 from app.schemas import ChatRequest, EmbeddingRequest
 
 audit = logging.getLogger("audit")
@@ -92,9 +92,10 @@ async def _call(
             status_code=504, detail=f"provider timed out ({type(exc).__name__})"
         ) from exc
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(
-            status_code=502, detail=f"provider error: HTTP {exc.response.status_code}"
-        ) from exc
+        detail = f"provider error: HTTP {exc.response.status_code}"
+        if reason := rejection_reason(exc.response):
+            detail += f": {reason}"
+        raise HTTPException(status_code=502, detail=detail) from exc
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=502, detail=f"provider error: {type(exc).__name__}"
