@@ -16,8 +16,10 @@ from app.routes_documents import error, require_manager
 def build_render_router(curators: tuple[str, ...]) -> APIRouter:
     router = APIRouter()
 
-    def curator(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
-        return require_manager(principal, curators)
+    def withdrawer(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+        """Curators, and instructors for the versions they uploaded. The stub cannot tell whose
+        version it is, so it lets every instructor through; #93 adds the uploader check."""
+        return require_manager(principal, (*curators, "instructor"))
 
     def reader(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
         """Any human principal may read pages; a service principal may not."""
@@ -25,7 +27,7 @@ def build_render_router(curators: tuple[str, ...]) -> APIRouter:
             raise error(403, "role_not_permitted", "A service principal may not read pages.")
         return principal
 
-    def withdraw_stub(_: Annotated[Principal, Depends(curator)]) -> None:
+    def withdraw_stub(_: Annotated[Principal, Depends(withdrawer)]) -> None:
         raise error(501, "not_implemented", "Withdraw is not built yet.")
 
     def pages_stub(_: Annotated[Principal, Depends(reader)]) -> None:

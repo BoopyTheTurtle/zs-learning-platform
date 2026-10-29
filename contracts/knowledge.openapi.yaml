@@ -139,15 +139,16 @@ paths:
         "503": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/withdraw:
     post:
-      summary: Withdraw a published version; removes its chunks and embeddings at once (content owner only)
+      summary: Withdraw a published version; removes its chunks and embeddings at once (content owner, admin, or the uploader)
       description: >
         Moves a published version to withdrawn, a terminal status before deletion (ADR-0016,
         DOC-07, DOC-08, AST-06). The status change and the deletion of the version's chunks
         and embeddings happen in one transaction, so no search sees a withdrawn version, even
         for an instant. A version superseded earlier stays superseded; withdrawal does not
-        bring it back. The caller must hold the content_owner or admin role; service
-        principals, including the AI principal, get 403 (ADR-0003). Success writes the audit
-        event `version.withdraw` with the actor. After withdrawal the page images and the PDF
+        bring it back. The caller must hold the content_owner or admin role, or be the
+        instructor who uploaded this version; any other instructor, and every service
+        principal including the AI principal, gets 403 (ADR-0003). Success writes the audit
+        event `version.withdraw` with the actor, who may be the uploader. After withdrawal the page images and the PDF
         answer 404 to every caller except a content_owner or admin.
       security: [{bearer: []}]
       parameters:
@@ -166,8 +167,9 @@ paths:
       deprecated: true
       summary: "Deprecated alias of withdraw; use POST /v1/versions/{version_id}/withdraw"
       description: >
-        Deprecated. Behaves exactly like withdraw, including its roles, its transaction, and
-        the audit event `version.withdraw`. It stays only because the current service
+        Deprecated. Behaves like withdraw, with the same transaction and the audit event
+        `version.withdraw`, but keeps its current roles, content_owner and admin only; the
+        uploader's right to withdraw belongs to the new operation. It stays only because the current service
         implements it and its tests exercise it; no caller in the web or in core uses it. The
         next contract PR removes it once the service drops it.
       security: [{bearer: []}]
@@ -184,12 +186,13 @@ paths:
         "409": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}:
     get:
-      summary: Read one version with its scan and extraction result (curators only)
+      summary: Read one version with its scan and extraction result (curators and the uploader)
       description: >
         For the optional "check the extraction" screen, which gates nothing (ADR-0016). Any
         status; the answer carries the file, the scanner and the extraction result, the
-        classification, and who uploaded it. Only the content_owner and admin roles may call it; service principals,
-        including the AI principal, get 403 (ADR-0003). A version whose document is classified
+        classification, and who uploaded it. The content_owner and admin roles may call it, and so may the
+        instructor who uploaded this version, for that version only; any other instructor and
+        every service principal, including the AI principal, get 403 (ADR-0003). A version whose document is classified
         above the caller's clearance is a 404.
       security: [{bearer: []}]
       parameters:
@@ -204,7 +207,7 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/chunks:
     get:
-      summary: Read the extracted text of a version, chunk by chunk (curators only)
+      summary: Read the extracted text of a version, chunk by chunk (curators and the uploader)
       description: >
         The way to read the whole extracted text of a version, including one that is no longer
         published; search and answers see only published chunks (RAG-01, ADR-0003). Every
@@ -234,7 +237,7 @@ paths:
         "422": {description: "`after` or `limit` is out of range"}
   /v1/versions/{version_id}/original:
     get:
-      summary: Download the stored original file (curators only)
+      summary: Download the stored original file (curators and the uploader)
       description: >
         Streams the bytes of the uploaded file, unchanged. The content type follows the stored
         format. A PDF is sent `Content-Disposition: inline` so a viewer can show it; every other
@@ -308,11 +311,11 @@ paths:
     get:
       summary: Download the rendered PDF of a version
       description: >
-        Streams the PDF the version renders to (DOC-11). For a PPTX or DOCX it is the
-        converted file; for an uploaded PDF it is the original bytes. Sent
+        Streams the PDF the version renders to (DOC-11). For a PPTX, DOCX, TXT, or HTML it is
+        the file LibreOffice converted; for an uploaded PDF it is the original bytes. Sent
         `Content-Disposition: inline` with `X-Content-Type-Options: nosniff` and
         `Cache-Control: private, no-store`. Same access rule as the page list. The original
-        file stays available at `/original` for curators.
+        file stays available at `/original` for curators and the uploader.
       security: [{bearer: []}]
       parameters:
         - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
