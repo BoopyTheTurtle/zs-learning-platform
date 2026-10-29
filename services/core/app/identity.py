@@ -59,6 +59,11 @@ def get_principal(
     return principal_from_claims(claims)
 
 
+def bearer_token(request: Request) -> str:
+    """The caller's raw token, for calls core makes to another service on the caller's behalf."""
+    return request.headers.get("authorization", "").partition(" ")[2]
+
+
 def require_roles(*allowed: str):
     def dependency(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
         if not principal.roles.intersection(allowed):

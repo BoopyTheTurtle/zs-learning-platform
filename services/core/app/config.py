@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     database_url: str = ""
     knowledge_url: str = "http://knowledge:8002"
     gateway_url: str = "http://ai-gateway:8003"
+    knowledge_timeout_s: float = Field(default=5.0, gt=0)
 
     token_ttl_s: int = 900
 
@@ -33,6 +34,9 @@ class Settings(BaseSettings):
     quiz_retry_pass_mark_percent: int = Field(default=67, ge=0, le=100)
     # Questions in a first attempt. Every critical question is in, even past this number.
     quiz_test_size: int = Field(default=6, ge=1)
+
+    # Pass mark of a module test (LRN-09). Until #104 stores it on the test, one value serves all.
+    module_pass_mark_percent: int = Field(default=80, ge=0, le=100)
 
     # Rule R7 (spec 7, LRN-03): wrong answers on one topic that put it on the weak list.
     weak_topic_misses: int = Field(default=2, ge=1)
