@@ -6,7 +6,7 @@ from app.config import get_settings
 from app.routes_answer import build_answer_router
 from app.routes_documents import build_router
 from app.routes_index import build_index_router
-from app.routes_render import build_render_router
+from app.routes_pages import build_pages_router
 from app.routes_review import build_review_router
 
 
@@ -32,8 +32,8 @@ app.include_router(build_index_router(CURATORS, UPLOADERS))
 # The extraction check: read a version, classify it, the deprecated reject (tickets 45 and 93).
 app.include_router(build_review_router(CURATORS))
 
-# Page images and the rendered PDF (stubs until ticket #94).
-app.include_router(build_render_router(CURATORS))
+# The page list, page images, and rendered PDF (ticket #94).
+app.include_router(build_pages_router(CURATORS))
 
 # Cited answers and refusals (ticket 11).
 app.include_router(build_answer_router())
