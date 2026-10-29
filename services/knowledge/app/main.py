@@ -6,6 +6,7 @@ from app.config import get_settings
 from app.routes_answer import build_answer_router
 from app.routes_documents import build_router
 from app.routes_index import build_index_router
+from app.routes_render import build_render_router
 from app.routes_review import build_review_router
 
 
@@ -30,6 +31,9 @@ app.include_router(build_index_router(CURATORS))
 
 # Review: read a version in review, classify it, reject it (stubs until the review PR).
 app.include_router(build_review_router(CURATORS))
+
+# Withdraw, page images, and the rendered PDF (stubs until tickets #93 and #94).
+app.include_router(build_render_router(CURATORS))
 
 # Cited answers and refusals (ticket 11).
 app.include_router(build_answer_router())
