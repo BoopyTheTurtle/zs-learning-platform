@@ -21,8 +21,8 @@ def reply(name: str) -> str:
     return json.dumps(case(name)["model_reply"], ensure_ascii=False)
 
 
-LOCAL = GatewayInfo("openai_compatible", "local", False, "local-model", "cfg-1")
-HOSTED = GatewayInfo("openai_compatible", "public_cloud", True, "hosted-model", "cfg-2")
+LOCAL = GatewayInfo("openai_compatible", "local-model", "local", False)
+HOSTED = GatewayInfo("openai_compatible", "hosted-model", "public_cloud", True)
 
 
 class FakeGateway:
@@ -36,12 +36,11 @@ class FakeGateway:
     def info(self) -> GatewayInfo:
         return self._info
 
-    def chat(self, messages, classification, *, max_tokens) -> Completion:
+    def chat(self, messages, classification, *, max_tokens, **_) -> Completion:
         self.calls.append((messages, classification))
         if self.fail:
             raise self.fail("down")
-        showcase = self._info.showcase
-        return Completion(text=self.text, model=self._info.model, showcase=showcase)
+        return Completion(text=self.text, finish_reason="stop")
 
 
 class FakePages:

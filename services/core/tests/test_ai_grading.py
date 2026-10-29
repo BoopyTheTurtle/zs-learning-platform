@@ -63,7 +63,7 @@ def test_prn08_the_grade_carries_the_provenance_of_the_gateway():
     result = grader(FakeGateway(reply("correct"))).grade(QUESTION, "x", demo=False)
     assert result.generation == {
         "model": "local-model",
-        "model_version": "cfg-1",
+        "model_version": None,
         "provider": "openai_compatible",
         "prompt_version": "grade-free-text-1",
         "locality": "local",

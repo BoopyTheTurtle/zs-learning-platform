@@ -184,6 +184,7 @@ class FreeTextGrader:
                 messages,
                 classification_for(demo),
                 max_tokens=self._settings.ai_grading_max_tokens,
+                temperature=0.0,
             )
         except GatewayError:
             return NoGrade("ai_off")
@@ -198,11 +199,11 @@ class FreeTextGrader:
             quote=quote,
             page=page,
             generation={
-                "model": completion.model,
-                "model_version": info.config_version,
+                "model": info.model,
+                "model_version": None,
                 "provider": info.provider,
                 "prompt_version": PROMPT_VERSION,
-                "locality": "hosted_showcase" if completion.showcase else "local",
+                "locality": "hosted_showcase" if info.showcase else "local",
             },
         )
 

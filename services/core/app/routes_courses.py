@@ -1,8 +1,8 @@
 """Courses, modules, questions, tests, attempts, grades, and progress.
 
 Courses, modules, and progress are built (#99); questions, the module test, and its attempts
-are built (#104). The routes for drafting, grades, and final tests are
-authorized and answer 501 until their tickets land (#102, #103, #106, #109). Problem
+are built (#104), as are AI drafting (#102) and AI grading (#105). The routes for grade review
+and final tests are authorized and answer 501 until their tickets land (#106, #109). Problem
 reports live in `routes_reports` (#107). The role guards already match
 contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later (PRN-07,
 PRN-09, SEC-19). A final test is written by instructors and administrators; the module-test
@@ -19,12 +19,15 @@ from app import (
     course_progress,
     courses_service,
     proposals_service,
+    question_drafting,
     questions_service,
 )
 from app.ai_grading import FreeTextGrader, get_free_text_grader
 from app.config import Settings, get_settings
 from app.course_schemas import CoursePatch, CourseWrite, ModuleOrder, ModulePatch, ModuleWrite
+from app.deck_client import DeckSource, get_deck_source
 from app.deps import get_conn
+from app.gateway_client import Gateway, get_gateway
 from app.identity import Principal, bearer_token, get_principal, require_roles
 from app.knowledge_client import KnowledgeCatalog, get_knowledge_catalog
 from app.question_schemas import AttemptSubmit, QuestionPatch, QuestionWrite
@@ -186,8 +189,19 @@ def post_modules_questions(module_id: str, body: QuestionWrite, principal: Autho
 
 
 @router.post("/modules/{module_id}/question-drafts", status_code=201)
-def post_modules_question_drafts(module_id: str, _: Author):
-    raise not_implemented()
+def post_modules_question_drafts(
+    module_id: str,
+    principal: Author,
+    token: Token,
+    conn: Conn,
+    settings: Config,
+    deck_source: Annotated[DeckSource, Depends(get_deck_source)],
+    gateway: Annotated[Gateway, Depends(get_gateway)],
+):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    return question_drafting.draft_questions(
+        conn, principal, token, module, settings, deck_source, gateway
+    )
 
 
 @router.get("/questions/{question_id}")

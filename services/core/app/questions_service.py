@@ -22,6 +22,7 @@ from app.identity import Principal
 from app.question_tables import learning_answers, learning_questions
 
 CHOICE = ("single", "multi")
+AI_AUTHOR = "service:drafter"  # the author recorded on a draft the AI wrote
 
 
 def unprocessable(detail: str) -> HTTPException:
@@ -202,8 +203,16 @@ def _file_proposal(conn: Connection, question: Row, module: Row, by: str, origin
 
 
 def create_question(
-    conn: Connection, principal: Principal, module: Row, fields: dict[str, Any]
+    conn: Connection,
+    principal: Principal,
+    module: Row,
+    fields: dict[str, Any],
+    *,
+    ai_draft: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """File a draft with an open proposal. `ai_draft` is the generation record of a draft the
+    AI wrote (#102): the question then has origin `ai` and the AI service as its author, and
+    `principal` (who asked for the draft) is the audit actor, not the author."""
     fields = prepare(fields)
     check_rules(fields)
     check_source(module, fields["source"])
@@ -212,13 +221,17 @@ def create_question(
         insert(learning_questions).values(
             id=question_id,
             module_id=module.id,
-            origin="human",
-            created_by=principal.sub,
+            origin="human" if ai_draft is None else "ai",
+            created_by=principal.sub if ai_draft is None else AI_AUTHOR,
+            generation=ai_draft,
             **_columns(fields),
         )
     )
     question = _load(conn, question_id)
-    _file_proposal(conn, question, module, principal.sub, "human")
+    if ai_draft is None:
+        _file_proposal(conn, question, module, principal.sub, "human")
+    else:
+        _file_proposal(conn, question, module, AI_AUTHOR, "ai")
     return question_json(conn, question)
 
 

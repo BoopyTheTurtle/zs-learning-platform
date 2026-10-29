@@ -1,8 +1,9 @@
-"""Core's one door to the ai-gateway (ADR-0004, SEC-23).
+"""Core's one door to the ai-gateway (ADR-0004).
 
-Core never names a model or a vendor. The gateway picks the model; core records what the gateway
-reports. Every call declares the data classification of its payload, and the gateway refuses what
-its provider may not receive. Nothing here logs a message: a learner's answer is in it.
+Core never names a model or a vendor. The gateway picks the model; core asks it which one it
+runs (`GET /v1/models`) and records that name next to what the model wrote. Every call declares
+the data classification of its payload, and the gateway refuses what its provider may not
+receive. Routes depend on `Gateway`; tests replace it with a fake.
 """
 
 import time
@@ -26,27 +27,31 @@ class GatewayPolicyError(GatewayError):
 
 @dataclass(frozen=True)
 class GatewayInfo:
-    """Who answers: read from the gateway's `/v1/models`, never from core's configuration."""
+    """What the gateway runs, from its own configuration."""
 
     provider: str
+    model: str
     locality: str  # local, private_cloud, public_cloud
     showcase: bool
-    model: str
-    config_version: str
 
 
 @dataclass(frozen=True)
 class Completion:
     text: str
-    model: str
-    showcase: bool  # a hosted model answered, under the labeled showcase exception
+    finish_reason: str | None
 
 
 class Gateway(Protocol):
     def info(self) -> GatewayInfo: ...
 
     def chat(
-        self, messages: list[dict[str, str]], classification: str, *, max_tokens: int
+        self,
+        messages: list[dict[str, str]],
+        classification: str,
+        *,
+        max_tokens: int,
+        reasoning_effort: str | None = None,
+        temperature: float = 0.2,
     ) -> Completion: ...
 
 
@@ -54,7 +59,7 @@ class HttpGateway:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def _headers(self, classification: str | None = None) -> dict[str, str]:
+    def _headers(self, classification: str | None) -> dict[str, str]:
         now = int(time.time())
         token = jwt.encode(
             {"sub": "service:core", "roles": ["service"], "iat": now, "exp": now + 300},
@@ -66,13 +71,16 @@ class HttpGateway:
             headers["X-Data-Classification"] = classification
         return headers
 
-    def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+    def _request(
+        self, method: str, path: str, classification: str | None, body: dict | None = None
+    ) -> httpx.Response:
         try:
             response = httpx.request(
                 method,
                 self.settings.gateway_url.rstrip("/") + path,
+                json=body,
+                headers=self._headers(classification),
                 timeout=self.settings.gateway_timeout_s,
-                **kwargs,
             )
         except httpx.HTTPError as exc:
             raise GatewayError(f"gateway unreachable: {type(exc).__name__}") from exc
@@ -83,41 +91,42 @@ class HttpGateway:
         return response
 
     def info(self) -> GatewayInfo:
-        response = self._request("GET", "/v1/models", headers=self._headers())
+        response = self._request("GET", "/v1/models", None)
         try:
             body = response.json()
             return GatewayInfo(
                 provider=str(body["provider"]),
+                model=str(body["chat_model"]),
                 locality=str(body["locality"]),
                 showcase=bool(body["showcase"]),
-                model=str(body["chat_model"]),
-                config_version=str(body["config_version"]),
             )
         except (ValueError, KeyError, TypeError) as exc:
-            raise GatewayError("the gateway returned a malformed description") from exc
+            raise GatewayError("the gateway described itself in an unusable way") from exc
 
     def chat(
-        self, messages: list[dict[str, str]], classification: str, *, max_tokens: int
+        self,
+        messages: list[dict[str, str]],
+        classification: str,
+        *,
+        max_tokens: int,
+        reasoning_effort: str | None = None,
+        temperature: float = 0.2,
     ) -> Completion:
-        body = {"messages": messages, "max_tokens": max_tokens, "temperature": 0}
-        response = self._request(
-            "POST", "/v1/chat/completions", json=body, headers=self._headers(classification)
-        )
+        body: dict = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature}
+        if reasoning_effort:
+            body["reasoning_effort"] = reasoning_effort
+        response = self._request("POST", "/v1/chat/completions", classification, body)
         try:
-            payload = response.json()
-            text = payload["choices"][0]["message"]["content"]
-            model = str(payload["model"])
+            choice = response.json()["choices"][0]
+            text = choice["message"]["content"]
+            finish_reason = choice.get("finish_reason")
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise GatewayError("the gateway returned a malformed completion") from exc
-        # The gateway always returns a plain string (it drops reasoning parts); check anyway,
-        # so a list of parts can never reach the validator.
+        # The gateway always returns a plain string; check anyway, so a list of parts can never
+        # reach the validator.
         if not isinstance(text, str):
             raise GatewayError("the gateway returned non-text content")
-        return Completion(
-            text=text,
-            model=model,
-            showcase=response.headers.get("X-AI-Showcase", "false") == "true",
-        )
+        return Completion(text=text, finish_reason=finish_reason)
 
 
 def get_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> Gateway:

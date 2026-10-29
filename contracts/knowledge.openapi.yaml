@@ -307,6 +307,29 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/pages/{n}/text:
+    get:
+      summary: Read the extracted text of one page
+      description: >
+        The text of page `n` (counted from 1), for a caller that must check a claim against the
+        page: core validates the quote an AI grade cites (PRN-08, LRN-14). The text is the
+        chunks that cover the page, in order, joined by a blank line; a chunk that runs across
+        pages appears whole on each page it covers. Same access rule as the page image: any
+        human principal, a version at or below the caller's clearance, service principals get
+        403. A page outside 1 to `page_count` is a 404. Every response carries
+        `Cache-Control: private, no-store`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: n, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: The text of the page
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PageText"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/pdf:
     get:
       summary: Download the rendered PDF of a version
@@ -647,6 +670,13 @@ components:
         image_url:
           type: string
           description: Path of the page image on this service, `/v1/versions/{version_id}/pages/{n}/image`
+    PageText:
+      type: object
+      required: [version_id, page, text]
+      properties:
+        version_id: {type: string, format: uuid}
+        page: {type: integer, minimum: 1}
+        text: {type: string, description: Empty when the page holds no extracted text}
     PageList:
       type: object
       required: [version_id, document_id, document_title, page_count, pdf_url, pages]
