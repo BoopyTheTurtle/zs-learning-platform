@@ -10,6 +10,7 @@ import HomePage from "./pages/HomePage";
 import LearnPage from "./pages/LearnPage";
 import LessonPage from "./pages/LessonPage";
 import LessonTestPage from "./pages/LessonTestPage";
+import ModuleTestPage from "./pages/ModuleTestPage";
 import ScenariosPage from "./pages/ScenariosPage";
 import ReviewPage from "./pages/ReviewPage";
 import SearchPage from "./pages/SearchPage";
@@ -41,6 +42,7 @@ export const routes: AppRoute[] = [
   { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage />, tab: true },
   { path: "/lessons/:lessonId", labelKey: "nav.lesson", icon: "book", roles: "any", element: <LessonPage /> },
   { path: "/lessons/:lessonId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <LessonTestPage /> },
+  { path: "/modules/:moduleId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <ModuleTestPage /> },
   { path: "/dashboard", labelKey: "nav.dashboard", icon: "chart", roles: ["instructor"], element: <DashboardPage />, desk: true },
   { path: "/documents", labelKey: "nav.documents", icon: "inbox", roles: ["instructor", "content_owner"], element: <DocumentsPage />, desk: true },
   { path: "/search", labelKey: "nav.search", icon: "search", roles: ["learner", "instructor", "content_owner"], element: <SearchPage />, tab: true, desk: true },

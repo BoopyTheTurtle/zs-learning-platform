@@ -439,5 +439,47 @@
     "admin1": "Access, AI switch, audit",
     "commander": "Commander",
     "commanderNote": "Commander view and readiness"
+  },
+  "moduleTest": {
+    "title": "Module test",
+    "back": "Back to my courses",
+    "next": "What next",
+    "intro": "Answer every question, then check your answers. You pass at {{mark}}% and may retry as often as you like.",
+    "attempt": "Attempt {{n}}.",
+    "progress": "{{done}} of {{total}} answered.",
+    "ready": "All questions answered.",
+    "yourAnswer": "Your answer",
+    "hint": {
+      "single": "Choose one answer.",
+      "multi": "Select all that apply. The answer counts only if you choose every correct option and no other.",
+      "free_text": "Write the answer in your own words (up to 2000 characters). An evaluator reads it after you submit."
+    },
+    "yourAnswerIs": "Your answer",
+    "correctAnswerIs": "Correct answer",
+    "noAnswer": "No answer",
+    "awaiting": "Awaiting evaluation",
+    "awaitingNote": "This answer is waiting for evaluation. The module score includes it once it is evaluated.",
+    "aiEvaluated": "AI-evaluated",
+    "showSource": "Open the source page (page {{page}})",
+    "hideSource": "Close the source page",
+    "completeTitle": "Module complete",
+    "completeNote": "The module stays complete. You can still take the test again to practise.",
+    "notYetTitle": "Not passed yet",
+    "notYetNote": "You need {{mark}}% to complete the module. Read the source pages for the answers you missed, then try again.",
+    "waitingTitle": "Awaiting evaluation",
+    "waitingScore": "Choice questions: {{correct}} of {{total}} correct.",
+    "waitingNote_one": "{{count}} free-text answer is waiting for evaluation. The score and module completion are final after that.",
+    "waitingNote_other": "{{count}} free-text answers are waiting for evaluation. The score and module completion are final after that.",
+    "score": "You scored {{percent}}% ({{correct}} of {{total}} correct). Pass mark: {{mark}}%.",
+    "retry": "Try again",
+    "again": "Take the test again",
+    "exhausted": "You have used all attempts for this test.",
+    "problem": {
+      "missing": "This test does not exist, or it has no approved questions yet.",
+      "forbidden": "Only learners take module tests.",
+      "empty": "This test has no approved questions yet.",
+      "exhausted": "You have used all attempts for this test.",
+      "error": "The test could not be loaded. Try again."
+    }
   }
 }

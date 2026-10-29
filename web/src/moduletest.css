@@ -1,0 +1,94 @@
+/* Module test (LRN-06, LRN-11, LRN-12): questions, feedback, source page. Phone first (390 px). */
+
+.mt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.module-test .mt-module {
+  margin-top: -0.6rem;
+  font-weight: 560;
+}
+
+.mt-hint {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+/* "Select all that apply" must not be missed: it gets a mark and a stronger weight. */
+.mt-hint-multi {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--warn-line);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.module-test textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.quiz-banner.waiting {
+  border-left-color: var(--warn-line);
+}
+
+.mt-feedback li.waiting {
+  border-left-color: var(--warn-line);
+}
+
+.mt-feedback li.waiting strong {
+  color: var(--amber);
+}
+
+.mt-feedback li {
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.mt-verdict {
+  margin: 0;
+}
+
+.mt-answer {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mt-answer ul {
+  list-style: disc;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.mt-correct {
+  padding: 0.5rem 0.7rem;
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+}
+
+.mt-free {
+  white-space: pre-wrap;
+}
+
+.mt-note {
+  margin: 0;
+}
+
+.mt-feedback .viewer {
+  margin-top: 0.25rem;
+}
+
+/* quiz.css styles every li inside .quiz-feedback as a feedback card; the option lists are not. */
+.mt-feedback .mt-answer li {
+  display: list-item;
+  padding: 0;
+  background: none;
+  border: 0;
+}
