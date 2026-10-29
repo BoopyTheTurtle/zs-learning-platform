@@ -13,6 +13,7 @@ from app.routes_dashboard import router as dashboard_router
 from app.routes_identity import router as identity_router
 from app.routes_proposals import router as proposals_router
 from app.routes_quiz import router as quiz_router
+from app.routes_reports import router as reports_router
 
 
 @asynccontextmanager
@@ -26,6 +27,7 @@ app.include_router(identity_router)
 app.include_router(content_router)
 app.include_router(courses_router)
 app.include_router(quiz_router)
+app.include_router(reports_router)
 app.include_router(dashboard_router)
 app.include_router(audit_router)
 app.include_router(proposals_router)
