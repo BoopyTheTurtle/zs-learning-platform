@@ -19,6 +19,7 @@
     "status": "Services",
     "documents": "Documents",
     "upload": "Upload a document",
+    "search": "Search",
     "assistant": "AI helper",
     "dashboard": "Group dashboard",
     "learn": "Learning",
@@ -343,6 +344,38 @@
     "hosted": "A hosted model prepared this answer as a demonstration. Public material only.",
     "explainPrefill": "Explain: {{section}}",
     "off": "The administrator has switched the AI features off. Lessons and tests work as usual."
+  },
+  "search": {
+    "title": "Search",
+    "intro": "Search the approved documents. A result is a passage with its document, page, and an excerpt; open the page to see it in full.",
+    "query": "What are you looking for?",
+    "submit": "Search",
+    "searching": "Searching…",
+    "count_one": "Found {{count}} passage, best first.",
+    "count_other": "Found {{count}} passages, best first.",
+    "none": "Nothing found for “{{query}}”. Try other words or a shorter query.",
+    "keywordMode": "This search used keywords only because the model is unavailable. Results may be less precise.",
+    "version": "Version {{n}}",
+    "page": "page {{page}}",
+    "openPage": "Open page {{page}}",
+    "empty": "Enter words or a question.",
+    "toAssistant": "Want an answer with quotes? Open the AI helper.",
+    "answerHeading": "Answer from these sources",
+    "answerHint": "You can also ask for a short answer made of quotes from approved sources.",
+    "answer": "Answer this"
+  },
+  "viewer": {
+    "title": "Document page",
+    "alt": "{{title}}, page {{page}}",
+    "position": "Page {{page}} of {{count}}",
+    "previous": "Previous",
+    "next": "Next",
+    "nav": "Page navigation",
+    "close": "Close",
+    "keys": "Keyboard: ← → pages, Home and End first and last, Esc closes.",
+    "notFound": "This document is not available.",
+    "error": "The document pages could not be loaded. Try again.",
+    "imageError": "The page image is not available."
   },
   "shell": {
     "codeLabel": "Your code"

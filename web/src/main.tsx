@@ -9,8 +9,16 @@ import { initTheme } from "./ui/theme";
 
 initTheme();
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+async function start() {
+  // Sample data in the browser, for working on the search page before the services have it. Off by default.
+  if (import.meta.env.VITE_MOCK_KNOWLEDGE === "1" || import.meta.env.MODE === "mock") {
+    (await import("./mock/knowledge")).installKnowledgeMock();
+  }
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}
+
+void start();

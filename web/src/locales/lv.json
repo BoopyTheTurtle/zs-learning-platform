@@ -19,6 +19,7 @@
     "status": "Pakalpojumi",
     "documents": "Dokumenti",
     "upload": "Augšupielādēt dokumentu",
+    "search": "Meklēšana",
     "assistant": "AI palīgs",
     "dashboard": "Grupas panelis",
     "learn": "Mācības",
@@ -345,6 +346,39 @@
     "hosted": "Šo atbildi sagatavoja ārēji mitināts modelis demonstrācijai. Tikai publiski materiāli.",
     "explainPrefill": "Paskaidrojiet: {{section}}",
     "off": "Administrators ir izslēdzis AI funkcijas. Nodarbības un testi darbojas kā parasti."
+  },
+  "search": {
+    "title": "Meklēšana",
+    "intro": "Meklējiet apstiprinātajos dokumentos. Rezultāts ir fragments ar dokumentu, lapu un izvilkumu; atveriet lapu, lai redzētu to pilnībā.",
+    "query": "Ko meklējat?",
+    "submit": "Meklēt",
+    "searching": "Meklē…",
+    "count_zero": "Atrasti {{count}} fragmenti, labākie pirmie.",
+    "count_one": "Atrasts {{count}} fragments, labākais pirmais.",
+    "count_other": "Atrasti {{count}} fragmenti, labākie pirmie.",
+    "none": "Pēc “{{query}}” nekas netika atrasts. Pamēģiniet citus vārdus vai īsāku pieprasījumu.",
+    "keywordMode": "Šoreiz meklēts tikai pēc atslēgvārdiem, jo modelis nav pieejams. Rezultāti var būt mazāk precīzi.",
+    "version": "{{n}}. versija",
+    "page": "{{page}}. lpp.",
+    "openPage": "Atvērt {{page}}. lpp.",
+    "empty": "Ievadiet vārdus vai jautājumu.",
+    "toAssistant": "Vai vēlaties saņemt atbildi ar citātiem? Atveriet AI palīgu.",
+    "answerHeading": "Atbilde no šiem avotiem",
+    "answerHint": "Papildus varat lūgt īsu atbildi, kas sastāv no citātiem no apstiprinātiem avotiem.",
+    "answer": "Atbildēt uz šo"
+  },
+  "viewer": {
+    "title": "Dokumenta lapa",
+    "alt": "{{title}}, {{page}}. lapa",
+    "position": "{{page}}. lapa no {{count}}",
+    "previous": "Iepriekšējā",
+    "next": "Nākamā",
+    "nav": "Lapu pārslēgšana",
+    "close": "Aizvērt",
+    "keys": "Tastatūra: ← → lapas, Home un End pirmā un pēdējā, Esc aizver.",
+    "notFound": "Šis dokuments nav pieejams.",
+    "error": "Dokumenta lapas nevar ielādēt. Mēģiniet vēlreiz.",
+    "imageError": "Lapas attēls nav pieejams."
   },
   "shell": {
     "codeLabel": "Jūsu kods"
