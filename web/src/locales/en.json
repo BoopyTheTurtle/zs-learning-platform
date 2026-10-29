@@ -27,6 +27,7 @@
     "admin": "AI switch",
     "audit": "Audit log",
     "access": "Access",
+    "reports": "Problem reports",
     "review": "Review"
   },
   "roles": {
@@ -376,6 +377,49 @@
     "notFound": "This document is not available.",
     "error": "The document pages could not be loaded. Try again.",
     "imageError": "The page image is not available."
+  },
+  "reports": {
+    "button": "Report a problem",
+    "title": "Report a problem with this {{what}}",
+    "whatQuestion": "question",
+    "whatSlide": "slide",
+    "noteLabel": "What is wrong?",
+    "hint": "Keep it short. The course owner reads it, not an AI. It shows your role, not your name.",
+    "submit": "Send report",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "sentTitle": "Report sent",
+    "sentBody": "The course owner will see it in their queue. The content stays available until the owner decides otherwise.",
+    "error": "The report could not be sent. Try again.",
+    "errorGone": "This item is no longer available, so it cannot be reported.",
+    "queue": {
+      "title": "Problem reports",
+      "intro": "Reports on test questions and slides, by module. A report does not take anything offline; unpublish the course or withdraw the question for that.",
+      "filter": "Show reports",
+      "open": "Open",
+      "closed": "Closed",
+      "count_one": "{{count}} report",
+      "count_other": "{{count}} reports",
+      "emptyOpen": "No open reports.",
+      "emptyClosed": "No closed reports.",
+      "module": "Module {{n}}: {{title}}",
+      "moduleFallback": "Module",
+      "slide": "Slide {{page}}",
+      "question": "Test question",
+      "by": "from {{role}}",
+      "role": {
+        "learner": "a learner",
+        "instructor": "an instructor"
+      },
+      "openSlide": "Open the slide",
+      "openTest": "Open the test",
+      "closeOpen": "Close with a note",
+      "ownerNote": "Note on how it was handled",
+      "closeSubmit": "Close report",
+      "closeError": "The report could not be closed. Try again.",
+      "closedWith": "Closed with:"
+    }
   },
   "shell": {
     "codeLabel": "Your code"

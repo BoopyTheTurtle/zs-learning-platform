@@ -14,6 +14,14 @@ async function start() {
   if (import.meta.env.VITE_MOCK_KNOWLEDGE === "1" || import.meta.env.MODE === "mock") {
     (await import("./mock/knowledge")).installKnowledgeMock();
   }
+  // Sample problem reports; the sign-in comes from the knowledge mock, which this switch turns on too.
+  const mockReports = import.meta.env.VITE_MOCK_REPORTS === "1" || import.meta.env.MODE === "mock";
+  if (mockReports) {
+    if (import.meta.env.VITE_MOCK_KNOWLEDGE !== "1" && import.meta.env.MODE !== "mock") {
+      (await import("./mock/knowledge")).installKnowledgeMock();
+    }
+    (await import("./mock/reports")).installReportsMock();
+  }
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <App />

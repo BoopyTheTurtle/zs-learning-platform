@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import ReportProblem from "../reports/ReportProblem";
 import { useKnowledgeBlob } from "./useKnowledgeBlob";
 import { useKnowledgeGet } from "./useKnowledgeGet";
 import type { PageList } from "./types";
@@ -15,6 +16,11 @@ interface Props {
   onClose?: () => void;
   /** Take keyboard focus when the viewer mounts, so a keyboard user lands on it. */
   autoFocus?: boolean;
+  /**
+   * When the pages are the slides of a course module, its ID. The viewer then offers "report a
+   * problem" on the slide on show (LRN-15). Leave it out for a plain document, as on the search page.
+   */
+  reportModuleId?: string;
 }
 
 function typingTarget(target: EventTarget | null): boolean {
@@ -26,7 +32,7 @@ function typingTarget(target: EventTarget | null): boolean {
  * and the module view share it. Page images need the bearer token, so they load as blob URLs.
  * Keys: left and right arrows (or PageUp and PageDown) step, Home and End jump, Escape closes.
  */
-export default function PageViewer({ versionId, page, onPageChange, onClose, autoFocus }: Props) {
+export default function PageViewer({ versionId, page, onPageChange, onClose, autoFocus, reportModuleId }: Props) {
   const { t } = useTranslation();
   const list = useKnowledgeGet<PageList>(`/v1/versions/${versionId}/pages`);
   const count = list.state === "ready" ? list.data.page_count : null;
@@ -125,6 +131,11 @@ export default function PageViewer({ versionId, page, onPageChange, onClose, aut
         </button>
       </nav>
       <p className="faint tiny viewer-keys">{t("viewer.keys")}</p>
+      {reportModuleId && count !== null && (
+        <div className="viewer-report">
+          <ReportProblem target={{ type: "module_page", moduleId: reportModuleId, page: current }} />
+        </div>
+      )}
     </section>
   );
 }

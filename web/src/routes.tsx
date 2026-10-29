@@ -11,6 +11,7 @@ import LearnPage from "./pages/LearnPage";
 import LessonPage from "./pages/LessonPage";
 import LessonTestPage from "./pages/LessonTestPage";
 import ScenariosPage from "./pages/ScenariosPage";
+import ReportsPage from "./pages/ReportsPage";
 import ReviewPage from "./pages/ReviewPage";
 import SearchPage from "./pages/SearchPage";
 import StatusPage from "./pages/StatusPage";
@@ -47,6 +48,7 @@ export const routes: AppRoute[] = [
   { path: "/assistant", labelKey: "nav.assistant", icon: "chat", roles: ["learner", "instructor", "content_owner"], element: <AssistantPage />, tab: true, desk: true },
   { path: "/documents/review/:versionId", labelKey: "nav.review", icon: "inbox", roles: ["content_owner"], element: <ReviewPage /> },
   { path: "/documents/upload", labelKey: "nav.upload", icon: "inbox", roles: ["instructor", "content_owner"], element: <UploadPage /> },
+  { path: "/reports", labelKey: "nav.reports", icon: "inbox", roles: ["content_owner"], element: <ReportsPage />, desk: true },
   { path: "/admin", labelKey: "nav.admin", icon: "shield", roles: ["admin"], element: <AdminPage />, desk: true },
   { path: "/audit", labelKey: "nav.audit", icon: "list", roles: ["admin"], element: <AuditPage />, desk: true },
   { path: "/access", labelKey: "nav.access", icon: "users", roles: ["admin"], element: <AccessPage />, desk: true },
