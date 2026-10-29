@@ -1,8 +1,8 @@
 """Table for problem reports on a question or a slide (LRN-15, SEC-19).
 
-Migration `0007` creates it; keep the two in step. A report holds the reporter's role and
+Migration `0008` creates it; keep the two in step. A report holds the reporter's role and
 never the reporter: the owner reads no learner identity, and the audit entry keeps the
-pseudonymous actor. `question_id` is not a foreign key: questions arrive with #102 and a
+pseudonymous actor. `question_id` is not a foreign key: questions can be withdrawn or edited and a
 report outlives a withdrawn question.
 """
 

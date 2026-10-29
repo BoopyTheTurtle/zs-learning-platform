@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.routes_reports import get_question_locator
 from tests import courses_helpers
@@ -110,6 +111,30 @@ def test_lrn15_a_question_report_keeps_the_version_the_reporter_saw(login_as, db
         assert login_as("learner1").post("/v1/problem-reports", json=unknown).status_code == 404
     finally:
         db_app.dependency_overrides.pop(get_question_locator, None)
+
+
+def test_lrn15_a_report_finds_a_real_approved_question(login_as, module, core_engine):
+    question_id = uuid4()
+    with core_engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.learning_questions (id, module_id, version, status, type, text,"
+                " explanation, source_document_id, source_version_id, source_page, created_by,"
+                " approved_by, approved_at)"
+                " VALUES (:id, :m, 2, 'approved', 'single', '{}', '{}', :d, :v, 1, :u, :u, now())"
+            ),
+            {
+                "id": question_id,
+                "m": module["id"],
+                "d": uuid4(),
+                "v": uuid4(),
+                "u": ID["instructor1"],
+            },
+        )
+    body = {"target": {"type": "question", "question_id": str(question_id)}, "note": NOTE}
+    response = login_as("learner1").post("/v1/problem-reports", json=body)
+    assert response.status_code == 201, response.text
+    assert response.json()["question_version"] == 2 and response.json()["module_id"] == module["id"]
 
 
 @pytest.mark.parametrize(

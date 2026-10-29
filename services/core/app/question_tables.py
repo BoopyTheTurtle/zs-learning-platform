@@ -1,0 +1,133 @@
+"""Tables for questions, module-test attempts, answers, and grades (ADR-0015, #104).
+
+Migration `0007` creates these tables; keep the two in step. A question belongs to a module and
+names its source by id into `knowledge`; core never joins to knowledge. An attempt stores a
+snapshot of every question it drew, so a later edit never rewrites what a learner answered
+(CNT-05). The proposals table lives in `course_tables`: kind `question` targets a question.
+"""
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Table,
+    Text,
+    false,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+from app.db import SCHEMA, metadata
+
+learning_questions = Table(
+    "learning_questions",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "module_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_modules.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("version", Integer, nullable=False, server_default="1"),
+    Column("status", Text, nullable=False, server_default="draft"),  # 'draft' or 'approved'
+    Column("origin", Text, nullable=False, server_default="human"),  # 'human' or 'ai'
+    Column("type", Text, nullable=False),  # 'single', 'multi', or 'free_text'
+    Column("critical", Boolean, nullable=False, server_default=false()),
+    Column("tier", Text, nullable=False, server_default="CLS"),
+    Column("text", JSONB, nullable=False),
+    Column("explanation", JSONB, nullable=False),
+    Column("options", JSONB),  # [{id, text, correct}], choice questions only
+    Column("expected_points", JSONB),  # [{lv, en}], free text only
+    Column("grader", Text, nullable=False, server_default="human"),
+    Column("source_document_id", UUID(as_uuid=True), nullable=False),
+    Column("source_version_id", UUID(as_uuid=True), nullable=False),
+    Column("source_page", Integer, nullable=False),
+    Column("topics", JSONB, nullable=False, server_default="[]"),
+    Column("generation", JSONB),  # present when origin is 'ai'
+    Column("ever_approved", Boolean, nullable=False, server_default=false()),
+    Column("created_by", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("approved_by", Text),
+    Column("approved_at", DateTime(timezone=True)),
+)
+
+learning_test_attempts = Table(
+    "learning_test_attempts",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("test_id", UUID(as_uuid=True), nullable=False),  # the module's `test_id`
+    Column(
+        "module_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_modules.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "learner_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False
+    ),
+    Column("number", Integer, nullable=False),
+    Column("state", Text, nullable=False, server_default="open"),  # 'open' or 'submitted'
+    Column("pass_mark_percent", Integer, nullable=False),  # fixed when the attempt starts
+    Column("started_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("submitted_at", DateTime(timezone=True)),
+    Column("status", Text),  # 'final' or 'awaiting_review' once submitted
+    Column("total", Integer),
+    Column("correct", Integer),
+    Column("score_percent", Integer),
+    Column("passed", Boolean),
+)
+
+learning_attempt_questions = Table(
+    "learning_attempt_questions",
+    metadata,
+    Column(
+        "attempt_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_test_attempts.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("question_id", UUID(as_uuid=True), primary_key=True),
+    Column("position", Integer, nullable=False),
+    Column("question_version", Integer, nullable=False),
+    Column("snapshot", JSONB, nullable=False),  # the question as the attempt drew it
+)
+
+learning_answers = Table(
+    "learning_answers",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "attempt_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_test_attempts.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("question_id", UUID(as_uuid=True), nullable=False),
+    Column("question_version", Integer, nullable=False),
+    Column("option_ids", JSONB),
+    Column("answer_text", Text),
+    Column("correct", Boolean),  # null while the answer awaits a grade
+    Column("grade_state", Text, nullable=False),  # 'graded' or 'pending' (free text, #105)
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+learning_grades = Table(
+    "learning_grades",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "answer_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_answers.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("verdict", Text, nullable=False),  # 'correct' or 'incorrect'
+    Column("evaluated_by", Text, nullable=False),  # 'rule' now; 'ai' and 'human' with #105
+    Column("graded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("current", Boolean, nullable=False, server_default="true"),
+    Column("supersedes", UUID(as_uuid=True)),
+)

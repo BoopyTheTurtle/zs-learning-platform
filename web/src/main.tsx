@@ -10,8 +10,11 @@ import { initTheme } from "./ui/theme";
 initTheme();
 
 async function start() {
-  // Sample data in the browser, for working on the search page before the services have it. Off by default.
-  if (import.meta.env.VITE_MOCK_KNOWLEDGE === "1" || import.meta.env.MODE === "mock") {
+  // Sample data in the browser, for working on pages before the services have it. Off by default.
+  // The course mock needs the sign-in and slide images of the knowledge mock, so it turns that on too.
+  const mockCore = import.meta.env.VITE_MOCK_CORE === "1" || import.meta.env.MODE === "mock";
+  if (mockCore) (await import("./mock/core")).installCoreMock();
+  if (mockCore || import.meta.env.VITE_MOCK_KNOWLEDGE === "1") {
     (await import("./mock/knowledge")).installKnowledgeMock();
   }
   ReactDOM.createRoot(document.getElementById("root")!).render(

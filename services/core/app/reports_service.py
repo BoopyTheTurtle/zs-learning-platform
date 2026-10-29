@@ -17,18 +17,20 @@ from sqlalchemy.sql import func
 from app import audit, courses_service
 from app.errors import DomainError
 from app.identity import Principal
+from app.question_tables import learning_questions
 from app.report_tables import problem_reports
 
 QuestionLocator = Callable[[Connection, UUID], tuple[UUID, int | None] | None]
 
 
 def locate_question(conn: Connection, question_id: UUID) -> tuple[UUID, int | None] | None:
-    """The module and version of a question, or None when no such question exists.
-
-    Questions in the database arrive with #102. Until then no question can be found, so a
-    question report answers 404. That ticket replaces this body; the report code stays.
-    """
-    return None
+    """The module and version of an approved question, or None when there is none to report."""
+    row = conn.execute(
+        select(learning_questions.c.module_id, learning_questions.c.version).where(
+            learning_questions.c.id == question_id, learning_questions.c.status == "approved"
+        )
+    ).first()
+    return None if row is None else (row.module_id, row.version)
 
 
 def reporter_role(principal: Principal) -> str:
