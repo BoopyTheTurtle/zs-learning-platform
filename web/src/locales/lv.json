@@ -32,7 +32,8 @@
     "courses": "Kursi",
     "course": "Kurss",
     "module": "Modulis",
-    "questions": "Jautājumu rinda"
+    "questions": "Jautājumu rinda",
+    "courseAdmin": "Kursu pārvaldība"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -661,6 +662,124 @@
       "gone": "Šī jautājuma vairs nav. Atjaunojiet sarakstu.",
       "forbidden": "Jums nav tiesību to darīt.",
       "invalid": "Jautājumu nevar apstiprināt. Pārbaudiet tekstu, atbildes un avota lapu."
+    }
+  },
+  "courseAdmin": {
+    "title": "Kursu pārvaldība",
+    "intro": "Visi kursi, arī melnraksti. Sagatavojiet jautājumus, pieprasiet kursa publicēšanu un piešķiriet to grupām. Audzēknis redz tikai publicētu kursu savā grupā.",
+    "back": "Visi kursi",
+    "empty": "Kursu vēl nav.",
+    "loadError": "Kursus neizdevās ielādēt.",
+    "notFound": "Šāda kursa nav, vai jums nav tiesību to redzēt.",
+    "col": {
+      "course": "Kurss",
+      "status": "Statuss",
+      "modules": "Moduļi",
+      "groups": "Grupas",
+      "updated": "Mainīts"
+    },
+    "status": {
+      "draft": "Melnraksts",
+      "published": "Publicēts"
+    },
+    "modulesCount_zero": "{{count}} moduļu",
+    "modulesCount_one": "{{count}} modulis",
+    "modulesCount_other": "{{count}} moduļi",
+    "noGroups": "Nav piešķirts nevienai grupai",
+    "manage": "Pārvaldīt",
+    "safetyCritical": "Drošības kritisks kurss",
+    "module": "{{n}}. modulis: {{title}}",
+    "publish": {
+      "heading": "Publicēšana",
+      "draftHelp": "Kurss ir melnraksts, un audzēkņi to neredz. Publicēt var tad, kad katram modulim ir vismaz viens apstiprināts jautājums.",
+      "publishedHelp": "Kurss ir publicēts. Audzēkņi to redz savās grupās.",
+      "publishedAt": "Publicēts {{date}}",
+      "lacking_zero": "Publicēt nevar. Šiem moduļiem vēl nav apstiprināta jautājuma:",
+      "lacking_one": "Publicēt nevar. Šim modulim vēl nav apstiprināta jautājuma:",
+      "lacking_other": "Publicēt nevar. Šiem moduļiem vēl nav apstiprināta jautājuma:",
+      "noModules": "Publicēt nevar: kursā nav moduļu.",
+      "pending": "Publicēšana ir pieprasīta. Satura atbildīgā persona to apstiprina.",
+      "requestPending": "Pieprasījums jau nosūtīts satura atbildīgajai personai.",
+      "publish": "Publicēt",
+      "request": "Pieprasīt publicēšanu",
+      "ownerOnly": "Publicēšanu apstiprina satura atbildīgā persona. Jūs varat to pieprasīt.",
+      "noGroupsWarning": "Kursam nav piešķirta neviena grupa, tāpēc neviens audzēknis to neredzēs. Piešķiriet grupu zemāk.",
+      "done": "Kurss publicēts.",
+      "requested": "Publicēšana pieprasīta. Satura atbildīgā persona to redzēs savā rindā.",
+      "unpublish": "Atsaukt publicēšanu",
+      "unpublishAsk": "Audzēkņi kursu uzreiz vairs neredzēs. Viņu mēģinājumi un progress saglabājas. Atsaukt publicēšanu?",
+      "unpublishConfirm": "Jā, atsaukt",
+      "cancel": "Atcelt",
+      "unpublished": "Kurss atkal ir melnraksts.",
+      "coreSays": "Serveris atbild: {{detail}}"
+    },
+    "groups": {
+      "heading": "Grupas",
+      "help": "Audzēkņi atzīmētajās grupās redz kursu pēc tā publicēšanas.",
+      "ownerView": "Grupas piešķir instruktors. Šeit redzat, kuras grupas kursam piešķirtas.",
+      "none": "Nav piešķirts nevienai grupai.",
+      "noneYours": "Jūs nevadāt nevienu grupu.",
+      "others": "Grupas, kuras jūs nevadāt: {{list}}. Saglabājot tās tiks noņemtas.",
+      "save": "Saglabāt grupas",
+      "saved": "Grupas saglabātas."
+    },
+    "modules": {
+      "heading": "Moduļi",
+      "none": "Kursā nav moduļu.",
+      "deck": "Prezentācija",
+      "slides_zero": "{{count}} slaidu",
+      "slides_one": "{{count}} slaids",
+      "slides_other": "{{count}} slaidi",
+      "slidesUnknown": "slaidu skaits nav zināms",
+      "showSlides": "Skatīt slaidus",
+      "hideSlides": "Paslēpt slaidus",
+      "draftCount": "Melnraksti: {{count}}",
+      "approvedCount": "Apstiprināti: {{count}}",
+      "noApproved": "Nav apstiprinātu jautājumu",
+      "draftQuestions": "Sagatavot jautājumu melnrakstus",
+      "drafting": "Sagatavo…",
+      "draftingHelp": "Mākslīgais intelekts izlasa moduļa prezentāciju un sagatavo melnrakstus. Tas var aizņemt dažas minūtes. Neviens jautājums netiek apstiprināts automātiski.",
+      "saved_zero": "Saglabāti {{count}} melnraksti.",
+      "saved_one": "Saglabāts {{count}} melnraksts.",
+      "saved_other": "Saglabāti {{count}} melnraksti.",
+      "rejected_zero": "Noraidīti {{count}}",
+      "rejected_one": "Noraidīts {{count}}",
+      "rejected_other": "Noraidīti {{count}}",
+      "rejectedNone": "Nekas netika noraidīts.",
+      "reason": {
+        "source_page_missing": "avota slaida dokumentā nav",
+        "quote_not_found": "pareizā atbilde nav citēta no slaida",
+        "expected_points_missing": "brīvajai atbildei trūkst gaidāmo punktu",
+        "malformed": "melnraksts nepareizi veidots"
+      },
+      "model": "Modelis: {{model}} ({{provider}})",
+      "questions": "Moduļa jautājumi",
+      "noQuestions": "Modulim vēl nav jautājumu.",
+      "queue": "Atvērt jautājumu rindā",
+      "origin": {
+        "ai": "MI melnraksts",
+        "human": "Cilvēka rakstīts"
+      },
+      "qStatus": {
+        "draft": "melnraksts",
+        "approved": "apstiprināts"
+      },
+      "countsError": "Jautājumu skaitu neizdevās ielādēt."
+    },
+    "error": {
+      "generic": "Darbību neizdevās veikt. Mēģiniet vēlreiz.",
+      "forbidden": "Jums nav tiesību to darīt.",
+      "gone": "Šī vairs nav, vai jums nav tiesību to redzēt. Atjaunojiet lapu.",
+      "aiDisabled": "Mākslīgā intelekta slēdzis ir izslēgts, tāpēc melnrakstus sagatavot nevar.",
+      "aiUnavailable": "Mākslīgā intelekta pakalpojums nav pieejams. Mēģiniet vēlāk.",
+      "alreadyProposed": "Šim kursam publicēšana jau ir pieprasīta.",
+      "published": "Kurss jau ir publicēts. Vispirms atsauciet publicēšanu.",
+      "notPublished": "Kurss jau ir melnraksts.",
+      "notDraft": "Šis pieprasījums jau ir izlemts. Atjaunojiet lapu.",
+      "incomplete": "Publicēt nevar: ne katram modulim ir apstiprināts jautājums.",
+      "noModules": "Publicēt nevar: kursā nav moduļu.",
+      "badGroup": "Grupa nav zināma, vai jūs to nevadāt.",
+      "invalid": "Pieprasījumu nevar izpildīt."
     }
   }
 }

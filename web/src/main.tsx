@@ -16,6 +16,7 @@ async function start() {
   if (mockCore) {
     (await import("./mock/core")).installCoreMock();
     (await import("./mock/questions")).installQuestionsMock();
+    (await import("./mock/courseAdmin")).installCourseAdminMock();
   }
   if (mockCore || import.meta.env.VITE_MOCK_KNOWLEDGE === "1") {
     (await import("./mock/knowledge")).installKnowledgeMock();

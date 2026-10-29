@@ -124,6 +124,18 @@ describe("question queue", () => {
     expect(screen.getByText("3 jautājumi")).toBeTruthy();
   });
 
+  it("opens on the course and module named in the URL, as the course admin page links it", async () => {
+    window.history.pushState({}, "", `/questions?course=${COURSE}&module=${MODULE_2}`);
+    try {
+      render(<QuestionQueuePage />);
+      await screen.findByRole("heading", { level: 2, name: "Jautājums 3" });
+      expect(auth.get).toHaveBeenCalledWith(`/v1/proposals?kind=question&status=draft&course_id=${COURSE}&module_id=${MODULE_2}`);
+      expect(screen.queryByRole("heading", { level: 2, name: "Jautājums 1" })).toBeNull();
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
   it("shows the AI-drafted label, the version, and the source page beside the question (CNT-03)", async () => {
     await open();
     const detail = screen.getByRole("region", { name: "Jautājums" });
