@@ -32,7 +32,8 @@
     "courses": "Courses",
     "course": "Course",
     "module": "Module",
-    "questions": "Question queue"
+    "questions": "Question queue",
+    "courseAdmin": "Course admin"
   },
   "roles": {
     "learner": "Learner",
@@ -658,6 +659,119 @@
       "gone": "This question no longer exists. Refresh the list.",
       "forbidden": "You may not do that.",
       "invalid": "The question cannot be approved. Check the text, the answers, and the source page."
+    }
+  },
+  "courseAdmin": {
+    "title": "Course admin",
+    "intro": "Every course, drafts included. Prepare questions, request a course's publication, and assign it to groups. A learner sees only a published course of their own group.",
+    "back": "All courses",
+    "empty": "No courses yet.",
+    "loadError": "The courses could not be loaded.",
+    "notFound": "No such course, or you may not see it.",
+    "col": {
+      "course": "Course",
+      "status": "Status",
+      "modules": "Modules",
+      "groups": "Groups",
+      "updated": "Changed"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published"
+    },
+    "modulesCount_one": "{{count}} module",
+    "modulesCount_other": "{{count}} modules",
+    "noGroups": "Assigned to no group",
+    "manage": "Manage",
+    "safetyCritical": "Safety-critical course",
+    "module": "Module {{n}}: {{title}}",
+    "publish": {
+      "heading": "Publication",
+      "draftHelp": "The course is a draft and learners do not see it. It can be published once every module has at least one approved question.",
+      "publishedHelp": "The course is published. Learners see it in their groups.",
+      "publishedAt": "Published {{date}}",
+      "lacking_one": "Cannot publish. This module has no approved question yet:",
+      "lacking_other": "Cannot publish. These modules have no approved question yet:",
+      "noModules": "Cannot publish: the course has no modules.",
+      "pending": "Publication has been requested. The content owner approves it.",
+      "requestPending": "The request is already with the content owner.",
+      "publish": "Publish",
+      "request": "Request publication",
+      "ownerOnly": "The content owner approves publication. You can request it.",
+      "noGroupsWarning": "No group is assigned to the course, so no learner will see it. Assign a group below.",
+      "done": "The course is published.",
+      "requested": "Publication requested. The content owner will see it in their queue.",
+      "unpublish": "Unpublish",
+      "unpublishAsk": "Learners stop seeing the course at once. Their attempts and progress stay. Unpublish it?",
+      "unpublishConfirm": "Yes, unpublish",
+      "cancel": "Cancel",
+      "unpublished": "The course is a draft again.",
+      "coreSays": "The server says: {{detail}}"
+    },
+    "groups": {
+      "heading": "Groups",
+      "help": "Learners in the ticked groups see the course once it is published.",
+      "ownerView": "An instructor assigns groups. Here you see which groups the course has.",
+      "none": "Assigned to no group.",
+      "noneYours": "You instruct no group.",
+      "others": "Groups you do not instruct: {{list}}. Saving removes them.",
+      "save": "Save groups",
+      "saved": "Groups saved."
+    },
+    "modules": {
+      "heading": "Modules",
+      "none": "The course has no modules.",
+      "deck": "Deck",
+      "slides_one": "{{count}} slide",
+      "slides_other": "{{count}} slides",
+      "slidesUnknown": "slide count unknown",
+      "showSlides": "View slides",
+      "hideSlides": "Hide slides",
+      "draftCount": "Drafts: {{count}}",
+      "approvedCount": "Approved: {{count}}",
+      "noApproved": "No approved question",
+      "draftQuestions": "Draft questions",
+      "drafting": "Drafting…",
+      "draftingHelp": "The AI reads the module's deck and drafts questions. This can take a few minutes. No question is approved automatically.",
+      "saved_one": "{{count}} draft saved.",
+      "saved_other": "{{count}} drafts saved.",
+      "rejected_one": "{{count}} rejected",
+      "rejected_other": "{{count}} rejected",
+      "rejectedNone": "None was rejected.",
+      "reason": {
+        "source_page_missing": "the source slide is not in the document",
+        "quote_not_found": "the correct answer is not quoted from the slide",
+        "expected_points_missing": "a free-text question lacks expected points",
+        "malformed": "the draft was malformed"
+      },
+      "model": "Model: {{model}} ({{provider}})",
+      "questions": "Questions of the module",
+      "noQuestions": "The module has no questions yet.",
+      "queue": "Open in the question queue",
+      "origin": {
+        "ai": "AI draft",
+        "human": "Written by a person"
+      },
+      "qStatus": {
+        "draft": "draft",
+        "approved": "approved"
+      },
+      "countsError": "The question counts could not be loaded."
+    },
+    "error": {
+      "generic": "The action failed. Try again.",
+      "forbidden": "You may not do this.",
+      "gone": "This is gone, or you may not see it. Reload the page.",
+      "aiDisabled": "The AI switch is off, so drafts cannot be made.",
+      "aiUnavailable": "The AI service is unavailable. Try later.",
+      "alreadyProposed": "Publication of this course is already requested.",
+      "published": "The course is already published. Unpublish it first.",
+      "notPublished": "The course is already a draft.",
+      "notDraft": "This request is already decided. Reload the page.",
+      "incomplete": "Cannot publish: not every module has an approved question.",
+      "noModules": "Cannot publish: the course has no modules.",
+      "badGroup": "The group is unknown, or you do not instruct it.",
+      "invalid": "The request cannot be carried out."
     }
   }
 }

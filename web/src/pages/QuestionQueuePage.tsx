@@ -28,8 +28,9 @@ export default function QuestionQueuePage() {
   const lang: Lang = i18n.language === "en" ? "en" : "lv";
   const { get, post, patch, del } = useAuth();
 
-  const [courseId, setCourseId] = useState("");
-  const [moduleId, setModuleId] = useState("");
+  // The course admin page links here with ?course= and ?module=, so the queue opens on that module.
+  const [courseId, setCourseId] = useState(() => new URLSearchParams(window.location.search).get("course") ?? "");
+  const [moduleId, setModuleId] = useState(() => new URLSearchParams(window.location.search).get("module") ?? "");
   const [catalog, setCatalog] = useState<CourseSummary[]>([]);
   const [courses, setCourses] = useState<Record<string, Course>>({});
   const [proposals, setProposals] = useState<QuestionProposal[] | null>(null);

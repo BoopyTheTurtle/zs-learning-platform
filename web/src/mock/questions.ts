@@ -179,6 +179,11 @@ function build(seed: Seed): { question: Question; proposal: Proposal } {
 
 const store = SEEDS.map(build);
 
+/** The questions of one module, both statuses, for the course admin mock (courseAdmin.ts). */
+export function questionsOfModule(moduleId: string): Question[] {
+  return store.map((s) => s.question).filter((q) => q.module_id === moduleId);
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
