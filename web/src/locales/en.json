@@ -31,7 +31,8 @@
     "review": "Review",
     "courses": "Courses",
     "course": "Course",
-    "module": "Module"
+    "module": "Module",
+    "questions": "Question queue"
   },
   "roles": {
     "learner": "Learner",
@@ -563,5 +564,98 @@
       "error": "The test could not be loaded. Try again."
     },
     "staysNote": "The module stays complete from an earlier attempt. Read the source pages for the answers you missed if you want to practise."
+  },
+  "questions": {
+    "title": "Question queue",
+    "intro": "Draft questions, written by a person or drafted by the AI. Only an approved question reaches learners. Approval is written to the audit log.",
+    "listLabel": "Draft questions",
+    "detail": "Question",
+    "empty": "No unapproved questions.",
+    "count_one": "{{count}} question",
+    "count_other": "{{count}} questions",
+    "refresh": "Refresh list",
+    "module": "Module {{n}}: {{title}}",
+    "moduleFallback": "Module",
+    "select": "Select: {{text}}",
+    "filter": {
+      "course": "Course",
+      "module": "Module",
+      "allCourses": "All courses",
+      "allModules": "All modules"
+    },
+    "aiDrafted": "AI-drafted",
+    "humanDrafted": "Written by a person",
+    "version": "Version {{n}}",
+    "critical": "Critical",
+    "generation": "Drafted by {{model}} ({{where}}).",
+    "locality": {
+      "local": "local model",
+      "hosted_showcase": "showcase model, public content only"
+    },
+    "type": {
+      "single": "Single choice",
+      "multi": "Multiple choice",
+      "free_text": "Free text"
+    },
+    "optionsSingle": "Options (one correct)",
+    "optionsMulti": "Options (one or more correct)",
+    "correct": "correct",
+    "expectedPoints": "A correct answer contains",
+    "explanation": "Explanation",
+    "graderIs": "Graded by: {{grader}}",
+    "grader": {
+      "ai": "AI (labeled, overridable)",
+      "human": "instructor"
+    },
+    "source": "Source: {{title}}, page {{page}}",
+    "backToSource": "Back to the source page",
+    "approve": "Approve",
+    "discard": "Discard",
+    "discardConfirm": "Discard this draft?",
+    "discardYes": "Yes, discard",
+    "discardNo": "Cancel",
+    "approveNote": "Approving publishes the question at its current version. An edit after approval returns it to drafts.",
+    "saved": "Edit saved. The question stays a draft until you approve it.",
+    "bulk": {
+      "all": "Select all",
+      "approve_one": "Approve selected ({{count}})",
+      "approve_other": "Approve selected ({{count}})",
+      "done": "Approved: {{approved}}. Failed: {{failed}}."
+    },
+    "edit": {
+      "open": "Edit",
+      "title": "Edit question",
+      "text": "Question text",
+      "optionsSingle": "Options (mark the one correct option)",
+      "optionsMulti": "Options (mark every correct option)",
+      "isCorrect": "Option {{n}} is correct",
+      "optionText": "Text of option {{n}}",
+      "addOption": "Add an option",
+      "removeOption": "Remove",
+      "points": "What a correct answer contains",
+      "pointText": "Point {{n}}",
+      "addPoint": "Add a point",
+      "removePoint": "Remove",
+      "grader": "Who grades the answer",
+      "explanation": "Explanation",
+      "stillDraft": "Saving does not approve the question. It stays a draft until you approve it.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "invalid": {
+        "text": "Enter the question text.",
+        "options": "Give at least two options, none of them empty.",
+        "correct": "Mark at least one correct option.",
+        "single": "This question needs exactly one correct option.",
+        "points": "Enter at least one point a correct answer must contain."
+      }
+    },
+    "error": {
+      "generic": "The action failed. Try again.",
+      "notDraft": "This draft has already been decided. Refresh the list.",
+      "inUse": "This question was used and cannot be discarded. Withdraw it from the problem-report queue.",
+      "gone": "This question no longer exists. Refresh the list.",
+      "forbidden": "You may not do that.",
+      "invalid": "The question cannot be approved. Check the text, the answers, and the source page."
+    }
   }
 }

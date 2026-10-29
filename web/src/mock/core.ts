@@ -12,11 +12,11 @@
 import { bestScore, testRoute } from "./coreTest";
 import { DOCS } from "./knowledge";
 
-const COURSE_ID = "c0000000-0000-4000-8000-000000000001";
+export const COURSE_ID = "c0000000-0000-4000-8000-000000000001";
 const PASS_MARK = 80;
 
 /** Positions 1, 2, and 4: the course lacks module 3. */
-const MODULES = [
+export const MODULES = [
   { n: 1, doc: DOCS[0], title: { lv: "Dežūrdaļas darba kārtība", en: "Duty desk procedure" } },
   { n: 2, doc: DOCS[3], title: { lv: "Sardzes dienesta pamati", en: "Guard duty basics" } },
   { n: 4, doc: DOCS[4], title: { lv: "Orientēšanās vietā", en: "Orientation on the ground" } },
