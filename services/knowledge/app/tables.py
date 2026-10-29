@@ -3,8 +3,8 @@ import from here.
 
 A document is the stable identity; a version is one uploaded file. Chunks belong to a version
 and carry the metadata retrieval filters on. A chunk gets an embedding only when its version is
-approved, and only an approved version may ever be searched (spec 5.1). The AI read path sees
-the view `approved_chunks`, never these tables (ticket 33).
+published, and only a published version may ever be searched (spec 5.1, ADR-0016). The AI read
+path sees the view `published_chunks`, never these tables (ticket 33).
 """
 
 from sqlalchemy import (
@@ -30,12 +30,10 @@ CLASSIFICATIONS = ("public", "internal", "restricted")
 STATUSES = (
     "uploaded",
     "scanned",
-    "extracted",
-    "in_review",
-    "approved",
+    "processed",
+    "published",
     "superseded",
-    "revoked",
-    "rejected",
+    "withdrawn",
     "deleted",
 )
 REJECT_REASONS = (
@@ -93,10 +91,10 @@ versions = Table(
     Column("stage_times", JSONB, nullable=False),  # when each lifecycle stage finished
     Column("created_by", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Column("approved_at", DateTime(timezone=True)),
-    Column("approved_by", Text),
-    Column("revoked_at", DateTime(timezone=True)),
-    Column("revoked_by", Text),
+    Column("published_at", DateTime(timezone=True)),
+    Column("published_by", Text),
+    Column("withdrawn_at", DateTime(timezone=True)),
+    Column("withdrawn_by", Text),
     Column("rejected_at", DateTime(timezone=True)),
     Column("rejected_by", Text),
     Column("reject_reason", Text),  # a code from REJECT_REASONS, never free text
@@ -107,11 +105,6 @@ versions = Table(
     CheckConstraint(
         f"reject_reason IS NULL OR {_in('reject_reason', REJECT_REASONS)}",
         name="ck_versions_reject_reason",
-    ),
-    CheckConstraint(
-        "(status = 'rejected') = (rejected_at IS NOT NULL AND rejected_by IS NOT NULL"
-        " AND reject_reason IS NOT NULL)",
-        name="ck_versions_rejected_fields",
     ),
     CheckConstraint(_in("format", FORMATS), name="ck_versions_format"),
 )
@@ -146,7 +139,7 @@ chunks = Table(
     Index("ix_chunks_document", "document_id"),
 )
 
-# One embedding per chunk, written when the version is approved and deleted with its chunk.
+# One embedding per chunk, written when the version is published and deleted with its chunk.
 chunk_embeddings = Table(
     "chunk_embeddings",
     metadata,

@@ -61,9 +61,10 @@ def insert_version(
     classification: str,
     ingested: Ingested,
     created_by: str,
-) -> None:
-    """Add version n+1 in status in_review, with its chunks. The caller holds the document's row
-    lock, so two uploads cannot take the same number."""
+) -> list[tuple[uuid.UUID, str]]:
+    """Add version n+1 in status published, with its chunks, and return (chunk id, text) in
+    ordinal order for the embeddings. The caller holds the document's row lock, so two uploads
+    cannot take the same number, and supersedes the previous published version first."""
     number = conn.execute(
         select(func.coalesce(func.max(versions.c.version_number), 0) + 1).where(
             versions.c.document_id == document_id
@@ -74,7 +75,7 @@ def insert_version(
             id=version_id,
             document_id=document_id,
             version_number=number,
-            status="in_review",
+            status="published",
             filename=ingested.filename,
             format=ingested.format.value,
             size_bytes=ingested.size_bytes,
@@ -86,29 +87,30 @@ def insert_version(
             blob_key=blob_key,
             stage_times=ingested.stage_times,
             created_by=created_by,
+            published_at=func.now(),
+            published_by=created_by,
         )
     )
-    conn.execute(
-        insert(chunks),
-        [
-            {
-                "id": uuid.uuid4(),
-                "version_id": version_id,
-                "document_id": document_id,
-                "ordinal": draft.ordinal,
-                "text": draft.text,
-                "page_start": draft.page_start,
-                "page_end": draft.page_end,
-                "section_index": draft.section_index,
-                "heading_path": list(draft.heading_path),
-                "language": ingested.language,
-                "classification": classification,
-                "source_sha256": ingested.sha256,
-                "token_estimate": draft.token_estimate,
-            }
-            for draft in ingested.chunks
-        ],
-    )
+    rows = [
+        {
+            "id": uuid.uuid4(),
+            "version_id": version_id,
+            "document_id": document_id,
+            "ordinal": draft.ordinal,
+            "text": draft.text,
+            "page_start": draft.page_start,
+            "page_end": draft.page_end,
+            "section_index": draft.section_index,
+            "heading_path": list(draft.heading_path),
+            "language": ingested.language,
+            "classification": classification,
+            "source_sha256": ingested.sha256,
+            "token_estimate": draft.token_estimate,
+        }
+        for draft in ingested.chunks
+    ]
+    conn.execute(insert(chunks), rows)
+    return [(row["id"], row["text"]) for row in rows]
 
 
 _VERSION_COLUMNS = [
@@ -126,10 +128,10 @@ _VERSION_COLUMNS = [
     versions.c.scanner,
     versions.c.created_at,
     versions.c.created_by,
-    versions.c.approved_at,
-    versions.c.approved_by,
-    versions.c.revoked_at,
-    versions.c.revoked_by,
+    versions.c.published_at,
+    versions.c.published_by,
+    versions.c.withdrawn_at,
+    versions.c.withdrawn_by,
     versions.c.rejected_at,
     versions.c.rejected_by,
     versions.c.reject_reason,
@@ -159,7 +161,7 @@ def list_documents(conn: Connection, clearance: str) -> list[tuple[Row, list[Row
     return [(doc, grouped[doc.id]) for doc in docs]
 
 
-# --- approval, supersession, and revocation (tickets 11 and 12) ---
+# --- publication, supersession, and withdrawal (ADR-0016) ---
 
 
 def get_version(
@@ -186,12 +188,12 @@ def get_version(
     return conn.execute(query).first()
 
 
-# --- review (curators read what they approve) ---
+# --- the extraction check (curators and the uploader read what was published) ---
 
 
 def chunk_page(conn: Connection, version_id: uuid.UUID, after: int | None, limit: int) -> list[Row]:
     """Chunks in ordinal order after the given ordinal. Reads the base table, which only the
-    knowledge_rw role may do; the AI role sees approved chunks through a view."""
+    knowledge_rw role may do; the AI role sees published chunks through a view."""
     query = (
         select(
             chunks.c.id,
@@ -231,19 +233,6 @@ def chunk_page_spans(conn: Connection, version_id: uuid.UUID) -> list[tuple[int,
     return [(row.page_start, row.page_end or row.page_start) for row in rows]
 
 
-def has_other_approved_version(
-    conn: Connection, document_id: uuid.UUID, version_id: uuid.UUID
-) -> bool:
-    found = conn.execute(
-        select(versions.c.id).where(
-            versions.c.document_id == document_id,
-            versions.c.status == "approved",
-            versions.c.id != version_id,
-        )
-    ).first()
-    return found is not None
-
-
 def set_classification(conn: Connection, document_id: uuid.UUID, classification: str) -> None:
     """The document's level and its chunks' copy of it change together, in the caller's
     transaction (spec 5.1)."""
@@ -258,7 +247,7 @@ def set_classification(conn: Connection, document_id: uuid.UUID, classification:
 
 
 def lock_document(conn: Connection, document_id: uuid.UUID) -> None:
-    """Serialise approvals within one document, so two cannot both supersede the same version."""
+    """Serialise publications within one document, so two cannot both supersede the same version."""
     conn.execute(select(documents.c.id).where(documents.c.id == document_id).with_for_update())
 
 
@@ -271,10 +260,10 @@ def chunk_texts(conn: Connection, version_id: uuid.UUID) -> list[tuple[uuid.UUID
     return [(row.id, row.text) for row in rows]
 
 
-def approved_version_of(conn: Connection, document_id: uuid.UUID) -> Row | None:
+def published_version_of(conn: Connection, document_id: uuid.UUID) -> Row | None:
     return conn.execute(
         select(versions.c.id, versions.c.version_number).where(
-            versions.c.document_id == document_id, versions.c.status == "approved"
+            versions.c.document_id == document_id, versions.c.status == "published"
         )
     ).first()
 

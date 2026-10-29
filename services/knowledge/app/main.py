@@ -23,16 +23,16 @@ app = FastAPI(title="knowledge", version="0.1.0", lifespan=lifespan)
 CURATORS = ("content_owner", "admin")
 UPLOADERS = ("instructor", "content_owner", "admin")
 
-# Upload, document list, and version list (ticket 08).
+# Upload publishes; document list and version list (ADR-0016, tickets 08 and 93).
 app.include_router(build_router(UPLOADERS))
 
-# Approval into the index, revocation, and hybrid search (tickets 11, 12, and 33).
-app.include_router(build_index_router(CURATORS))
+# Withdraw, hybrid search, and the deprecated approve and revoke (tickets 12, 33, and 93).
+app.include_router(build_index_router(CURATORS, UPLOADERS))
 
-# Review: read a version in review, classify it, reject it (stubs until the review PR).
+# The extraction check: read a version, classify it, the deprecated reject (tickets 45 and 93).
 app.include_router(build_review_router(CURATORS))
 
-# Withdraw, page images, and the rendered PDF (stubs until tickets #93 and #94).
+# Page images and the rendered PDF (stubs until ticket #94).
 app.include_router(build_render_router(CURATORS))
 
 # Cited answers and refusals (ticket 11).
