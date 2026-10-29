@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     knowledge_url: str = "http://knowledge:8002"
     gateway_url: str = "http://ai-gateway:8003"
     knowledge_timeout_s: float = Field(default=5.0, gt=0)
+    # A local model on a laptop grades slowly; past this the answer waits for a human (#105).
+    gateway_timeout_s: float = Field(default=90.0, gt=0)
+    ai_grading_max_tokens: int = Field(default=600, ge=100)
 
     token_ttl_s: int = 900
 

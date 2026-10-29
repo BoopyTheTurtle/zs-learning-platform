@@ -2,7 +2,7 @@
 
 Courses, modules, and progress are built (#99); questions, the module test, and its attempts
 are built (#104). The routes for drafting, grades, and final tests are
-authorized and answer 501 until their tickets land (#102, #103, #105, #106, #109). Problem
+authorized and answer 501 until their tickets land (#102, #103, #106, #109). Problem
 reports live in `routes_reports` (#107). The role guards already match
 contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later (PRN-07,
 PRN-09, SEC-19). A final test is written by instructors and administrators; the module-test
@@ -21,6 +21,7 @@ from app import (
     proposals_service,
     questions_service,
 )
+from app.ai_grading import FreeTextGrader, get_free_text_grader
 from app.config import Settings, get_settings
 from app.course_schemas import CoursePatch, CourseWrite, ModuleOrder, ModulePatch, ModuleWrite
 from app.deps import get_conn
@@ -44,6 +45,7 @@ Catalog = Annotated[KnowledgeCatalog, Depends(get_knowledge_catalog)]
 Token = Annotated[str, Depends(bearer_token)]
 Lang = Annotated[Literal["lv", "en"], Query()]
 Acting = Annotated[LearnerScope, Depends(acting_learner)]
+Grader = Annotated[FreeTextGrader, Depends(get_free_text_grader)]
 
 
 def not_implemented() -> HTTPException:
@@ -276,11 +278,12 @@ def post_test_attempts_submit(
     scope: Acting,
     conn: Conn,
     settings: Config,
+    grader: Grader,
     lang: Lang = "lv",
 ):
     attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id, lock=True)
     answers = [a.model_dump(mode="json") for a in body.answers]
-    attempts_service.submit_attempt(conn, scope.learner_id, attempt, answers)
+    attempts_service.submit_attempt(conn, scope.learner_id, attempt, answers, grader)
     attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id)
     module = attempts_service.module_of(conn, attempt)
     return attempts_service.result_json(
