@@ -262,3 +262,26 @@ def test_cnt03_a_missing_or_malformed_id_is_not_found(instructor):
         instructor.get("/v1/modules/6b1f0d9e-0000-4000-8000-000000000000/questions").status_code
         == 404
     )
+
+
+def test_cnt02_a_course_publishes_only_with_an_approved_question_in_every_module(
+    instructor, owner, core_engine
+):
+    course = make_course(instructor)
+    first, second = (add_module(instructor, course["id"]) for _ in range(2))
+    propose = {"kind": "course_publication", "course_id": course["id"]}
+    refused = instructor.post("/v1/proposals", json=propose)
+    assert refused.status_code == 422 and "approved question" in refused.json()["detail"]
+
+    kept = approve(owner, write_question(instructor, first, question_body(first)))
+    write_question(instructor, second, question_body(second))  # a draft does not count
+    assert instructor.post("/v1/proposals", json=propose).status_code == 422
+
+    approve(owner, write_question(instructor, second, question_body(second)))
+    proposal = instructor.post("/v1/proposals", json=propose)
+    assert proposal.status_code == 201
+
+    # The owner withdraws a question before deciding: approval re-checks.
+    assert owner.post(f"/v1/questions/{kept['id']}/withdraw").status_code == 200
+    assert owner.post(f"/v1/proposals/{proposal.json()['id']}/approve").status_code == 422
+    assert instructor.get(f"/v1/courses/{course['id']}").json()["status"] == "draft"

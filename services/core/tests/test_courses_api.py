@@ -18,6 +18,7 @@ from tests.courses_helpers import (
     OTHER_VERSION,
     PAGES,
     add_module,
+    approve_a_question,
     audit_entries,
     make_course,
     publish,
@@ -321,9 +322,9 @@ def test_cnt02_a_course_without_modules_cannot_be_proposed(instructor):
     assert propose(instructor, course["id"]).status_code == 422
 
 
-def test_cnt02_publication_waits_for_the_content_owner(instructor, core_engine):
+def test_cnt02_publication_waits_for_the_content_owner(instructor, core_engine, owner):
     course = make_course(instructor)
-    add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, add_module(instructor, course["id"]))
     proposal = propose(instructor, course["id"])
     assert proposal.status_code == 201
     body = proposal.json()
@@ -335,18 +336,18 @@ def test_cnt02_publication_waits_for_the_content_owner(instructor, core_engine):
 
 
 @pytest.mark.parametrize("who", ["instructor1", "learner1", "admin1"])
-def test_cnt02_only_the_content_owner_decides(instructor, login_as, who):
+def test_cnt02_only_the_content_owner_decides(instructor, login_as, who, owner):
     course = make_course(instructor)
-    add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, add_module(instructor, course["id"]))
     proposal_id = propose(instructor, course["id"]).json()["id"]
     other = login_as(who)
     assert other.post(f"/v1/proposals/{proposal_id}/approve").status_code == 403
     assert other.post(f"/v1/proposals/{proposal_id}/reject").status_code == 403
 
 
-def test_prn07_the_ai_service_cannot_propose_a_publication_or_decide(instructor, ai):
+def test_prn07_the_ai_service_cannot_propose_a_publication_or_decide(instructor, ai, owner):
     course = make_course(instructor)
-    add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, add_module(instructor, course["id"]))
     assert propose(ai, course["id"]).status_code == 403
     proposal_id = propose(instructor, course["id"]).json()["id"]
     assert ai.post(f"/v1/proposals/{proposal_id}/approve").status_code == 403
@@ -355,7 +356,7 @@ def test_prn07_the_ai_service_cannot_propose_a_publication_or_decide(instructor,
 
 def test_cnt02_approval_publishes_and_writes_an_audit_event(instructor, owner, core_engine):
     course = make_course(instructor)
-    add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, add_module(instructor, course["id"]))
     proposal_id = propose(instructor, course["id"]).json()["id"]
     response = owner.post(f"/v1/proposals/{proposal_id}/approve", json={"note": "ok"})
     assert response.status_code == 200
@@ -369,7 +370,7 @@ def test_cnt02_approval_publishes_and_writes_an_audit_event(instructor, owner, c
 
 def test_cnt02_a_decided_proposal_cannot_be_decided_again(instructor, owner):
     course = make_course(instructor)
-    add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, add_module(instructor, course["id"]))
     proposal_id = propose(instructor, course["id"]).json()["id"]
     assert owner.post(f"/v1/proposals/{proposal_id}/approve").status_code == 200
     for action in ("approve", "reject"):
@@ -379,7 +380,7 @@ def test_cnt02_a_decided_proposal_cannot_be_decided_again(instructor, owner):
 
 def test_cnt02_rejection_keeps_the_course_a_draft_and_is_audited(instructor, owner, core_engine):
     course = make_course(instructor)
-    add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, add_module(instructor, course["id"]))
     proposal_id = propose(instructor, course["id"]).json()["id"]
     response = owner.post(f"/v1/proposals/{proposal_id}/reject", json={"note": "not yet"})
     assert response.status_code == 200 and response.json()["status"] == "rejected"
@@ -388,9 +389,9 @@ def test_cnt02_rejection_keeps_the_course_a_draft_and_is_audited(instructor, own
     assert propose(instructor, course["id"]).status_code == 201  # may ask again
 
 
-def test_cnt02_a_second_open_request_answers_409(instructor):
+def test_cnt02_a_second_open_request_answers_409(instructor, owner):
     course = make_course(instructor)
-    add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, add_module(instructor, course["id"]))
     assert propose(instructor, course["id"]).status_code == 201
     again = propose(instructor, course["id"])
     assert again.status_code == 409 and again.json()["code"] == "already_proposed"
@@ -407,6 +408,7 @@ def test_cnt02_a_published_course_is_not_proposed_again(instructor, owner):
 def test_cnt02_a_course_that_lost_its_modules_cannot_be_approved(instructor, owner):
     course = make_course(instructor)
     module = add_module(instructor, course["id"])
+    approve_a_question(instructor, owner, module)
     proposal_id = propose(instructor, course["id"]).json()["id"]
     assert instructor.delete(f"/v1/modules/{module['id']}").status_code == 204
     assert owner.post(f"/v1/proposals/{proposal_id}/approve").status_code == 422
@@ -416,13 +418,18 @@ def test_cnt02_a_course_that_lost_its_modules_cannot_be_approved(instructor, own
 def test_cnt02_the_owner_lists_open_proposals_newest_first(instructor, owner):
     first, second = make_course(instructor), make_course(instructor)
     for course in (first, second):
-        add_module(instructor, course["id"])
+        approve_a_question(instructor, owner, add_module(instructor, course["id"]))
         propose(instructor, course["id"])
     listed = owner.get("/v1/proposals").json()
     assert [p["course_id"] for p in listed] == [second["id"], first["id"]]
     by_course = owner.get("/v1/proposals", params={"course_id": first["id"]}).json()
     assert [p["course_id"] for p in by_course] == [first["id"]]
-    assert owner.get("/v1/proposals", params={"status": "approved"}).json() == []
+    assert (
+        owner.get(
+            "/v1/proposals", params={"status": "approved", "kind": "course_publication"}
+        ).json()
+        == []
+    )
     assert owner.get("/v1/proposals", params={"kind": "question"}).json() == []
 
 
