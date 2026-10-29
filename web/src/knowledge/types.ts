@@ -81,6 +81,9 @@ export interface Citation {
   document_title: string;
   version_id: string;
   version_number: number;
+  /** The page or slide that holds the quote, with the path of its image (AST-07). */
+  page?: number;
+  page_image_url?: string;
   page_start: number | null;
   page_end: number | null;
   heading_path: string[];
@@ -104,4 +107,43 @@ export interface LessonContext {
   lesson_id: string;
   blocks: string[];
   source: { doc: string; date: string; section: string };
+}
+
+/** Shapes of POST /v1/search in contracts/knowledge.openapi.yaml. */
+export interface Passage {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  version_id: string;
+  version_number: number;
+  classification: Clearance;
+  /** The page or slide to show for this result. */
+  page: number;
+  page_start: number | null;
+  page_end: number | null;
+  /** Plain text of at most 400 characters; the web marks the query terms itself. */
+  snippet: string;
+  page_image_url: string;
+  heading_path: string[];
+  text: string;
+  score: number;
+  dense_similarity: number | null;
+  keyword_match: boolean;
+}
+
+export interface SearchResponse {
+  query: string;
+  /** keyword when the query could not be embedded */
+  mode: "hybrid" | "keyword";
+  results: Passage[];
+}
+
+/** Shapes of GET /v1/versions/{id}/pages: what the page viewer steps through. */
+export interface PageList {
+  version_id: string;
+  document_id: string;
+  document_title: string;
+  page_count: number;
+  pdf_url: string;
+  pages: { page: number; image_url: string }[];
 }
