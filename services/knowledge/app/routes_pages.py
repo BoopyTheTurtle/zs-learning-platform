@@ -1,4 +1,5 @@
-"""The rendered pages of a version: the page list, one page image, and the PDF (DOC-11, AST-07).
+"""The rendered pages of a version: the page list, one page image, its text, and the PDF
+(DOC-11, AST-07).
 
 Search results and citations name a page or a slide; the learner sees it here. Every request
 checks the caller again: a human principal, a document at or below their clearance, and a version
@@ -9,7 +10,7 @@ search result gives nothing to a caller below the document's classification.
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import Engine, Row
@@ -34,6 +35,12 @@ NO_STORE = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-s
 class PageRef(BaseModel):
     page: int
     image_url: str
+
+
+class PageText(BaseModel):
+    version_id: str
+    page: int
+    text: str
 
 
 class PageList(BaseModel):
@@ -115,6 +122,18 @@ def build_pages_router(curators: tuple[str, ...]) -> APIRouter:
         if not row.page_count or not 1 <= n <= row.page_count:
             raise error(404, "page_not_found", "No such page.")
         return _stream(blobs, render.page_key(row.blob_key, n), "image/png", {})
+
+    @router.get("/v1/versions/{version_id}/pages/{n}/text", response_model=PageText)
+    def page_text(
+        version_id: str, n: int, response: Response, principal: Reader, engine: Db
+    ) -> PageText:
+        row = load(engine, principal, version_id)
+        if not row.page_count or not 1 <= n <= row.page_count:
+            raise error(404, "page_not_found", "No such page.")
+        with engine.connect() as conn:
+            text = repo.page_text(conn, row.id, n)
+        response.headers.update(NO_STORE)
+        return PageText(version_id=str(row.id), page=n, text=text)
 
     @router.get("/v1/versions/{version_id}/pdf")
     def rendered_pdf(

@@ -386,6 +386,31 @@ def test_doc11_a_pdf_upload_lists_its_pages_and_serves_each_image_and_the_origin
     assert pdf.content == files.make_pdf(PDF_PAGES)  # the uploaded bytes, not a copy
 
 
+def test_doc11_a_page_serves_its_own_text(pages_env):
+    version = upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
+    reader = as_user("learner", clearance="public")
+    response = reader.get(f"/v1/versions/{version['id']}/pages/2/text")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["version_id"], body["page"]) == (version["id"], 2)
+    # These pages are short, so one chunk covers all three and appears whole on each of them.
+    assert "Otrā lapa" in body["text"]
+    assert response.headers["cache-control"] == "private, no-store"
+
+
+def test_doc11_page_text_has_the_access_rules_of_the_page_image(pages_env):
+    version = upload_file("slepena.pdf", files.make_pdf(PDF_PAGES), classification="restricted")
+    path = f"/v1/versions/{version['id']}/pages/1/text"
+    assert as_user("learner", clearance="internal").get(path).status_code == 404
+    assert as_user("learner", clearance="restricted").get(path).status_code == 200
+    service = as_user("service", sub="service:ai", clearance="restricted")
+    assert service.get(path).status_code == 403
+    assert TestClient(app).get(path).status_code == 401
+    for n in (0, 4):
+        missing = as_user("learner", clearance="restricted")
+        assert missing.get(f"/v1/versions/{version['id']}/pages/{n}/text").status_code == 404
+
+
 def test_doc11_a_page_outside_the_document_is_a_404(pages_env):
     version = upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
     reader = as_user("learner", clearance="public")

@@ -213,6 +213,21 @@ def chunk_page(conn: Connection, version_id: uuid.UUID, after: int | None, limit
     return list(conn.execute(query))
 
 
+def page_text(conn: Connection, version_id: uuid.UUID, page: int) -> str:
+    """The extracted text of one page: the chunks that cover it, in order. A chunk that runs
+    across pages is included whole in each page it covers."""
+    rows = conn.execute(
+        select(chunks.c.text)
+        .where(
+            chunks.c.version_id == version_id,
+            chunks.c.page_start <= page,
+            func.coalesce(chunks.c.page_end, chunks.c.page_start) >= page,
+        )
+        .order_by(chunks.c.ordinal)
+    )
+    return "\n\n".join(row.text for row in rows)
+
+
 def chunk_totals(conn: Connection, version_id: uuid.UUID) -> tuple[int, int]:
     """(number of chunks, sum of their token estimates)."""
     row = conn.execute(
