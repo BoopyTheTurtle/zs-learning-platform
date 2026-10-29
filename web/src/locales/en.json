@@ -27,7 +27,10 @@
     "admin": "AI switch",
     "audit": "Audit log",
     "access": "Access",
-    "review": "Review"
+    "review": "Review",
+    "courses": "Courses",
+    "course": "Course",
+    "module": "Module"
   },
   "roles": {
     "learner": "Learner",
@@ -440,9 +443,43 @@
     "commander": "Commander",
     "commanderNote": "Commander view and readiness"
   },
+  "courses": {
+    "title": "Courses",
+    "empty": "Your group has no course yet.",
+    "emptyHint": "Courses appear once an instructor publishes them for your group.",
+    "moduleCount_one": "{{count}} module",
+    "moduleCount_other": "{{count}} modules",
+    "moduleCount_zero": "No modules",
+    "open": "Open course",
+    "notFound": "This course is not available.",
+    "moduleNotFound": "This module is not available.",
+    "modules": "Course modules",
+    "noModules": "This course has no modules yet.",
+    "completedOf": "{{done}} of {{total}} modules complete",
+    "progressError": "Progress could not be loaded. The modules are available.",
+    "missing_one": "The course lacks module {{list}}. The other modules are available.",
+    "missing_other": "The course lacks modules {{list}}. The other modules are available.",
+    "medicalNotReviewed": "A medical review of this course's content has not been done yet.",
+    "module": "Module {{n}}",
+    "backToCourse": "Back to the course",
+    "slidesViewed": "{{viewed}} of {{total}} slides viewed",
+    "state": {
+      "not_started": "Not started",
+      "in_progress": "In progress · {{viewed}} of {{total}} slides",
+      "test_passed": "Test passed · {{score}}%"
+    },
+    "test": {
+      "title": "Module test",
+      "hint": "You pass at {{mark}}%. You may retry as often as you like.",
+      "passed": "Test passed with {{score}}%. You can take it again.",
+      "awaitingReview": "Some answers wait for a human grade.",
+      "take": "Take the test",
+      "again": "Take the test again"
+    }
+  },
   "moduleTest": {
     "title": "Module test",
-    "back": "Back to my courses",
+    "back": "Back to the course",
     "next": "What next",
     "intro": "Answer every question, then check your answers. You pass at {{mark}}% and may retry as often as you like.",
     "attempt": "Attempt {{n}}.",
@@ -480,6 +517,7 @@
       "empty": "This test has no approved questions yet.",
       "exhausted": "You have used all attempts for this test.",
       "error": "The test could not be loaded. Try again."
-    }
+    },
+    "staysNote": "The module stays complete from an earlier attempt. Read the source pages for the answers you missed if you want to practise."
   }
 }

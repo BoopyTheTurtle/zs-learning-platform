@@ -15,7 +15,7 @@ interface SamplePage {
   text: string;
 }
 
-interface SampleDoc {
+export interface SampleDoc {
   id: string;
   version: string;
   title: string;
@@ -23,7 +23,7 @@ interface SampleDoc {
   pages: SamplePage[];
 }
 
-const DOCS: SampleDoc[] = [
+export const DOCS: SampleDoc[] = [
   {
     id: "d1000000-0000-4000-8000-000000000001",
     version: "a1000000-0000-4000-8000-000000000001",
@@ -58,6 +58,29 @@ const DOCS: SampleDoc[] = [
     pages: [
       { heading: "Izvietojums", text: "Plāns apraksta nometnes izvietojumu, posteņu atrašanās vietas un sakaru punktus. Šis paraugs ir ierobežotas pieejamības." },
       { heading: "Posteņi", text: "Posteņus izvieto tā, lai katrs redz kaimiņa posteni. Posteņu sakaru pārbaude notiek reizi stundā." },
+    ],
+  },
+  // Two more public documents, so the sample course of mock/core.ts has slides a learner may read.
+  {
+    id: "d1000000-0000-4000-8000-000000000004",
+    version: "a1000000-0000-4000-8000-000000000004",
+    title: "Paraugs: Sardzes dienesta pamati",
+    classification: "public",
+    pages: [
+      { heading: "Sardzes uzdevums", text: "Sardze apsargā objektu un neielaiž nepiederošas personas. Sardzes vadītājs pirms maiņas pārbauda, vai sargi zina savus uzdevumus." },
+      { heading: "Posteņa pieņemšana", text: "Posteni pieņem klātienē. Sargs pārbauda inventāru, sakarus un žurnālu, un ar parakstu apliecina pieņemšanu." },
+      { heading: "Rīcība trauksmes gadījumā", text: "Trauksmes gadījumā sargs ziņo dežūrdaļai, nosauc vietu un notikuma raksturu un gaida tālākos norādījumus." },
+    ],
+  },
+  {
+    id: "d1000000-0000-4000-8000-000000000005",
+    version: "a1000000-0000-4000-8000-000000000005",
+    title: "Paraugs: Orientēšanās vietā",
+    classification: "public",
+    pages: [
+      { heading: "Kartes lasīšana", text: "Karti pagriež tā, lai ziemeļu virziens sakristu ar kompasa bultiņu. Mērogs parāda, cik reāli metru ietilpst vienā centimetrā." },
+      { heading: "Azimuts", text: "Azimuts ir leņķis no ziemeļiem līdz virzienam uz mērķi. To mēra pulksteņrādītāja virzienā grādos." },
+      { heading: "Attāluma mērīšana", text: "Attālumu mēra pēc kartes mēroga vai pēc soļiem. Soļu skaitu pārrēķina metros, ņemot vērā savu soļa garumu." },
     ],
   },
 ];

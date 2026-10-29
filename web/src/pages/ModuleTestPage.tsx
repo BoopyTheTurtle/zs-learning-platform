@@ -132,7 +132,7 @@ export default function ModuleTestPage() {
   const passed = done && (result.module_progress?.status === "completed" || result.passed === true);
   return (
     <div className="quiz module-test">
-      <Link className="back" to="/learn">
+      <Link className="back" to={module ? `/courses/${module.course_id}` : "/courses"}>
         <Icon name="back" size={18} />
         {t("moduleTest.back")}
       </Link>
@@ -187,7 +187,7 @@ export default function ModuleTestPage() {
               <span>{passed ? t("moduleTest.again") : t("moduleTest.retry")}</span>
               <ArrowBox />
             </button>
-            <Link className="btn btn-secondary" to="/learn">
+            <Link className="btn btn-secondary" to={`/courses/${module.course_id}`}>
               {t("moduleTest.back")}
             </Link>
           </section>

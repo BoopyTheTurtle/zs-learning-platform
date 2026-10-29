@@ -1,8 +1,8 @@
 """Per-learner progress through a course's modules (LRN-09, LRN-13, PRN-08).
 
 A module is complete when the learner has viewed every slide and passed the module test; a
-completed module stays complete. The test result is a placeholder row until #104 writes real
-attempts: it should update `learning_module_progress` and call `refresh_completion`.
+completed module stays complete. `record_test_result` rewrites the test result of
+`learning_module_progress` from the learner's submitted attempts (#104).
 `rule_complete` states what the rules found. It certifies nothing: an instructor confirms
 competence, and no field here records competence.
 """
@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.course_tables import learning_module_progress, learning_slide_views
 from app.courses_service import modules_of
+from app.question_tables import learning_test_attempts
 
 
 def _slides_viewed(conn: Connection, learner_id: str, module_ids: list[UUID]) -> dict[UUID, int]:
@@ -123,3 +124,48 @@ def refresh_completion(conn: Connection, learner_id: str, module: Row) -> None:
         )
         .values(completed_at=func.now())
     )
+
+
+def record_test_result(conn: Connection, learner_id: str, module: Row) -> None:
+    """Recompute the module-test result from the learner's submitted attempts (LRN-09).
+
+    `passed` and `completed_at` never go back: a later failed attempt lowers `last_score_percent`
+    only. An attempt that awaits a human grade has no score and moves `awaiting_review`.
+    """
+    a = learning_test_attempts
+    finals = a.c.status == "final"
+    totals = conn.execute(
+        select(
+            func.count().label("attempts"),
+            func.max(a.c.score_percent).filter(finals).label("best"),
+            func.bool_or(a.c.passed).label("passed"),
+            func.bool_or(a.c.status == "awaiting_review").label("awaiting"),
+        ).where(
+            a.c.learner_id == learner_id, a.c.test_id == module.test_id, a.c.state == "submitted"
+        )
+    ).one()
+    last = conn.execute(
+        select(a.c.score_percent)
+        .where(
+            a.c.learner_id == learner_id,
+            a.c.test_id == module.test_id,
+            a.c.state == "submitted",
+            finals,
+        )
+        .order_by(a.c.submitted_at.desc(), a.c.number.desc())
+        .limit(1)
+    ).scalar()
+    values = {
+        "attempts": totals.attempts,
+        "best_score_percent": totals.best,
+        "last_score_percent": last,
+        "passed": bool(totals.passed),
+        "awaiting_review": bool(totals.awaiting),
+        "updated_at": func.now(),
+    }
+    conn.execute(
+        pg_insert(learning_module_progress)
+        .values(learner_id=learner_id, module_id=module.id, **values)
+        .on_conflict_do_update(index_elements=["learner_id", "module_id"], set_=values)
+    )
+    refresh_completion(conn, learner_id, module)

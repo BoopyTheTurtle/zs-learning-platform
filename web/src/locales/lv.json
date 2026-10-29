@@ -27,7 +27,10 @@
     "admin": "AI slēdzis",
     "audit": "Audita žurnāls",
     "access": "Piekļuve",
-    "review": "Pārskatīšana"
+    "review": "Pārskatīšana",
+    "courses": "Kursi",
+    "course": "Kurss",
+    "module": "Modulis"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -443,9 +446,43 @@
     "commander": "Komandieris",
     "commanderNote": "Komandiera skats un gatavība"
   },
+  "courses": {
+    "title": "Kursi",
+    "empty": "Jūsu grupai vēl nav neviena kursa.",
+    "emptyHint": "Kursi parādās, kad instruktors tos ir publicējis jūsu grupai.",
+    "moduleCount_one": "{{count}} modulis",
+    "moduleCount_other": "{{count}} moduļi",
+    "moduleCount_zero": "Nav moduļu",
+    "open": "Atvērt kursu",
+    "notFound": "Šis kurss nav pieejams.",
+    "moduleNotFound": "Šis modulis nav pieejams.",
+    "modules": "Kursa moduļi",
+    "noModules": "Šajā kursā vēl nav moduļu.",
+    "completedOf": "{{done}} no {{total}} moduļiem pabeigti",
+    "progressError": "Progresu nevar ielādēt. Moduļi ir pieejami.",
+    "missing_one": "Kursā trūkst moduļa nr. {{list}}. Pārējie moduļi ir pieejami.",
+    "missing_other": "Kursā trūkst moduļu nr. {{list}}. Pārējie moduļi ir pieejami.",
+    "medicalNotReviewed": "Šī kursa saturam vēl nav veikta medicīniskā pārbaude.",
+    "module": "{{n}}. modulis",
+    "backToCourse": "Atpakaļ uz kursu",
+    "slidesViewed": "Skatīti {{viewed}} no {{total}} slaidiem",
+    "state": {
+      "not_started": "Nav sākts",
+      "in_progress": "Procesā · {{viewed}} no {{total}} slaidiem",
+      "test_passed": "Tests nokārtots · {{score}}%"
+    },
+    "test": {
+      "title": "Moduļa tests",
+      "hint": "Tests ir nokārtots no {{mark}}%. Mēģinājumu skaits nav ierobežots.",
+      "passed": "Tests nokārtots ar {{score}}%. Varat to kārtot vēlreiz.",
+      "awaitingReview": "Daļa atbilžu gaida cilvēka vērtējumu.",
+      "take": "Kārtot testu",
+      "again": "Kārtot testu vēlreiz"
+    }
+  },
   "moduleTest": {
     "title": "Moduļa tests",
-    "back": "Atpakaļ uz maniem kursiem",
+    "back": "Atpakaļ uz kursu",
     "next": "Kas tālāk",
     "intro": "Atbildiet uz visiem jautājumiem un pārbaudiet atbildes. Tests ir nokārtots no {{mark}}%; mēģināt var neierobežoti.",
     "attempt": "{{n}}. mēģinājums.",
@@ -482,6 +519,7 @@
       "exhausted": "Visi šī testa mēģinājumi ir izmantoti.",
       "error": "Testu neizdevās ielādēt. Mēģiniet vēlreiz."
     },
-    "waitingNote": "Izvērtēšanu gaida brīvā teksta atbildes: {{count}}. Pēc tam rezultāts un moduļa pabeigšana kļūs galīgi."
+    "waitingNote": "Izvērtēšanu gaida brīvā teksta atbildes: {{count}}. Pēc tam rezultāts un moduļa pabeigšana kļūs galīgi.",
+    "staysNote": "Modulis paliek pabeigts no iepriekšēja mēģinājuma. Ja vēlaties atkārtot vielu, izlasiet avota lapas par kļūdainajām atbildēm."
   }
 }

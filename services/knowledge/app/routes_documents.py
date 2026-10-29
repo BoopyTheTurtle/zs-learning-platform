@@ -27,7 +27,7 @@ from app.db import get_rw_engine
 from app.errors import error
 from app.gateway import Gateway, get_gateway
 from app.identity import Principal, get_principal
-from app.ingestion import classified
+from app.ingestion import classified, render
 from app.ingestion.blobstore import BlobError, BlobStore, build_blob_store
 from app.ingestion.pipeline import IngestConfig, Ingested, IngestError, ingest
 from app.ingestion.scanner import Scanner, build_scanner
@@ -308,12 +308,14 @@ def _publish(
             repo.store_embeddings(conn, chunk_rows, vectors, model)
             try:
                 blobs.put(key, data)
+                written = True
+                if ingested.rendered is not None:
+                    render.save(blobs, key, ingested.rendered)  # the PDF and pages, beside it
             except BlobError as exc:
                 log.error("blob store failed: %s", exc)
                 raise error(
                     503, "storage_unavailable", "The file store is unavailable. Try again later."
                 ) from exc
-            written = True
             doc = repo.get_document(conn, document_id, principal.clearance)
             doc_versions = repo.list_versions(conn, [document_id])[document_id]
     except DataError as exc:
@@ -330,6 +332,8 @@ def _publish(
     except BaseException:
         _forget(blobs, key, written)
         raise
+    finally:
+        ingested.close()  # the temporary page images
     published = doc_versions[0]
     audit_publication(
         sink,
@@ -352,6 +356,7 @@ def _forget(blobs: BlobStore, key: str, written: bool) -> None:
     if written:
         try:
             blobs.delete(key)
+            render.discard(blobs, key)
         except BlobError:
             log.error("could not remove orphan blob %s", key)
 

@@ -22,7 +22,8 @@ export default function Feedback({ result, questions, versionId }: Props) {
   const [open, setOpen] = useState<{ answerId: string; version: string; page: number } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const waiting = result.status === "awaiting_review";
-  const complete = result.module_progress?.status === "completed" || result.passed === true;
+  const complete = result.passed === true;
+  const stays = !complete && result.module_progress?.status === "completed";
   const choiceTotal = result.answers.filter((a) => a.type !== "free_text").length;
   const choiceRight = result.answers.filter((a) => a.type !== "free_text" && a.correct).length;
 
@@ -59,7 +60,10 @@ export default function Feedback({ result, questions, versionId }: Props) {
           </p>
         )}
         {!waiting && complete && <p>{t("moduleTest.completeNote")}</p>}
-        {!waiting && !complete && <p className="muted">{t("moduleTest.notYetNote", { mark: result.pass_mark_percent })}</p>}
+        {!waiting && !complete && !stays && (
+          <p className="muted">{t("moduleTest.notYetNote", { mark: result.pass_mark_percent })}</p>
+        )}
+        {stays && <p className="muted">{t("moduleTest.staysNote")}</p>}
       </section>
 
       <ol className="quiz-feedback mt-feedback">

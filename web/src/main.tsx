@@ -10,14 +10,13 @@ import { initTheme } from "./ui/theme";
 initTheme();
 
 async function start() {
-  // Sample data in the browser, for working on pages before the services have them. Off by default.
-  // The core mock cites pages of the knowledge mock's documents, so it turns that one on too.
-  const mocked = import.meta.env.MODE === "mock";
-  const mockCore = mocked || import.meta.env.VITE_MOCK_CORE === "1";
-  if (mocked || mockCore || import.meta.env.VITE_MOCK_KNOWLEDGE === "1") {
+  // Sample data in the browser, for working on pages before the services have it. Off by default.
+  // The course mock needs the sign-in and slide images of the knowledge mock, so it turns that on too.
+  const mockCore = import.meta.env.VITE_MOCK_CORE === "1" || import.meta.env.MODE === "mock";
+  if (mockCore) (await import("./mock/core")).installCoreMock();
+  if (mockCore || import.meta.env.VITE_MOCK_KNOWLEDGE === "1") {
     (await import("./mock/knowledge")).installKnowledgeMock();
   }
-  if (mockCore) (await import("./mock/core")).installCoreMock();
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <App />
