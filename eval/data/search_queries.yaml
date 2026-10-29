@@ -1,0 +1,211 @@
+# Search acceptance queries over the 16 Latvian TCCC PowerPoint decks (AST-07, issue #97).
+# Format: data/SEARCH.md. Every query is a DRAFT: the owner corrects the Latvian and the
+# expected slides before a query counts. The decks themselves stay out of git.
+#
+# A query hits when a result in the top 3 comes from an expected deck at an expected slide.
+# `evidence` is a pointer into the deck for the reviewer, not a copy of its text.
+format_version: 1
+set_id: zs-lv-search-tccc-decks
+set_version: 1
+queries:
+  - id: tccc-01
+    status: draft, unreviewed
+    style: question
+    query: "Cik ātri var iet bojā no lielas artērijas asiņošanas?"
+    expect:
+      - document: "LV_3. modulis_CUF_2026.pptx"
+        pages: "13"
+    evidence: "slide 13, bleed-out time of a large artery"
+
+  - id: tccc-02
+    status: draft, unreviewed
+    style: question
+    query: "Cik augstu virs brūces liekams žņaugs?"
+    expect:
+      - document: "LV_3. modulis_CUF_2026.pptx"
+        pages: "9"
+      - document: "LV_1. modulis_TCCC principi_2026.pptx"
+        pages: "13"
+      - document: "LV_6. modulis_dzīvībai bīstamas asiņošanas kontrole_2026.pptx"
+        pages: "18-19"
+    evidence: "crosses modules 1, 3, 6: 'high and tight' in care under fire, 5-8 cm in field care"
+
+  - id: tccc-03
+    status: draft, unreviewed
+    style: question
+    query: "Kurš drīkst noņemt žņaugu un pēc cik ilga laika?"
+    expect:
+      - document: "LV_6. modulis_dzīvībai bīstamas asiņošanas kontrole_2026.pptx"
+        pages: "21"
+    evidence: "slide 21, mistakes with the tourniquet; LV_10 slide 9 is a weaker match"
+
+  - id: tccc-04
+    status: draft, unreviewed
+    style: question
+    query: "Ko darīt, ja žņaugs nav pa rokai? Vai der josta?"
+    expect:
+      - document: "LV_6. modulis_dzīvībai bīstamas asiņošanas kontrole_2026.pptx"
+        pages: "22"
+    evidence: "slide 22, improvised tourniquets; the belt is my wording, not the slide's"
+
+  - id: tccc-05
+    status: draft, unreviewed
+    style: question
+    query: "Kā apturēt asiņošanu cirksnī, ja žņaugu nevar uzlikt?"
+    expect:
+      - document: "LV_6. modulis_dzīvībai bīstamas asiņošanas kontrole_2026.pptx"
+        pages: "26-28,37-38"
+    evidence: "junctional zones (26-28) and the groin with pressure-boosting items (37-38)"
+
+  - id: tccc-06
+    status: draft, unreviewed
+    style: question
+    query: "Cik ilgi jātur roka uz brūces pēc tamponēšanas?"
+    expect:
+      - document: "LV_6. modulis_dzīvībai bīstamas asiņošanas kontrole_2026.pptx"
+        pages: "29,33,35"
+      - document: "LV_10. modulis_cirkulācja un asiņošanas kontrole_2026.pptx"
+        pages: "11-12"
+      - document: "LV_15.-16. modulis_brūču un apdegumu aprūpe_2026.pptx"
+        pages: "7"
+    evidence: "crosses modules 6, 9 (file LV_10), 15-16: the pressure time after packing"
+
+  - id: tccc-07
+    status: draft, unreviewed
+    style: question
+    query: "Elpas trūkums un izspiedušās kakla vēnas pēc krūškurvja traumas, kas tas ir?"
+    expect:
+      - document: "LV_8. modulis_elpošanas novērtēšana un nodrošināšana_2026.pptx"
+        pages: "8-9"
+    evidence: "slides 8-9, tension pneumothorax and its signs"
+
+  - id: tccc-08
+    status: draft, unreviewed
+    style: question
+    query: "Ko darīt, ja bezsamaņā esošam cietušajam mēle bloķē elpošanu?"
+    expect:
+      - document: "LV_7. modulis_elpceļu_nodrošināšana_2026.pptx"
+        pages: "4,6,8"
+    evidence: "slides 4, 6, 8, airway of an unconscious casualty"
+
+  - id: tccc-09
+    status: draft, unreviewed
+    style: question
+    query: "Pēc kādām pazīmēm saprast, ka cietušais ir zaudējis daudz asiņu?"
+    expect:
+      - document: "LV_9. modulis_šoka atpazīšana_2026.pptx"
+        pages: "7-8,11"
+    evidence: "slides 7-8, 11, signs of shock; the deck's own title slide says module 10"
+
+  - id: tccc-10
+    status: draft, unreviewed
+    style: question
+    query: "Cik bieži jāpārbauda cietušā apziņas līmenis?"
+    expect:
+      - document: "LV_9. modulis_šoka atpazīšana_2026.pptx"
+        pages: "12"
+      - document: "LV_18. modulis_cietušā monitorēšana_2026.pptx"
+        pages: "6"
+    evidence: "crosses modules 9 and 18: AVPU interval"
+
+  - id: tccc-11
+    status: draft, unreviewed
+    style: question
+    query: "Ko uzlikt virs ievainotas acs, ja tajā iedūrusies šķemba?"
+    expect:
+      - document: "LV_12.-13. modulis_galvas un acs ievainojumi.pptx"
+        pages: "10-12"
+    evidence: "slides 10-12, eye injury care"
+
+  - id: tccc-12
+    status: draft, unreviewed
+    style: question
+    query: "Kādas tabletes jādod ievainotajam, lai novērstu infekciju brūcē?"
+    expect:
+      - document: "LV_14. modulis_pretsāpju medikamenti un antibiotikas_2026.pptx"
+        pages: "5,7,9-10"
+    evidence: "slides 5, 7, 9-10, antibiotics in the combat pill pack; 'tabletes' is my wording"
+
+  - id: tccc-13
+    status: draft, unreviewed
+    style: question
+    query: "Kā ātri novērtēt, cik procentu ķermeņa virsmas ir apdegušas?"
+    expect:
+      - document: "LV_15.-16. modulis_brūču un apdegumu aprūpe_2026.pptx"
+        pages: "15"
+    evidence: "slide 15, the rule of nines"
+
+  - id: tccc-14
+    status: draft, unreviewed
+    style: question
+    query: "Kā ar lakatiņiem nostiprināt lauztu roku?"
+    expect:
+      - document: "LV_17. modulis_lūzumi_2026.pptx"
+        pages: "6-9"
+    evidence: "slides 6-9, splinting an arm"
+
+  - id: tccc-15
+    status: draft, unreviewed
+    style: question
+    query: "Kāda informācija jāpaziņo, pieprasot cietušā evakuāciju pa radio?"
+    expect:
+      - document: "LV_19.-20. modulis_pirmsevakuācijas un evakuācijas procedūras-2026.pptx"
+        pages: "5,7-9"
+      - document: "LV_4. modulis_TFC principi_2026.pptx"
+        pages: "10-11"
+      - document: "LV_1. modulis_TCCC principi_2026.pptx"
+        pages: "16"
+      - document: "LV_2. modulis_medicīniskais ekipējums_2026.pptx"
+        pages: "9"
+    evidence: "crosses modules 1, 2, 4, 19-20: 9-line report and MIST"
+
+  - id: tccc-16
+    status: draft, unreviewed
+    style: question
+    query: "Kas atšķir medicīnisko evakuāciju no neregulētas cietušo transportēšanas?"
+    expect:
+      - document: "LV_19.-20. modulis_pirmsevakuācijas un evakuācijas procedūras-2026.pptx"
+        pages: "6"
+    evidence: "slide 6, MEDEVAC against CASEVAC; the query avoids both terms"
+
+  - id: tccc-17
+    status: draft, unreviewed
+    style: question
+    query: "Kas jāpārbauda ekipējumā pirms došanās uzdevumā?"
+    expect:
+      - document: "LV_2. modulis_medicīniskais ekipējums_2026.pptx"
+        pages: "10-11"
+    evidence: "slides 10-11, upkeep and resupply of the medical kit"
+
+  - id: tccc-18
+    status: draft, unreviewed
+    style: question
+    query: "Kāpēc cietušo nedrīkst atstāt guļam tieši uz zemes?"
+    expect:
+      - document: "LV_11. modulis_hipotermijas novēršana_2026.pptx"
+        pages: "5-6,10"
+      - document: "LV_9. modulis_šoka atpazīšana_2026.pptx"
+        pages: "14"
+      - document: "LV_19.-20. modulis_pirmsevakuācijas un evakuācijas procedūras-2026.pptx"
+        pages: "15"
+    evidence: "crosses modules 9, 11, 19-20: insulate the casualty from the ground"
+
+  - id: tccc-19
+    status: draft, unreviewed
+    style: keywords
+    query: "TCCC trīs mērķi"
+    expect:
+      - document: "LV_1. modulis_TCCC principi_2026.pptx"
+        pages: "10"
+    evidence: "slide 10, the three TCCC goals"
+
+  - id: tccc-20
+    status: draft, unreviewed
+    style: question
+    query: "Kurus ievainotos aprūpēt vispirms, ja to ir vairāki?"
+    expect:
+      - document: "LV_4. modulis_TFC principi_2026.pptx"
+        pages: "12-13"
+      - document: "LV_6. modulis_dzīvībai bīstamas asiņošanas kontrole_2026.pptx"
+        pages: "7"
+    evidence: "crosses modules 4 and 6: triage priority list"
