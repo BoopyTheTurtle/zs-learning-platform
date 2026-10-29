@@ -1,8 +1,11 @@
 """The ingestion pipeline: bytes in, chunks out. It touches no database and no disk.
 
-Stages, in order: size and type checks, malware scan, extraction, state-secret check, chunking.
-The first failure stops the run with an `IngestError`; the caller stores nothing. The route
-persists a successful run as a version in `in_review` (spec 5.1).
+Stages, in order: size and type checks, archive guards, malware scan, extraction, state-secret
+check, render (PDF and page images), page assignment, chunking. The converter runs only after the
+scan, so it never sees an unscanned file. The first failure stops the run with an `IngestError`;
+the caller stores nothing. The route persists a successful run as a version in `in_review`
+(spec 5.1). A run that rendered pages holds a temporary directory of images: the caller stores
+them with `render.save` and calls `Ingested.close()`.
 """
 
 import hashlib
@@ -19,6 +22,8 @@ from app.ingestion.extractors import ExtractionError, ExtractLimits, Unit
 from app.ingestion.filetype import EXTENSIONS, OFFICE_FORMATS, Format, detect_format
 from app.ingestion.isolated import ExtractionTimeout, extract_isolated
 from app.ingestion.officeguard import check_package
+from app.ingestion.paging import assign_pages
+from app.ingestion.render import RenderConfig, Rendered, RenderError, render
 from app.ingestion.scanner import Scanner, ScannerUnavailable, ScanResult
 from app.ingestion.text import detect_language
 from app.ingestion.zipguard import ArchiveRejected, ZipBudget, check_archive
@@ -38,6 +43,9 @@ class IngestConfig:
     zip_budget: ZipBudget = ZipBudget()
     extract_timeout_s: float = 30.0  # zero extracts in-process (tests and debugging only)
     extract_memory_mb: int = 1024
+    # None skips the render stage (tests that need no pages); `from_settings` sets it unless
+    # KNOWLEDGE_RENDER_ENABLED is false.
+    render: RenderConfig | None = None
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "IngestConfig":
@@ -48,6 +56,7 @@ class IngestConfig:
             zip_budget=settings.zip_budget(),
             extract_timeout_s=settings.extract_timeout_s,
             extract_memory_mb=settings.extract_memory_mb,
+            render=RenderConfig.from_settings(settings) if settings.render_enabled else None,
         )
 
     @property
@@ -79,6 +88,12 @@ class Ingested:
     chunks: list[ChunkDraft]
     scan: ScanResult
     stage_times: dict[str, str] = field(default_factory=dict)  # lifecycle stage -> UTC time
+    rendered: Rendered | None = None  # the PDF and page images; None when rendering is off
+
+    def close(self) -> None:
+        """Drop the temporary page images. Safe to call twice."""
+        if self.rendered is not None:
+            self.rendered.close()
 
 
 _CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
@@ -105,6 +120,30 @@ def sanitize_units(units: list[Unit]) -> list[Unit]:
 
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _place_on_pages(
+    fmt: Format,
+    units: list[Unit],
+    native_pages: int | None,
+    rendered: Rendered,
+) -> tuple[list[Unit], int]:
+    """The units with the rendered PDF's page numbers, and the page count.
+
+    PDF and PPTX numbered their units already (a PPTX unit's page is its slide). The rendered
+    pages must match that count, or a citation would show the wrong page. DOCX, TXT, and HTML
+    have no pages of their own, so the rendered PDF's text says where each unit lands."""
+    if fmt in (Format.PDF, Format.PPTX):
+        if native_pages != rendered.page_count:
+            what = "slides" if fmt == Format.PPTX else "pages"
+            raise RenderError(
+                "render_page_mismatch",
+                f"The file has {native_pages} {what}, but {rendered.page_count} were drawn. "
+                "Upload it as a PDF.",
+            )
+        return units, rendered.page_count
+    texts = dict(enumerate(rendered.page_texts, start=1))
+    return assign_pages(units, texts), rendered.page_count
 
 
 def ingest(
@@ -199,8 +238,27 @@ def ingest(
             "The document carries a state-secret marking. State secrets never enter the platform.",
         )
 
-    chunks = chunk(sanitize_units(extracted.units))
+    rendered = None
+    units = extracted.units
+    page_count = extracted.page_count
+    if config.render is not None:
+        try:
+            rendered = render(detected, data, config.render)
+            units, page_count = _place_on_pages(detected, units, extracted.page_count, rendered)
+        except RenderError as exc:
+            if rendered is not None:
+                rendered.close()
+            raise IngestError(exc.status, exc.code, exc.message) from exc
+        except BaseException:
+            if rendered is not None:
+                rendered.close()
+            raise
+        times["rendered"] = _now()
+
+    chunks = chunk(sanitize_units(units))
     if not chunks:
+        if rendered is not None:
+            rendered.close()
         raise IngestError(422, "no_text", "The file holds headings but no body text.")
     times["in_review"] = _now()
 
@@ -210,8 +268,9 @@ def ingest(
         sha256=hashlib.sha256(data).hexdigest(),
         size_bytes=len(data),
         language=language or detect_language(extracted.full_text()),
-        page_count=extracted.page_count,
+        page_count=page_count,
         chunks=chunks,
         scan=scan,
         stage_times=times,
+        rendered=rendered,
     )
