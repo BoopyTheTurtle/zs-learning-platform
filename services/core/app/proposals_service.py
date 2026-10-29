@@ -3,7 +3,8 @@
 Publishing is one act with one actor: a content owner approves a `course_publication`
 proposal. No instructor, administrator, or AI path sets a course to `published`. Approval,
 rejection, and unpublish append an audit event in the same transaction. The question kind
-arrives with #102; until then a proposal of that kind answers 501.
+is decided here too (#104): a content owner's approval sets the question `approved`. A person
+files a question through `POST /v1/modules/{id}/questions`; the AI filing path arrives with #102.
 """
 
 import uuid
@@ -13,7 +14,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Connection, Row, func, insert, select, update
 
-from app import audit
+from app import audit, questions_service
 from app.course_tables import learning_courses, proposals
 from app.courses_service import modules_of, parse_uuid, require_course
 from app.errors import DomainError
@@ -35,6 +36,18 @@ def proposal_json(row: Row) -> dict[str, Any]:
         "decided_at": row.decided_at.isoformat() if row.decided_at else None,
         "decision_note": row.decision_note,
     }
+
+
+def proposal_view(conn: Connection, row: Row) -> dict[str, Any]:
+    """A proposal; a question proposal carries the question as it stands now."""
+    body = proposal_json(row)
+    if row.kind == "question":
+        question = questions_service.question_of(conn, row)
+        if question is not None:
+            body["question"] = question
+            if question.get("generation"):
+                body["generation"] = question["generation"]
+    return body
 
 
 def publication_blocker(conn: Connection, course_id: UUID) -> str | None:
@@ -63,7 +76,7 @@ def list_proposals(
     if module_id is not None:
         query = query.where(proposals.c.module_id == module_id)
     rows = conn.execute(query.order_by(proposals.c.created_at.desc(), proposals.c.id))
-    return [proposal_json(row) for row in rows]
+    return [proposal_view(conn, row) for row in rows]
 
 
 def propose_publication(conn: Connection, principal: Principal, course_id: str) -> dict[str, Any]:
@@ -107,8 +120,6 @@ def _locked_draft(conn: Connection, proposal_id: str) -> Row:
         raise HTTPException(status_code=404, detail="not found")
     if row.status != "draft":
         raise DomainError(409, "not_draft", "the proposal is no longer a draft")
-    if row.kind != "course_publication":
-        raise HTTPException(status_code=501, detail="not implemented yet")
     return row
 
 
@@ -120,13 +131,18 @@ def _decide(
         .where(proposals.c.id == row.id)
         .values(status=status, decided_by=principal.sub, decided_at=func.now(), decision_note=note)
     )
-    return proposal_json(conn.execute(select(proposals).where(proposals.c.id == row.id)).one())
+    return proposal_view(
+        conn, conn.execute(select(proposals).where(proposals.c.id == row.id)).one()
+    )
 
 
 def approve(
     conn: Connection, principal: Principal, proposal_id: str, note: str | None
 ) -> dict[str, Any]:
     row = _locked_draft(conn, proposal_id)
+    if row.kind == "question":
+        questions_service.approve_question(conn, principal, row)
+        return _decide(conn, row, principal, "approved", note)
     blocker = publication_blocker(conn, row.course_id)
     if blocker is not None:
         raise HTTPException(status_code=422, detail=blocker)
