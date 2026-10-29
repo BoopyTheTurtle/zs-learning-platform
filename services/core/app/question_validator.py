@@ -1,0 +1,126 @@
+"""The gate every AI-drafted question passes before core stores it (#102, AUT-02, ADR-0011).
+
+In a safety-critical course the approved deck decides, so a draft must prove it came from the
+deck: its source page exists, the passage it quotes appears on that page, and the question is
+well formed (type rules, Latvian, distinct options). A draft that fails is dropped and counted
+under one code; nothing is saved. The check is mechanical. It cannot tell whether the quote
+supports the answer: the content owner reads every draft before it counts (ADR-0003).
+"""
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from typing import Any
+
+from app.deck_client import Deck
+from app.latvian import is_latvian
+
+SOURCE_PAGE_MISSING = "source_page_missing"
+QUOTE_NOT_FOUND = "quote_not_found"
+EXPECTED_POINTS_MISSING = "expected_points_missing"
+MALFORMED = "malformed"
+
+MIN_QUOTE_CHARS = 12  # after normalisation; a shorter quote proves nothing
+MAX_OPTIONS = 8
+NON_WORD = re.compile(r"[\W_]+")
+
+
+class Rejected(Exception):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class Draft:
+    """A draft that passed: question fields in the shape `QuestionWrite` has, minus the source."""
+
+    fields: dict[str, Any]
+    page: int
+    quote: str
+
+
+def normalize(text: str) -> str:
+    """Case, accents' composition, punctuation, and spacing do not make a quote different."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    return NON_WORD.sub(" ", folded).strip()
+
+
+def _text(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise Rejected(MALFORMED)
+    return value.strip()
+
+
+def _bilingual(value: Any) -> dict[str, str]:
+    return {"lv": _text(value), "en": ""}
+
+
+def _options(raw: Any, kind: str) -> list[dict[str, Any]]:
+    if not isinstance(raw, list) or not 2 <= len(raw) <= MAX_OPTIONS:
+        raise Rejected(MALFORMED)
+    options = []
+    for item in raw:
+        if not isinstance(item, dict) or not isinstance(item.get("correct"), bool):
+            raise Rejected(MALFORMED)
+        options.append({"text": _bilingual(item.get("text")), "correct": item["correct"]})
+    if len({normalize(o["text"]["lv"]) for o in options}) != len(options):
+        raise Rejected(MALFORMED)  # options must be distinct
+    correct = sum(1 for o in options if o["correct"])
+    if (kind == "single" and correct != 1) or (kind == "multi" and correct < 1):
+        raise Rejected(MALFORMED)
+    return options
+
+
+def _points(raw: Any) -> list[dict[str, str]]:
+    if not isinstance(raw, list):
+        raise Rejected(EXPECTED_POINTS_MISSING)
+    points = [p for p in raw if isinstance(p, str) and p.strip()]
+    if not points:
+        raise Rejected(EXPECTED_POINTS_MISSING)
+    return [_bilingual(p) for p in points]
+
+
+def validate(raw: Any, deck: Deck, page_count: int | None) -> Draft:
+    """The draft as a `Draft`, or raise `Rejected` with the code of the first rule it breaks."""
+    if not isinstance(raw, dict):
+        raise Rejected(MALFORMED)
+    kind = raw.get("type")
+    if kind not in ("single", "multi", "free_text"):
+        raise Rejected(MALFORMED)
+    source = raw.get("source")
+    if not isinstance(source, dict):
+        raise Rejected(MALFORMED)
+    page, quote = source.get("page"), source.get("quote")
+    if isinstance(page, bool) or not isinstance(page, int) or not isinstance(quote, str):
+        raise Rejected(MALFORMED)
+
+    last_page = page_count if page_count is not None else deck.last_page
+    if not 1 <= page <= last_page:
+        raise Rejected(SOURCE_PAGE_MISSING)
+    wanted = normalize(quote)
+    if len(wanted) < MIN_QUOTE_CHARS or wanted not in normalize(deck.page_text(page)):
+        raise Rejected(QUOTE_NOT_FOUND)
+
+    fields: dict[str, Any] = {
+        "type": kind,
+        "text": _bilingual(raw.get("text")),
+        "explanation": _bilingual(raw.get("explanation")),
+    }
+    if kind == "free_text":
+        if raw.get("options"):
+            raise Rejected(MALFORMED)
+        fields["expected_points"] = _points(raw.get("expected_points"))
+        fields["grader"] = "ai"
+    else:
+        if raw.get("expected_points"):
+            raise Rejected(MALFORMED)
+        fields["options"] = _options(raw.get("options"), kind)
+        fields["grader"] = "human"
+
+    spoken = [fields["text"]["lv"], fields["explanation"]["lv"]]
+    spoken += [o["text"]["lv"] for o in fields.get("options", [])]
+    spoken += [p["lv"] for p in fields.get("expected_points", [])]
+    if not is_latvian(" ".join(spoken)):
+        raise Rejected(MALFORMED)
+    return Draft(fields, page, quote.strip())
