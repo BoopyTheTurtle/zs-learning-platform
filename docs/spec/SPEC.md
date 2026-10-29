@@ -249,7 +249,7 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 - **Data.** The prototype uses synthetic and public material only; real documents wait for an approved environment ([ADR-0008](../adr/0008-synthetic-data-only.md)). The TCCC sources are public; check each source's reuse rights first (CNT-06).
 - **Secrets.** Secrets live in `.env`, never in git. `.env.example` lists the names.
 - **Egress.** Closed mode (section 4.5) has no route out. In development, only the gateway may reach external hosts, only through the hosted override, and only for public content. The demo runs on the local model with Wi-Fi off (SEC-21, SEC-22).
-- **Free text.** Learner free text goes only to the local model, after a filter strips names, places, and numbers (SEC-23).
+- **Free text.** Real learners' free text goes only to the local model and stays out of gateway logs; answer logs have a retention limit. Demo accounts may use the labeled showcase (SEC-23, SEC-28, ADR-0014).
 - **Secrets.** `.env` stays git-ignored, a pre-commit hook runs a secret scanner, and GitHub push protection stays on (SEC-24).
 - **Audit.** The audit log is append-only, chained by hash, and scrubbed of personal data (SEC-25).
 - **Training.** Configuration forbids sending customer data to any provider for training; adapters set the corresponding provider flags where they exist.
