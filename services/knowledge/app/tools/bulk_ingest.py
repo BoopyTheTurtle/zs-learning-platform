@@ -527,7 +527,16 @@ def run(args: argparse.Namespace, api: Api | None = None, out=sys.stdout, ask=in
     return EXIT_FAILED if any(r.result == "failed" for r in rows) else 0
 
 
+def utf8_streams() -> None:
+    """Latvian titles reach the table; a Windows console defaults to a code page that lacks
+    their letters, and the run would end in a traceback after every upload succeeded."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    utf8_streams()
     return run(build_parser().parse_args(argv))
 
 
