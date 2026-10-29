@@ -1,9 +1,6 @@
-"""Withdraw and the rendered pages: the PDF and the page images of a version.
-
-Stubs until tickets #93 (withdraw) and #94 (render pipeline) land. They check the caller like the
-real routes will, then answer 501, so the app and contracts/knowledge.openapi.yaml expose the same
-operations meanwhile. Those tickets replace this module.
-"""
+"""Withdraw: a stub until ticket #93 lands. It checks the caller like the real route will, then
+answers 501, so the app and contracts/knowledge.openapi.yaml expose the same operation meanwhile.
+The page list, page images, and PDF live in `routes_pages.py` (ticket #94)."""
 
 from typing import Annotated
 
@@ -21,24 +18,13 @@ def build_render_router(curators: tuple[str, ...]) -> APIRouter:
         version it is, so it lets every instructor through; #93 adds the uploader check."""
         return require_manager(principal, (*curators, "instructor"))
 
-    def reader(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
-        """Any human principal may read pages; a service principal may not."""
-        if principal.is_service:
-            raise error(403, "role_not_permitted", "A service principal may not read pages.")
-        return principal
-
     def withdraw_stub(_: Annotated[Principal, Depends(withdrawer)]) -> None:
         raise error(501, "not_implemented", "Withdraw is not built yet.")
 
-    def pages_stub(_: Annotated[Principal, Depends(reader)]) -> None:
-        raise error(501, "not_implemented", "Page rendering is not built yet.")
-
-    withdraw_path = "/v1/versions/{version_id}/withdraw"
-    router.add_api_route(withdraw_path, withdraw_stub, methods=["post"], include_in_schema=True)
-    for path in (
-        "/v1/versions/{version_id}/pages",
-        "/v1/versions/{version_id}/pages/{n}/image",
-        "/v1/versions/{version_id}/pdf",
-    ):
-        router.add_api_route(path, pages_stub, methods=["get"], include_in_schema=True)
+    router.add_api_route(
+        "/v1/versions/{version_id}/withdraw",
+        withdraw_stub,
+        methods=["post"],
+        include_in_schema=True,
+    )
     return router

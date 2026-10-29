@@ -13,12 +13,14 @@ SECRET = "test-secret-test-secret-test-secret-0123"
 
 # Tests that build Settings from the environment run as a dev deployment.
 os.environ.setdefault("KNOWLEDGE_ENV", "dev")
+# Rendering needs LibreOffice and takes seconds per file; the render tests switch it on.
+os.environ.setdefault("KNOWLEDGE_RENDER_ENABLED", "false")
 
 
 def make_token(sub: str, *roles: str, **claims) -> str:
     """A valid token: signed with the test secret, with iat and exp."""
     now = int(time.time())
-    payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 300, **claims}
+    payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 3600, **claims}
     return jwt.encode(payload, SECRET, algorithm="HS256")
 
 
