@@ -68,7 +68,7 @@ EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval run --controls --reasoning-effort n
 EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval retrieval
 ```
 
-Mistral Large 4 accepts `reasoning_effort` `high` or `none`; `low` returns HTTP 400. Use `none`. A dropped connection, HTTP 429, or HTTP 503 is retried twice before it counts as an error. A full run is 75 chat requests, about 50,000 tokens, and costs roughly 8 US cents.
+The accepted `reasoning_effort` values depend on the hosted model and change. On 2026-10-28 Mistral Large 4 accepted `high` or `none`; on 2026-10-29 it accepted `low`, `medium`, and `high` and returned HTTP 400 for `none`. Pass the value the model accepts today, `low` for example; a refusal names the setting in the gateway's 502 detail. The 2026-10-28 results ran with `none`. A dropped connection, HTTP 429, or HTTP 503 is retried twice before it counts as an error. A full run is 75 chat requests, about 50,000 tokens, and costs roughly 8 US cents.
 
 ### Human rating
 

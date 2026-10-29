@@ -276,6 +276,17 @@ def test_aut02_a_gateway_failure_answers_503_and_saves_nothing(
     assert audit_entries(core_engine, "question.draft", f"module/{module['id']}") == []
 
 
+def test_aut02_the_gateways_reason_is_logged_when_drafting_fails(
+    instructor, module, deck_source, gateway, caplog
+):
+    gateway.error = GatewayError("gateway error: HTTP 502: provider returned no answer text")
+    with caplog.at_level("WARNING", logger="app.question_drafting"):
+        response = draft(instructor, module)
+    assert response.status_code == 503
+    assert "provider returned no answer text" in caplog.text
+    assert "provider returned no answer text" not in response.text
+
+
 def test_aut02_the_ai_switch_off_stops_drafting_before_any_call(
     login_as, instructor, module, deck_source, gateway
 ):

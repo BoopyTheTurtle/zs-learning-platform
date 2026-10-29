@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Values that ship in the repo or in `.env.example`. Any deployment that is not `dev` refuses them.
@@ -45,10 +45,14 @@ class Settings(BaseSettings):
     question_draft_count: int = Field(default=8, ge=1, le=20)
     question_draft_free_text: int = Field(default=2, ge=0)
     question_prompt_version: str = "v1"
-    question_draft_max_tokens: int = Field(default=4096, ge=256)
+    # A reasoning model spends part of the budget on thinking before the answer; 4096 ran out on a
+    # module of eight questions. The gateway's own ceiling (GATEWAY_MAX_TOKENS_PER_REQUEST) must be
+    # at least this.
+    question_draft_max_tokens: int = Field(default=12000, ge=256)
     # Characters of deck text sent in one prompt. Pages beyond the budget are left out.
     question_draft_max_chars: int = Field(default=24000, ge=1000)
-    # Unset by default: a local model that cannot think rejects the option (HTTP 400).
+    # Unset by default: a local model that cannot think rejects the option (HTTP 400). Which values
+    # a hosted reasoning model accepts varies; the showcase overlay sets `low`.
     question_draft_reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
 
     # Rule R7 (spec 7, LRN-03): wrong answers on one topic that put it on the weak list.
@@ -61,6 +65,12 @@ class Settings(BaseSettings):
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",
     )
+
+    @field_validator("question_draft_reasoning_effort", mode="before")
+    @classmethod
+    def _empty_effort_means_unset(cls, value):
+        """An empty variable (as compose passes when none is configured) means no effort."""
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def _draft_split_fits(self) -> "Settings":

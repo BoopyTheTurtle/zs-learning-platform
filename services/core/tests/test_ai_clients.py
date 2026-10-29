@@ -133,6 +133,21 @@ def test_adr0004_a_failed_or_odd_chat_is_a_gateway_error(monkeypatch, status, pa
         gateway().chat([], "public", max_tokens=9)
 
 
+def test_adr0004_the_gateways_reason_is_in_the_error_text(monkeypatch):
+    detail = "provider error: HTTP 400: reasoning_effort none is not supported for this model"
+    serving(monkeypatch, {"/v1/chat/completions": (502, {"detail": detail})})
+    with pytest.raises(GatewayError) as caught:
+        gateway().chat([], "public", max_tokens=9)
+    assert str(caught.value) == f"gateway error: HTTP 502: {detail}"
+
+
+def test_adr0004_a_reasonless_failure_keeps_the_bare_text(monkeypatch):
+    serving(monkeypatch, {"/v1/chat/completions": (502, {})})
+    with pytest.raises(GatewayError) as caught:
+        gateway().chat([], "public", max_tokens=9)
+    assert str(caught.value) == "gateway error: HTTP 502"
+
+
 def test_adr0004_an_unreachable_gateway_is_a_gateway_error(monkeypatch):
     def refuse(*args, **kwargs):
         raise httpx.ConnectError("no route")
