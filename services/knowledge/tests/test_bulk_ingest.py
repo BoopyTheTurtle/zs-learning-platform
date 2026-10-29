@@ -376,3 +376,12 @@ def test_approve_pending_with_nothing_waiting_succeeds(folder, index_env):
     code, output = run("--as", "owner1", "approve-pending", "--yes", api=api_as("content_owner"))
     assert code == 0
     assert "Nothing is waiting" in output
+
+
+def test_doc01_latvian_titles_print_on_a_console_that_lacks_their_letters(monkeypatch):
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", console)
+    tool.utf8_streams()
+    print("Cirkulācija un asiņošanas kontrole")
+    console.flush()
+    assert console.buffer.getvalue().decode("utf-8").startswith("Cirkulācija")
