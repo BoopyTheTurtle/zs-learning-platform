@@ -9,8 +9,10 @@ export type VersionStatus =
   | "extracted"
   | "in_review"
   | "approved"
+  | "published"
   | "superseded"
   | "revoked"
+  | "withdrawn"
   | "rejected"
   | "deleted";
 

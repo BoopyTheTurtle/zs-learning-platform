@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.gateway import GatewayError, GatewayPolicyError
-from tests import corpus
+from tests import corpus, files
 from tests.corpus import (
     BLEEDING,
     DEPLOYMENT,
@@ -317,3 +317,54 @@ def test_ticket33_a_new_table_stays_closed_to_the_ai_role_until_granted(index_en
     finally:
         with index_env.engine.begin() as conn:
             conn.execute(text("DROP TABLE probe_future"))
+
+
+# --- the search result carries a page, a snippet, and a page image URL (AST-07) ---
+
+LONG = (
+    "Pirmā rindkopa par citu tēmu. " * 40 + "Žņaugu uzliek virs brūces. " + "Beigu teikums. " * 40
+)
+
+
+def test_ast07_a_result_carries_page_snippet_and_the_image_url_of_that_page(index_env):
+    _, version_id = corpus.upload_and_approve(BLEEDING)
+    hit = search("žņaugs").json()["results"][0]
+    assert hit["page"] == 1  # a text file has no pages; the field still holds a valid one
+    assert "Žņaugu uzliek virs brūces" in hit["snippet"]
+    assert hit["page_image_url"] == f"/v1/versions/{version_id}/pages/1/image"
+
+
+def test_ast07_a_snippet_is_a_short_excerpt_around_the_match_with_no_markup(index_env):
+    corpus.upload_and_approve([("h1", "Garš teksts"), ("p", LONG)])
+    hit = search("žņaugu virs brūces").json()["results"][0]
+    assert 0 < len(hit["snippet"]) <= 400
+    assert "Žņaugu uzliek virs brūces" in hit["snippet"]
+    assert hit["snippet"].startswith("…") and hit["snippet"].endswith("…")
+    assert "<" not in hit["snippet"]
+
+
+def test_ast07_a_result_found_by_meaning_alone_still_has_a_snippet(index_env):
+    corpus.upload_and_approve(BLEEDING)
+    hit = search("pilnīgi cits vārds").json()["results"]
+    assert all(r["snippet"] and r["page"] >= 1 for r in hit)
+
+
+def test_ast07_page_image_url_of_a_search_result_opens_through_the_image_route(index_env):
+    from tests.test_render import PDF_PAGES, SOFFICE, upload_file
+
+    index_env.settings.render_enabled = True
+    index_env.settings.render_soffice = SOFFICE or "soffice"
+    upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
+    hit = search("Otrā lapa", clearance="public").json()["results"][0]
+    assert hit["page_start"] <= hit["page"] <= hit["page_end"]
+    image = as_user("learner", clearance="public").get(hit["page_image_url"])
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+
+
+def test_rag04_a_page_image_url_gives_nothing_above_the_callers_clearance(index_env):
+    corpus.upload_and_approve(BLEEDING, classification="restricted")
+    hit = search("žņaugs", clearance="restricted").json()["results"][0]
+    assert search("žņaugs", clearance="public").json()["results"] == []
+    low = as_user("learner", clearance="public").get(hit["page_image_url"])
+    assert low.status_code == 404
