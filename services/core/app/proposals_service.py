@@ -19,6 +19,7 @@ from app.course_tables import learning_courses, proposals
 from app.courses_service import modules_of, parse_uuid, require_course
 from app.errors import DomainError
 from app.identity import Principal
+from app.question_tables import learning_questions
 
 
 def proposal_json(row: Row) -> dict[str, Any]:
@@ -53,11 +54,22 @@ def proposal_view(conn: Connection, row: Row) -> dict[str, Any]:
 def publication_blocker(conn: Connection, course_id: UUID) -> str | None:
     """Why the course cannot be published now, or None.
 
-    A course needs at least one module. The contract also asks for an approved question in
-    every module; the question tables arrive with #102, which adds that check here.
+    A course needs at least one module, and every module needs an approved question.
     """
-    if not modules_of(conn, course_id):
+    modules = modules_of(conn, course_id)
+    if not modules:
         return "the course has no modules"
+    with_questions = {
+        row.module_id
+        for row in conn.execute(
+            select(learning_questions.c.module_id).where(
+                learning_questions.c.module_id.in_([m.id for m in modules]),
+                learning_questions.c.status == "approved",
+            )
+        )
+    }
+    if any(m.id not in with_questions for m in modules):
+        return "every module needs an approved question"
     return None
 
 

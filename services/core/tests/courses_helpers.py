@@ -86,7 +86,26 @@ def add_module(client, course_id, document_id=DOC, **fields):
     return response.json()
 
 
-def publish(instructor, owner, course_id):
+def approve_a_question(instructor, owner, module):
+    """Publication needs an approved question in every module; write and approve one."""
+    source = {"document_id": module["document_id"], "version_id": module["version_id"], "page": 1}
+    body = {
+        "type": "free_text",
+        "text": {"lv": "Jautājums"},
+        "explanation": {"lv": "Skaidrojums"},
+        "expected_points": [{"lv": "Punkts"}],
+        "source": source,
+    }
+    written = instructor.post(f"/v1/modules/{module['id']}/questions", json=body)
+    assert written.status_code == 201, written.text
+    approved = owner.post(f"/v1/proposals/{written.json()['proposal_id']}/approve")
+    assert approved.status_code == 200, approved.text
+
+
+def publish(instructor, owner, course_id, questions=True):
+    if questions:
+        for module in instructor.get(f"/v1/courses/{course_id}").json()["modules"]:
+            approve_a_question(instructor, owner, module)
     proposal = instructor.post(
         "/v1/proposals", json={"kind": "course_publication", "course_id": course_id}
     )
