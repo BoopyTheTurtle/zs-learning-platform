@@ -13,6 +13,8 @@ SECRET = "test-secret-test-secret-test-secret-0123"
 
 # Tests that build Settings from the environment run as a dev deployment.
 os.environ.setdefault("KNOWLEDGE_ENV", "dev")
+# Rendering needs LibreOffice and takes seconds per file; the render tests switch it on.
+os.environ.setdefault("KNOWLEDGE_RENDER_ENABLED", "false")
 
 
 def make_token(sub: str, *roles: str, **claims) -> str:

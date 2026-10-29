@@ -8,5 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_MOCK_KNOWLEDGE?: string;
   /** "1" (or `--mode mock`) answers problem reports (filing, the owner's queue, closing) from sample data in the browser. It also turns on the knowledge mock. Off by default. */
   readonly VITE_MOCK_REPORTS?: string;
+  /** "1" (or `--mode mock`) answers the course catalog, course, module, and progress calls from sample data in the browser, and turns on the knowledge mock it needs. Off by default. */
+  readonly VITE_MOCK_CORE?: string;
   readonly VITE_DEMO_PASSWORD?: string;
 }
