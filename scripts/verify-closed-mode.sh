@@ -26,6 +26,14 @@ except OSError as e:
     print("BLOCKED " + type(e).__name__)'
 
 up()   { docker compose "$@" up -d --build >/dev/null 2>&1; }
+
+# A clean start without `down -v`: that flag also deletes the `ollama` volume, which holds
+# model weights that are pulled once, online, and take gigabytes. Only the data volumes go.
+fresh() {
+  docker compose down >/dev/null 2>&1
+  docker volume rm -f zs_pgdata zs_knowledge_blobs >/dev/null 2>&1
+}
+
 wait_web() {
   for _ in $(seq 1 60); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:5173/api/core/health)" = "200" ] && return 0
@@ -85,7 +93,7 @@ control=$(docker run --rm python:3.11-slim python -c "$PROBE" 2>&1 | tail -1)
 [ "$control" = "REACHED" ] && ok "control reached the internet, so the probes mean something" || warn "control: $control (host offline? blocked results above would prove nothing)"
 
 echo "== start the closed-mode stack (base compose file only)"
-docker compose down -v >/dev/null 2>&1
+fresh
 up || { bad "stack failed to build or start"; exit 1; }
 wait_web && ok "web answers on 5173" || { bad "web did not come up"; exit 1; }
 closed_checks
@@ -108,7 +116,7 @@ if [ "${1:-}" = "--overlays" ]; then
   up && wait_web && closed_checks
 fi
 
-docker compose down -v >/dev/null 2>&1
+fresh
 echo
 [ "$fail" = "0" ] && echo "CLOSED MODE VERIFIED" || echo "CLOSED MODE CHECKS FAILED"
 exit "$fail"
