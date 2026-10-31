@@ -17,11 +17,13 @@ import logging
 import re
 import secrets
 import uuid
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Engine
 
+from app.audit import AuditEvent
 from app.config import Settings
 from app.gateway import Completion, Gateway, GatewayError
 from app.identity import CLEARANCES, Principal
@@ -144,6 +146,41 @@ class AnswerResponse(BaseModel):
     ai: AiLabel | None = None
 
 
+@dataclass
+class AnswerTrace:
+    """What the audit event needs that the response does not carry: the model that answered."""
+
+    model: str | None = None
+    model_version: str | None = None
+
+
+# Core accepts a model name or version code in this shape and refuses anything else.
+CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,99}$")
+MAX_AUDIT_IDS = 20
+
+
+def answer_event(
+    principal: Principal, response: "AnswerResponse", trace: AnswerTrace
+) -> AuditEvent:
+    """One `ai.answer` event per question (SEC-10, SEC-25). Coded values only: the question and the
+    answer text never enter the audit log."""
+    detail: dict = {"outcome": response.status}
+    if response.refusal is not None:
+        detail["reason"] = response.refusal.reason
+    for key, value in (("model", trace.model), ("model_version", trace.model_version)):
+        if value and CODE.match(value):
+            detail[key] = value
+    if response.ai is not None:
+        detail["locality"] = response.ai.locality
+        detail["showcase"] = response.ai.showcase
+    documents = list(dict.fromkeys(str(c.document_id) for c in response.citations))
+    versions = list(dict.fromkeys(str(c.version_id) for c in response.citations))
+    if documents:
+        detail["document_ids"] = documents[:MAX_AUDIT_IDS]
+        detail["version_ids"] = versions[:MAX_AUDIT_IDS]
+    return AuditEvent("ai.answer", principal.sub, principal.sub, detail)
+
+
 def refuse(reason: str, body: AnswerBody, completion: Completion | None = None) -> AnswerResponse:
     message = REFUSALS[reason][body.language]
     pointer = None
@@ -206,6 +243,7 @@ def answer_question(
     settings: Settings,
     principal: Principal,
     body: AnswerBody,
+    trace: AnswerTrace | None = None,
 ) -> AnswerResponse:
     extra = tuple(t.strip() for t in settings.blocked_terms.split(",") if t.strip())
     if is_medic_level(body.question, extra):
@@ -232,6 +270,8 @@ def answer_question(
         log.warning("answer model unavailable: %s", exc)
         return refuse("ai_unavailable", body)
 
+    if trace is not None:
+        trace.model, trace.model_version = completion.model, completion.model_version
     # Nothing the model wrote is logged: only its length and the verdict.
     if completion.finish_reason == "length":
         log.warning("answer cut off at the token budget")

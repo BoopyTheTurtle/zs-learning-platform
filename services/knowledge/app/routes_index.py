@@ -19,6 +19,7 @@ from sqlalchemy import Engine, func
 from app import repo
 from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
 from app.config import Settings, get_settings
+from app.core_client import AiSwitch, get_ai_switch, require_ai
 from app.db import get_ai_ro_engine, get_rw_engine
 from app.errors import error
 from app.gateway import Gateway, GatewayError, get_gateway
@@ -273,7 +274,9 @@ def build_index_router(curators: tuple[str, ...], uploaders: tuple[str, ...]) ->
         ro_engine: Annotated[Engine, Depends(get_ro_engine)],
         gateway: Annotated[Gateway, Depends(get_gateway)],
         settings: Annotated[Settings, Depends(get_settings)],
+        ai_switch: Annotated[AiSwitch, Depends(get_ai_switch)],
     ):
+        require_ai(ai_switch)
         mode, passages = run_search(
             ro_engine,
             gateway,
