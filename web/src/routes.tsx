@@ -19,6 +19,7 @@ import ModulePage from "./pages/ModulePage";
 import QuestionQueuePage from "./pages/QuestionQueuePage";
 import ScenariosPage from "./pages/ScenariosPage";
 import ReportsPage from "./pages/ReportsPage";
+import ReviewQueuePage from "./pages/ReviewQueuePage";
 import ReviewPage from "./pages/ReviewPage";
 import SearchPage from "./pages/SearchPage";
 import StatusPage from "./pages/StatusPage";
@@ -63,6 +64,7 @@ export const routes: AppRoute[] = [
   { path: "/admin/courses", labelKey: "nav.courseAdmin", icon: "layers", roles: ["instructor", "content_owner"], element: <CourseAdminPage />, desk: true },
   { path: "/admin/courses/:courseId", labelKey: "nav.courseAdmin", icon: "layers", roles: ["instructor", "content_owner"], element: <CourseAdminDetailPage /> },
   { path: "/questions", labelKey: "nav.questions", icon: "list", roles: ["content_owner"], element: <QuestionQueuePage />, desk: true },
+  { path: "/reviews", labelKey: "nav.reviews", icon: "inbox", roles: ["instructor"], element: <ReviewQueuePage />, desk: true },
   { path: "/reports", labelKey: "nav.reports", icon: "inbox", roles: ["content_owner"], element: <ReportsPage />, desk: true },
   { path: "/admin", labelKey: "nav.admin", icon: "shield", roles: ["admin"], element: <AdminPage />, desk: true },
   { path: "/audit", labelKey: "nav.audit", icon: "list", roles: ["admin"], element: <AuditPage />, desk: true },

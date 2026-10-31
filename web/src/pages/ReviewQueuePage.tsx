@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useId, useState } from "react";
+import type { FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { ApiError } from "../auth/api";
+import { useAuth } from "../auth/AuthContext";
+import PageViewer from "../knowledge/PageViewer";
+import { COMMENT_MAX } from "../reviews/types";
+import type { ReviewItem } from "../reviews/types";
+import { localized } from "../ui/code";
+import "../reviews.css";
+
+type Lang = "lv" | "en";
+type State = "open" | "resolved";
+
+function GradeForm({ item, onGraded }: { item: ReviewItem; onGraded: () => void }) {
+  const { t } = useTranslation();
+  const { post } = useAuth();
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+
+  async function grade(event: FormEvent, verdict: "correct" | "incorrect") {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`/v1/answers/${item.answer_id}/grades`, {
+        verdict,
+        ...(comment.trim() ? { comment: comment.trim() } : {}),
+      });
+      onGraded();
+    } catch (failure) {
+      // Another instructor of the group may have graded it first: the list refreshes either way.
+      if (failure instanceof ApiError && failure.status === 404) onGraded();
+      else setError(t("reviews.queue.gradeError"));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="review-form" onSubmit={(event) => event.preventDefault()} noValidate>
+      <label>
+        <span>{t("reviews.queue.comment")}</span>
+        <textarea
+          value={comment}
+          maxLength={COMMENT_MAX}
+          rows={2}
+          aria-describedby={error ? id : undefined}
+          onChange={(event) => setComment(event.target.value)}
+        />
+      </label>
+      {error && (
+        <p id={id} role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="row wrap">
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={(e) => grade(e, "correct")}>
+          {t("reviews.queue.markCorrect")}
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={(e) => grade(e, "incorrect")}>
+          {t("reviews.queue.markIncorrect")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * The instructor's queue of answers that wait for a human grade (LRN-14, PRN-08). It holds answers
+ * a learner asked to have reviewed, free-text answers the question leaves to a human, and answers
+ * the AI could not grade. Each item shows the answer, the AI's reason and quote when there is
+ * one, and the source page; the instructor confirms or overrides. The earlier grade stays in the
+ * history. Learners appear by pseudonymous ID only (SEC-18), and an instructor sees only their own
+ * groups (SEC-19).
+ */
+export default function ReviewQueuePage() {
+  const { t, i18n } = useTranslation();
+  const lang: Lang = i18n.language === "en" ? "en" : "lv";
+  const { get } = useAuth();
+  const [state, setState] = useState<State>("open");
+  const [items, setItems] = useState<ReviewItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [viewing, setViewing] = useState<{ answerId: string; version: string; page: number } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    get<ReviewItem[]>(`/v1/review-queue?state=${state}`)
+      .then((list) => live && setItems(list))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [get, state, reload]);
+
+  const refresh = useCallback(() => {
+    setViewing(null);
+    setReload((n) => n + 1);
+  }, []);
+  const change = useCallback((page: number) => setViewing((v) => v && { ...v, page }), []);
+
+  return (
+    <>
+      <h1>{t("reviews.queue.title")}</h1>
+      <p className="muted">{t("reviews.queue.intro")}</p>
+
+      <div className="reviews-head">
+        <div className="seg" role="group" aria-label={t("reviews.queue.filter")}>
+          {(["open", "resolved"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={state === value}
+              onClick={() => {
+                setItems(null);
+                setState(value);
+              }}
+            >
+              {t(`reviews.queue.${value}`)}
+            </button>
+          ))}
+        </div>
+        {items && <span className="muted small" aria-live="polite">{t("reviews.queue.count", { count: items.length })}</span>}
+      </div>
+
+      {failed && (
+        <p role="alert" className="error">
+          {t("errors.generic")}
+        </p>
+      )}
+      {!failed && items === null && <p className="muted">{t("common.loading")}</p>}
+      {items && items.length === 0 && (
+        <p className="panel-quiet">{t(state === "open" ? "reviews.queue.emptyOpen" : "reviews.queue.emptyResolved")}</p>
+      )}
+
+      <ul className="review-list">
+        {(items ?? []).map((item) => {
+          const grade = item.grade;
+          const isViewing = viewing?.answerId === item.answer_id;
+          return (
+            <li key={item.answer_id} className="panel review-item" data-answer-id={item.answer_id}>
+              <div className="review-meta">
+                <strong>{localized(item.module.title, lang)}</strong>
+                <span className="muted small">{localized(item.course.title, lang)}</span>
+                <span className="muted small">{t("reviews.queue.learner", { id: item.learner_id })}</span>
+                <span className="faint small">{new Date(item.requested_at).toLocaleString(i18n.language)}</span>
+                <span className="badge">{t(`reviews.queue.reason.${item.review.reason ?? "grader_human"}`)}</span>
+              </div>
+              <p className="review-question">{localized(item.question.text, lang)}</p>
+              <div className="review-answer">
+                <span className="muted">{t("reviews.queue.answer")}</span>
+                <q>{item.answer.text || t("moduleTest.noAnswer")}</q>
+              </div>
+              {item.question.expected_points && item.question.expected_points.length > 0 && (
+                <div>
+                  <span className="muted">{t("reviews.queue.expected")}</span>
+                  <ul>
+                    {item.question.expected_points.map((point, i) => (
+                      <li key={i}>{localized(point, lang)}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {grade ? (
+                <div className="notice">
+                  <p>
+                    <span className="badge">
+                      {grade.evaluated_by === "ai" ? t("moduleTest.aiEvaluated") : t("reviews.queue.byInstructor")}
+                    </span>{" "}
+                    <strong>{t(`reviews.queue.verdict.${grade.verdict}`)}</strong>
+                  </p>
+                  {grade.reason && <p>{grade.reason}</p>}
+                  {grade.quote && (
+                    <p>
+                      <q>{grade.quote}</q>
+                      {grade.source_page ? ` (${t("reviews.queue.page", { page: grade.source_page })})` : ""}
+                    </p>
+                  )}
+                  {grade.comment && <p className="muted">{grade.comment}</p>}
+                </div>
+              ) : (
+                <p className="notice">{t("reviews.queue.noGrade")}</p>
+              )}
+              {item.grade_history.length > 1 && (
+                <p className="muted small">
+                  {t("reviews.queue.history", { count: item.grade_history.length - 1 })}
+                </p>
+              )}
+              <p>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  aria-expanded={isViewing}
+                  onClick={() =>
+                    setViewing(
+                      isViewing
+                        ? null
+                        : { answerId: item.answer_id, version: item.question.source.version_id, page: item.question.source.page },
+                    )
+                  }
+                >
+                  {isViewing ? t("moduleTest.hideSource") : t("moduleTest.showSource", { page: item.question.source.page })}
+                </button>
+              </p>
+              {isViewing && viewing && (
+                <PageViewer
+                  versionId={viewing.version}
+                  page={viewing.page}
+                  onPageChange={change}
+                  onClose={() => setViewing(null)}
+                />
+              )}
+              {state === "open" || item.review.state !== "resolved" ? (
+                <GradeForm item={item} onGraded={refresh} />
+              ) : (
+                <p className="muted small">{t("reviews.queue.resolvedAt", { when: new Date(item.resolved_at ?? "").toLocaleString(i18n.language) })}</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
