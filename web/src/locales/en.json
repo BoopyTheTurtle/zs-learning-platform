@@ -61,7 +61,10 @@
     "continue": "Continue: {{title}}",
     "byModule": "Progress by module",
     "material": "Material",
-    "testAverage": "Test average"
+    "testAverage": "Test average",
+    "coursesTitle": "Your courses are ready",
+    "coursesHint": "Open a course, read the slides, and take the module test.",
+    "openCourses": "Open courses"
   },
   "quiz": {
     "title": "Lesson test",

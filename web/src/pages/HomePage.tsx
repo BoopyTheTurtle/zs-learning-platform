@@ -30,19 +30,28 @@ function LearnerHome() {
   const progress = useCoreGet<Progress>(`/v1/me/progress?lang=${lang}`);
   const rec = useCoreGet<LearnerRecommendation>(`/v1/me/recommendations?lang=${lang}`);
   const courses = useCoreGet<CourseList>("/v1/courses");
+  const catalog = useCoreGet<{ id: string }[]>("/v1/catalog/courses");
 
   if (progress.state === "loading") return <p className="muted">{t("common.loading")}</p>;
   if (progress.state === "error") return <p role="alert">{t("errors.generic")}</p>;
 
   const lessons = progress.data.lessons;
   if (lessons.length === 0) {
+    // The lesson flow is empty, but a published course (ADR-0015) is the learner's content.
+    const hasCourses = catalog.state === "ready" && catalog.data.length > 0;
     return (
       <>
         <Topo seed={3} label={t("home.mapLabel")} />
         <section className="status">
           <span className="eyebrow">{t("home.status")}</span>
-          <h1>{t("home.noContent")}</h1>
-          <p className="muted small">{t("home.noContentHint")}</p>
+          <h1>{hasCourses ? t("home.coursesTitle") : t("home.noContent")}</h1>
+          <p className="muted small">{hasCourses ? t("home.coursesHint") : t("home.noContentHint")}</p>
+          {hasCourses && (
+            <Link to="/courses" className="btn btn-primary btn-block">
+              <span>{t("home.openCourses")}</span>
+              <ArrowBox />
+            </Link>
+          )}
         </section>
       </>
     );
