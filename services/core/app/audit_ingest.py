@@ -93,6 +93,13 @@ VERSION = {
 }
 
 ACTIONS: dict[str, dict[str, Check]] = {
+    "version.upload": {
+        **VERSION,
+        "chunks": _count,
+        "embedding_model": _model,
+        "via": _one_of("approve"),
+    },
+    "version.withdraw": {**VERSION, "chunks_removed": _count, "by_uploader": _flag},
     "version.approve": {**VERSION, "chunks": _count, "embedding_model": _model},
     "version.supersede": {**VERSION, "superseded_by": _uuid},
     "version.revoke": {**VERSION, "chunks_removed": _count},

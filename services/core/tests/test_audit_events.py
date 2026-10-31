@@ -183,6 +183,37 @@ ACCEPTED = [
     ),
     ("ai.answer", ANSWER),
     ("ai.answer", {"outcome": "refused", "reason": "off_topic"}),
+    (
+        "version.upload",
+        {
+            "document_id": DOC,
+            "version_number": 1,
+            "classification": "internal",
+            "chunks": 12,
+            "embedding_model": "embed-x",
+        },
+    ),
+    (
+        "version.upload",
+        {
+            "document_id": DOC,
+            "version_number": 2,
+            "classification": "public",
+            "chunks": 12,
+            "embedding_model": "embed-x",
+            "via": "approve",
+        },
+    ),
+    (
+        "version.withdraw",
+        {
+            "document_id": DOC,
+            "version_number": 1,
+            "classification": "internal",
+            "chunks_removed": 12,
+            "by_uploader": True,
+        },
+    ),
 ]
 
 
