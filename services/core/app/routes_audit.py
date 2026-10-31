@@ -1,17 +1,19 @@
 """Audit log, AI switch, and access changes (PRN-09, PRN-11, SEC-25, SCN-06)."""
 
+import uuid
 from dataclasses import asdict
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from app import audit
+from app import audit, audit_ingest
 from app.deps import get_conn
 from app.identity import Principal, get_principal, require_roles
 from app.models import CLEARANCES, ROLES, app_settings, users
+from app.service_auth import audit_service
 
 router = APIRouter()
 
@@ -21,6 +23,23 @@ Conn = Annotated[Connection, Depends(get_conn)]
 
 class AiStatus(BaseModel):
     enabled: bool
+
+
+ID = r"^[A-Za-z0-9_.:-]+$"
+
+
+class ServiceAuditEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: uuid.UUID
+    action: str = Field(max_length=64)
+    actor: str = Field(min_length=1, max_length=64, pattern=ID)
+    target: str = Field(min_length=1, max_length=64, pattern=ID)
+    detail: dict[str, Any]
+
+
+class ServiceAuditReceipt(BaseModel):
+    seq: int
 
 
 class AccessChange(BaseModel):
@@ -100,7 +119,26 @@ def change_access(user_id: str, body: AccessChange, admin: Admin, conn: Conn) ->
     return AccessChange(roles=roles, clearance=body.clearance)
 
 
-@router.post("/v1/audit/events", status_code=501)
-def append_service_event(_: Annotated[Principal, Depends(get_principal)]):
-    """Stub until the implementation PR: a service reports an event (SEC-25, PRN-11)."""
-    raise HTTPException(status_code=501, detail="not implemented yet")
+@router.post("/v1/audit/events", status_code=201)
+def append_service_event(
+    body: ServiceAuditEvent,
+    service: Annotated[Principal, Depends(audit_service)],
+    conn: Conn,
+    response: Response,
+) -> ServiceAuditReceipt:
+    """A service reports an event; core scrubs it and appends it to the chain (SEC-25, PRN-11)."""
+    try:
+        seq, created = audit_ingest.append_once(
+            conn,
+            event_id=body.event_id,
+            reported_by=service.sub,
+            actor=body.actor,
+            action=body.action,
+            target=body.target,
+            detail=body.detail,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if not created:
+        response.status_code = 200
+    return ServiceAuditReceipt(seq=seq)
