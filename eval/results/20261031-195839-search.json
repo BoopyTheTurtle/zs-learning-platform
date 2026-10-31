@@ -1,0 +1,596 @@
+{
+  "schema_version": 1,
+  "created": "2026-10-31T19:58:39+00:00",
+  "search_url": "http://localhost:8002",
+  "top_k": 5,
+  "summary": {
+    "queries": 20,
+    "hit_at_1": 7,
+    "hit_at_3": 14,
+    "errors": 0,
+    "keyword_mode": 0,
+    "draft": 0
+  },
+  "queries": [
+    {
+      "id": "tccc-01",
+      "status": "reviewed",
+      "query": "Cik ātri var noasiņot?",
+      "rank": 1,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 13
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 22
+        },
+        {
+          "document_title": "TCCC modulis 11: Hipotermijas novēršana",
+          "page": 4
+        },
+        {
+          "document_title": "TCCC modulis 9: Šoka atpazīšana",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 10
+        }
+      ]
+    },
+    {
+      "id": "tccc-02",
+      "status": "reviewed",
+      "query": "Cik augstu virs brūces jāliek žņaugu?",
+      "rank": null,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 10
+        },
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 6
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 25
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 23
+        }
+      ]
+    },
+    {
+      "id": "tccc-03",
+      "status": "reviewed",
+      "query": "Kad drīkst noņemt žņaugu?",
+      "rank": 2,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 10
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 21
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 17
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 24
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 17
+        }
+      ]
+    },
+    {
+      "id": "tccc-04",
+      "status": "reviewed",
+      "query": "Ko darīt, ja nav žņauga?",
+      "rank": null,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 10
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 17
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 17
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 24
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 23
+        }
+      ]
+    },
+    {
+      "id": "tccc-05",
+      "status": "reviewed",
+      "query": "Kā apturēt asiņošanu cirksnī?",
+      "rank": null,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 39
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 14
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 16
+        },
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 7
+        },
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 7
+        }
+      ]
+    },
+    {
+      "id": "tccc-06",
+      "status": "reviewed",
+      "query": "Cik ilgi jātur roka uz brūces pēc tamponēšanas?",
+      "rank": 3,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 30
+        },
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 12
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 29
+        },
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 7
+        }
+      ]
+    },
+    {
+      "id": "tccc-07",
+      "status": "reviewed",
+      "query": "Kas ir spriedzes pneimotorakss?",
+      "rank": 2,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 15
+        },
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 17
+        },
+        {
+          "document_title": "TCCC modulis 18: Cietušā monitorēšana",
+          "page": 9
+        },
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 9
+        }
+      ]
+    },
+    {
+      "id": "tccc-08",
+      "status": "reviewed",
+      "query": "Kāpēc bezsamaņā esošam cietušajam vor bloķēties elpceļi?",
+      "rank": 1,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 7: Elpceļu nodrošināšana",
+          "page": 4
+        },
+        {
+          "document_title": "TCCC modulis 7: Elpceļu nodrošināšana",
+          "page": 6
+        },
+        {
+          "document_title": "TCCC modulis 7: Elpceļu nodrošināšana",
+          "page": 5
+        },
+        {
+          "document_title": "TCCC modulis 7: Elpceļu nodrošināšana",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 7: Elpceļu nodrošināšana",
+          "page": 7
+        }
+      ]
+    },
+    {
+      "id": "tccc-09",
+      "status": "reviewed",
+      "query": "Pēc kādām pazīmēm saprast, ka cietušais ir zaudējis daudz asiņu?",
+      "rank": 1,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 9: Šoka atpazīšana",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 22
+        },
+        {
+          "document_title": "TCCC modulis 18: Cietušā monitorēšana",
+          "page": 6
+        },
+        {
+          "document_title": "TCCC modulis 9: Šoka atpazīšana",
+          "page": 13
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 23
+        }
+      ]
+    },
+    {
+      "id": "tccc-10",
+      "status": "reviewed",
+      "query": "Cik bieži jāpārbauda cietušā apziņas līmenis?",
+      "rank": 1,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 18: Cietušā monitorēšana",
+          "page": 6
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 23
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 22
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 25
+        },
+        {
+          "document_title": "TCCC modulis 18: Cietušā monitorēšana",
+          "page": 9
+        }
+      ]
+    },
+    {
+      "id": "tccc-11",
+      "status": "reviewed",
+      "query": "Ko uzlikt virs ievainotas acs, ja tajā iedūrusies šķemba?",
+      "rank": 3,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC moduļi 12–13: Galvas un acs ievainojumi",
+          "page": 9
+        },
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 9
+        },
+        {
+          "document_title": "TCCC moduļi 12–13: Galvas un acs ievainojumi",
+          "page": 12
+        },
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 7
+        },
+        {
+          "document_title": "TCCC modulis 10: Cirkulācija un asiņošanas kontrole",
+          "page": 13
+        }
+      ]
+    },
+    {
+      "id": "tccc-12",
+      "status": "reviewed",
+      "query": "Kādas zāles dot ievainotajam, lai novērstu infekciju?",
+      "rank": 3,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 5
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 3
+        },
+        {
+          "document_title": "TCCC modulis 14: Pretsāpju medikamenti un antibiotikas",
+          "page": 9
+        },
+        {
+          "document_title": "TCCC modulis 18: Cietušā monitorēšana",
+          "page": 3
+        },
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 17
+        }
+      ]
+    },
+    {
+      "id": "tccc-13",
+      "status": "reviewed",
+      "query": "Kā novērtēt, cik procentu ķermeņa virsmas ir apdegusi?",
+      "rank": 1,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 15
+        },
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 11
+        },
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 14
+        },
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 17
+        },
+        {
+          "document_title": "TCCC moduļi 15–16: Brūču un apdegumu aprūpe",
+          "page": 16
+        }
+      ]
+    },
+    {
+      "id": "tccc-14",
+      "status": "reviewed",
+      "query": "Kā ar lakatiņiem nostiprināt lauztu roku?",
+      "rank": 1,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 17: Lūzumi",
+          "page": 9
+        },
+        {
+          "document_title": "TCCC modulis 17: Lūzumi",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 17: Lūzumi",
+          "page": 5
+        },
+        {
+          "document_title": "TCCC modulis 6: Dzīvībai bīstamas asiņošanas kontrole",
+          "page": 37
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 15
+        }
+      ]
+    },
+    {
+      "id": "tccc-15",
+      "status": "reviewed",
+      "query": "Kāda informācija jāpaziņo, pieprasot cietušā evakuāciju pa radio?",
+      "rank": 4,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 12
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 4
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 20
+        },
+        {
+          "document_title": "TCCC modulis 1: TCCC principi",
+          "page": 16
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 15
+        }
+      ]
+    },
+    {
+      "id": "tccc-16",
+      "status": "reviewed",
+      "query": "Kā atšķiras CASEVAC no MEDEVAC?",
+      "rank": 2,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 7
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 6
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 5
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 8
+        },
+        {
+          "document_title": "TCCC modulis 4: TFC principi",
+          "page": 11
+        }
+      ]
+    },
+    {
+      "id": "tccc-17",
+      "status": "reviewed",
+      "query": "Kas jāpārbauda ekipējumā pirms došanās uzdevumā?",
+      "rank": 1,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 2: Medicīniskais ekipējums",
+          "page": 10
+        },
+        {
+          "document_title": "TCCC modulis 2: Medicīniskais ekipējums",
+          "page": 11
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 14
+        },
+        {
+          "document_title": "TCCC moduļi 19–20: Pirmsevakuācijas un evakuācijas procedūras",
+          "page": 15
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 23
+        }
+      ]
+    },
+    {
+      "id": "tccc-18",
+      "status": "reviewed",
+      "query": "Kāpēc cietušo nedrīkst atstāt guļam tieši uz zemes?",
+      "rank": null,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 23
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 22
+        },
+        {
+          "document_title": "TCCC modulis 18: Cietušā monitorēšana",
+          "page": 9
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 4
+        },
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 18
+        }
+      ]
+    },
+    {
+      "id": "tccc-19",
+      "status": "reviewed",
+      "query": "TCCC trīs mērķi",
+      "rank": 2,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 3: CUF",
+          "page": 1
+        },
+        {
+          "document_title": "TCCC modulis 1: TCCC principi",
+          "page": 10
+        },
+        {
+          "document_title": "TCCC modulis 2: Medicīniskais ekipējums",
+          "page": 1
+        },
+        {
+          "document_title": "TCCC modulis 1: TCCC principi",
+          "page": 1
+        },
+        {
+          "document_title": "TCCC modulis 4: TFC principi",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "id": "tccc-20",
+      "status": "reviewed",
+      "query": "Kurus ievainotos aprūpēt vispirms?",
+      "rank": null,
+      "error": null,
+      "results": [
+        {
+          "document_title": "TCCC modulis 1: TCCC principi",
+          "page": 4
+        },
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 7
+        },
+        {
+          "document_title": "TCCC modulis 4: TFC principi",
+          "page": 5
+        },
+        {
+          "document_title": "TCCC modulis 8: Elpošanas novērtēšana un nodrošināšana",
+          "page": 14
+        },
+        {
+          "document_title": "TCCC modulis 18: Cietušā monitorēšana",
+          "page": 3
+        }
+      ]
+    }
+  ]
+}
