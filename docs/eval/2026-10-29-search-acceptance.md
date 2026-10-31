@@ -2,7 +2,7 @@
 
 Issue #97, requirement AST-07. This replaces judging search by the 66 synthetic questions ([2026-10-28-latvian-eval.md](2026-10-28-latvian-eval.md)). The test: about 20 real Latvian queries over the 16 TCCC decks, each with the deck and slides where the answer sits. A query hits when the right deck and slide appear in the top three results.
 
-Status: **queries drafted, baseline not run.** The decks are not loaded yet (#95 loads them).
+Status: **first run on unreviewed drafts, 2026-10-31.** The decks are loaded (#95). The owner has not yet corrected the queries, so the numbers below are a smoke test, not a result.
 
 ## What is in place
 
@@ -45,16 +45,24 @@ A deck title that does not resemble its file name makes every query on that deck
 
 ## Baseline
 
-<!-- PLACEHOLDER: no run has been made. Fill this section after the first reviewed run on the loaded decks. Record the date, the commit, the embedding model the gateway served, the search mode (`hybrid` or `keyword`), the number of reviewed queries, hit@1, hit@3, and the misses. Do not edit numbers in by hand from memory. -->
+First run, 2026-10-31, over the 16 loaded decks. Every query is still `draft, unreviewed`, so the run shows that the harness works end to end and gives a floor to improve on. It does not measure search quality until the owner corrects the queries.
 
 | Item | Value |
 |---|---|
-| Date | not run |
-| Commit | not run |
-| Embedding model and search mode | not run |
-| Queries (reviewed / total) | not run |
-| hit@1 | not run |
-| hit@3 | not run |
-| Misses and why | not run |
+| Date | 2026-10-31 |
+| Commit | `2c1ae47` (main) |
+| Embedding model and search mode | `mistral-embed` through the gateway (hosted showcase); `hybrid` on all 20 queries, none fell back to `keyword` |
+| Queries (reviewed / total) | 0 / 20 |
+| hit@1 | 6 of 20 (30%) |
+| hit@3 | 12 of 20 (60%) |
+| Misses and why | See below |
 
-Issue #97 stays open until this table holds a real run.
+Misses, by query ID (the saved run is `eval/results/20261031-113041-search.json`):
+
+- No expected slide in the top 5: tccc-01, tccc-04, tccc-05, tccc-12, tccc-18. The reviewer decides, query by query, whether the query or the ranking is at fault; the note on tccc-04 already says that "the belt is my wording, not the slide's".
+- Right slide at rank 4: tccc-15.
+- Right deck, wrong slide: tccc-07 (rank 1) and tccc-20 (rank 3).
+
+Closed mode changes the number. The index holds `mistral-embed` vectors, and a query embedded by the local model matches none of them, so the dense half of the search contributes nothing and the mode still reports `hybrid`. A closed-mode run needs the decks embedded again with the local embedder first (see the QA report of 2026-10-31).
+
+Issue #97 stays open until the owner has corrected the queries, supplied the PDF queries, and a run on reviewed queries replaces this table.
