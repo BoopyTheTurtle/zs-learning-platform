@@ -67,6 +67,8 @@ services:
       KNOWLEDGE_DATABASE_URL_RW: postgresql://knowledge_rw:${KNOWLEDGE_RW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_DATABASE_URL_AI_RO: postgresql://knowledge_ai_ro:${KNOWLEDGE_AI_RO_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       KNOWLEDGE_GATEWAY_URL: http://ai-gateway:8003
+      KNOWLEDGE_CORE_URL: http://core:8001
+      KNOWLEDGE_AUDIT_SINK: core
       KNOWLEDGE_BLOB_DIR: /var/lib/knowledge/blobs
     volumes:
       - knowledge_blobs:/var/lib/knowledge/blobs
