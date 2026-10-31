@@ -1,8 +1,10 @@
-"""Upload a document and send it to review; list documents and versions (DOC-01, DOC-02,
-DOC-04, DOC-05, SEC-01).
+"""Upload a document and publish it; list documents and versions (DOC-01, DOC-02, DOC-04,
+DOC-05, DOC-07, SEC-01).
 
-Ingestion ends at `in_review`. Approval, indexing, and search belong to later tickets, and no
-route here calls a model. Every write goes through the knowledge_rw engine (ADR-0003).
+Upload is approval (ADR-0016). A file that passes the scan and extraction is chunked, embedded,
+and stored as a published version in one transaction, so it is searchable when the response
+arrives. A file that fails any stage stores nothing. Every write goes through the knowledge_rw
+engine (ADR-0003). The only model call is the embedding of the chunks, through the gateway.
 """
 
 import logging
@@ -19,14 +21,18 @@ from sqlalchemy import Engine, Row
 from sqlalchemy.exc import DataError, IntegrityError
 
 from app import repo
+from app.audit import AuditSink, get_audit_sink
 from app.config import Settings, get_settings
 from app.db import get_rw_engine
+from app.errors import error
+from app.gateway import Gateway, get_gateway
 from app.identity import Principal, get_principal
-from app.ingestion import classified
+from app.ingestion import classified, render
 from app.ingestion.blobstore import BlobError, BlobStore, build_blob_store
 from app.ingestion.pipeline import IngestConfig, Ingested, IngestError, ingest
 from app.ingestion.scanner import Scanner, build_scanner
 from app.ingestion.text import inline
+from app.publication import audit_publication, embed_texts, supersede_current
 from app.tables import CLASSIFICATIONS
 
 log = logging.getLogger("knowledge.documents")
@@ -35,10 +41,7 @@ log = logging.getLogger("knowledge.documents")
 FORM_OVERHEAD_BYTES = 1024 * 1024
 LANGUAGE = re.compile(r"^[a-z]{2,3}$")
 MAX_TITLE = 200
-
-
-def error(status: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status, detail={"code": code, "message": message})
+DEFAULT_CLASSIFICATION = "internal"  # DOC-04: an upload with no classification is never public
 
 
 def require_manager(principal: Principal, roles: tuple[str, ...]) -> Principal:
@@ -109,10 +112,10 @@ class VersionOut(BaseModel):
     scanner: str
     created_at: datetime
     created_by: str
-    approved_at: datetime | None = None
-    approved_by: str | None = None
-    revoked_at: datetime | None = None
-    revoked_by: str | None = None
+    published_at: datetime | None = None
+    published_by: str | None = None
+    withdrawn_at: datetime | None = None
+    withdrawn_by: str | None = None
     rejected_at: datetime | None = None
     rejected_by: str | None = None
     reject_reason: str | None = None
@@ -172,12 +175,12 @@ def _read_limited(file: UploadFile, limit: int) -> bytes:
     return bytes(data)
 
 
-def _check_classification(value: str | None, principal: Principal) -> str:
-    """DOC-04 / SEC-01: a classification is required, must be a known level, may not name
-    state-secret material, and may not exceed the uploader's own clearance."""
-    value = (value or "").strip()
-    if not value:
-        raise error(422, "classification_required", "Choose a classification before uploading.")
+def _check_classification(
+    value: str | None, principal: Principal, default: str = DEFAULT_CLASSIFICATION
+) -> str:
+    """DOC-04 / SEC-01: an absent classification takes the default, a given one must be a known
+    level, may not name state-secret material, and may not exceed the uploader's own clearance."""
+    value = (value or "").strip() or default
     if classified.is_declared_classified(value):
         raise error(
             422,
@@ -197,6 +200,16 @@ def _check_classification(value: str | None, principal: Principal) -> str:
             "You cannot upload a document classified above your own clearance.",
         )
     return value
+
+
+def _check_same_classification(doc: Row, classification: str) -> None:
+    if doc.classification != classification:
+        raise error(
+            422,
+            "classification_mismatch",
+            f"The document is classified {doc.classification}; "
+            "a new version keeps that classification.",
+        )
 
 
 def _check_language(value: str | None) -> str | None:
@@ -226,9 +239,12 @@ def _run_pipeline(
         raise error(exc.status, exc.code, exc.message) from exc
 
 
-def _store(
+def _publish(
     engine: Engine,
     blobs: BlobStore,
+    gateway: Gateway,
+    sink: AuditSink,
+    settings: Settings,
     *,
     data: bytes,
     ingested: Ingested,
@@ -237,11 +253,26 @@ def _store(
     document_id: uuid.UUID | None,
     title: str = "",
 ) -> UploadResult:
-    """One transaction: the document row (or its lock), the version, and the chunks. The original
-    goes to the blob store inside it, and is deleted again if the transaction fails."""
+    """Publish an ingested file. The pipeline has scanned, extracted, and chunked it. Stages that
+    can still refuse it run before the transaction, so a refusal stores nothing:
+
+    1. Embed the chunks through the gateway. Rendering the PDF and page images (#94) slots in
+       here too, ahead of the embedding, and raises `render_failed` or `render_timeout`.
+    2. One transaction: the document row (or its lock), the replaced version superseded, the new
+       version published with its chunks and embeddings. The original goes to the blob store
+       inside it, and is deleted again if the transaction fails.
+    3. After the commit, the audit events `version.upload` and `version.supersede`.
+    """
+    model, vectors = embed_texts(
+        gateway,
+        [draft.text for draft in ingested.chunks],
+        classification,
+        settings.embed_batch_size,
+    )
     version_id = uuid.uuid4()
     key = ""
     written = False
+    superseded = None
     try:
         with engine.begin() as conn:
             if document_id is None:
@@ -256,13 +287,7 @@ def _store(
                 doc = repo.get_document(conn, document_id, principal.clearance, lock=True)
                 if doc is None:
                     raise error(404, "document_not_found", "No such document.")
-                if doc.classification != classification:
-                    raise error(
-                        422,
-                        "classification_mismatch",
-                        f"The document is classified {doc.classification}; "
-                        "a new version keeps that classification.",
-                    )
+                _check_same_classification(doc, classification)
                 if repo.has_version_with_hash(conn, document_id, ingested.sha256):
                     raise error(
                         409,
@@ -270,7 +295,8 @@ def _store(
                         "This exact file is already a version of the document.",
                     )
             key = f"{document_id}/{version_id}"
-            repo.insert_version(
+            superseded = supersede_current(conn, document_id)
+            chunk_rows = repo.insert_version(
                 conn,
                 document_id=document_id,
                 version_id=version_id,
@@ -279,14 +305,17 @@ def _store(
                 ingested=ingested,
                 created_by=principal.sub,
             )
+            repo.store_embeddings(conn, chunk_rows, vectors, model)
             try:
                 blobs.put(key, data)
+                written = True
+                if ingested.rendered is not None:
+                    render.save(blobs, key, ingested.rendered)  # the PDF and pages, beside it
             except BlobError as exc:
                 log.error("blob store failed: %s", exc)
                 raise error(
                     503, "storage_unavailable", "The file store is unavailable. Try again later."
                 ) from exc
-            written = True
             doc = repo.get_document(conn, document_id, principal.clearance)
             doc_versions = repo.list_versions(conn, [document_id])[document_id]
     except DataError as exc:
@@ -303,9 +332,23 @@ def _store(
     except BaseException:
         _forget(blobs, key, written)
         raise
+    finally:
+        ingested.close()  # the temporary page images
+    published = doc_versions[0]
+    audit_publication(
+        sink,
+        principal.sub,
+        version_id=version_id,
+        document_id=document_id,
+        version_number=published.version_number,
+        classification=classification,
+        chunks=len(ingested.chunks),
+        model=model,
+        superseded=superseded,
+    )
     return UploadResult(
         document=_document_out(doc, doc_versions),
-        version=VersionOut.model_validate(doc_versions[0], from_attributes=True),
+        version=VersionOut.model_validate(published, from_attributes=True),
     )
 
 
@@ -313,6 +356,7 @@ def _forget(blobs: BlobStore, key: str, written: bool) -> None:
     if written:
         try:
             blobs.delete(key)
+            render.discard(blobs, key)
         except BlobError:
             log.error("could not remove orphan blob %s", key)
 
@@ -338,6 +382,8 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
         engine: Annotated[Engine, Depends(get_engine)],
         scanner: Annotated[Scanner, Depends(get_scanner)],
         blobs: Annotated[BlobStore, Depends(get_blob_store)],
+        gateway: Annotated[Gateway, Depends(get_gateway)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
         settings: Annotated[Settings, Depends(get_settings)],
         file: Annotated[UploadFile | None, File()] = None,
         classification: Annotated[str | None, Form()] = None,
@@ -352,9 +398,12 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
             )
         declared = _check_language(language)
         data, ingested = _run_pipeline(file, declared, scanner, settings)
-        return _store(
+        return _publish(
             engine,
             blobs,
+            gateway,
+            sink,
+            settings,
             data=data,
             ingested=ingested,
             principal=principal,
@@ -382,21 +431,29 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
         engine: Annotated[Engine, Depends(get_engine)],
         scanner: Annotated[Scanner, Depends(get_scanner)],
         blobs: Annotated[BlobStore, Depends(get_blob_store)],
+        gateway: Annotated[Gateway, Depends(get_gateway)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
         settings: Annotated[Settings, Depends(get_settings)],
         file: Annotated[UploadFile | None, File()] = None,
         classification: Annotated[str | None, Form()] = None,
         language: Annotated[str | None, Form()] = None,
     ):
         parsed = _parse_id(document_id)
-        level = _check_classification(classification, principal)
         declared = _check_language(language)
         with engine.connect() as conn:
-            if repo.get_document(conn, parsed, principal.clearance) is None:
-                raise error(404, "document_not_found", "No such document.")
+            doc = repo.get_document(conn, parsed, principal.clearance)
+        if doc is None:
+            raise error(404, "document_not_found", "No such document.")
+        # A new version keeps the document's classification; one given in the form must match.
+        level = _check_classification(classification, principal, default=doc.classification)
+        _check_same_classification(doc, level)
         data, ingested = _run_pipeline(file, declared, scanner, settings)
-        return _store(
+        return _publish(
             engine,
             blobs,
+            gateway,
+            sink,
+            settings,
             data=data,
             ingested=ingested,
             principal=principal,

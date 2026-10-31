@@ -1,0 +1,351 @@
+"""Courses, modules, questions, tests, attempts, grades, and progress.
+
+Courses, modules, and progress are built (#99); questions, the module test, and its attempts
+are built (#104), as are AI drafting (#102) and AI grading (#105). The routes for grade review
+and final tests are authorized and answer 501 until their tickets land (#106, #109). Problem
+reports live in `routes_reports` (#107). The role guards already match
+contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later (PRN-07,
+PRN-09, SEC-19). A final test is written by instructors and administrators; the module-test
+case of PATCH and DELETE narrows to instructors when the route is built.
+"""
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from sqlalchemy import Connection
+
+from app import (
+    attempts_service,
+    course_progress,
+    courses_service,
+    proposals_service,
+    question_drafting,
+    questions_service,
+)
+from app.ai_grading import FreeTextGrader, get_free_text_grader
+from app.config import Settings, get_settings
+from app.course_schemas import CoursePatch, CourseWrite, ModuleOrder, ModulePatch, ModuleWrite
+from app.deck_client import DeckSource, get_deck_source
+from app.deps import get_conn
+from app.gateway_client import Gateway, get_gateway
+from app.identity import Principal, bearer_token, get_principal, require_roles
+from app.knowledge_client import KnowledgeCatalog, get_knowledge_catalog
+from app.question_schemas import AttemptSubmit, QuestionPatch, QuestionWrite
+from app.routes_dashboard import instructor_scope
+from app.visibility import LearnerScope, acting_learner
+
+router = APIRouter(prefix="/v1")
+
+Anyone = Annotated[Principal, Depends(get_principal)]
+Instructor = Annotated[Principal, Depends(require_roles("instructor"))]
+ContentOwner = Annotated[Principal, Depends(require_roles("content_owner"))]
+Learner = Annotated[Principal, Depends(require_roles("learner"))]
+Author = Annotated[Principal, Depends(require_roles("instructor", "content_owner"))]
+TestAuthor = Annotated[Principal, Depends(require_roles("instructor", "admin"))]
+Conn = Annotated[Connection, Depends(get_conn)]
+Config = Annotated[Settings, Depends(get_settings)]
+Catalog = Annotated[KnowledgeCatalog, Depends(get_knowledge_catalog)]
+Token = Annotated[str, Depends(bearer_token)]
+Lang = Annotated[Literal["lv", "en"], Query()]
+Acting = Annotated[LearnerScope, Depends(acting_learner)]
+Grader = Annotated[FreeTextGrader, Depends(get_free_text_grader)]
+
+
+def not_implemented() -> HTTPException:
+    return HTTPException(status_code=501, detail="not implemented yet")
+
+
+@router.get("/catalog/courses")
+def get_catalog_courses(principal: Anyone, conn: Conn):
+    return courses_service.list_catalog(conn, principal)
+
+
+@router.post("/courses", status_code=201)
+def post_courses(body: CourseWrite, principal: Instructor, conn: Conn):
+    course = courses_service.create_course(conn, principal, body.model_dump(mode="json"))
+    return courses_service.course_json(conn, course)
+
+
+@router.get("/courses/{course_id}")
+def get_courses(course_id: str, principal: Anyone, conn: Conn):
+    course = courses_service.require_course(conn, principal, course_id)
+    return courses_service.course_json(conn, course)
+
+
+@router.patch("/courses/{course_id}")
+def patch_courses(course_id: str, body: CoursePatch, principal: Instructor, conn: Conn):
+    course = courses_service.require_course(conn, principal, course_id)
+    fields = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
+    for required in ("title", "safety_critical", "group_ids"):
+        if fields.get(required, "") is None:
+            raise HTTPException(status_code=422, detail=f"{required} cannot be null")
+    edited = courses_service.edit_course(conn, principal, course, fields)
+    return courses_service.course_json(conn, edited)
+
+
+@router.delete("/courses/{course_id}", status_code=204)
+def delete_courses(course_id: str, principal: Instructor, conn: Conn):
+    courses_service.delete_course(conn, courses_service.require_course(conn, principal, course_id))
+
+
+@router.post("/courses/{course_id}/unpublish")
+def post_courses_unpublish(course_id: str, principal: ContentOwner, conn: Conn):
+    course = proposals_service.unpublish(conn, principal, course_id)
+    return courses_service.course_json(conn, course)
+
+
+@router.post("/courses/{course_id}/modules", status_code=201)
+def post_courses_modules(
+    course_id: str,
+    body: ModuleWrite,
+    principal: Instructor,
+    conn: Conn,
+    catalog: Catalog,
+    token: Token,
+):
+    course = courses_service.require_course(conn, principal, course_id)
+    if course.status == "published":
+        raise courses_service.course_published()
+    linked = courses_service.resolve_document(catalog, token, body.document_id, body.version_id)
+    module = courses_service.add_module(conn, course, body.model_dump(mode="json"), linked)
+    return courses_service.module_json(module)
+
+
+@router.put("/courses/{course_id}/modules/order")
+def put_courses_modules_order(course_id: str, body: ModuleOrder, principal: Instructor, conn: Conn):
+    course = courses_service.require_course(conn, principal, course_id)
+    modules = courses_service.set_order(conn, course, body.module_ids)
+    return [courses_service.module_json(m) for m in modules]
+
+
+@router.get("/modules/{module_id}")
+def get_modules(module_id: str, principal: Anyone, conn: Conn):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    return courses_service.module_json(module)
+
+
+@router.patch("/modules/{module_id}")
+def patch_modules(
+    module_id: str,
+    body: ModulePatch,
+    principal: Instructor,
+    conn: Conn,
+    catalog: Catalog,
+    token: Token,
+):
+    module, course = courses_service.require_module(conn, principal, module_id)
+    if course.status == "published":
+        raise courses_service.course_published()
+    fields = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
+    if fields.get("title", "") is None:
+        raise HTTPException(status_code=422, detail="title cannot be null")
+    linked = None
+    if body.document_id is not None or body.version_id is not None:
+        linked = courses_service.resolve_document(
+            catalog, token, body.document_id or module.document_id, body.version_id
+        )
+    edited = courses_service.edit_module(conn, course, module, fields, linked)
+    return courses_service.module_json(edited)
+
+
+@router.delete("/modules/{module_id}", status_code=204)
+def delete_modules(module_id: str, principal: Instructor, conn: Conn):
+    module, course = courses_service.require_module(conn, principal, module_id)
+    courses_service.remove_module(conn, course, module)
+
+
+@router.put("/modules/{module_id}/viewed-slides/{page}")
+def put_modules_viewed_slides_page(
+    module_id: str,
+    page: Annotated[int, Path(ge=1)],
+    scope: Annotated[LearnerScope, Depends(acting_learner)],
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    if module.page_count is not None and page > module.page_count:
+        raise HTTPException(status_code=422, detail="the module has no such slide")
+    return course_progress.record_slide_view(
+        conn, scope.learner_id, module, page, settings.module_pass_mark_percent
+    )
+
+
+@router.get("/modules/{module_id}/questions")
+def get_modules_questions(
+    module_id: str,
+    principal: Author,
+    conn: Conn,
+    status: Literal["draft", "approved"] | None = None,
+):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    return questions_service.list_questions(conn, module, status)
+
+
+@router.post("/modules/{module_id}/questions", status_code=201)
+def post_modules_questions(module_id: str, body: QuestionWrite, principal: Author, conn: Conn):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    return questions_service.create_question(conn, principal, module, body.model_dump(mode="json"))
+
+
+@router.post("/modules/{module_id}/question-drafts", status_code=201)
+def post_modules_question_drafts(
+    module_id: str,
+    principal: Author,
+    token: Token,
+    conn: Conn,
+    settings: Config,
+    deck_source: Annotated[DeckSource, Depends(get_deck_source)],
+    gateway: Annotated[Gateway, Depends(get_gateway)],
+):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    return question_drafting.draft_questions(
+        conn, principal, token, module, settings, deck_source, gateway
+    )
+
+
+@router.get("/questions/{question_id}")
+def get_questions(question_id: str, principal: Author, conn: Conn):
+    question, _ = questions_service.require_question(conn, principal, question_id)
+    return questions_service.question_json(conn, question)
+
+
+@router.patch("/questions/{question_id}")
+def patch_questions(question_id: str, body: QuestionPatch, principal: Author, conn: Conn):
+    question, module = questions_service.require_question(conn, principal, question_id, lock=True)
+    changes = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
+    if any(v is None for v in changes.values()):
+        raise HTTPException(status_code=422, detail="a question field cannot be null")
+    return questions_service.edit_question(conn, principal, question, module, changes)
+
+
+@router.delete("/questions/{question_id}", status_code=204)
+def delete_questions(question_id: str, principal: Author, conn: Conn):
+    question, _ = questions_service.require_question(conn, principal, question_id, lock=True)
+    questions_service.discard_question(conn, principal, question)
+
+
+@router.post("/questions/{question_id}/withdraw")
+def post_questions_withdraw(question_id: str, principal: ContentOwner, conn: Conn):
+    question, _ = questions_service.require_question(conn, principal, question_id, lock=True)
+    return questions_service.withdraw_question(conn, principal, question)
+
+
+@router.get("/modules/{module_id}/test")
+def get_modules_test(module_id: str, principal: Anyone, conn: Conn, settings: Config):
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    return attempts_service.module_test_json(conn, module, settings.module_pass_mark_percent)
+
+
+@router.post("/courses/{course_id}/final-test", status_code=201)
+def post_courses_final_test(course_id: str, _: TestAuthor):
+    raise not_implemented()
+
+
+@router.get("/tests/{test_id}")
+def get_tests(test_id: str, _: Anyone):
+    raise not_implemented()
+
+
+@router.patch("/tests/{test_id}")
+def patch_tests(test_id: str, _: TestAuthor):
+    raise not_implemented()
+
+
+@router.delete("/tests/{test_id}", status_code=204)
+def delete_tests(test_id: str, _: TestAuthor):
+    raise not_implemented()
+
+
+@router.post("/tests/{test_id}/attempts", status_code=201)
+def post_tests_attempts(
+    test_id: str,
+    response: Response,
+    scope: Acting,
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+    lang: Lang = "lv",
+):
+    module = attempts_service.require_test_module(conn, principal, test_id)
+    pass_mark = settings.module_pass_mark_percent
+    attempt, created = attempts_service.start_attempt(conn, scope.learner_id, module, pass_mark)
+    if not created:
+        response.status_code = 200
+    return attempts_service.attempt_json(conn, attempt, module, lang, pass_mark)
+
+
+@router.get("/test-attempts/{attempt_id}")
+def get_test_attempts(
+    attempt_id: str, scope: Acting, conn: Conn, settings: Config, lang: Lang = "lv"
+):
+    attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id)
+    module = attempts_service.module_of(conn, attempt)
+    pass_mark = settings.module_pass_mark_percent
+    return attempts_service.attempt_json(conn, attempt, module, lang, pass_mark)
+
+
+@router.post("/test-attempts/{attempt_id}/submit")
+def post_test_attempts_submit(
+    attempt_id: str,
+    body: AttemptSubmit,
+    scope: Acting,
+    conn: Conn,
+    settings: Config,
+    grader: Grader,
+    lang: Lang = "lv",
+):
+    attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id, lock=True)
+    answers = [a.model_dump(mode="json") for a in body.answers]
+    attempts_service.submit_attempt(conn, scope.learner_id, attempt, answers, grader)
+    attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id)
+    module = attempts_service.module_of(conn, attempt)
+    return attempts_service.result_json(
+        conn, attempt, module, lang, settings.module_pass_mark_percent
+    )
+
+
+@router.post("/answers/{answer_id}/review-requests", status_code=201)
+def post_answers_review_requests(answer_id: str, _: Learner):
+    raise not_implemented()
+
+
+@router.get("/review-queue")
+def get_review_queue(_: Instructor):
+    raise not_implemented()
+
+
+@router.post("/answers/{answer_id}/grades", status_code=201)
+def post_answers_grades(answer_id: str, _: Instructor):
+    raise not_implemented()
+
+
+@router.get("/courses/{course_id}/progress")
+def get_courses_progress(
+    course_id: str,
+    scope: Annotated[LearnerScope, Depends(acting_learner)],
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+):
+    course = courses_service.require_course(conn, principal, course_id)
+    return course_progress.course_progress(
+        conn, scope.learner_id, course.id, settings.module_pass_mark_percent
+    )
+
+
+@router.get("/learners/{learner_id}/courses/{course_id}/progress")
+def get_learners_courses_progress(
+    course_id: str,
+    scope: Annotated[LearnerScope, Depends(instructor_scope)],
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+):
+    course = courses_service.require_course(conn, principal, course_id)
+    taught = set(courses_service.group_ids_of(conn, course.id))
+    if scope.group_ids is not None and not taught & scope.group_ids:
+        raise courses_service.not_found()
+    return course_progress.course_progress(
+        conn, scope.learner_id, course.id, settings.module_pass_mark_percent
+    )

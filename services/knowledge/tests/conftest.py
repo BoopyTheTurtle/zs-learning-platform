@@ -13,12 +13,15 @@ SECRET = "test-secret-test-secret-test-secret-0123"
 
 # Tests that build Settings from the environment run as a dev deployment.
 os.environ.setdefault("KNOWLEDGE_ENV", "dev")
+# Rendering needs LibreOffice and takes seconds per file; the render tests switch it on.
+os.environ.setdefault("KNOWLEDGE_RENDER_ENABLED", "false")
 
 
 def make_token(sub: str, *roles: str, **claims) -> str:
     """A valid token: signed with the test secret, with iat and exp."""
     now = int(time.time())
-    payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 300, **claims}
+    # Parametrized clients are built at import, long before the last test runs.
+    payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 3600, **claims}
     return jwt.encode(payload, SECRET, algorithm="HS256")
 
 
@@ -66,21 +69,34 @@ def migrated(pg):
 
 @pytest.fixture
 def upload_env(migrated, tmp_path):
-    """The app wired to the migrated database and a temporary blob directory. Tables start empty."""
+    """The app wired to the migrated database, a temporary blob directory, a fake gateway, and an
+    audit list. An upload embeds its chunks and publishes, so it needs the gateway. Tables start
+    empty."""
     from types import SimpleNamespace
 
     from sqlalchemy import text
 
+    from app.audit import get_audit_sink
     from app.db import make_engine
+    from app.gateway import get_gateway
     from app.routes_documents import get_engine
 
     engine = make_engine(migrated.url_for("knowledge_rw"))
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE chunks, document_versions, documents CASCADE"))
     settings = Settings(jwt_secret=SECRET, blob_dir=str(tmp_path / "blobs"))
+    gateway, sink = FakeGateway(), ListSink()
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_engine] = lambda: engine
-    yield SimpleNamespace(engine=engine, settings=settings, blob_dir=tmp_path / "blobs")
+    app.dependency_overrides[get_gateway] = lambda: gateway
+    app.dependency_overrides[get_audit_sink] = lambda: sink
+    yield SimpleNamespace(
+        engine=engine,
+        settings=settings,
+        blob_dir=tmp_path / "blobs",
+        gateway=gateway,
+        sink=sink,
+    )
     engine.dispose()
 
 
@@ -165,26 +181,21 @@ class ListSink:
 
 @pytest.fixture
 def index_env(upload_env, migrated):
-    """The upload environment plus a read-only engine, a fake gateway, and an audit list."""
+    """The upload environment plus a read-only engine for search."""
     from types import SimpleNamespace
 
-    from app.audit import get_audit_sink
     from app.db import make_engine
-    from app.gateway import get_gateway
     from app.routes_index import get_engine as index_engine
     from app.routes_index import get_ro_engine
 
     ro_engine = make_engine(migrated.url_for("knowledge_ai_ro"))
-    gateway, sink = FakeGateway(), ListSink()
     app.dependency_overrides[index_engine] = lambda: upload_env.engine
     app.dependency_overrides[get_ro_engine] = lambda: ro_engine
-    app.dependency_overrides[get_gateway] = lambda: gateway
-    app.dependency_overrides[get_audit_sink] = lambda: sink
     yield SimpleNamespace(
         engine=upload_env.engine,
         ro_engine=ro_engine,
-        gateway=gateway,
-        sink=sink,
+        gateway=upload_env.gateway,
+        sink=upload_env.sink,
         settings=upload_env.settings,
         blob_dir=upload_env.blob_dir,
     )

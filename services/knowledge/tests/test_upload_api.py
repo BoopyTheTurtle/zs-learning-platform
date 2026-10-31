@@ -1,4 +1,4 @@
-"""DOC-01, DOC-02, DOC-04, DOC-05, SEC-01: upload a document, send it to review, list versions."""
+"""DOC-01, DOC-02, DOC-04, DOC-05, DOC-07, SEC-01: upload a document, publish it, list versions."""
 
 import uuid
 
@@ -49,17 +49,18 @@ def instructor(upload_env):
 # --- the four acceptance criteria ---
 
 
-def test_doc04_upload_without_a_classification_is_rejected(instructor, upload_env):
-    for value in (None, "", "   "):
-        response = upload(instructor, classification=value)
-        assert response.status_code == 422
-        assert response.json()["detail"]["code"] == "classification_required"
-    assert count(upload_env, "documents") == 0
-    assert blobs(upload_env) == []
+def test_doc04_upload_without_a_classification_is_internal(instructor, upload_env):
+    for index, value in enumerate((None, "", "   ")):
+        response = upload(instructor, TXT + b"\n" * index, classification=value)
+        assert response.status_code == 201, response.text
+        assert response.json()["document"]["classification"] == "internal"
+    with upload_env.engine.connect() as conn:
+        levels = conn.execute(text("SELECT DISTINCT classification FROM chunks")).scalars().all()
+    assert levels == ["internal"]
 
 
 @pytest.mark.parametrize("fmt", ["pdf", "docx", "html", "txt"])
-def test_doc01_each_format_reaches_review_with_chunks_carrying_their_metadata(
+def test_doc01_each_format_is_published_with_chunks_carrying_their_metadata(
     instructor, upload_env, fmt
 ):
     data, name = {
@@ -76,7 +77,8 @@ def test_doc01_each_format_reaches_review_with_chunks_carrying_their_metadata(
     response = upload(instructor, data, name, classification="restricted")
     assert response.status_code == 201, response.text
     body = response.json()
-    assert body["version"]["status"] == "in_review"
+    assert body["version"]["status"] == "published"
+    assert body["version"]["published_by"] == "u1"
     assert body["version"]["version_number"] == 1
     assert body["version"]["format"] == fmt
     assert body["document"]["classification"] == "restricted"
@@ -108,16 +110,11 @@ def test_doc02_a_file_the_scanner_flags_is_rejected_and_nothing_is_stored(instru
     assert blobs(upload_env) == []
 
 
-def test_doc05_the_version_list_shows_in_review(instructor, upload_env):
+def test_doc05_the_version_list_shows_published(instructor, upload_env):
     document = upload(instructor).json()["document"]
     listed = instructor.get(f"/v1/documents/{document['id']}/versions").json()
-    assert [v["status"] for v in listed] == ["in_review"]
-    assert instructor.get("/v1/documents").json()[0]["latest_version"]["status"] == "in_review"
-    with upload_env.engine.connect() as conn:
-        approved = conn.execute(
-            text("SELECT count(*) FROM document_versions WHERE status = 'approved'")
-        ).scalar_one()
-    assert approved == 0
+    assert [v["status"] for v in listed] == ["published"]
+    assert instructor.get("/v1/documents").json()[0]["latest_version"]["status"] == "published"
 
 
 # --- versions (DOC-05) ---
@@ -133,7 +130,7 @@ def test_doc05_a_new_upload_becomes_the_next_version_and_old_ones_stay(instructo
     assert second.json()["document"]["version_count"] == 2
     listed = instructor.get(f"/v1/documents/{document_id}/versions").json()
     assert [v["version_number"] for v in listed] == [3, 2, 1]
-    assert {v["status"] for v in listed} == {"in_review"}
+    assert [v["status"] for v in listed] == ["published", "superseded", "superseded"]
     assert len(blobs(upload_env)) == 3
     assert instructor.get("/v1/documents").json()[0]["latest_version"]["version_number"] == 3
 
@@ -164,8 +161,9 @@ def test_doc05_a_new_version_keeps_the_documents_classification(instructor, uplo
     response = add_version(instructor, document_id, TXT + b"x", classification="public")
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "classification_mismatch"
-    missing = add_version(instructor, document_id, TXT + b"x", classification=None)
-    assert missing.json()["detail"]["code"] == "classification_required"
+    absent = add_version(instructor, document_id, TXT + b"x", classification=None)
+    assert absent.status_code == 201, absent.text
+    assert absent.json()["document"]["classification"] == "internal"
 
 
 def test_doc05_a_new_version_of_an_unknown_document_is_404(instructor, upload_env):

@@ -37,6 +37,10 @@ interface Auth {
   post: <T>(path: string, body?: unknown) => Promise<T>;
   /** PUT a JSON body to a core path with the bearer token. A 401 ends the session. */
   put: <T>(path: string, body: unknown) => Promise<T>;
+  /** PATCH a JSON body to a core path with the bearer token. A 401 ends the session. */
+  patch: <T>(path: string, body: unknown) => Promise<T>;
+  /** DELETE a core path with the bearer token. A 401 ends the session. */
+  del: (path: string) => Promise<void>;
   /** GET a file (a picture) from core with the bearer token. */
   getBlob: (path: string) => Promise<Blob>;
   /** Call the knowledge service with the bearer token. A 401 ends the session. */
@@ -131,6 +135,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [logout],
   );
 
+  const patch = useCallback(
+    async <T,>(path: string, body: unknown) => {
+      try {
+        return await request<T>(path, { method: "PATCH", body: JSON.stringify(body) }, token.current);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) logout();
+        throw error;
+      }
+    },
+    [logout],
+  );
+
+  const del = useCallback(
+    async (path: string) => {
+      try {
+        await request<void>(path, { method: "DELETE" }, token.current);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) logout();
+        throw error;
+      }
+    },
+    [logout],
+  );
+
   const getBlob = useCallback(
     async (path: string) => {
       try {
@@ -177,11 +205,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       get,
       post,
       put,
+      patch,
+      del,
       getBlob,
       knowledge,
       knowledgeBlob,
     }),
-    [status, user, login, logout, get, post, put, getBlob, knowledge, knowledgeBlob],
+    [status, user, login, logout, get, post, put, patch, del, getBlob, knowledge, knowledgeBlob],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

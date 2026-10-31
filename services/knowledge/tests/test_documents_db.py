@@ -14,14 +14,10 @@ from tests.test_db import alembic_config
 
 def test_the_migration_history_has_one_head_chained_from_the_baseline(pg):
     script = ScriptDirectory.from_config(alembic_config(pg.url_for("knowledge_rw")))
-    assert script.get_heads() == ["0005"]
-    assert [rev.down_revision for rev in script.walk_revisions()] == [
-        "0004",
-        "0003",
-        "0002",
-        "0001",
-        None,
-    ]
+    assert len(script.get_heads()) == 1  # two branches mean two sessions added a migration
+    chain = [(rev.revision, rev.down_revision) for rev in script.walk_revisions()]
+    assert chain[-1] == ("0001", None)
+    assert all(isinstance(down, str) for _, down in chain[:-1])  # linear: one parent each
 
 
 def test_migrations_match_the_table_definitions(migrated):
@@ -54,7 +50,7 @@ def seed(engine) -> uuid.UUID:
             text(
                 "INSERT INTO document_versions (id, document_id, version_number, status, filename,"
                 " format, size_bytes, sha256, language, chunk_count, scanner, blob_key,"
-                " stage_times, created_by) VALUES (:v, :d, 1, 'in_review', 'a.txt', 'txt', 1,"
+                " stage_times, created_by) VALUES (:v, :d, 1, 'processed', 'a.txt', 'txt', 1,"
                 " 'abc', 'lv', 1, 'eicar-stub', 'k', '{}', 'u1')"
             ),
             {"v": version, "d": document},
@@ -73,7 +69,7 @@ def seed(engine) -> uuid.UUID:
 
 @pytest.mark.parametrize("table", ["documents", "document_versions", "chunks"])
 def test_the_read_only_role_cannot_select_the_document_tables(migrated, table):
-    """Ticket 33: the AI role reads the view of approved chunks and nothing else."""
+    """Ticket 33: the AI role reads the view of published chunks and nothing else."""
     rw = db.make_engine(migrated.url_for("knowledge_rw"))
     ro = db.make_engine(migrated.url_for("knowledge_ai_ro"))
     try:
@@ -86,19 +82,19 @@ def test_the_read_only_role_cannot_select_the_document_tables(migrated, table):
         ro.dispose()
 
 
-def test_the_view_shows_a_chunk_only_once_its_version_is_approved(migrated):
+def test_doc07_the_view_shows_a_chunk_only_while_its_version_is_published(migrated):
     rw = db.make_engine(migrated.url_for("knowledge_rw"))
     ro = db.make_engine(migrated.url_for("knowledge_ai_ro"))
     try:
         seed(rw)
-        count = text("SELECT count(*) FROM approved_chunks")
+        count = text("SELECT count(*) FROM published_chunks")
         with ro.connect() as conn:
             assert conn.execute(count).scalar_one() == 0
-        for status in ("approved", "superseded", "revoked", "in_review"):
+        for status in ("published", "superseded", "withdrawn", "processed", "uploaded"):
             with rw.begin() as conn:
                 conn.execute(text("UPDATE document_versions SET status = :s"), {"s": status})
             with ro.connect() as conn:
-                assert conn.execute(count).scalar_one() == (1 if status == "approved" else 0)
+                assert conn.execute(count).scalar_one() == (1 if status == "published" else 0)
     finally:
         rw.dispose()
         ro.dispose()
@@ -129,9 +125,77 @@ def test_migration_0003_downgrades_and_upgrades_again(pg):
             with ro.connect() as conn:
                 conn.execute(text("SELECT count(*) FROM chunks"))
         with ro.connect() as conn:
-            conn.execute(text("SELECT count(*) FROM approved_chunks"))
+            conn.execute(text("SELECT count(*) FROM published_chunks"))
     finally:
         ro.dispose()
+
+
+def test_doc07_the_publish_lifecycle_migration_maps_the_old_statuses(pg):
+    """Approved becomes published, revoked and rejected become withdrawn, a version that waited in
+    review becomes processed, and a downgrade maps them back."""
+    from alembic import command
+
+    config = alembic_config(pg.url_for("knowledge_rw"))
+    command.upgrade(config, "head")
+    command.downgrade(config, "0005")
+    rw = db.make_engine(pg.url_for("knowledge_rw"))
+    try:
+        document = uuid.uuid4()
+        with rw.begin() as conn:
+            conn.execute(text("TRUNCATE chunks, document_versions, documents CASCADE"))
+            conn.execute(
+                text(
+                    "INSERT INTO documents (id, title, classification, language, created_by)"
+                    " VALUES (:d, 'Izdomāts', 'public', 'lv', 'u1')"
+                ),
+                {"d": document},
+            )
+            for number, status in enumerate(
+                ("approved", "revoked", "rejected", "in_review", "extracted", "superseded"), 1
+            ):
+                rejected = (
+                    ", now(), 'u2', 'duplicate'" if status == "rejected" else ", NULL, NULL, NULL"
+                )
+                conn.execute(
+                    text(
+                        "INSERT INTO document_versions (id, document_id, version_number, status,"
+                        " filename, format, size_bytes, sha256, language, chunk_count, scanner,"
+                        " blob_key, stage_times, created_by, approved_by, revoked_by, rejected_at,"
+                        " rejected_by, reject_reason) SELECT gen_random_uuid(), :d, :n, :s, 'a',"
+                        " 'txt', 1, :h, 'lv', 1, 's', 'k', '{}', 'u1', 'owner', 'owner'"
+                        f"{rejected}"
+                    ),
+                    {"d": document, "n": number, "s": status, "h": f"h{number}"},
+                )
+        command.upgrade(config, "head")
+        with rw.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT version_number, status, published_by, withdrawn_by"
+                    " FROM document_versions ORDER BY version_number"
+                )
+            ).all()
+        assert [(r.status) for r in rows] == [
+            "published",
+            "withdrawn",
+            "withdrawn",
+            "processed",
+            "processed",
+            "superseded",
+        ]
+        assert rows[0].published_by == "owner" and rows[1].withdrawn_by == "owner"
+        assert rows[2].withdrawn_by == "u2"
+        command.downgrade(config, "0005")
+        with rw.connect() as conn:
+            old = (
+                conn.execute(text("SELECT status FROM document_versions ORDER BY version_number"))
+                .scalars()
+                .all()
+            )
+        assert old == ["approved", "revoked", "rejected", "in_review", "in_review", "superseded"]
+    finally:
+        command.upgrade(config, "head")
+        rw.dispose()
 
 
 @pytest.mark.parametrize(
@@ -139,7 +203,7 @@ def test_migration_0003_downgrades_and_upgrades_again(pg):
     [
         "INSERT INTO documents (id, title, classification, language, created_by)"
         " VALUES (gen_random_uuid(), 'x', 'public', 'lv', 'ai')",
-        "UPDATE document_versions SET status = 'approved'",
+        "UPDATE document_versions SET status = 'published'",
         "UPDATE chunks SET classification = 'public'",
         "DELETE FROM chunks",
         "TRUNCATE document_versions CASCADE",
@@ -156,7 +220,7 @@ def test_the_read_only_role_cannot_change_the_document_tables(migrated, statemen
         with rw.connect() as conn:
             assert conn.execute(text("SELECT count(*) FROM chunks")).scalar_one() == 1
             status = conn.execute(text("SELECT status FROM document_versions")).scalar_one()
-            assert status == "in_review"
+            assert status == "processed"
     finally:
         rw.dispose()
         ro.dispose()
@@ -172,7 +236,7 @@ def test_the_read_only_role_cannot_change_the_document_tables(migrated, statemen
         "UPDATE chunks SET classification = 'classified'",
         "INSERT INTO document_versions (id, document_id, version_number, status, filename,"
         " format, size_bytes, sha256, language, chunk_count, scanner, blob_key, stage_times,"
-        " created_by) SELECT gen_random_uuid(), document_id, 2, 'in_review', 'a', 'txt', 1,"
+        " created_by) SELECT gen_random_uuid(), document_id, 2, 'processed', 'a', 'txt', 1,"
         " sha256, 'lv', 1, 's', 'k', '{}', 'u' FROM document_versions",
     ],
 )

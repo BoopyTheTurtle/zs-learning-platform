@@ -25,3 +25,11 @@ Courses without the flag keep the broader UC2 and UC3 behaviour of the spec, sti
 - We add a `medical_reviewer` role and a `safety_critical` course flag.
 - Requirements AST-01, AUT-02, SCN-01 to SCN-05 carry these limits.
 - The assistant answers less fluently in these courses; that is the trade for safety.
+
+## Update, 2026-10-29: AI-drafted questions and AI grading in the TCCC prototype
+
+The owner's decisions in issue #90 refine this ADR for the prototype.
+
+- The AI may draft questions for the TCCC course as `draft` proposals, each with a source page. The content owner approves each one. The course keeps the `safety_critical` flag, so a medical-reviewer approval can switch on later. Until the customer names a reviewer, the owner approves alone and the course states that no medical review has taken place.
+- The AI may grade free-text answers where the question allows it (PRN-08 as amended). Its reason quotes the source page, and a validator rejects a quote that does not appear on that page; the answer then goes to human review.
+- Choice questions are unchanged: the explanation of a wrong answer quotes the approved explanation, and the AI writes none.

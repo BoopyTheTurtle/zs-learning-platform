@@ -7,6 +7,7 @@ selects it. The choice of object store stays open.
 """
 
 import os
+import shutil
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,6 +20,10 @@ STREAM_PIECE_BYTES = 64 * 1024
 
 class BlobError(Exception):
     """The store could not complete the operation."""
+
+
+class BlobNotFound(BlobError):
+    """The key holds no blob: a version stored before its pages were rendered, or a deleted one."""
 
 
 class BlobStore(Protocol):
@@ -63,6 +68,8 @@ class LocalBlobStore:
     def get(self, key: str) -> bytes:
         try:
             return self._path(key).read_bytes()
+        except FileNotFoundError as exc:
+            raise BlobNotFound("no such blob") from exc
         except OSError as exc:
             raise BlobError(f"cannot read blob: {exc.strerror}") from exc
 
@@ -70,6 +77,8 @@ class LocalBlobStore:
         try:
             handle = self._path(key).open("rb")
             size = os.fstat(handle.fileno()).st_size
+        except FileNotFoundError as exc:
+            raise BlobNotFound("no such blob") from exc
         except OSError as exc:
             raise BlobError(f"cannot read blob: {exc.strerror}") from exc
 
@@ -82,7 +91,11 @@ class LocalBlobStore:
 
     def delete(self, key: str) -> None:
         try:
-            self._path(key).unlink(missing_ok=True)
+            path = self._path(key)
+            if path.is_dir():  # a prefix such as `<key>.render`: the rendered files of a version
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
         except OSError as exc:
             raise BlobError(f"cannot delete blob: {exc.strerror}") from exc
 

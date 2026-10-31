@@ -65,3 +65,11 @@ def test_the_service_refuses_to_start_with_the_shipped_defaults(monkeypatch):
                 pass
     finally:
         get_settings.cache_clear()
+
+
+def test_aut02_an_empty_draft_effort_means_unset_and_the_budget_fits_a_reasoning_model():
+    settings = Settings(env="dev", question_draft_reasoning_effort="")
+    assert settings.question_draft_reasoning_effort is None
+    assert settings.question_draft_max_tokens >= 12000
+    low = Settings(env="dev", question_draft_reasoning_effort="low")
+    assert low.question_draft_reasoning_effort == "low"

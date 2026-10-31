@@ -1,10 +1,13 @@
-"""Review: a content owner reads what they approve (DOC-05, DOC-06, PRN-11, RAG-01).
+"""The extraction check: read what an upload published (DOC-05, DOC-06, PRN-11, RAG-01).
 
-A version in review is not searchable, so its text has to be readable somewhere or approval is
-blind. These routes are that place: version detail, the extracted chunks, the original file, a
-classification change, and rejection. They are for curators only. The AI service principal gets
-403 on all of them (ADR-0003), and its read path never sees an unapproved chunk: it reads a view
-of approved chunks and holds no grant on the tables these routes read.
+Upload publishes (ADR-0016), so reading the extracted text gates nothing; it lets the uploader
+or a curator confirm the extraction is sound and withdraw the version if it is not. These routes
+give the version detail, the extracted chunks, the original file, a classification change, and
+the deprecated rejection of a version that predates the change. The content owner and admin read
+any version; an instructor reads the ones they uploaded; the classification change is for
+curators only. The AI service principal gets 403 on all of them (ADR-0003), and its read path
+never sees an unpublished chunk: it reads a view of published chunks and holds no grant on the
+tables these routes read.
 """
 
 import logging
@@ -20,15 +23,10 @@ from sqlalchemy import Engine, Row, func
 
 from app import repo
 from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
+from app.errors import error
 from app.identity import CLEARANCES, Principal, get_principal
 from app.ingestion.blobstore import BlobError, BlobStore
-from app.routes_documents import (
-    VersionOut,
-    error,
-    get_blob_store,
-    get_engine,
-    require_manager,
-)
+from app.routes_documents import VersionOut, get_blob_store, get_engine, require_manager
 from app.routes_index import parse_version_id
 from app.tables import CLASSIFICATIONS, REJECT_REASONS
 
@@ -134,10 +132,23 @@ def version_detail(conn, row: Row) -> VersionDetail:
     )
 
 
-def _load(conn, principal: Principal, version_id: uuid.UUID, *, lock: bool = False) -> Row:
+def _load(
+    conn,
+    principal: Principal,
+    version_id: uuid.UUID,
+    *,
+    lock: bool = False,
+    curators: tuple[str, ...] = (),
+) -> Row:
+    """The version, or 404. With `curators` given, a caller outside those roles gets 403 unless
+    they uploaded it: an instructor reads their own uploads and no one else's."""
     row = repo.get_version(conn, version_id, principal.clearance, lock=lock)
     if row is None:
         raise error(404, "version_not_found", "No such version.")
+    if curators and not principal.roles.intersection(curators) and row.created_by != principal.sub:
+        raise error(
+            403, "role_not_permitted", "Only the uploader or a curator may read this version."
+        )
     return row
 
 
@@ -162,19 +173,13 @@ def classify_version(
         )
     with engine.begin() as conn:
         found = _load(conn, principal, version_id, lock=True)
-        if found.status != "in_review":
+        if found.status != "published":
             raise error(
                 409,
-                "version_not_in_review",
-                "Only a version that is in review can be reclassified.",
+                "version_not_published",
+                "Only a published version can be reclassified.",
             )
         repo.lock_document(conn, found.document_id)
-        if repo.has_other_approved_version(conn, found.document_id, version_id):
-            raise error(
-                409,
-                "classification_locked",
-                "Another version of this document is approved; its classification stays.",
-            )
         previous = found.classification
         if previous != classification:
             repo.set_classification(conn, found.document_id, classification)
@@ -212,14 +217,18 @@ def reject_version(
         )
     with engine.begin() as conn:
         found = _load(conn, principal, version_id, lock=True)
-        if found.status != "in_review":
+        if found.status != "processed":
             raise error(
                 409, "version_not_in_review", "Only a version that is in review can be rejected."
             )
+        # A rejected version is withdrawn, with the reason kept. It was never published.
+        repo.drop_from_index(conn, version_id)
         repo.set_status(
             conn,
             version_id,
-            "rejected",
+            "withdrawn",
+            withdrawn_at=func.now(),
+            withdrawn_by=principal.sub,
             rejected_at=func.now(),
             rejected_by=principal.sub,
             reject_reason=reason,
@@ -292,26 +301,31 @@ def build_review_router(curators: tuple[str, ...]) -> APIRouter:
     def curator(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
         return require_manager(principal, curators)
 
+    def reader(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+        """Curators, and instructors for the versions they uploaded."""
+        return require_manager(principal, (*curators, "instructor"))
+
     Curator = Annotated[Principal, Depends(curator)]
+    Reader = Annotated[Principal, Depends(reader)]
     Db = Annotated[Engine, Depends(get_engine)]
 
     @router.get("/v1/versions/{version_id}", response_model=VersionDetail)
-    def read_version(version_id: str, principal: Curator, engine: Db):
+    def read_version(version_id: str, principal: Reader, engine: Db):
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
-            return version_detail(conn, _load(conn, principal, parsed))
+            return version_detail(conn, _load(conn, principal, parsed, curators=curators))
 
     @router.get("/v1/versions/{version_id}/chunks", response_model=ChunkPage)
     def read_chunks(
         version_id: str,
-        principal: Curator,
+        principal: Reader,
         engine: Db,
         after: Annotated[int | None, Query(ge=0)] = None,
         limit: Annotated[int, Query(ge=1, le=MAX_CHUNK_PAGE)] = DEFAULT_CHUNK_PAGE,
     ):
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
-            _load(conn, principal, parsed)
+            _load(conn, principal, parsed, curators=curators)
             rows = repo.chunk_page(conn, parsed, after, limit + 1)
             total, _ = repo.chunk_totals(conn, parsed)
         page = rows[:limit]
@@ -324,13 +338,13 @@ def build_review_router(curators: tuple[str, ...]) -> APIRouter:
     @router.get("/v1/versions/{version_id}/original")
     def read_original(
         version_id: str,
-        principal: Curator,
+        principal: Reader,
         engine: Db,
         blobs: Annotated[BlobStore, Depends(get_blob_store)],
     ):
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
-            row = _load(conn, principal, parsed)
+            row = _load(conn, principal, parsed, curators=curators)
         return original_response(blobs, row)
 
     @router.put("/v1/versions/{version_id}/classification", response_model=VersionDetail)
@@ -345,7 +359,7 @@ def build_review_router(curators: tuple[str, ...]) -> APIRouter:
             engine, sink, principal, parse_version_id(version_id), body.classification
         )
 
-    @router.post("/v1/versions/{version_id}/reject", response_model=VersionOut)
+    @router.post("/v1/versions/{version_id}/reject", response_model=VersionOut, deprecated=True)
     def reject(
         version_id: str,
         body: RejectRequest,

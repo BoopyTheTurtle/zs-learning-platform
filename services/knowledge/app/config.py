@@ -77,6 +77,18 @@ class Settings(BaseSettings):
     extract_memory_mb: int = 1024  # address-space cap for the child, where the OS supports it
     max_units: int = 50_000  # headings and paragraphs per document
 
+    # Rendering (DOC-11): every document becomes a PDF and one image per page. LibreOffice
+    # converts PPTX, DOCX, TXT, and HTML inside this container with no network; pdfium draws the
+    # pages. Both run in child processes under a wall-clock limit and an address-space cap.
+    # Turn it off only in tests that do not need pages.
+    render_enabled: bool = True
+    render_soffice: str = "soffice"
+    render_convert_timeout_s: float = 120.0
+    render_convert_memory_mb: int = 4096  # LibreOffice reserves far more address space than it uses
+    render_raster_timeout_s: float = 120.0
+    render_raster_memory_mb: int = 2048
+    render_image_width: int = 1600  # pixels; a 16:9 slide comes out 1600 by 900
+
     def upload_ceiling(self) -> int:
         """The largest body any upload may have; per-format limits apply after type detection."""
         return max(self.max_upload_bytes, self.max_upload_bytes_office)

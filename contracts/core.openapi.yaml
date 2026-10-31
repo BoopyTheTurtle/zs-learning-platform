@@ -5,6 +5,36 @@ info:
   description: >
     Identity, courses, quizzes, progress, recommendations, proposals, and audit.
     Draft contract v0: shapes firm up as the team fills in each endpoint.
+
+
+    Courses live in this service's database (ADR-0015). A course holds ordered modules; a module
+    links to a source document in `knowledge` by id and ends with a test. Questions are single,
+    multi, or free_text, start as `draft`, and reach learners only after the content owner
+    approves them. The file-based lesson operations stay, marked `deprecated`, until #99 removes
+    them.
+
+
+    Roles. Instructors create and edit courses, modules, questions, and tests, and grade as a
+    human. The content owner approves publication and every question (a `proposal`), unpublishes,
+    withdraws, and owns the problem-report queue. Administrators manage users and the AI switch,
+    read course structure, write final tests alongside instructors, and read no learner data
+    (PRN-09). Learners take tests and report
+    problems. Visibility of learner data stays group-scoped (SEC-19).
+
+
+    Human control. The AI reads and drafts; it never writes final content. No operation lets
+    the AI principal approve a question, publish a course, or certify competence (PRN-07,
+    PRN-08, LRN-13). An AI draft is a `draft` proposal. An AI grade of a free-text answer is
+    stored by core, never accepted from a caller: it carries `evaluated_by: ai`, a `reason`, a
+    `quote` checked against the source page, and the label `ai_evaluated`; a learner can ask for
+    human review and an instructor's grade replaces it, with the AI grade kept in the history.
+
+
+    Audit events written by this API (coded values only, never the text of a note or answer):
+    `course.publish`, `course.unpublish`, `question.draft`, `question.approve`,
+    `question.withdraw`, `proposal.reject`, `grade.ai`, `grade.human`, `review.request`,
+    `report.file`, `report.close`. `question.draft` and `grade.ai` carry the model, provider, and
+    prompt version from configuration (#73).
 servers:
   - url: http://localhost:8001
 paths:
@@ -144,7 +174,10 @@ paths:
         "404": {description: No such learner, or the caller may not see them}
   /v1/courses:
     get:
-      summary: List approved courses with their modules, topics, and lessons
+      deprecated: true
+      x-removed-by: "#99"
+      x-replaced-by: "GET /v1/catalog/courses"
+      summary: List approved file-based courses with their modules, topics, and lessons (deprecated, see x-removed-by)
       description: >
         Any authenticated principal may read approved content. Drafts, retired items,
         and items whose parent is not approved never appear (CNT-03).
@@ -154,11 +187,37 @@ paths:
           description: Courses
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/CourseList"}
+              schema: {$ref: "#/components/schemas/LegacyCourseList"}
         "401": {description: Missing or invalid bearer token}
+    post:
+      summary: Create a course as a draft (instructors only)
+      description: >
+        The course starts in status `draft` and no learner sees it. Nothing in the request
+        sets the status: publication is a proposal that the content owner approves
+        (`POST /v1/proposals`, kind `course_publication`). The groups must be groups the
+        caller instructs. Content owners, learners, administrators, and the AI service
+        principal get 403.
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourseWrite"}
+      responses:
+        "201":
+          description: The course
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Course"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/lessons/{lesson_id}:
     get:
-      summary: One approved lesson in one language, with its seven blocks and source
+      deprecated: true
+      x-removed-by: "#99"
+      x-replaced-by: "the module view (a module's source document)"
+      summary: One approved file-based lesson in one language, with its seven blocks and source (deprecated, see x-removed-by)
       description: >
         Returns 404 for an unknown lesson and for a lesson that is not approved, so a
         draft cannot be told apart from a lesson that does not exist (CNT-03). The
@@ -178,7 +237,10 @@ paths:
         "422": {description: Unsupported language}
   /v1/lessons/{lesson_id}/attempts:
     post:
-      summary: Start the lesson test, or resume the open attempt (learners only)
+      deprecated: true
+      x-removed-by: "#99"
+      x-replaced-by: "POST /v1/tests/{test_id}/attempts"
+      summary: Start the lesson test, or resume the open attempt (learners only; deprecated, see x-removed-by)
       description: >
         The server picks the questions. The first attempt holds every critical question plus
         enough others to fill the configured test size. After a failed attempt the server has
@@ -215,7 +277,10 @@ paths:
         "422": {description: Unsupported language}
   /v1/attempts/{attempt_id}:
     get:
-      summary: One of the caller's own attempts
+      deprecated: true
+      x-removed-by: "#99"
+      x-replaced-by: "GET /v1/test-attempts/{attempt_id}"
+      summary: One of the caller's own lesson attempts (deprecated, see x-removed-by)
       description: >
         An open attempt shows its questions. A submitted attempt also shows its result. An
         attempt of another learner answers 404, the same as an attempt that does not exist.
@@ -236,7 +301,10 @@ paths:
         "422": {description: Unsupported language, or a malformed attempt ID}
   /v1/attempts/{attempt_id}/submit:
     post:
-      summary: Submit the answers of an open attempt and receive feedback (rules R1 and R2)
+      deprecated: true
+      x-removed-by: "#99"
+      x-replaced-by: "POST /v1/test-attempts/{attempt_id}/submit"
+      summary: Submit the answers of an open lesson attempt and receive feedback, rules R1 and R2 (deprecated, see x-removed-by)
       description: >
         The server grades every answer against the content version it served (CNT-05) and
         stores each answer with that version. The result says, per question, whether the answer
@@ -271,7 +339,10 @@ paths:
         "422": {description: Unsupported language, or an answer the server cannot read}
   /v1/me/progress:
     get:
-      summary: The caller's progress per lesson, and the lesson to take next (learners only)
+      deprecated: true
+      x-removed-by: "#99"
+      x-replaced-by: "GET /v1/courses/{course_id}/progress"
+      summary: The caller's progress per lesson, and the lesson to take next (learners only; deprecated, see x-removed-by)
       security: [{bearer: []}]
       parameters:
         - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
@@ -308,7 +379,10 @@ paths:
         "422": {description: Unsupported language}
   /v1/content/images/{module_id}/{filename}:
     get:
-      summary: A picture of an approved lesson or question
+      deprecated: true
+      x-removed-by: "#99"
+      x-replaced-by: "page images served by knowledge"
+      summary: A picture of an approved file-based lesson or question (deprecated, see x-removed-by)
       description: >
         Serves only a file that an approved lesson or question names. Anything else answers 404,
         so a draft's picture cannot be probed for. The browser fetches it with the bearer token.
@@ -328,33 +402,893 @@ paths:
         "404": {description: No such picture, or no approved item uses it}
   /v1/proposals:
     get:
-      summary: List proposals (instructors and content owners)
+      summary: List proposals, the content owner's queue (instructors and content owners)
+      description: >
+        Proposals are how drafts wait for a human (ADR-0003, ADR-0015). A `question` proposal
+        carries a draft question, written by a person or drafted by the AI; a `course_publication`
+        proposal asks to publish a draft course. Newest first. Learners, administrators, and the
+        AI service principal get 403.
       security: [{bearer: []}]
+      parameters:
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [question, course_publication]}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [draft, approved, rejected], default: draft}}
+        - {name: course_id, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: module_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
-        "200": {description: Proposals}
+        "200":
+          description: Proposals
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Proposal"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
     post:
-      summary: Create a draft proposal (instructors and the AI service principal)
+      summary: Create a draft proposal (instructors, content owners, and the AI service principal)
+      description: >
+        Kind `course_publication` (instructors and content owners): asks to publish a draft
+        course. It needs at least one module, and every module needs an approved question; else
+        422. A second open request for the same course answers 409 with code `already_proposed`.
+        Kind `question` (the AI service principal only): files a draft question that the AI
+        produced, stored with origin `ai`, status `draft`, and its source page; the validator
+        of `POST /v1/modules/{module_id}/question-drafts` applies to it too. Humans write
+        questions through `POST /v1/modules/{module_id}/questions`, which opens the proposal
+        itself. The AI service principal gets 403 on kind `course_publication`. A proposal is
+        always created as `draft`; no request can create one as approved.
       security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProposalCreate"}
       responses:
-        "201": {description: Draft created}
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Proposal"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/proposals/{proposal_id}/approve:
     post:
-      summary: Approve a proposal (human instructor or content owner only)
+      summary: Approve a proposal (content owners only)
+      description: >
+        Approval is the one act that publishes content (CNT-02, ADR-0015). Kind `question` sets
+        the question to `approved` at its current version, records the approver, and writes a
+        `question.approve` audit event with the question, version, and approver. Kind
+        `course_publication` sets the course to `published`, records the approver, and writes a
+        `course.publish` audit event; it answers 422 if the course lost its modules or approved
+        questions meanwhile. A question whose source page does not exist, whose type rules are
+        broken, or whose Latvian text is empty answers 422. A proposal that is no longer a
+        draft answers 409 with code `not_draft`. Instructors, learners, administrators, and the
+        AI service principal get 403: no AI path approves a question or publishes a course
+        (PRN-07, ADR-0003).
       security: [{bearer: []}]
       parameters:
-        - {name: proposal_id, in: path, required: true, schema: {type: string}}
+        - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProposalDecision"}
       responses:
-        "200": {description: Approved and recorded in the audit log}
-        "403": {description: Caller lacks an approving role}
+        "200":
+          description: Approved and recorded in the audit log
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Proposal"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: Caller is not a content owner}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/proposals/{proposal_id}/reject:
     post:
-      summary: Reject a proposal (human instructor or content owner only)
+      summary: Reject a proposal (content owners only)
+      description: >
+        The draft question or course stays a draft. Writes a `proposal.reject` audit event.
+        Same roles and `not_draft` conflict as approve.
       security: [{bearer: []}]
       parameters:
-        - {name: proposal_id, in: path, required: true, schema: {type: string}}
+        - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProposalDecision"}
       responses:
-        "200": {description: Rejected and recorded in the audit log}
-        "403": {description: Caller lacks an approving role}
+        "200":
+          description: Rejected and recorded in the audit log
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Proposal"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: Caller is not a content owner}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/catalog/courses:
+    get:
+      summary: List the courses the caller may see
+      description: >
+        A learner sees published courses assigned to one of their groups and nothing else; a
+        draft, a course of another group, and a course that does not exist all look the same
+        (CNT-03, SEC-19). Instructors and content owners see every course, draft or published.
+        Administrators read courses too and write only final tests, and no response here holds
+        learner data (PRN-09). This list replaces the file-based `GET /v1/courses`, which stays until #99
+        removes it.
+      security: [{bearer: []}]
+      responses:
+        "200":
+          description: Courses, by title
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/CourseSummary"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/courses/{course_id}:
+    get:
+      summary: One course with its modules in order
+      description: >
+        Same visibility as the list. A learner reads a published course of their groups only;
+        any other course answers 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "200":
+          description: The course
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Course"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      summary: Edit a course (instructors only)
+      description: >
+        A draft course accepts every field in `CourseWrite`. A published course accepts only
+        `title`, `description`, and `group_ids`; a change to `safety_critical` answers 409 with
+        code `course_published`, and so does any change to its modules. The content owner
+        unpublishes first (`POST /v1/courses/{course_id}/unpublish`). The status never changes
+        through this operation.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CoursePatch"}
+      responses:
+        "200":
+          description: The course after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Course"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    delete:
+      summary: Delete a draft course that nobody has attempted (instructors only)
+      description: >
+        Removes the course, its modules, their questions, and their tests. A published course
+        answers 409 with code `course_published`; a course with a recorded attempt answers 409
+        with code `has_attempts`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "204": {description: Deleted}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/courses/{course_id}/unpublish:
+    post:
+      summary: Take a published course back to draft (content owners only)
+      description: >
+        Learners lose sight of the course at once; their attempts and progress stay. Writes a
+        `course.unpublish` audit event. Publishing has no operation of its own: it happens when
+        the content owner approves a `course_publication` proposal. The AI service principal and
+        every other role get 403. A course that is already a draft answers 409 with code
+        `not_published`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "200":
+          description: The course, now a draft
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Course"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/courses/{course_id}/modules:
+    post:
+      summary: Add a module that links to a source document (instructors only)
+      description: >
+        Links the module to a document in `knowledge` by id (the lesson is that document's
+        slides or pages). Core confirms the document and version through the knowledge contract
+        (`GET /v1/documents`, `GET /v1/versions/{version_id}`) and never reads knowledge's
+        tables; an unknown document, a version that does not belong to the document, or a
+        version that is not approved and current answers 422 with code `unknown_document`. The
+        module takes the document's current approved version unless `version_id` says
+        otherwise, and records its page count. A module is appended at the end unless
+        `position` is given. Core creates the module's test with it (`GET
+        /v1/modules/{module_id}/test`). A published course answers 409 with code
+        `course_published`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ModuleWrite"}
+      responses:
+        "201":
+          description: The module
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Module"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/courses/{course_id}/modules/order:
+    put:
+      summary: Set the order of a course's modules (instructors only)
+      description: >
+        The body lists every module ID of the course exactly once; anything else answers 422.
+        A published course answers 409 with code `course_published`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ModuleOrder"}
+      responses:
+        "200":
+          description: The modules in their new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Module"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/modules/{module_id}:
+    get:
+      summary: One module
+      description: Same visibility as its course.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      responses:
+        "200":
+          description: The module
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Module"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      summary: Rename a module or relink its document (instructors only)
+      description: >
+        Linking another document, or another version, is checked as in `POST
+        /v1/courses/{course_id}/modules`. Questions whose source no longer matches the module's
+        document stay as they are but cannot be approved again until their source is fixed. A
+        published course answers 409 with code `course_published`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ModulePatch"}
+      responses:
+        "200":
+          description: The module after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Module"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    delete:
+      summary: Remove a module from a draft course (instructors only)
+      description: >
+        Removes the module with its questions and test. A published course answers 409 with
+        code `course_published`; a module with a recorded attempt answers 409 with code
+        `has_attempts`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      responses:
+        "204": {description: Removed}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/modules/{module_id}/viewed-slides/{page}:
+    put:
+      summary: Record that the caller has viewed one slide or page of the module (learners only)
+      description: >
+        Idempotent. `page` counts from 1 and may not exceed the module's `page_count`. The slides
+        themselves come from `knowledge`; this call only feeds the module's progress (LRN-09).
+        Learners of the course's groups only; anyone else gets 403 or 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+        - {name: page, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: The caller's progress in the module
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ModuleProgress"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/modules/{module_id}/questions:
+    get:
+      summary: List a module's questions with answers and status (instructors and content owners)
+      description: >
+        The staff view of the question bank, drafts included; it carries the correct answers, so
+        learners and administrators get 403. Learners meet questions only inside a test attempt.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [draft, approved]}}
+      responses:
+        "200":
+          description: Questions, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Question"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    post:
+      summary: Write a question by hand; it starts as a draft (instructors and content owners)
+      description: >
+        The question gets status `draft`, version 1, and an open `question` proposal that the
+        content owner approves, edits, or discards (CNT-02, CNT-03). Nothing in the request sets
+        the status. The source must name the module's document and a page that exists in the
+        linked version. The AI service principal does not use this operation: AI drafts reach the
+        queue through `POST /v1/modules/{module_id}/question-drafts`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/QuestionWrite"}
+      responses:
+        "201":
+          description: The draft question
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Question"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/modules/{module_id}/question-drafts:
+    post:
+      summary: Ask the AI to draft questions from the module's document (instructors and content owners)
+      description: >
+        Core reads the page text of the linked version through the knowledge contract, asks the
+        gateway for the configured number of questions (a setting, 8 by default: 6 choice and 2
+        free-text), and checks every draft before it files it. A validator drops a draft whose
+        source page does not exist in the linked version, whose correct answer is not quoted from
+        that page, or that lacks expected points; each drop is counted under `rejected`. Every
+        surviving draft is stored with status `draft`, `origin: ai`, and its source page, and
+        enters the owner's queue as a `question` proposal. The AI never approves, publishes, or
+        edits an approved question. The call writes a `question.draft` audit event with the
+        module, the counts, and the model, provider, and prompt version from configuration.
+        It answers 503 with code `ai_disabled` while the AI switch is off (`GET /v1/ai/status`),
+        and 503 with code `ai_unavailable` when the gateway fails. A learner never triggers it
+        and no learner-facing path generates a question on the fly.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      responses:
+        "201":
+          description: The drafts that passed the validator, as proposals
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/QuestionDraftResult"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+        "503": {$ref: "#/components/responses/DomainError"}
+  /v1/questions/{question_id}:
+    get:
+      summary: One question, staff view (instructors and content owners)
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/QuestionId"}
+      responses:
+        "200":
+          description: The question
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Question"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      summary: Edit a question (instructors and content owners)
+      description: >
+        Editing an approved question returns it to `draft`, raises `version` by one, and opens a
+        new `question` proposal, so a changed question never reaches learners unapproved (ADR-0015).
+        Editing a draft keeps its open proposal and its version. Answers already given keep the
+        version they answered (CNT-05). The status is not a field here.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/QuestionId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/QuestionPatch"}
+      responses:
+        "200":
+          description: The question after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Question"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    delete:
+      summary: Discard a draft question that was never approved (instructors and content owners)
+      description: >
+        Rejects the question's open proposal with the note `discarded`. A question that was ever
+        approved, or that has an answer, answers 409 with code `question_in_use`; withdraw it
+        instead.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/QuestionId"}
+      responses:
+        "204": {description: Discarded}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/questions/{question_id}/withdraw:
+    post:
+      summary: Pull an approved question back to draft without changing it (content owners only)
+      description: >
+        The answer to a problem report on a question (LRN-15). The question leaves every test at
+        once; its text and version stay. It returns to learners only through a new approval.
+        Writes a `question.withdraw` audit event. A question that is already a draft answers 409
+        with code `not_approved`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/QuestionId"}
+      responses:
+        "200":
+          description: The question, now a draft with an open proposal
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Question"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/modules/{module_id}/test:
+    get:
+      summary: The module's test
+      description: >
+        Every module has exactly one test, created with the module. It draws from the module's
+        approved questions: a retry draws from the same approved set. Same visibility as the
+        module.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      responses:
+        "200":
+          description: The test
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Test"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /v1/courses/{course_id}/final-test:
+    post:
+      summary: Compose the course's final test (instructors and administrators)
+      description: >
+        Content owners, learners, and the AI service principal get 403. A course has at most one final test; a second call answers 409 with code
+        `final_test_exists`. Composition is `pick` (a fixed list of approved questions from any
+        module of the course) or `random_per_module` (N approved questions drawn from each listed
+        module on every attempt). Pass mark defaults to 80 and the attempt limit to 2. The test
+        opens for a learner when every module of the course is complete (LRN-09).
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FinalTestWrite"}
+      responses:
+        "201":
+          description: The final test
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Test"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/tests/{test_id}:
+    get:
+      summary: One test
+      description: Same visibility as its course.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/TestId"}
+      responses:
+        "200":
+          description: The test
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Test"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      summary: Change a test's pass mark, attempt limit, or composition (instructors; administrators for a final test)
+      description: >
+        Administrators may change a final test only; on a module test they get 403. A module test accepts `pass_mark_percent` and `max_attempts`; `composition` answers 422.
+        A final test accepts all three. A change applies to attempts started afterwards.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/TestId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TestPatch"}
+      responses:
+        "200":
+          description: The test after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Test"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    delete:
+      summary: Delete a final test that nobody has attempted (instructors and administrators)
+      description: >
+        A module test cannot be deleted (409 with code `module_test`); a test with an attempt
+        answers 409 with code `has_attempts`. Content owners, learners, and the AI service
+        principal get 403.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/TestId"}
+      responses:
+        "204": {description: Deleted}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/tests/{test_id}/attempts:
+    post:
+      summary: Start a test attempt, or resume the open one (learners only)
+      description: >
+        The server picks the questions from approved ones only and fixes them for the attempt;
+        a `random_per_module` final test draws afresh on every attempt. Questions carry no correct
+        answer and no explanation; both arrive with the result. Returns 201 for a new attempt
+        and 200 when it resumes the open one. A module test can be started at any time and any
+        number of times unless `max_attempts` says otherwise. A final test answers 409 with code
+        `modules_incomplete` until every module of the course is complete, and 409 with code
+        `attempts_exhausted` once the learner has used `max_attempts` (the limit holds on the
+        server). A test without a servable approved question answers 404. Instructors,
+        content owners, administrators, and the AI service principal get 403 (PRN-07).
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/TestId"}
+        - {$ref: "#/components/parameters/Lang"}
+      responses:
+        "200":
+          description: The open attempt, resumed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttempt"}
+        "201":
+          description: A new attempt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttempt"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/test-attempts/{attempt_id}:
+    get:
+      summary: One of the caller's own test attempts
+      description: >
+        An open attempt shows its questions; a submitted one also shows its result with grades
+        and their history. An attempt of another learner answers 404, the same as one that does
+        not exist. Instructors read answers through the review queue, not here.
+      security: [{bearer: []}]
+      parameters:
+        - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: "#/components/parameters/Lang"}
+      responses:
+        "200":
+          description: The attempt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttempt"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/test-attempts/{attempt_id}/submit:
+    post:
+      summary: Submit the answers of an open attempt and receive feedback (learners only)
+      description: >
+        Choice questions score by rule, at once: a single-choice answer is right when it is the
+        one correct option; a multi-select answer is right only when the chosen set equals the
+        correct set (all or nothing). Each result names the correct options, the approved
+        explanation, and the source page (LRN-06, LRN-11). A free-text question follows its
+        `grader`. With grader `ai` and the AI switched on, the gateway compares the answer with
+        the expected points and returns a verdict; core accepts it only if the reason is
+        present and the quote appears on the source page, and then stores a grade with
+        `evaluated_by: ai`, `reason`, `quote`, and `source_page`. If the switch is off, the
+        gateway fails, or the quote is not on that page, no AI grade is stored and the answer
+        waits for a human (`review.state: awaiting_human`, reason `ai_off` or `ai_unverified`).
+        With grader `human` the answer waits for a human without an AI attempt. The AI score is
+        never final authority: any AI grade can be reviewed and replaced by an instructor
+        (PRN-08, LRN-14). While an answer awaits a human, the result has `status:
+        awaiting_review` and `score_percent: null`; the module completes only on a final result.
+        A real learner's answer text goes only to the local model; a hosted model sees answers
+        of demo accounts only, labeled as showcase (SEC-23, ADR-0014). A question left out counts
+        as wrong. An answer for a question outside the attempt, or with the wrong shape for its
+        type, answers 422 and nothing is stored. A second submit answers 409.
+      security: [{bearer: []}]
+      parameters:
+        - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: "#/components/parameters/Lang"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TestSubmit"}
+      responses:
+        "200":
+          description: The graded attempt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttemptResult"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/answers/{answer_id}/review-requests:
+    post:
+      summary: Ask for a human to review an AI-evaluated grade (learners only)
+      description: >
+        Allowed on the caller's own answer whose current grade has `evaluated_by: ai`. The
+        answer joins the review queue of the instructors of the learner's group and its
+        `review.state` becomes `requested`. Writes a `review.request` audit event. Answers 409
+        with code `not_ai_graded` for any other answer and `already_requested` for a second
+        request on the same grade. Another learner's answer is 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/AnswerId"}
+      responses:
+        "201":
+          description: The answer, now in the queue
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GradedAnswer"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/review-queue:
+    get:
+      summary: Answers that wait for a human grade, for the instructor's own groups (instructors only)
+      description: >
+        Holds answers whose learner asked for review, free-text answers of questions with grader
+        `human`, and answers the AI could not grade (switch off, or a quote that did not check
+        out). Each item shows the answer, the AI's reason and quote when there is one, and the
+        source page. An instructor sees items of the groups they instruct and nothing else
+        (SEC-19); content owners, administrators, learners, and the AI service principal get 403
+        (PRN-09). Learners appear by pseudonymous ID.
+      security: [{bearer: []}]
+      parameters:
+        - {name: state, in: query, required: false, schema: {type: string, enum: [open, resolved], default: open}}
+        - {name: group_id, in: query, required: false, schema: {type: string}}
+        - {name: module_id, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {$ref: "#/components/parameters/Lang"}
+      responses:
+        "200":
+          description: Items, oldest request first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ReviewItem"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /v1/answers/{answer_id}/grades:
+    post:
+      summary: Grade an answer as a human, confirming or overriding the current grade (instructors only)
+      description: >
+        The only way to add a grade through the API, and it always records `evaluated_by: human`
+        with the instructor's pseudonymous ID: no request can state `ai` or `rule`. An
+        instructor of the learner's group may grade any answer, whether it was in the queue or
+        not. The new grade becomes current and replaces the earlier one in the attempt's score
+        and in module progress; the earlier grades stay in `grade_history` (LRN-14, PRN-08,
+        LRN-13). A module the learner already completed stays complete. Resolves the answer's
+        review item. Writes a `grade.human` audit event with the verdicts before and after.
+        Instructors of other groups get 404; administrators, content owners, learners, and the
+        AI service principal get 403.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/AnswerId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HumanGradeRequest"}
+      responses:
+        "201":
+          description: The answer with its new current grade
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GradedAnswer"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/problem-reports:
+    post:
+      summary: Report a problem on a question or a slide (learners and instructors)
+      description: >
+        Files a report with a short note, attached to a question or to a page of a module. The
+        reporter must be able to see the item: a learner of the course's groups, or an
+        instructor. The item stays live; only the content owner pulls it, by unpublishing the
+        course or withdrawing the question. Writes a `report.file` audit event with the target
+        and the reporter's role, never the note. No AI reads or acts on reports (LRN-15).
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProblemReportWrite"}
+      responses:
+        "201":
+          description: The report
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProblemReport"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    get:
+      summary: The owner's queue of problem reports (content owners only)
+      description: >
+        Reports for any course, with the question or page attached. They name the reporter's
+        role and never the reporter, so the owner reads no learner identity (SEC-19). Everyone
+        else, the AI service principal included, gets 403.
+      security: [{bearer: []}]
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [open, closed], default: open}}
+        - {name: course_id, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: module_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Reports, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ProblemReport"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /v1/problem-reports/{report_id}/close:
+    post:
+      summary: Close a report with a note (content owners only)
+      description: >
+        Writes a `report.close` audit event. A closed report answers 409 with code
+        `already_closed`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: report_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProblemReportClose"}
+      responses:
+        "200":
+          description: The closed report
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProblemReport"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/courses/{course_id}/progress:
+    get:
+      summary: The caller's progress in one course (learners only)
+      description: >
+        Per module: slides viewed, the test result, and completion. A module is complete when the
+        learner has viewed every slide and scored at least the test's pass mark (80 by default)
+        on a finished attempt; retries are unlimited and a completed module stays complete
+        (LRN-09). The final test is `locked` until every module is complete. `rule_complete`
+        states what the rules found. It certifies nothing: an instructor confirms competence,
+        and this API records no competence (LRN-13, PRN-08).
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "200":
+          description: Progress
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourseProgress"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /v1/learners/{learner_id}/courses/{course_id}/progress:
+    get:
+      summary: One learner's progress in one course (instructors of the learner's group only)
+      description: >
+        Same shape as the learner's own. Same visibility as the learner record: an instructor
+        reaches learners of their own groups; a learner gets 403 here, also for their own ID, and
+        so does an administrator (SEC-19, PRN-09).
+      security: [{bearer: []}]
+      parameters:
+        - {name: learner_id, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "200":
+          description: Progress
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourseProgress"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {description: "No such learner or course, or the caller may not see them"}
   /v1/learners/{learner_id}/recommendations:
     get:
       summary: >
@@ -472,6 +1406,23 @@ paths:
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Lang: {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
+    CourseId: {name: course_id, in: path, required: true, schema: {type: string, format: uuid}}
+    ModuleId: {name: module_id, in: path, required: true, schema: {type: string, format: uuid}}
+    QuestionId: {name: question_id, in: path, required: true, schema: {type: string, format: uuid}}
+    TestId: {name: test_id, in: path, required: true, schema: {type: string, format: uuid}}
+    AnswerId: {name: answer_id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Unauthorized: {description: Missing or invalid bearer token}
+    Forbidden: {description: "The caller's role may not do this; see the operation (the AI service principal and administrators are refused wherever PRN-07 and PRN-09 say so)"}
+    NotFound: {description: "No such item, or the caller may not see it; the two look the same (CNT-03, SEC-19)"}
+    Unprocessable: {description: "The request is malformed, breaks a rule of the item's type, or names something that does not exist (a document, a page, a group)"}
+    DomainError:
+      description: The request conflicts with the item's state, or a dependency is unavailable; `code` says which
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/DomainError"}
   schemas:
     LoginRequest:
       type: object
@@ -681,7 +1632,7 @@ components:
         lessons:
           type: array
           items: {$ref: "#/components/schemas/LessonSummary"}
-    Module:
+    LegacyModule:
       type: object
       required: [id, title, topics]
       properties:
@@ -690,7 +1641,7 @@ components:
         topics:
           type: array
           items: {$ref: "#/components/schemas/Topic"}
-    Course:
+    LegacyCourse:
       type: object
       required: [id, title, safety_critical, modules]
       properties:
@@ -699,14 +1650,14 @@ components:
         safety_critical: {type: boolean}
         modules:
           type: array
-          items: {$ref: "#/components/schemas/Module"}
-    CourseList:
+          items: {$ref: "#/components/schemas/LegacyModule"}
+    LegacyCourseList:
       type: object
       required: [courses]
       properties:
         courses:
           type: array
-          items: {$ref: "#/components/schemas/Course"}
+          items: {$ref: "#/components/schemas/LegacyCourse"}
     LessonPicture:
       type: object
       required: [path, alt]
@@ -747,6 +1698,653 @@ components:
         topic: {$ref: "#/components/schemas/LessonPath"}
         blocks: {$ref: "#/components/schemas/LessonBlocks"}
         source: {$ref: "#/components/schemas/ContentSource"}
+    DomainError:
+      type: object
+      required: [detail, code]
+      properties:
+        detail: {type: string}
+        code:
+          type: string
+          description: >
+            A stable code the client can switch on, for example course_published, has_attempts,
+            modules_incomplete, attempts_exhausted, not_ai_graded, already_requested,
+            already_closed, unknown_document, ai_disabled, ai_unavailable.
+    BilingualText:
+      type: object
+      description: Latvian first. Approval needs `lv`; `en` may follow.
+      required: [lv]
+      properties:
+        lv: {type: string, minLength: 1}
+        en: {type: string}
+    SourceRef:
+      type: object
+      description: >
+        Where a fact comes from, by id into `knowledge` (CNT-03, CNT-05). `page` counts from 1
+        and is a slide in a deck, as in the knowledge contract's `page_start`.
+      required: [document_id, version_id, page]
+      properties:
+        document_id: {type: string, format: uuid}
+        version_id: {type: string, format: uuid}
+        page: {type: integer, minimum: 1}
+    GenerationInfo:
+      type: object
+      description: >
+        What produced an AI draft or grade, read from configuration. Values are names, not
+        endpoints.
+      required: [model, provider, locality]
+      properties:
+        model: {type: string}
+        model_version: {type: [string, "null"]}
+        provider: {type: string}
+        prompt_version: {type: [string, "null"]}
+        locality: {type: string, enum: [local, hosted_showcase], description: "hosted_showcase only for demo accounts and public content (ADR-0014)"}
+    CourseFields:
+      type: object
+      properties:
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        description: {$ref: "#/components/schemas/LocalizedText"}
+        safety_critical: {type: boolean, description: "In a safety-critical course the AI narrates and approved content decides (ADR-0011)"}
+        group_ids:
+          type: array
+          description: Groups whose learners may see the course once it is published
+          items: {type: string}
+    CourseWrite:
+      allOf:
+        - {$ref: "#/components/schemas/CourseFields"}
+        - {type: object, required: [title, safety_critical, group_ids]}
+      unevaluatedProperties: false
+    CoursePatch:
+      allOf:
+        - {$ref: "#/components/schemas/CourseFields"}
+      unevaluatedProperties: false
+    CourseSummary:
+      type: object
+      required: [id, title, safety_critical, status, module_count, group_ids, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        safety_critical: {type: boolean}
+        status: {type: string, enum: [draft, published]}
+        module_count: {type: integer, minimum: 0}
+        group_ids: {type: array, items: {type: string}}
+        updated_at: {type: string, format: date-time}
+    Course:
+      type: object
+      required: [id, title, safety_critical, medical_review, status, group_ids, modules, final_test_id, created_by, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        description:
+          allOf: [{$ref: "#/components/schemas/LocalizedText"}]
+        safety_critical: {type: boolean}
+        medical_review:
+          type: string
+          enum: [not_performed, approved]
+          description: >
+            Read-only. `not_performed` until a medical reviewer approves (ADR-0011 update
+            2026-10-29); the course page says so while it holds.
+        status:
+          type: string
+          enum: [draft, published]
+          description: Read-only. Moves to `published` only when the content owner approves a `course_publication` proposal (CNT-02).
+        group_ids: {type: array, items: {type: string}}
+        modules:
+          type: array
+          description: In learning order
+          items: {$ref: "#/components/schemas/Module"}
+        final_test_id: {type: [string, "null"], format: uuid}
+        created_by: {type: string, description: Pseudonymous ID}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        published_at: {type: [string, "null"], format: date-time}
+        published_by: {type: [string, "null"], description: Pseudonymous ID of the content owner who approved}
+    ModuleFields:
+      type: object
+      properties:
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        document_id: {type: string, format: uuid, description: "A document in `knowledge`; validated through the knowledge contract"}
+        version_id: {type: string, format: uuid, description: "A version of that document; defaults to its current approved version"}
+        position: {type: integer, minimum: 1}
+    ModuleWrite:
+      allOf:
+        - {$ref: "#/components/schemas/ModuleFields"}
+        - {type: object, required: [title, document_id]}
+      unevaluatedProperties: false
+    ModulePatch:
+      allOf:
+        - {$ref: "#/components/schemas/ModuleFields"}
+      unevaluatedProperties: false
+    ModuleOrder:
+      type: object
+      required: [module_ids]
+      properties:
+        module_ids: {type: array, items: {type: string, format: uuid}}
+    Module:
+      type: object
+      description: >
+        One unit of a course: a source document, whose slides or pages are the lesson, and its
+        test. Core stores the ids; the pages and images come from `knowledge`.
+      required: [id, course_id, position, title, document_id, version_id, page_count, test_id]
+      properties:
+        id: {type: string, format: uuid}
+        course_id: {type: string, format: uuid}
+        position: {type: integer, minimum: 1}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        document_id: {type: string, format: uuid}
+        version_id: {type: string, format: uuid}
+        page_count: {type: [integer, "null"], description: "Pages or slides of the linked version, as knowledge counted them"}
+        test_id: {type: string, format: uuid}
+    ChoiceOptionWrite:
+      type: object
+      required: [text, correct]
+      properties:
+        id: {type: string, description: Assigned by the server when absent}
+        text: {$ref: "#/components/schemas/BilingualText"}
+        correct: {type: boolean}
+    ChoiceOption:
+      allOf:
+        - {$ref: "#/components/schemas/ChoiceOptionWrite"}
+        - {type: object, required: [id]}
+    QuestionFields:
+      type: object
+      properties:
+        type: {type: string, enum: [single, multi, free_text]}
+        critical: {type: boolean, default: false}
+        tier: {type: string, enum: [CLS, medic], default: CLS}
+        text: {$ref: "#/components/schemas/BilingualText"}
+        explanation: {$ref: "#/components/schemas/BilingualText"}
+        options:
+          type: array
+          description: >
+            Choice questions only. `single` has at least two options and exactly one correct;
+            `multi` has at least two options and at least one correct. A free-text question has none.
+          items: {$ref: "#/components/schemas/ChoiceOptionWrite"}
+        expected_points:
+          type: array
+          description: Free-text questions only, at least one. What a correct answer must contain.
+          items: {$ref: "#/components/schemas/BilingualText"}
+        grader:
+          type: string
+          enum: [ai, human]
+          default: human
+          description: "Free-text questions only. `ai` lets the AI grade, labeled and overridable (PRN-08); `human` sends every answer to an instructor."
+        source: {$ref: "#/components/schemas/SourceRef"}
+        topics: {type: array, items: {type: string}}
+    QuestionWrite:
+      description: >
+        The status, version, origin, and approver are not fields: a question starts as a draft
+        and only an approved proposal changes that.
+      allOf:
+        - {$ref: "#/components/schemas/QuestionFields"}
+        - {type: object, required: [type, text, explanation, source]}
+      unevaluatedProperties: false
+    QuestionPatch:
+      allOf:
+        - {$ref: "#/components/schemas/QuestionFields"}
+      unevaluatedProperties: false
+    Question:
+      type: object
+      description: >
+        The staff view, with correct answers. A learner meets `TestQuestion` instead. Only
+        `approved` questions reach learners (CNT-03).
+      required: [id, module_id, version, status, origin, type, critical, tier, text, explanation, source, topics, created_by, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid, description: Never changes}
+        module_id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1, description: Raised by every edit of an approved question (CNT-05)}
+        status: {type: string, enum: [draft, approved]}
+        origin: {type: string, enum: [human, ai]}
+        proposal_id: {type: [string, "null"], format: uuid, description: The open proposal; null while approved}
+        type: {type: string, enum: [single, multi, free_text]}
+        critical: {type: boolean}
+        tier: {type: string, enum: [CLS, medic]}
+        text: {$ref: "#/components/schemas/BilingualText"}
+        explanation: {$ref: "#/components/schemas/BilingualText"}
+        options:
+          type: array
+          items: {$ref: "#/components/schemas/ChoiceOption"}
+        expected_points:
+          type: array
+          items: {$ref: "#/components/schemas/BilingualText"}
+        grader: {type: string, enum: [ai, human]}
+        source: {$ref: "#/components/schemas/SourceRef"}
+        topics: {type: array, items: {type: string}}
+        generation:
+          allOf: [{$ref: "#/components/schemas/GenerationInfo"}]
+          description: Present when origin is ai
+        created_by: {type: string, description: "Pseudonymous ID, or service:<name> for an AI draft"}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        approved_by: {type: [string, "null"], description: Pseudonymous ID of the content owner}
+        approved_at: {type: [string, "null"], format: date-time}
+    Proposal:
+      type: object
+      description: >
+        Something that waits for a human decision (ADR-0003). A proposal changes nothing until a
+        content owner approves it. Kind `question` approves a draft question; kind
+        `course_publication` publishes a draft course.
+      required: [id, kind, status, origin, proposed_by, target_id, course_id, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [question, course_publication]}
+        status: {type: string, enum: [draft, approved, rejected]}
+        origin: {type: string, enum: [human, ai]}
+        proposed_by: {type: string, description: "Pseudonymous ID, or service:<name>"}
+        target_id: {type: string, format: uuid, description: The question or course the proposal is about}
+        course_id: {type: string, format: uuid}
+        module_id: {type: [string, "null"], format: uuid}
+        question:
+          allOf: [{$ref: "#/components/schemas/Question"}]
+          description: Present for kind question, as it stands now
+        generation:
+          allOf: [{$ref: "#/components/schemas/GenerationInfo"}]
+          description: Present when origin is ai
+        created_at: {type: string, format: date-time}
+        decided_by: {type: [string, "null"]}
+        decided_at: {type: [string, "null"], format: date-time}
+        decision_note: {type: [string, "null"]}
+    CourseProposalCreate:
+      type: object
+      required: [kind, course_id]
+      properties:
+        kind: {type: string, enum: [course_publication]}
+        course_id: {type: string, format: uuid}
+    QuestionProposalCreate:
+      type: object
+      description: >
+        For the AI service principal, which files drafts it produced for core. The question is
+        stored as a draft with origin `ai`.
+      required: [kind, module_id, question, generation]
+      properties:
+        kind: {type: string, enum: [question]}
+        module_id: {type: string, format: uuid}
+        question: {$ref: "#/components/schemas/QuestionWrite"}
+        generation: {$ref: "#/components/schemas/GenerationInfo"}
+    ProposalCreate:
+      oneOf:
+        - {$ref: "#/components/schemas/CourseProposalCreate"}
+        - {$ref: "#/components/schemas/QuestionProposalCreate"}
+      discriminator:
+        propertyName: kind
+    ProposalDecision:
+      type: object
+      properties:
+        note: {type: string, maxLength: 500}
+    QuestionDraftResult:
+      type: object
+      required: [proposals, rejected, generation]
+      properties:
+        proposals:
+          type: array
+          items: {$ref: "#/components/schemas/Proposal"}
+        rejected:
+          type: array
+          description: Drafts the validator dropped, one entry per reason
+          items:
+            type: object
+            required: [code, count]
+            properties:
+              code: {type: string, enum: [source_page_missing, quote_not_found, expected_points_missing, malformed]}
+              count: {type: integer, minimum: 1}
+        generation: {$ref: "#/components/schemas/GenerationInfo"}
+    FinalComposition:
+      type: object
+      description: >
+        `pick` lists the questions by hand. `random_per_module` draws `count` approved questions
+        from each listed module on every attempt; a module with fewer approved questions
+        contributes all of them.
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [pick, random_per_module]}
+        question_ids:
+          type: array
+          description: mode pick
+          items: {type: string, format: uuid}
+        per_module:
+          type: array
+          description: mode random_per_module
+          items:
+            type: object
+            required: [module_id, count]
+            properties:
+              module_id: {type: string, format: uuid}
+              count: {type: integer, minimum: 1}
+    TestFields:
+      type: object
+      properties:
+        pass_mark_percent: {type: integer, minimum: 1, maximum: 100}
+        max_attempts: {type: [integer, "null"], minimum: 1, description: Null means unlimited}
+        composition: {$ref: "#/components/schemas/FinalComposition"}
+    FinalTestWrite:
+      allOf:
+        - {$ref: "#/components/schemas/TestFields"}
+        - {type: object, required: [composition]}
+      unevaluatedProperties: false
+    TestPatch:
+      allOf:
+        - {$ref: "#/components/schemas/TestFields"}
+      unevaluatedProperties: false
+    Test:
+      type: object
+      required: [id, course_id, kind, module_id, pass_mark_percent, max_attempts, question_count]
+      properties:
+        id: {type: string, format: uuid}
+        course_id: {type: string, format: uuid}
+        kind: {type: string, enum: [module, final]}
+        module_id: {type: [string, "null"], format: uuid, description: Set for a module test}
+        pass_mark_percent: {type: integer, minimum: 1, maximum: 100, description: Defaults to 80}
+        max_attempts: {type: [integer, "null"], minimum: 1, description: "Null is unlimited, the default of a module test; a final test defaults to 2"}
+        composition:
+          allOf: [{$ref: "#/components/schemas/FinalComposition"}]
+          description: Final tests only
+        question_count: {type: integer, minimum: 0, description: Approved questions the test can draw on now}
+        unavailable_question_ids:
+          type: array
+          description: Picked questions that are not approved at the moment; attempts skip them
+          items: {type: string, format: uuid}
+    TestQuestionOption:
+      type: object
+      required: [id, text]
+      properties:
+        id: {type: string}
+        text: {type: string, description: The option in the requested language}
+    TestQuestion:
+      type: object
+      description: >
+        A question as the learner sees it before submitting. It never holds the correct options,
+        the explanation, the expected points, the grader, or the critical flag.
+      required: [id, version, type, text, options]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        type: {type: string, enum: [single, multi, free_text]}
+        text: {type: string}
+        options:
+          type: array
+          description: Empty for free_text
+          items: {$ref: "#/components/schemas/TestQuestionOption"}
+    TestAttempt:
+      type: object
+      required: [id, test_id, kind, module_id, number, state, started_at, attempts_left, questions]
+      properties:
+        id: {type: string, format: uuid}
+        test_id: {type: string, format: uuid}
+        kind: {type: string, enum: [module, final]}
+        module_id: {type: [string, "null"], format: uuid}
+        number: {type: integer, minimum: 1, description: Counts the learner's attempts at this test}
+        state: {type: string, enum: [open, submitted]}
+        started_at: {type: string, format: date-time}
+        submitted_at: {type: [string, "null"], format: date-time}
+        attempts_left: {type: [integer, "null"], minimum: 0, description: Null when the test has no limit}
+        questions:
+          type: array
+          items: {$ref: "#/components/schemas/TestQuestion"}
+        result:
+          allOf: [{$ref: "#/components/schemas/TestAttemptResult"}]
+          description: Present when state is submitted
+    TestAnswerInput:
+      type: object
+      description: >
+        `option_ids` for a single or multi question (exactly one for single); `text` for a free-text
+        question, at most 2000 characters.
+      required: [question_id]
+      properties:
+        question_id: {type: string, format: uuid}
+        option_ids: {type: array, items: {type: string}}
+        text: {type: string, maxLength: 2000}
+    TestSubmit:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          items: {$ref: "#/components/schemas/TestAnswerInput"}
+    GradeBase:
+      type: object
+      required: [id, answer_id, verdict, score, evaluated_by, graded_at, current]
+      properties:
+        id: {type: string, format: uuid}
+        answer_id: {type: string, format: uuid}
+        verdict: {type: string, enum: [correct, incorrect]}
+        score: {type: number, minimum: 0, maximum: 1, description: "1 for correct, 0 for incorrect"}
+        evaluated_by: {type: string, enum: [rule, ai, human]}
+        graded_at: {type: string, format: date-time}
+        current: {type: boolean, description: True for exactly one grade of an answer; the others are history}
+        supersedes: {type: [string, "null"], format: uuid, description: The grade this one replaced}
+    RuleGrade:
+      description: A choice question scored by rule. The explanation is the approved one.
+      allOf:
+        - {$ref: "#/components/schemas/GradeBase"}
+        - type: object
+          properties:
+            evaluated_by: {type: string, enum: [rule]}
+    AiGrade:
+      description: >
+        A free-text answer graded by the AI. Shown with the label AI-evaluated. Core stores it
+        only when the reason is present and the quote appears on `source_page` (PRN-08, LRN-14).
+      allOf:
+        - {$ref: "#/components/schemas/GradeBase"}
+        - type: object
+          required: [reason, quote, source_page, label, generation]
+          properties:
+            evaluated_by: {type: string, enum: [ai]}
+            label: {type: string, enum: [ai_evaluated]}
+            reason: {type: string, description: "What was right or wrong, in the answer's language"}
+            quote: {type: string, description: Verbatim from the source page}
+            source_page: {type: integer, minimum: 1}
+            generation: {$ref: "#/components/schemas/GenerationInfo"}
+    HumanGrade:
+      allOf:
+        - {$ref: "#/components/schemas/GradeBase"}
+        - type: object
+          required: [graded_by, comment]
+          properties:
+            evaluated_by: {type: string, enum: [human]}
+            graded_by: {type: string, description: Pseudonymous ID of the instructor}
+            comment: {type: [string, "null"]}
+    Grade:
+      oneOf:
+        - {$ref: "#/components/schemas/RuleGrade"}
+        - {$ref: "#/components/schemas/AiGrade"}
+        - {$ref: "#/components/schemas/HumanGrade"}
+      discriminator:
+        propertyName: evaluated_by
+    HumanGradeRequest:
+      type: object
+      description: There is no field for `evaluated_by`; a grade made through the API is always human.
+      required: [verdict]
+      additionalProperties: false
+      properties:
+        verdict: {type: string, enum: [correct, incorrect]}
+        comment: {type: string, maxLength: 1000}
+    ReviewState:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [none, awaiting_human, requested, resolved]
+          description: >
+            none - graded by rule or by the AI, nobody asked. awaiting_human - no grade yet.
+            requested - the learner asked a human to review an AI grade. resolved - a human
+            graded the answer.
+        reason:
+          type: [string, "null"]
+          enum: [grader_human, ai_off, ai_unverified, learner_request, null]
+          description: Why the answer is in the queue
+    GradedAnswer:
+      type: object
+      required: [answer_id, question_id, question_version, type, answer, correct, grade, grade_history, review, source]
+      properties:
+        answer_id: {type: string, format: uuid}
+        question_id: {type: string, format: uuid}
+        question_version: {type: integer, minimum: 1, description: The version the learner answered (CNT-05)}
+        type: {type: string, enum: [single, multi, free_text]}
+        answer:
+          type: object
+          properties:
+            option_ids: {type: array, items: {type: string}}
+            text: {type: string}
+        correct: {type: [boolean, "null"], description: Null while the answer awaits a human}
+        correct_option_ids:
+          type: array
+          description: Choice questions only; shown with the result
+          items: {type: string}
+        explanation: {type: string, description: The approved explanation in the requested language}
+        source: {$ref: "#/components/schemas/SourceRef"}
+        grade:
+          allOf: [{$ref: "#/components/schemas/Grade"}]
+          description: The current grade; null while the answer awaits a human
+        grade_history:
+          type: array
+          description: Every grade the answer has had, oldest first, the current one last
+          items: {$ref: "#/components/schemas/Grade"}
+        review: {$ref: "#/components/schemas/ReviewState"}
+    TestAttemptResult:
+      type: object
+      required: [attempt_id, test_id, kind, number, status, total, correct, score_percent, pass_mark_percent, passed, pending_answers, critical_missed, answers]
+      properties:
+        attempt_id: {type: string, format: uuid}
+        test_id: {type: string, format: uuid}
+        kind: {type: string, enum: [module, final]}
+        number: {type: integer, minimum: 1}
+        status:
+          type: string
+          enum: [final, awaiting_review]
+          description: awaiting_review while any answer waits for a human grade
+        total: {type: integer, minimum: 1}
+        correct: {type: integer, minimum: 0}
+        score_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "Whole percent, halves rounded up; null while awaiting_review"}
+        pass_mark_percent: {type: integer, minimum: 1, maximum: 100}
+        passed: {type: [boolean, "null"], description: Null while awaiting_review}
+        pending_answers: {type: integer, minimum: 0}
+        critical_missed: {type: integer, minimum: 0, description: Informational. Completion depends on the pass mark only (LRN-09).}
+        answers:
+          type: array
+          items: {$ref: "#/components/schemas/GradedAnswer"}
+        module_progress:
+          allOf: [{$ref: "#/components/schemas/ModuleProgress"}]
+          description: Module tests only
+    ReviewItem:
+      type: object
+      required: [answer_id, review, learner_id, group_id, course, module, question, answer, grade, grade_history, requested_at]
+      properties:
+        answer_id: {type: string, format: uuid}
+        review: {$ref: "#/components/schemas/ReviewState"}
+        learner_id: {type: string, description: Pseudonymous ID}
+        group_id: {type: string}
+        course:
+          type: object
+          required: [id, title]
+          properties:
+            id: {type: string, format: uuid}
+            title: {$ref: "#/components/schemas/LocalizedText"}
+        module:
+          type: object
+          required: [id, title]
+          properties:
+            id: {type: string, format: uuid}
+            title: {$ref: "#/components/schemas/LocalizedText"}
+        question: {$ref: "#/components/schemas/Question"}
+        answer:
+          type: object
+          properties:
+            option_ids: {type: array, items: {type: string}}
+            text: {type: string}
+        grade:
+          allOf: [{$ref: "#/components/schemas/Grade"}]
+          description: The current grade; null when none exists yet
+        grade_history:
+          type: array
+          items: {$ref: "#/components/schemas/Grade"}
+        requested_at: {type: string, format: date-time}
+        resolved_at: {type: [string, "null"], format: date-time}
+    ProblemTarget:
+      type: object
+      required: [type]
+      properties:
+        type: {type: string, enum: [question, module_page]}
+        question_id: {type: string, format: uuid, description: type question}
+        module_id: {type: string, format: uuid, description: type module_page}
+        page: {type: integer, minimum: 1, description: type module_page}
+    ProblemReportWrite:
+      type: object
+      required: [target, note]
+      properties:
+        target: {$ref: "#/components/schemas/ProblemTarget"}
+        note: {type: string, minLength: 1, maxLength: 1000}
+    ProblemReport:
+      type: object
+      required: [id, target, course_id, module_id, status, reporter_role, note, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        target: {$ref: "#/components/schemas/ProblemTarget"}
+        course_id: {type: string, format: uuid}
+        module_id: {type: string, format: uuid}
+        question_version: {type: [integer, "null"], description: The version the reporter saw}
+        status: {type: string, enum: [open, closed]}
+        reporter_role: {type: string, enum: [learner, instructor], description: The reporter's identity is not part of the report}
+        note: {type: string}
+        created_at: {type: string, format: date-time}
+        closed_by: {type: [string, "null"], description: Pseudonymous ID of the content owner}
+        closed_at: {type: [string, "null"], format: date-time}
+        owner_note: {type: [string, "null"]}
+    ProblemReportClose:
+      type: object
+      required: [owner_note]
+      properties:
+        owner_note: {type: string, minLength: 1, maxLength: 1000}
+    ModuleProgress:
+      type: object
+      required: [module_id, position, title, status, slides_viewed, slide_count, slides_complete, test, completed_at]
+      properties:
+        module_id: {type: string, format: uuid}
+        position: {type: integer, minimum: 1}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        status: {type: string, enum: [not_started, in_progress, completed]}
+        slides_viewed: {type: integer, minimum: 0}
+        slide_count: {type: [integer, "null"], minimum: 0}
+        slides_complete: {type: boolean}
+        test:
+          type: object
+          required: [test_id, pass_mark_percent, attempts, best_score_percent, last_score_percent, passed, awaiting_review]
+          properties:
+            test_id: {type: string, format: uuid}
+            pass_mark_percent: {type: integer}
+            attempts: {type: integer, minimum: 0, description: Submitted attempts}
+            best_score_percent: {type: [integer, "null"], description: Over finished attempts}
+            last_score_percent: {type: [integer, "null"]}
+            passed: {type: boolean}
+            awaiting_review: {type: boolean, description: An attempt has answers that wait for a human grade}
+        completed_at: {type: [string, "null"], format: date-time}
+    FinalTestProgress:
+      type: object
+      required: [test_id, state, attempts_used, max_attempts, best_score_percent]
+      properties:
+        test_id: {type: string, format: uuid}
+        state: {type: string, enum: [locked, open, passed, exhausted]}
+        attempts_used: {type: integer, minimum: 0}
+        max_attempts: {type: [integer, "null"]}
+        best_score_percent: {type: [integer, "null"]}
+    CourseProgress:
+      type: object
+      required: [course_id, learner_id, modules, final_test, modules_completed, modules_total, rule_complete]
+      properties:
+        course_id: {type: string, format: uuid}
+        learner_id: {type: string, description: Pseudonymous ID}
+        modules:
+          type: array
+          items: {$ref: "#/components/schemas/ModuleProgress"}
+        final_test:
+          allOf: [{$ref: "#/components/schemas/FinalTestProgress"}]
+          description: Null when the course has no final test
+        modules_completed: {type: integer, minimum: 0}
+        modules_total: {type: integer, minimum: 0}
+        rule_complete:
+          type: boolean
+          description: >
+            Every module is complete and the final test, if any, is passed. The rules found it;
+            it certifies no competence (LRN-13, PRN-08).
     Conflict:
       type: object
       required: [detail, code]
