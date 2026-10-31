@@ -30,28 +30,38 @@ The seven customer use cases (UC) split into three groups for Friday.
 
 | Group | Use cases |
 |---|---|
-| Real | UC2 grounded assistant with citations; UC4 document ingestion, publication on upload, versioning, withdrawal; search over all published material; the TCCC course with module tests and AI-graded free text, with live instructor dashboard; closed-mode deployment; UC3 content-creator assistant behind an approval gate |
+| Real | UC2 grounded assistant with citations; UC4 document ingestion, publication on upload, versioning, withdrawal; search over all published material; the TCCC course with module tests and AI-graded free text, with live instructor dashboard (today it counts lesson quizzes only; see "Not built" below); closed-mode deployment; UC3 content-creator assistant behind an approval gate |
 | Thin but working | UC1 remaining rules R3–R8, recommendations, and the AI scenario builder with validator; UC5 Latvian UI and multilingual retrieval; UC6 basic progress view |
 | Stubbed behind an interface | UC7 integration (xAPI emitter only); UC6 export beyond CSV |
 
 The [requirements catalog](requirements.csv) tags every requirement with its prototype scope (Real, Thin, Stub, or Later).
 
-### Friday demo script
+### Demo script
 
-Must-have items are marked **M**; the rest ship if time allows.
+The script follows the plan in issue #90: content arrives as uploaded decks, and the learner takes a module test. The QA pass of 2026-10-31 ran every step; its results are in [docs/qa/2026-10-31-demo-path-pass.md](../qa/2026-10-31-demo-path-pass.md). Must-have steps are marked **M**.
 
-The plan in issue #90 changes this path: content arrives as uploaded decks, and the learner takes a module test. Ticket #111 rewrites the script.
+1. **M** An instructor uploads a deck. It publishes on upload (ADR-0016), and search finds it with the slide number and a link to the slide image.
+2. **M** A learner searches the TCCC decks in Latvian and gets ranked passages: deck, slide, snippet, link to the slide.
+3. **M** The learner asks for a cited answer. The answer quotes the deck and names the document, version, and page; the page labels a hosted model as hosted, public content only. A medic-level or off-topic question is refused.
+4. **M** The learner opens the TCCC course, reads the slides of a module, and sees progress.
+5. **M** The learner takes the module test. Each answer gets immediate feedback with the approved explanation and the source slide. A free-text answer is AI-evaluated with a reason, a quote from the slide, and the label. The module completes at 80%.
+6. **M** The learner asks an instructor to review an AI grade. The request reaches the queue of the learner's instructor only; the instructor overrides it, the earlier grade stays in the history, and the learner's score follows.
+7. **M** The learner reports a problem on a question. The content owner sees the report, not the reporter, and closes it with a note.
+8. The content owner approves AI-drafted questions in the queue; a draft stays `draft` until a human approves it.
+9. **M** The content owner withdraws a source. The same question now gets a refusal.
+10. **M** An admin switches the AI off. The assistant and search refuse on the server; the course and its tests keep working.
+11. **M** The audit log shows the upload, the withdrawal, each answer with the model name and version, each grade, and each review request. The hash chain verifies.
+12. **M** Closed mode: the network is internal, and a blocked outbound request shows from a service container. The local model answers and grades. Two limits apply today: search runs on keywords only until the decks are embedded again with the local model, and the local model answers in over a minute on a CPU and can fail to ground a Latvian answer or to verify a grading quote.
+13. An operator swaps the model by configuration alone, with no code change; the gateway serves the local model instead of the hosted one.
 
-1. **M** A content owner approves the TCCC module (a merged PR under `content/`) and the platform loads it.
-2. **M** A learner reads lesson 1.4, misses the tourniquet question, sees the missed part again, and passes (R1, R2).
-3. **M** The instructor dashboard updates within 10 seconds; the tourniquet question tops the most-missed list; the learner's weak topic (R7) shows as a learner recommendation and, separately, an instructor recommendation.
-4. **M** The learner asks a question in Latvian and receives a cited answer naming the document and version; an off-topic or medic-level question is refused.
-5. The instructor asks the AI for draft practice material; it stays `draft` until a human approves it.
-6. **M** The content owner revokes a source; the same question now gets a refusal.
-7. The learner plays an AI scenario built around the weak topic; the validator catches a seeded bad output and the fallback runs.
-8. **M** Wi-Fi off: the whole flow runs on the local model, a blocked outbound request shows from the AI container, and the audit log shows model name and version.
-9. An operator swaps the model with one config line; an admin switches the AI off and the lessons keep working.
-10. Showcase: with the network back on, the gateway switches to the hosted Mistral model and the same scripted question gets a stronger answer. The page labels it as hosted, public content only; the closed-mode run in step 8 stays the proof.
+**Not built**, so the demo page says so when asked:
+
+- an instructor dashboard of module tests, and the weak-topic recommendations on it (the dashboard still counts lesson quizzes);
+- the AI scenario builder and its validator;
+- rules R3 to R8, and the xAPI emitter;
+- the final test builder (#109) and the admin form for a course and a test (#108);
+- session renewal in the web app, so a session ends after 15 minutes (#77);
+- a command that embeds the published decks again after a model swap.
 
 ## 4. Architecture
 
