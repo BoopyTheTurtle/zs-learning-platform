@@ -2599,10 +2599,15 @@ components:
         event_id: {type: string, format: uuid, description: Idempotency key; the sender keeps it across retries}
         action:
           type: string
-          enum: [version.approve, version.supersede, version.revoke, version.classify, version.reject, ai.answer]
+          enum: [version.upload, version.withdraw, version.approve, version.supersede, version.revoke, version.classify, version.reject, ai.answer]
           description: >
             The allow-list. Core's own codes (`ai.switch`, `user.access`, `content.approve`) are
-            not on it. Allowed detail keys per action - version.approve - document_id,
+            not on it. Upload publishes a version (ADR-0016) and withdraw removes it from the index;
+            `version.approve` and `version.revoke` remain for the deprecated approve step and
+            old entries. Allowed detail keys per action - version.upload - document_id,
+            version_number, classification, chunks, embedding_model, via (approve); version.withdraw -
+            document_id, version_number, classification, chunks_removed, by_uploader;
+            version.approve - document_id,
             version_number, classification, chunks, embedding_model; version.supersede -
             document_id, version_number, classification, superseded_by; version.revoke -
             document_id, version_number, classification, chunks_removed; version.classify -
