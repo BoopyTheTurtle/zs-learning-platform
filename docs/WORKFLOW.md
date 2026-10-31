@@ -11,7 +11,7 @@ One directory has one owner team (see `.github/CODEOWNERS`). Work inside your ar
 | `services/core/` | A (`AgateKa`), Em (`Emils-T`) |
 | `services/knowledge/` | A (`AgateKa`), Ed (`BoopyTheTurtle`) |
 | `services/ai-gateway/`, `eval/`, `infra/`, `.github/` | Ed |
-| `web/` | S (joins later; Ed until then) |
+| `web/` | S (`sintijamarkus`) |
 | `content/` | Content owner (to be named; Ed until then). Content authors do not edit code; code authors do not edit wording or answers |
 | `contracts/` | All four; every owner of an affected service approves |
 | `docs/`, root files | Ed; anyone may propose |
