@@ -1,8 +1,9 @@
 """Courses, modules, questions, tests, attempts, grades, and progress.
 
 Courses, modules, and progress are built (#99); questions, the module test, and its attempts
-are built (#104), as are AI drafting (#102) and AI grading (#105). The routes for grade review
-and final tests are authorized and answer 501 until their tickets land (#106, #109). Problem
+are built (#104), as are AI drafting (#102), AI grading (#105), and human review of grades
+(#106). The routes for final tests are authorized and answer 501 until their ticket lands
+(#109). Problem
 reports live in `routes_reports` (#107). The role guards already match
 contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later (PRN-07,
 PRN-09, SEC-19). A final test is written by instructors and administrators; the module-test
@@ -10,6 +11,7 @@ case of PATCH and DELETE narrows to instructors when the route is built.
 """
 
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from sqlalchemy import Connection
@@ -21,6 +23,7 @@ from app import (
     proposals_service,
     question_drafting,
     questions_service,
+    review_service,
 )
 from app.ai_grading import FreeTextGrader, get_free_text_grader
 from app.config import Settings, get_settings
@@ -30,9 +33,9 @@ from app.deps import get_conn
 from app.gateway_client import Gateway, get_gateway
 from app.identity import Principal, bearer_token, get_principal, require_roles
 from app.knowledge_client import KnowledgeCatalog, get_knowledge_catalog
-from app.question_schemas import AttemptSubmit, QuestionPatch, QuestionWrite
+from app.question_schemas import AttemptSubmit, HumanGradeWrite, QuestionPatch, QuestionWrite
 from app.routes_dashboard import instructor_scope
-from app.visibility import LearnerScope, acting_learner
+from app.visibility import LearnerScope, acting_learner, instructed_group
 
 router = APIRouter(prefix="/v1")
 
@@ -306,18 +309,31 @@ def post_test_attempts_submit(
 
 
 @router.post("/answers/{answer_id}/review-requests", status_code=201)
-def post_answers_review_requests(answer_id: str, _: Learner):
-    raise not_implemented()
+def post_answers_review_requests(answer_id: str, scope: Acting, conn: Conn, lang: Lang = "lv"):
+    return review_service.request_review(conn, scope.learner_id, answer_id, lang)
 
 
 @router.get("/review-queue")
-def get_review_queue(_: Instructor):
-    raise not_implemented()
+def get_review_queue(
+    principal: Instructor,
+    conn: Conn,
+    state: Annotated[Literal["open", "resolved"], Query()] = "open",
+    group_id: Annotated[str | None, Query()] = None,
+    module_id: Annotated[UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+):
+    if group_id is not None:
+        instructed_group(group_id, principal, conn)  # 404 for a group the caller does not instruct
+    return review_service.review_queue(conn, principal, state, group_id, module_id, limit)
 
 
 @router.post("/answers/{answer_id}/grades", status_code=201)
-def post_answers_grades(answer_id: str, _: Instructor):
-    raise not_implemented()
+def post_answers_grades(
+    answer_id: str, body: HumanGradeWrite, principal: Instructor, conn: Conn, lang: Lang = "lv"
+):
+    return review_service.grade_as_human(
+        conn, principal, answer_id, body.verdict, body.comment, lang
+    )
 
 
 @router.get("/courses/{course_id}/progress")

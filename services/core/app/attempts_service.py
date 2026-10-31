@@ -382,13 +382,58 @@ def _grade_json(grade: Row) -> dict[str, Any]:
             "source_page": grade.source_page,
             "generation": grade.generation,
         }
+    if grade.evaluated_by == "human":
+        body |= {"graded_by": grade.graded_by, "comment": grade.comment}
     return body
 
 
-def _review(answer: Row, snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Why a pending answer waits. One stored before the reason was kept reads from the grader."""
-    reason = answer.review_reason or ("grader_human" if snapshot["grader"] == "human" else "ai_off")
-    return {"state": "awaiting_human", "reason": reason}
+def review_state(answer: Row, snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Where the answer stands with the instructors (#106). `awaiting_human`: no grade yet, and
+    the stored reason says why (one stored before reasons were kept reads from the grader).
+    `requested`: the learner asked for a human to review an AI grade. `resolved`: a human graded
+    it. `none`: nobody asked."""
+    if answer.grade_state == "pending":
+        reason = answer.review_reason or (
+            "grader_human" if snapshot["grader"] == "human" else "ai_off"
+        )
+        return {"state": "awaiting_human", "reason": reason}
+    if answer.review_resolved_at is not None:
+        return {
+            "state": "resolved",
+            "reason": answer.review_reason
+            or ("learner_request" if answer.review_requested_at else None),
+        }
+    if answer.review_requested_at is not None:
+        return {"state": "requested", "reason": "learner_request"}
+    return {"state": "none", "reason": None}
+
+
+def graded_answer_json(
+    answer: Row, snap: dict[str, Any], grades: list[Row], lang: str
+) -> dict[str, Any]:
+    """One answer with its grades, as the learner sees it after the test (`GradedAnswer`)."""
+    history = [_grade_json(g) for g in grades]
+    current = next((g for g in reversed(history) if g["current"]), None)
+    item: dict[str, Any] = {
+        "answer_id": str(answer.id),
+        "question_id": str(answer.question_id),
+        "question_version": answer.question_version,
+        "type": snap["type"],
+        "answer": (
+            {"option_ids": answer.option_ids}
+            if snap["type"] in CHOICE
+            else {"text": answer.answer_text or ""}
+        ),
+        "correct": answer.correct,
+        "explanation": localized(snap["explanation"], lang),
+        "source": snap["source"],
+        "grade": current,
+        "grade_history": history,
+        "review": review_state(answer, snap),
+    }
+    if snap["type"] in CHOICE:
+        item["correct_option_ids"] = [o["id"] for o in snap["options"] if o["correct"]]
+    return item
 
 
 def result_json(
@@ -410,34 +455,9 @@ def result_json(
 
     graded, critical_missed = [], 0
     for q in _attempt_questions(conn, attempt.id):
-        answer, snap = answers[q.question_id], q.snapshot
-        history = [_grade_json(g) for g in grades.get(answer.id, [])]
-        current = next((g for g in reversed(history) if g["current"]), None)
-        critical_missed += bool(snap["critical"]) and answer.correct is False
-        item: dict[str, Any] = {
-            "answer_id": str(answer.id),
-            "question_id": str(q.question_id),
-            "question_version": q.question_version,
-            "type": snap["type"],
-            "answer": (
-                {"option_ids": answer.option_ids}
-                if snap["type"] in CHOICE
-                else {"text": answer.answer_text or ""}
-            ),
-            "correct": answer.correct,
-            "explanation": localized(snap["explanation"], lang),
-            "source": snap["source"],
-            "grade": current,
-            "grade_history": history,
-            "review": (
-                _review(answer, snap)
-                if answer.grade_state == "pending"
-                else {"state": "none", "reason": None}
-            ),
-        }
-        if snap["type"] in CHOICE:
-            item["correct_option_ids"] = [o["id"] for o in snap["options"] if o["correct"]]
-        graded.append(item)
+        answer = answers[q.question_id]
+        critical_missed += bool(q.snapshot["critical"]) and answer.correct is False
+        graded.append(graded_answer_json(answer, q.snapshot, grades.get(answer.id, []), lang))
     pending = sum(1 for a in answers.values() if a.grade_state == "pending")
     return {
         "attempt_id": str(attempt.id),

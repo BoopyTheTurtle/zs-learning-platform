@@ -1,0 +1,268 @@
+"""Human review of grades: a learner asks, an instructor decides (PRN-08, LRN-14, LRN-13, #106).
+
+An AI grade is a suggestion the learner can contest. The learner asks for review of an AI-graded
+answer; the answer joins the queue of the instructors of the learner's groups, beside answers no
+grade exists for yet (the question's grader is `human`, the AI is off, or its quote did not check
+out). An instructor of the learner's group grades any answer as a human. That grade becomes the
+current one, replaces the earlier one in the attempt's score and in module progress, and the
+earlier grades stay in the history. A module the learner already passed stays passed. The AI never
+writes a human grade: the only route to one needs the instructor role and has no field that could
+name another grader.
+"""
+
+import uuid
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Connection, Row, and_, exists, func, insert, or_, select, update
+
+from app import audit, course_progress
+from app.attempts_service import graded_answer_json, module_of
+from app.course_tables import learning_courses, learning_modules
+from app.courses_service import not_found, parse_uuid
+from app.errors import DomainError
+from app.identity import Principal
+from app.models import memberships
+from app.question_tables import (
+    learning_answers,
+    learning_attempt_questions,
+    learning_grades,
+    learning_questions,
+    learning_test_attempts,
+)
+from app.questions_service import question_json
+from app.quiz_rules import percent
+from app.visibility import shared_group_ids
+
+
+def _load(conn: Connection, answer_id: str | UUID) -> tuple[Row, Row, dict[str, Any]]:
+    """The answer (locked for update), its attempt, and the question as the attempt drew it."""
+    uid = answer_id if isinstance(answer_id, UUID) else parse_uuid(answer_id)
+    answer = (
+        None
+        if uid is None
+        else conn.execute(
+            select(learning_answers).where(learning_answers.c.id == uid).with_for_update()
+        ).first()
+    )
+    if answer is None:
+        raise not_found()
+    attempt = conn.execute(
+        select(learning_test_attempts).where(learning_test_attempts.c.id == answer.attempt_id)
+    ).one()
+    snapshot = conn.execute(
+        select(learning_attempt_questions.c.snapshot).where(
+            learning_attempt_questions.c.attempt_id == answer.attempt_id,
+            learning_attempt_questions.c.question_id == answer.question_id,
+        )
+    ).scalar_one()
+    return answer, attempt, snapshot
+
+
+def _grades(conn: Connection, answer_id: UUID) -> list[Row]:
+    return list(
+        conn.execute(
+            select(learning_grades)
+            .where(learning_grades.c.answer_id == answer_id)
+            .order_by(learning_grades.c.graded_at, learning_grades.c.id)
+        )
+    )
+
+
+def _current(grades: list[Row]) -> Row | None:
+    return next((g for g in reversed(grades) if g.current), None)
+
+
+def _reload(conn: Connection, answer_id: UUID) -> Row:
+    return conn.execute(select(learning_answers).where(learning_answers.c.id == answer_id)).one()
+
+
+# --- the learner asks ----------------------------------------------------------------------
+
+
+def request_review(conn: Connection, learner_id: str, answer_id: str, lang: str) -> dict[str, Any]:
+    answer, attempt, snapshot = _load(conn, answer_id)
+    if attempt.learner_id != learner_id:
+        raise not_found()  # another learner's answer does not exist for this caller
+    grades = _grades(conn, answer.id)
+    current = _current(grades)
+    if current is None or current.evaluated_by != "ai":
+        raise DomainError(409, "not_ai_graded", "only an AI-evaluated grade can be sent to review")
+    if answer.review_requested_at is not None:
+        raise DomainError(409, "already_requested", "a human review of this grade was requested")
+    conn.execute(
+        update(learning_answers)
+        .where(learning_answers.c.id == answer.id)
+        .values(review_requested_at=func.now())
+    )
+    audit.append(
+        conn,
+        learner_id,
+        "review.request",
+        f"answer/{answer.id}",
+        {
+            "question_id": str(answer.question_id),
+            "question_version": answer.question_version,
+            "grade_id": str(current.id),
+        },
+    )
+    return graded_answer_json(_reload(conn, answer.id), snapshot, grades, lang)
+
+
+# --- the instructor's queue ----------------------------------------------------------------
+
+
+def review_queue(
+    conn: Connection,
+    instructor: Principal,
+    state: str,
+    group_id: str | None,
+    module_id: UUID | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Answers of the learners the caller instructs, oldest request first (SEC-19)."""
+    a, t = learning_answers, learning_test_attempts
+    inst, lrn = memberships.alias("inst"), memberships.alias("lrn")
+    shared = [
+        inst.c.user_id == instructor.sub,
+        inst.c.member_role == "instructor",
+        lrn.c.user_id == t.c.learner_id,
+        lrn.c.member_role == "learner",
+    ]
+    if group_id is not None:
+        shared.append(inst.c.group_id == group_id)
+    is_open = or_(
+        a.c.grade_state == "pending",
+        and_(a.c.review_requested_at.is_not(None), a.c.review_resolved_at.is_(None)),
+    )
+    query = (
+        select(a.c.id)
+        .join(t, t.c.id == a.c.attempt_id)
+        .where(
+            exists(
+                select(1)
+                .select_from(inst.join(lrn, lrn.c.group_id == inst.c.group_id))
+                .where(*shared)
+            ),
+            is_open if state == "open" else a.c.review_resolved_at.is_not(None),
+        )
+        .order_by(func.coalesce(a.c.review_requested_at, a.c.created_at), a.c.id)
+        .limit(limit)
+    )
+    if module_id is not None:
+        query = query.where(t.c.module_id == module_id)
+    return [_item(conn, instructor, answer_id) for answer_id in conn.execute(query).scalars()]
+
+
+def _item(conn: Connection, instructor: Principal, answer_id: UUID) -> dict[str, Any]:
+    answer, attempt, snapshot = _load(conn, answer_id)
+    module = conn.execute(
+        select(learning_modules).where(learning_modules.c.id == attempt.module_id)
+    ).one()
+    course = conn.execute(
+        select(learning_courses).where(learning_courses.c.id == module.course_id)
+    ).one()
+    question = conn.execute(
+        select(learning_questions).where(learning_questions.c.id == answer.question_id)
+    ).one()
+    shown = graded_answer_json(answer, snapshot, _grades(conn, answer.id), "lv")
+    # The question as the learner met it: today's record, overlaid with the attempt's snapshot.
+    asked = {
+        **question_json(conn, question),
+        **{k: v for k, v in snapshot.items() if v is not None},
+    }
+    asked["version"] = answer.question_version
+    return {
+        "answer_id": shown["answer_id"],
+        "review": shown["review"],
+        "learner_id": attempt.learner_id,
+        "group_id": min(shared_group_ids(conn, instructor.sub, attempt.learner_id)),
+        "course": {"id": str(course.id), "title": course.title},
+        "module": {"id": str(module.id), "title": module.title},
+        "question": asked,
+        "answer": shown["answer"],
+        "grade": shown["grade"],
+        "grade_history": shown["grade_history"],
+        "requested_at": (answer.review_requested_at or answer.created_at).isoformat(),
+        "resolved_at": answer.review_resolved_at.isoformat() if answer.review_resolved_at else None,
+    }
+
+
+# --- the instructor decides ----------------------------------------------------------------
+
+
+def _rescore(conn: Connection, attempt: Row) -> None:
+    """Recount the attempt from its answers, then recompute the module's progress (LRN-09)."""
+    a = learning_answers
+    counts = conn.execute(
+        select(
+            func.count().filter(a.c.correct.is_(True)).label("correct"),
+            func.count().filter(a.c.grade_state == "pending").label("pending"),
+        ).where(a.c.attempt_id == attempt.id)
+    ).one()
+    score = None if counts.pending else percent(counts.correct, attempt.total)
+    conn.execute(
+        update(learning_test_attempts)
+        .where(learning_test_attempts.c.id == attempt.id)
+        .values(
+            status="awaiting_review" if counts.pending else "final",
+            correct=counts.correct,
+            score_percent=score,
+            passed=None if counts.pending else score >= attempt.pass_mark_percent,
+        )
+    )
+    course_progress.record_test_result(conn, attempt.learner_id, module_of(conn, attempt))
+
+
+def grade_as_human(
+    conn: Connection,
+    instructor: Principal,
+    answer_id: str,
+    verdict: str,
+    comment: str | None,
+    lang: str,
+) -> dict[str, Any]:
+    answer, attempt, snapshot = _load(conn, answer_id)
+    if not shared_group_ids(conn, instructor.sub, attempt.learner_id):
+        raise not_found()  # an instructor of another group sees no such answer
+    grades = _grades(conn, answer.id)
+    current = _current(grades)
+    in_queue = answer.grade_state == "pending" or (
+        answer.review_requested_at is not None and answer.review_resolved_at is None
+    )
+    if current is not None:
+        conn.execute(
+            update(learning_grades).where(learning_grades.c.id == current.id).values(current=False)
+        )
+    conn.execute(
+        insert(learning_grades).values(
+            id=uuid.uuid4(),
+            answer_id=answer.id,
+            verdict=verdict,
+            evaluated_by="human",
+            graded_by=instructor.sub,
+            comment=(comment or "").strip() or None,
+            supersedes=current.id if current else None,
+        )
+    )
+    values: dict[str, Any] = {"correct": verdict == "correct", "grade_state": "graded"}
+    if in_queue:
+        values["review_resolved_at"] = func.now()
+    conn.execute(
+        update(learning_answers).where(learning_answers.c.id == answer.id).values(**values)
+    )
+    _rescore(conn, attempt)
+    audit.append(
+        conn,
+        instructor.sub,
+        "grade.human",
+        f"answer/{answer.id}",
+        {
+            "from": current.verdict if current else None,
+            "to": verdict,
+            "question_id": str(answer.question_id),
+            "question_version": answer.question_version,
+            "learner_id": attempt.learner_id,
+        },
+    )
+    return graded_answer_json(_reload(conn, answer.id), snapshot, _grades(conn, answer.id), lang)
