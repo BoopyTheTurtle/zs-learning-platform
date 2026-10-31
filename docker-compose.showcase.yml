@@ -10,19 +10,33 @@
 # Never load this for the closed-mode proof or in production.
 #
 # The overlay also tells the knowledge service to class learner questions as `public`, so the
-# gateway lets them reach the hosted model, and to send reasoning effort `none`; Mistral Large 4 accepts only `none` or `high`. Use it
-# only with scripted questions over public documents (ADR-0014); without it, questions stay
-# `restricted` and the gateway refuses to send them out.
+# gateway lets them reach the hosted model. Use it only with scripted questions over public
+# documents (ADR-0014); without it, questions stay `restricted` and the gateway refuses to send
+# them out.
+#
+# It sets reasoning effort `low` for the gateway default, the answers, and the question drafts.
+# A hosted reasoning model may refuse a value (the current one refuses `none`); the gateway
+# passes the provider's HTTP 400 reason on, so the failure names the setting. Override with
+# GATEWAY_REASONING_EFFORT, KNOWLEDGE_ANSWER_REASONING_EFFORT, or
+# CORE_QUESTION_DRAFT_REASONING_EFFORT in .env. Thinking uses part of the token budget, so the
+# overlay also raises the answer budget; the drafting budgets are in docker-compose.yml.
 
 networks:
   egress: {}
 
 services:
   ai-gateway:
+    environment:
+      GATEWAY_REASONING_EFFORT: ${GATEWAY_REASONING_EFFORT:-low}
     networks:
       egress: {}
 
   knowledge:
     environment:
       KNOWLEDGE_QUERY_CLASSIFICATION: public
-      KNOWLEDGE_ANSWER_REASONING_EFFORT: none
+      KNOWLEDGE_ANSWER_REASONING_EFFORT: ${KNOWLEDGE_ANSWER_REASONING_EFFORT:-low}
+      KNOWLEDGE_ANSWER_MAX_TOKENS: ${KNOWLEDGE_ANSWER_MAX_TOKENS:-4096}
+
+  core:
+    environment:
+      CORE_QUESTION_DRAFT_REASONING_EFFORT: ${CORE_QUESTION_DRAFT_REASONING_EFFORT:-low}

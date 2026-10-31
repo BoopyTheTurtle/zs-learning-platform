@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Values that ship in the repo or in `.env.example`. Any deployment that is not `dev` refuses them.
@@ -19,8 +19,14 @@ class Settings(BaseSettings):
     database_url: str = ""
     knowledge_url: str = "http://knowledge:8002"
     gateway_url: str = "http://ai-gateway:8003"
+    knowledge_timeout_s: float = Field(default=5.0, gt=0)
+    # Local CPU inference loads and runs slowly, so the wait is long.
+    gateway_timeout_s: float = Field(default=300.0, gt=0)
+    ai_grading_max_tokens: int = Field(default=600, ge=100)
 
     token_ttl_s: int = 900
+    # A refresh never carries a session past this age, counted from the password sign-in.
+    session_max_s: int = Field(default=8 * 3600, ge=1)
 
     # Services that may report audit events (`POST /v1/audit/events`), comma-separated. Their
     # tokens must expire within `service_token_max_ttl_s` of issue.
@@ -42,6 +48,24 @@ class Settings(BaseSettings):
     # Questions in a first attempt. Every critical question is in, even past this number.
     quiz_test_size: int = Field(default=6, ge=1)
 
+    # Pass mark of a module test (LRN-09). Until #104 stores it on the test, one value serves all.
+    module_pass_mark_percent: int = Field(default=80, ge=0, le=100)
+
+    # AI question drafting (#102, AUT-02). The model and provider are the gateway's configuration;
+    # core names neither. The number per module is a setting, split into choice and free text.
+    question_draft_count: int = Field(default=8, ge=1, le=20)
+    question_draft_free_text: int = Field(default=2, ge=0)
+    question_prompt_version: str = "v1"
+    # A reasoning model spends part of the budget on thinking before the answer; 4096 ran out on a
+    # module of eight questions. The gateway's own ceiling (GATEWAY_MAX_TOKENS_PER_REQUEST) must be
+    # at least this.
+    question_draft_max_tokens: int = Field(default=12000, ge=256)
+    # Characters of deck text sent in one prompt. Pages beyond the budget are left out.
+    question_draft_max_chars: int = Field(default=24000, ge=1000)
+    # Unset by default: a local model that cannot think rejects the option (HTTP 400). Which values
+    # a hosted reasoning model accepts varies; the showcase overlay sets `low`.
+    question_draft_reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
+
     # Rule R7 (spec 7, LRN-03): wrong answers on one topic that put it on the weak list.
     weak_topic_misses: int = Field(default=2, ge=1)
 
@@ -52,6 +76,18 @@ class Settings(BaseSettings):
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",
     )
+
+    @field_validator("question_draft_reasoning_effort", mode="before")
+    @classmethod
+    def _empty_effort_means_unset(cls, value):
+        """An empty variable (as compose passes when none is configured) means no effort."""
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _draft_split_fits(self) -> "Settings":
+        if self.question_draft_free_text > self.question_draft_count:
+            raise ValueError("CORE_QUESTION_DRAFT_FREE_TEXT may not exceed the draft count")
+        return self
 
     @model_validator(mode="after")
     def _refuse_known_secrets_outside_dev(self) -> "Settings":

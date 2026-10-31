@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    false,
     func,
     true,
 )
@@ -33,6 +34,8 @@ users = Table(
     Column("roles", ARRAY(Text), nullable=False),
     Column("clearance", Text, nullable=False),
     Column("active", Boolean, nullable=False, server_default=true()),
+    # A fake learner of the showcase: its answers may reach the labeled hosted model (ADR-0014).
+    Column("demo", Boolean, nullable=False, server_default=false()),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 

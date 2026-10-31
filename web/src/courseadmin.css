@@ -1,0 +1,65 @@
+/* Course admin (ADR-0015): publication, groups, and the modules of one course. */
+
+.ca-top {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 1.5rem;
+}
+
+@media (min-width: 900px) {
+  .ca-top {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.ca-modules {
+  display: grid;
+  gap: 1rem;
+}
+
+.ca-module h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ca-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+.ca-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.ca-groups,
+.ca-lacking,
+.ca-reasons,
+.ca-qlist {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ca-reasons {
+  list-style: disc inside;
+}
+
+.ca-qlist li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ca-questions summary {
+  cursor: pointer;
+}

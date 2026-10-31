@@ -30,7 +30,7 @@ The seven customer use cases (UC) split into three groups for Friday.
 
 | Group | Use cases |
 |---|---|
-| Real | UC2 grounded assistant with citations; UC4 document ingestion, versioning, approval, revocation; the TCCC module on rules R1–R2 with live instructor dashboard; closed-mode deployment; UC3 content-creator assistant behind an approval gate |
+| Real | UC2 grounded assistant with citations; UC4 document ingestion, publication on upload, versioning, withdrawal; search over all published material; the TCCC course with module tests and AI-graded free text, with live instructor dashboard; closed-mode deployment; UC3 content-creator assistant behind an approval gate |
 | Thin but working | UC1 remaining rules R3–R8, recommendations, and the AI scenario builder with validator; UC5 Latvian UI and multilingual retrieval; UC6 basic progress view |
 | Stubbed behind an interface | UC7 integration (xAPI emitter only); UC6 export beyond CSV |
 
@@ -39,6 +39,8 @@ The [requirements catalog](requirements.csv) tags every requirement with its pro
 ### Friday demo script
 
 Must-have items are marked **M**; the rest ship if time allows.
+
+The plan in issue #90 changes this path: content arrives as uploaded decks, and the learner takes a module test. Ticket #111 rewrites the script.
 
 1. **M** A content owner approves the TCCC module (a merged PR under `content/`) and the platform loads it.
 2. **M** A learner reads lesson 1.4, misses the tourniquet question, sees the missed part again, and passes (R1, R2).
@@ -82,14 +84,14 @@ Contracts live in [`contracts/`](../../contracts). A contract change lands in it
 
 AI components read; humans write. Four mechanisms enforce it.
 
-1. **Database roles.** The retrieval path in `knowledge` connects as `knowledge_ai_ro`, which holds `SELECT` only. Ingestion and approval use `knowledge_rw`.
+1. **Database roles.** The retrieval path in `knowledge` connects as `knowledge_ai_ro`, which holds `SELECT` only. Ingestion, publication, and withdrawal use `knowledge_rw`.
 2. **Proposals.** AI output (quiz drafts, source suggestions, translations) enters `core.proposals` with status `draft`. Only a human with the right role moves it to `approved` or `rejected`. Publishing copies the approved proposal into course content and records who approved it.
 3. **Service principal.** Services call each other as `service:ai`, a principal whose permission set contains `proposal:create` and `knowledge:read`, and nothing else.
 4. **Audit.** Every approval, publication, revocation, and role change writes an audit event with actor, action, target, and time.
 
 ### 4.2 Identity and access
 
-Users carry roles (`learner`, `instructor`, `content_owner`, `admin`) and a `clearance` attribute. Documents carry a `classification`. Retrieval returns a chunk only if the document version is `approved` and current, and `classification <= clearance`. The prototype issues HS256 JWTs from `core`; each service verifies them through its own `identity` module, so an OIDC/SSO provider replaces the verifier without touching callers ([ADR-0006](../adr/0006-identity-port.md)).
+Users carry roles (`learner`, `instructor`, `content_owner`, `admin`) and a `clearance` attribute. Documents carry a `classification`. Retrieval returns a chunk only if the document version is `published` and current, and `classification <= clearance`. The prototype issues HS256 JWTs from `core`; each service verifies them through its own `identity` module, so an OIDC/SSO provider replaces the verifier without touching callers ([ADR-0006](../adr/0006-identity-port.md)).
 
 ### 4.3 Classification
 
@@ -104,7 +106,7 @@ The gateway enforces the provider rule per request. The customer's security spec
 
 ### 4.4 Layers
 
-Layer 1 teaches without AI: the content loader, learning engine, progress, and analytics, all in `core`. Layer 2 uses AI: the assistant, scenario builder, and validator. Layer 2 reads from Layer 1 and approved sources and writes only drafts. Switching Layer 2 off leaves lessons and tests working (SCN-06). Swapping the model changes nothing else.
+Layer 1 teaches without AI: the course store, learning engine, progress, and analytics, all in `core`. Layer 2 uses AI: the assistant, scenario builder, and validator. Layer 2 reads from Layer 1 and approved sources and writes only drafts. Switching Layer 2 off leaves lessons and tests working (SCN-06). Swapping the model changes nothing else.
 
 | Component in the TCCC MVP spec | Home here |
 |---|---|
@@ -127,12 +129,14 @@ A roster of guardsmen with units and weak spots is an intelligence target ([ADR-
 
 ### 5.1 Document lifecycle
 
-`uploaded` → `scanned` → `extracted` → `in_review` → `approved` (indexed) → `superseded` or `revoked` → `deleted`.
+`uploaded` → `scanned` → `processed` (text extracted, pages rendered) → `published` (indexed) → `superseded` or `withdrawn` → `deleted`. Upload is approval ([ADR-0016](../adr/0016-upload-is-approval.md)).
 
-- A new upload of the same document creates a new version. The previous version becomes `superseded` when the new one is approved.
-- Only `approved` versions reach the index.
-- Revoking or deleting a version removes its chunks and embeddings in the same transaction as the status change. Search never serves a revoked version.
-- Changing a document's classification updates the metadata on every chunk before the next query.
+- Instructors, content owners, and admins upload. A failed scan, extraction, or rendering never publishes.
+- A new upload of the same document creates a new version. The previous version becomes `superseded` when the new one publishes.
+- Only `published` versions reach the index.
+- Withdrawing or deleting a version removes its chunks and embeddings in the same transaction as the status change. Search never serves a withdrawn version.
+- The uploader sets the classification; the default is `internal`. Changing it updates the metadata on every chunk before the next query.
+- Upload and withdrawal each write an audit event.
 
 ### 5.2 Pipeline
 
@@ -168,7 +172,7 @@ Selection is then evidence-led ([ADR-0007](../adr/0007-eval-driven-model-selecti
 - one or two multilingual embedding models of allowed origin;
 - an optional reranker of allowed origin.
 
-The gateway logs every request: request id, caller, provider, model id, config version, token counts, latency, and a hash of the prompt. It stores prompt and response text only when the audit level asks for it.
+The gateway logs every request: request id, caller, provider, model id, config version, token counts, latency, and a hash of the prompt (public payloads only, because a hash of a short learner answer can be guessed back). It stores prompt and response text only when the audit level asks for it.
 
 ## 7. Adaptive learning
 
@@ -195,32 +199,23 @@ Pass marks, the 80% threshold, and the review intervals are configuration. Three
 
 An AI-driven personalization layer and its comparison against the rule-based engine come later (requirement LRN-08).
 
-### 7.1 Course content model and content as code
+### 7.1 Course content model
 
-Course content lives as text files in `content/` ([ADR-0010](../adr/0010-content-as-code.md)). The file format is the contract between the content side and the technical side; both change it only by agreement.
+Courses live in `core`'s database and are created in the app ([ADR-0015](../adr/0015-courses-in-the-database.md)). A course holds modules. A module links to a source document in `knowledge` by id, and the slides or pages of that document are the lesson. Each module ends with a test, and a course may end with a final test.
 
-```
-content/
-  glossary.yaml            approved LV-EN terms
-  sources/                 approved source documents as text, with section IDs
-  module-01/
-    lessons/1.4-care-under-fire.md
-    questions/1.4.yaml
-    scenarios/forest-road.yaml
-    images/
-```
+A question carries `id` (never changes), `module`, `type` (`single`, `multi`, or `free_text`), `critical`, `tier` (`CLS` or `medic`), `status` (`draft` or `approved`), `version`, `source` (document, page, version), `topics`, and Latvian and English text with an explanation. A free-text question also carries expected points and names its grader, `ai` or `human`. Only `approved` questions reach learners, and editing an approved question returns it to `draft`.
 
-A lesson holds Course → Module → Topic → Lesson and seven blocks: key point, explanation, steps (at most 7), picture, common mistake, remember, source. A question carries `id` (never changes), `lesson`, `objective`, `type`, `critical`, `tier` (`CLS` or `medic`), `status` (`draft` or `approved`), `version`, `source` (document, date, section), `topics`, and Latvian and English text with an explanation. Only `approved` items reach learners.
+From source to screen:
 
-From file to screen:
+1. An instructor uploads a document. It publishes on upload (section 5.1) and renders to page images.
+2. An instructor links it to a module in the app.
+3. The AI drafts the module test as a proposal (section 4.1). The content owner edits, approves, or discards each question; approval writes an audit event.
+4. The learner pages through the slides, takes the test, and sees the source page with each answer at once. Choice questions score by rule. The module completes at 80% with unlimited retries; the final test opens when every module is complete.
+5. An AI grade on a free-text answer states a reason, quotes the source page, and carries the label AI-evaluated. The learner can request human review, and an instructor can override any grade.
+6. Learners and instructors can report a problem on a question or slide. The report reaches the course owner's queue.
+7. Old answers keep the question version they answered (CNT-05).
 
-1. A writer edits a file on a branch and opens a PR.
-2. An automatic check validates the format (missing source, bad ID, or unknown glossary term fails the check).
-3. The content owner approves; CODEOWNERS makes this approval required for everything under `content/`.
-4. On merge, `core` loads the files, `knowledge` rebuilds the source index, and the audit log records the merge as the approval event.
-5. Old answers keep pointing at the content version they answered (CNT-05).
-
-The content side never edits code; the technical side never changes wording or answers. Uploaded source documents still use the in-app lifecycle of section 5.1; both paths end in the same approved state and the same audit event.
+Content writers need no git. A later export to open formats covers PRN-05.
 
 ### 7.2 AI scenarios and the validator
 
@@ -254,7 +249,7 @@ Migration off ILIAS (content import, user and history export) is a roadmap track
 - **Data.** The prototype uses synthetic and public material only; real documents wait for an approved environment ([ADR-0008](../adr/0008-synthetic-data-only.md)). The TCCC sources are public; check each source's reuse rights first (CNT-06).
 - **Secrets.** Secrets live in `.env`, never in git. `.env.example` lists the names.
 - **Egress.** Closed mode (section 4.5) has no route out. In development, only the gateway may reach external hosts, only through the hosted override, and only for public content. The demo runs on the local model with Wi-Fi off (SEC-21, SEC-22).
-- **Free text.** Learner free text goes only to the local model, after a filter strips names, places, and numbers (SEC-23).
+- **Free text.** Real learners' free text goes only to the local model and stays out of gateway logs; answer logs have a retention limit. Demo accounts may use the labeled showcase (SEC-23, SEC-28, ADR-0014).
 - **Secrets.** `.env` stays git-ignored, a pre-commit hook runs a secret scanner, and GitHub push protection stays on (SEC-24).
 - **Audit.** The audit log is append-only, chained by hash, and scrubbed of personal data (SEC-25).
 - **Training.** Configuration forbids sending customer data to any provider for training; adapters set the corresponding provider flags where they exist.

@@ -3,13 +3,18 @@ info:
   title: knowledge
   version: 0.1.0
   description: >
-    Document ingestion, versioning, approval, indexing, access-aware search, and grounded
-    answers. Draft contract v0: shapes firm up as the team fills in each endpoint.
-    Approval, revocation, supersession, rejection, and reclassification write audit events
-    (`version.approve`, `version.revoke`, `version.supersede`, `version.reject`,
-    `version.classify`) through a sink inside the service. Proposed
-    follow-up: core accepts them on a service-principal endpoint (`POST /v1/audit/events`,
-    permission `audit:append`, one idempotency key per event) so they join the hash chain.
+    Document ingestion, versioning, publication, rendering, indexing, access-aware search, and
+    grounded answers. Draft contract v0: shapes firm up as the team fills in each endpoint.
+    Upload is approval (ADR-0016): a version that passes the scan, extraction, and rendering is
+    published and searchable at once; no one approves it afterwards. Upload, supersession,
+    withdrawal, and reclassification write audit events (`version.upload`,
+    `version.supersede`, `version.withdraw`, `version.classify`) that name the actor, through a
+    sink inside the service. Proposed follow-up: core accepts them on a service-principal
+    endpoint (`POST /v1/audit/events`, permission `audit:append`, one idempotency key per
+    event) so they join the hash chain. The approve, reject, and revoke operations are
+    deprecated and leave the contract once the service and the web drop them.
+    Every document renders to a PDF and to page images (DOC-11). Pages count from 1; for a
+    PPTX a page is a slide.
 servers:
   - url: http://localhost:8002
 paths:
@@ -34,13 +39,20 @@ paths:
               schema: {type: array, items: {$ref: "#/components/schemas/Document"}}
         "403": {$ref: "#/components/responses/Forbidden"}
     post:
-      summary: Upload a new document; it becomes version 1 and waits in in_review
+      summary: Upload a new document; it becomes version 1 and is published when the checks pass
       description: >
-        Multipart upload. The service scans the file, extracts text, splits it into chunks, and
-        stores a version with status in_review. Nothing is searchable until a content owner
-        approves the version. The request is rejected outright, and nothing is stored, when
-        the classification is missing, the scanner flags the file, the type is not supported,
-        or the document is marked as state-secret material.
+        Multipart upload (ADR-0016, DOC-07, DOC-11). The service scans the file, extracts
+        text, renders a PDF and page images, splits the text into chunks that carry page
+        numbers, embeds them, and stores the version with status published. The version is
+        searchable when the response arrives. No second step exists. The uploader sets the
+        classification; when it is absent the document is `internal` and never lower (DOC-04).
+        Only instructors, content owners, and administrators may upload; a learner or a
+        service principal gets 403. The request is rejected outright, and nothing is stored
+        or published, when the scanner flags the file, the archive guard trips, extraction or
+        rendering fails or times out, the chunks cannot be embedded, the type is not
+        supported, or the document is marked as state-secret material. Success writes the
+        audit event `version.upload` with the actor, the document, the version, and the
+        classification.
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -49,7 +61,7 @@ paths:
             schema: {$ref: "#/components/schemas/UploadForm"}
       responses:
         "201":
-          description: Document created with version 1 in review
+          description: Document created; version 1 is published
           content:
             application/json:
               schema: {$ref: "#/components/schemas/UploadResult"}
@@ -72,12 +84,16 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/Error"}
     post:
-      summary: Upload a new version of an existing document; it waits in in_review
+      summary: Upload a new version of an existing document; it is published and supersedes the current one
       description: >
-        Same pipeline and same rejections as a new document. The version number is the
-        previous highest plus one; versions are never overwritten. The classification must
-        equal the document's classification. A file identical to any earlier version of the
-        document returns 409.
+        Same pipeline, same roles, and same rejections as a new document. The version number
+        is the previous highest plus one; versions are never overwritten. When the new version
+        is published, the same transaction marks the document's previously published version
+        superseded and deletes that version's chunks and embeddings (spec 5.1). If the new
+        version fails any check, the previous version stays published. A classification in the
+        form must equal the document's classification; when absent, the document's applies. A
+        file identical to any earlier version of the document returns 409. Success writes the
+        audit events `version.upload` and, when a version was replaced, `version.supersede`.
       security: [{bearer: []}]
       parameters:
         - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -88,7 +104,7 @@ paths:
             schema: {$ref: "#/components/schemas/VersionUploadForm"}
       responses:
         "201":
-          description: Version created and in review
+          description: Version created and published
           content:
             application/json:
               schema: {$ref: "#/components/schemas/UploadResult"}
@@ -100,22 +116,20 @@ paths:
         "503": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/approve:
     post:
-      summary: Approve a version; embeds and indexes its chunks and supersedes the previous one (content owner only)
+      deprecated: true
+      summary: "Deprecated: upload publishes (ADR-0016); no version waits for approval"
       description: >
-        Moves a version from in_review to approved. In one transaction the service stores an
-        embedding for every chunk, marks the version approved, and, when the document has an
-        older approved version, deletes that version's chunks and embeddings and marks it
-        superseded (spec 5.1). Chunks are embedded through the ai-gateway before the
-        transaction opens; if that fails, nothing changes and the version stays in_review.
-        The caller must hold the content_owner or admin role. Every service principal,
-        including the AI principal, gets 403 (ADR-0003). Success writes the audit events
-        `version.approve` and, when a version was replaced, `version.supersede`.
+        Deprecated. Upload is approval, so no version sits in review and nothing is left to
+        approve. The current service and the web review page (ReviewDecision) still call this
+        operation. Ticket #93 may answer every call with 409 `version_not_in_review`, and the
+        next contract PR removes the operation once the web drops its approve button. Do not
+        build new callers. The AI principal never held this operation (ADR-0003).
       security: [{bearer: []}]
       parameters:
         - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200":
-          description: Approved and indexed
+          description: Deprecated; see the description
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Version"}
@@ -123,21 +137,47 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
-  /v1/versions/{version_id}/revoke:
+  /v1/versions/{version_id}/withdraw:
     post:
-      summary: Revoke a version; removes its chunks and embeddings at once (content owner only)
+      summary: Withdraw a published version; removes its chunks and embeddings at once (content owner, admin, or the uploader)
       description: >
-        Moves an approved version to revoked. The status change and the deletion of the
-        version's chunks and embeddings happen in one transaction, so no search sees a
-        revoked version, even for an instant (DOC-07, DOC-08, AST-06). The caller must hold
-        the content_owner or admin role; service principals get 403. Success writes the audit
-        event `version.revoke`.
+        Moves a published version to withdrawn, a terminal status before deletion (ADR-0016,
+        DOC-07, DOC-08, AST-06). The status change and the deletion of the version's chunks
+        and embeddings happen in one transaction, so no search sees a withdrawn version, even
+        for an instant. A version superseded earlier stays superseded; withdrawal does not
+        bring it back. The caller must hold the content_owner or admin role, or be the
+        instructor who uploaded this version; any other instructor, and every service
+        principal including the AI principal, gets 403 (ADR-0003). Success writes the audit
+        event `version.withdraw` with the actor, who may be the uploader. After withdrawal the page images and the PDF
+        answer 404 to every caller except a content_owner or admin.
       security: [{bearer: []}]
       parameters:
         - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200":
-          description: Revoked and removed from the index
+          description: Withdrawn and removed from the index
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Version"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/revoke:
+    post:
+      deprecated: true
+      summary: "Deprecated alias of withdraw; use POST /v1/versions/{version_id}/withdraw"
+      description: >
+        Deprecated. Behaves like withdraw, with the same transaction and the audit event
+        `version.withdraw`, but keeps its current roles, content_owner and admin only; the
+        uploader's right to withdraw belongs to the new operation. It stays only because the current service
+        implements it and its tests exercise it; no caller in the web or in core uses it. The
+        next contract PR removes it once the service drops it.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Withdrawn and removed from the index
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Version"}
@@ -146,12 +186,13 @@ paths:
         "409": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}:
     get:
-      summary: Read one version with its scan and extraction result (curators only)
+      summary: Read one version with its scan and extraction result (curators and the uploader)
       description: >
-        For the review screen. Any status; the answer carries what a content owner needs before
-        approving: the file, the scanner and the extraction result, the classification, and who
-        uploaded it. Only the content_owner and admin roles may call it; service principals,
-        including the AI principal, get 403 (ADR-0003). A version whose document is classified
+        For the optional "check the extraction" screen, which gates nothing (ADR-0016). Any
+        status; the answer carries the file, the scanner and the extraction result, the
+        classification, and who uploaded it. The content_owner and admin roles may call it, and so may the
+        instructor who uploaded this version, for that version only; any other instructor and
+        every service principal, including the AI principal, get 403 (ADR-0003). A version whose document is classified
         above the caller's clearance is a 404.
       security: [{bearer: []}]
       parameters:
@@ -166,10 +207,11 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/chunks:
     get:
-      summary: Read the extracted text of a version, chunk by chunk (curators only)
+      summary: Read the extracted text of a version, chunk by chunk (curators and the uploader)
       description: >
-        The only way to read the chunks of a version that is not yet approved. Search and
-        answers never see them (RAG-01, ADR-0003). Chunks come in ordinal order, `limit` at a
+        The way to read the whole extracted text of a version, including one that is no longer
+        published; search and answers see only published chunks (RAG-01, ADR-0003). Every
+        chunk carries its `page_start` and `page_end`. Chunks come in ordinal order, `limit` at a
         time; pass the previous page's `next_after` as `after` to continue. Same access rule as
         the version itself.
       security: [{bearer: []}]
@@ -195,7 +237,7 @@ paths:
         "422": {description: "`after` or `limit` is out of range"}
   /v1/versions/{version_id}/original:
     get:
-      summary: Download the stored original file (curators only)
+      summary: Download the stored original file (curators and the uploader)
       description: >
         Streams the bytes of the uploaded file, unchanged. The content type follows the stored
         format. A PDF is sent `Content-Disposition: inline` so a viewer can show it; every other
@@ -219,14 +261,104 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/pages:
+    get:
+      summary: List the rendered pages of a version with the URL of each page image
+      description: >
+        For the page viewer behind search results, citations, and the module view (AST-07,
+        DOC-11). Returns the page count and one entry per page, in order, so a viewer can step
+        forward and back. A page is a PDF page or, for a PPTX, a slide. Any authenticated
+        human principal may read a published version whose document is classified at or below
+        their clearance. A version that is not published, or whose document is classified
+        above the caller's clearance, is a 404 for every caller except a content_owner or
+        admin, who may read superseded and withdrawn versions for the record. Service
+        principals get 403.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The pages of the version
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PageList"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/pages/{n}/image:
+    get:
+      summary: Download the image of one page
+      description: >
+        Streams the rendered image of page `n` (counted from 1) as `image/png`. Same access
+        rule as the page list; the service checks clearance again on every request, so a
+        `page_image_url` copied from a search result gives nothing to a caller below the
+        document's classification. A page outside 1 to `page_count` is a 404. The request needs
+        the bearer header, so the web fetches it and shows a blob URL (an `<img src>` cannot
+        send the header). Every response carries `X-Content-Type-Options: nosniff` and
+        `Cache-Control: private, no-store`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: n, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: The page image
+          content:
+            image/png: {schema: {type: string, format: binary}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/pages/{n}/text:
+    get:
+      summary: Read the extracted text of one page
+      description: >
+        The text of page `n` (counted from 1), for a caller that must check a claim against the
+        page: core validates the quote an AI grade cites (PRN-08, LRN-14). The text is the
+        chunks that cover the page, in order, joined by a blank line; a chunk that runs across
+        pages appears whole on each page it covers. Same access rule as the page image: any
+        human principal, a version at or below the caller's clearance, service principals get
+        403. A page outside 1 to `page_count` is a 404. Every response carries
+        `Cache-Control: private, no-store`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: n, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: The text of the page
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PageText"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/pdf:
+    get:
+      summary: Download the rendered PDF of a version
+      description: >
+        Streams the PDF the version renders to (DOC-11). For a PPTX, DOCX, TXT, or HTML it is
+        the file LibreOffice converted; for an uploaded PDF it is the original bytes. Sent
+        `Content-Disposition: inline` with `X-Content-Type-Options: nosniff` and
+        `Cache-Control: private, no-store`. Same access rule as the page list. The original
+        file stays available at `/original` for curators and the uploader.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The rendered PDF
+          content:
+            application/pdf: {schema: {type: string, format: binary}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/classification:
     put:
-      summary: Set the classification of a version in review (curators only)
+      summary: Set the classification of a published version (curators only)
       description: >
-        Changes the classification of the version's document and of the version's chunks, only
-        while the version is in_review, and never above the caller's clearance. It is refused
-        when another version of the document is approved, because that version's classification
-        would change under the people reading it. Setting the level the document already has
+        Changes the classification of the version's document and of the chunks of its published
+        version in one transaction, so the next search already filters on the new level
+        (spec 5.1). It works only while the version is published, and never above the caller's
+        clearance. Because a document has one published version at a time, no other version's
+        classification changes under its readers. Setting the level the document already has
         changes nothing and writes no event. Success writes the audit event
         `version.classify` with the old and the new level.
       security: [{bearer: []}]
@@ -249,14 +381,15 @@ paths:
         "422": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/reject:
     post:
-      summary: Reject a version in review; it never becomes searchable (curators only)
+      deprecated: true
+      summary: "Deprecated: no version waits in review (ADR-0016); withdraw a published one instead"
       description: >
-        Moves a version from in_review to rejected, a terminal status. A coded reason is
-        required and no free text is accepted, so the audit event holds no personal data
-        (ADR-0012). The extracted text and the original stay in the store for the record; the
-        index never gets them. The same file cannot be uploaded again as a version of the same
-        document, because the version keeps its hash. Success writes the audit event
-        `version.reject`.
+        Deprecated. Upload publishes, so no version sits in review and nothing is left to
+        reject; withdraw a published version instead. The current service and the web review
+        page (ReviewDecision) still call this operation. Ticket #93 may answer every call with
+        409 `version_not_in_review`, and the next contract PR removes the operation once the
+        web drops its reject button. Do not build new callers. The coded reason and the absence
+        of free text (ADR-0012) stay as they were.
       security: [{bearer: []}]
       parameters:
         - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -277,11 +410,17 @@ paths:
         "422": {$ref: "#/components/responses/Error"}
   /v1/search:
     post:
-      summary: Hybrid search over approved, current chunks the caller may read
+      summary: Hybrid search over published, current chunks the caller may read
       description: >
         Dense (vector) and keyword search, merged by reciprocal rank fusion (RAG-03). The
-        service returns only chunks of an approved, current version whose classification is
-        at or below the caller's clearance (RAG-01, RAG-04). When the embedding model is
+        result is a ranked list of passages, each with its document, version, page or slide,
+        a snippet, and the URL of the page image (AST-07). It holds no generated text; the
+        cited answer is a separate action at `/v1/answer`. Clearance filtering applies: the
+        service returns only chunks of a published, current version whose classification is
+        at or below the caller's clearance (RAG-01, RAG-04, DOC-04), so a learner never sees
+        a result, a snippet, or a `page_image_url` above their clearance, and the image
+        endpoint checks clearance again. A withdrawn or superseded version returns nothing
+        (DOC-07). When the embedding model is
         unreachable or the gateway refuses the query's classification, the service falls back
         to keyword search and says so in `mode`. Any authenticated principal may search,
         including the AI service principal (`knowledge:read`).
@@ -302,10 +441,11 @@ paths:
         "503": {$ref: "#/components/responses/Error"}
   /v1/answer:
     post:
-      summary: Grounded answer built from quoted approved passages, or a refusal
+      summary: Grounded answer built from quoted published passages, or a refusal
       description: >
-        The answer is a list of verbatim quotes from approved passages the caller may read,
-        each with its document and version (AST-01, AST-02, ADR-0011). The model chooses the
+        The answer is a list of verbatim quotes from published passages the caller may read,
+        each with its document, version, and page (AST-01, AST-02, AST-07, ADR-0011). Its
+        behavior is otherwise unchanged by ADR-0016. The model chooses the
         quotes; the service rejects the whole answer when any quote is missing from the passage
         it cites, when no quote is valid, or when a quote cites a passage the model did not
         receive. Text outside the validated quotes never reaches the caller. The service
@@ -352,24 +492,24 @@ components:
         people. Codes - 422 file_required, title_required, classification_required,
         classification_invalid, classified_material_rejected, language_invalid,
         classification_mismatch, unsupported_type, type_mismatch, malware_detected,
-        extraction_failed, extraction_timeout, archive_rejected, invalid_content, no_text;
+        extraction_failed, extraction_timeout, render_failed (conversion or page rendering
+        failed or exceeded its memory cap), render_timeout (it exceeded its time cap),
+        archive_rejected, invalid_content, no_text, embedding_policy_refused (the gateway
+        refused the chunks' classification; nothing is stored);
         413 file_too_large; 409 duplicate_version;
         404 document_not_found; 403 classification_above_clearance; 503 scanner_unavailable,
-        storage_unavailable. Approve and revoke - 403 role_not_permitted; 404 version_not_found;
-        409 version_not_in_review (approve, reject, classification),
-        version_not_approved (revoke), classification_locked (another version of the document
-        is approved),
-        embedding_policy_refused (the gateway refused the chunks' classification),
-        classification_changed (a curator reclassified the version while it was embedding;
-        approve again);
-        503 embedding_unavailable (the gateway or its model failed; nothing changed).
+        storage_unavailable, embedding_unavailable (the gateway or its model failed; nothing is
+        stored or published). Withdraw and revoke - 403 role_not_permitted; 404
+        version_not_found; 409 version_not_published. Classification - 403
+        role_not_permitted, classification_above_clearance; 404 version_not_found; 409
+        version_not_published; 422 classification_invalid. Pages, page image, PDF - 403 role_not_permitted (service principals);
+        404 version_not_found (also for a version that is not published and a document above
+        the caller's clearance), page_not_found; 503 storage_unavailable. Deprecated approve
+        and reject - 409 version_not_in_review; reject also 422 reject_reason_invalid.
         Search and answer - 503 ai_switched_off (the AI is switched off in core, or core could
-        not be asked; lessons and tests are unaffected). Approval, review, and revocation do not
-        depend on the switch: they are curator actions, and the embedding at approval is index
+        not be asked; lessons and tests are unaffected). Withdrawal, review, and revocation do not
+        depend on the switch: they are curator actions, and the embedding at publication is index
         infrastructure.
-        Review - 403 role_not_permitted, classification_above_clearance (classification);
-        404 version_not_found; 422 classification_invalid, reject_reason_invalid;
-        503 storage_unavailable (original); 501 not_implemented (until the review PR lands).
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -390,15 +530,17 @@ components:
       description: Classified state secrets never enter the platform; see the spec, section 4.3.
     VersionStatus:
       type: string
-      enum: [uploaded, scanned, extracted, in_review, approved, superseded, revoked, rejected, deleted]
+      enum: [uploaded, scanned, processed, published, superseded, withdrawn, deleted]
       description: >
-        Lifecycle of the spec, section 5.1. Ingestion ends at in_review. Only approved
-        versions are searchable. `rejected` is a curator's decision on a version in review. It
-        differs from `revoked` (withdrawn after approval), so the record shows the version
-        never served anyone.
+        Lifecycle of the spec, section 5.1 and ADR-0016: uploaded, scanned, processed (text
+        extracted, pages rendered), published, then superseded or withdrawn, then deleted. Only
+        published versions are searchable. The upload response and every later read show
+        `published`; a version that fails a check is never stored. The older values
+        `extracted`, `in_review`, `approved`, `revoked`, and `rejected` are gone; the service
+        migrates `approved` to `published` and `revoked` to `withdrawn` in ticket #93.
     UploadForm:
       type: object
-      required: [file, classification, title]
+      required: [file, title]
       properties:
         file:
           type: string
@@ -406,8 +548,13 @@ components:
           description: >
             PDF, DOCX, PPTX, TXT, or HTML. The size limit is 25 MB by default and 100 MB for
             PPTX and DOCX, which carry embedded images; both limits are configurable.
-            A PPTX yields one page per slide, so a citation reads "slide 7".
-        classification: {$ref: "#/components/schemas/Classification"}
+            A PPTX yields one page per slide, so a citation reads "slide 7". Every format
+            renders to a PDF and page images.
+        classification:
+          allOf:
+            - $ref: "#/components/schemas/Classification"
+          default: internal
+          description: Optional. When absent the document is internal (DOC-04); never lower.
         title: {type: string, maxLength: 200}
         language:
           type: string
@@ -415,17 +562,20 @@ components:
           pattern: "^[a-z]{2,3}$"
     VersionUploadForm:
       type: object
-      required: [file, classification]
+      required: [file]
       properties:
         file: {type: string, format: binary}
-        classification: {$ref: "#/components/schemas/Classification"}
+        classification:
+          allOf:
+            - $ref: "#/components/schemas/Classification"
+          description: Optional. When present it must equal the document's; when absent the document's applies.
         language:
           type: string
           pattern: "^[a-z]{2,3}$"
     Version:
       type: object
       required: [id, document_id, version_number, status, filename, format, size_bytes, sha256,
-                 language, chunk_count, scanner, created_at, created_by]
+                 language, page_count, chunk_count, scanner, created_at, created_by]
       properties:
         id: {type: string, format: uuid}
         document_id: {type: string, format: uuid}
@@ -436,21 +586,15 @@ components:
         size_bytes: {type: integer}
         sha256: {type: string, description: SHA-256 of the original file, in hex}
         language: {type: string}
-        page_count: {type: [integer, "null"]}
+        page_count: {type: integer, minimum: 1, description: Number of rendered pages or slides}
         chunk_count: {type: integer}
         scanner: {type: string, description: Name of the scanner that cleared the file}
         created_at: {type: string, format: date-time}
         created_by: {type: string, description: Pseudonymous ID of the uploader}
-        approved_at: {type: [string, "null"], format: date-time}
-        approved_by: {type: [string, "null"], description: Pseudonymous ID of the approver}
-        revoked_at: {type: [string, "null"], format: date-time}
-        revoked_by: {type: [string, "null"], description: Pseudonymous ID of the revoker}
-        rejected_at: {type: [string, "null"], format: date-time}
-        rejected_by: {type: [string, "null"], description: Pseudonymous ID of the curator who rejected}
-        reject_reason:
-          anyOf:
-            - {$ref: "#/components/schemas/RejectReason"}
-            - {type: "null"}
+        published_at: {type: [string, "null"], format: date-time}
+        published_by: {type: [string, "null"], description: Pseudonymous ID of the uploader whose upload published it}
+        withdrawn_at: {type: [string, "null"], format: date-time}
+        withdrawn_by: {type: [string, "null"], description: Pseudonymous ID of the person who withdrew it}
     RejectReason:
       type: string
       enum: [content_wrong, extraction_poor, outdated, duplicate, out_of_scope, other]
@@ -499,7 +643,7 @@ components:
             A chunk that runs across a blank page covers it, so the list shows the gaps the chunks
             leave, not every empty page. Null for formats without pages.
     VersionDetail:
-      description: A version with what the review screen needs to judge it.
+      description: A version with what the optional extraction check needs to judge it.
       allOf:
         - $ref: "#/components/schemas/Version"
         - type: object
@@ -529,6 +673,36 @@ components:
         next_after:
           type: [integer, "null"]
           description: Pass as `after` for the next page; null on the last page.
+    PageRef:
+      type: object
+      required: [page, image_url]
+      properties:
+        page: {type: integer, minimum: 1}
+        image_url:
+          type: string
+          description: Path of the page image on this service, `/v1/versions/{version_id}/pages/{n}/image`
+    PageText:
+      type: object
+      required: [version_id, page, text]
+      properties:
+        version_id: {type: string, format: uuid}
+        page: {type: integer, minimum: 1}
+        text: {type: string, description: Empty when the page holds no extracted text}
+    PageList:
+      type: object
+      required: [version_id, document_id, document_title, page_count, pdf_url, pages]
+      properties:
+        version_id: {type: string, format: uuid}
+        document_id: {type: string, format: uuid}
+        document_title: {type: string}
+        page_count: {type: integer, minimum: 1}
+        pdf_url:
+          type: string
+          description: Path of the rendered PDF on this service, `/v1/versions/{version_id}/pdf`
+        pages:
+          type: array
+          description: One entry per page, in order, from page 1 to `page_count`
+          items: {$ref: "#/components/schemas/PageRef"}
     Document:
       type: object
       required: [id, title, classification, language, created_at, created_by, version_count,
@@ -560,10 +734,13 @@ components:
           description: Optional. Search inside one document only.
     Passage:
       type: object
-      description: A chunk of an approved, current version, with what a citation needs.
+      description: >
+        A chunk of a published, current version, with what a result list and a citation need.
+        `page`, `snippet`, and `page_image_url` serve the search page; `text` keeps the whole
+        chunk for the answer flow.
       required: [chunk_id, document_id, document_title, version_id, version_number,
-                 classification, page_start, page_end, heading_path, text, score,
-                 dense_similarity, keyword_match]
+                 classification, page, page_start, page_end, snippet, page_image_url,
+                 heading_path, text, score, dense_similarity, keyword_match]
       properties:
         chunk_id: {type: string, format: uuid}
         document_id: {type: string, format: uuid}
@@ -571,8 +748,26 @@ components:
         version_id: {type: string, format: uuid}
         version_number: {type: integer, minimum: 1}
         classification: {$ref: "#/components/schemas/Classification"}
+        page:
+          type: integer
+          minimum: 1
+          description: >
+            The page or slide to show for this result: the page that holds the snippet, always
+            between `page_start` and `page_end`.
         page_start: {type: [integer, "null"]}
         page_end: {type: [integer, "null"]}
+        snippet:
+          type: string
+          maxLength: 400
+          description: >
+            Plain-text excerpt of the chunk around the best match, at most 400 characters,
+            cut at a word boundary with an ellipsis where it is shortened. It holds no markup;
+            the web highlights query terms itself.
+        page_image_url:
+          type: string
+          description: >
+            Path of the image of `page` on this service, `/v1/versions/{version_id}/pages/{n}/image`.
+            It needs the caller's bearer token and the caller's clearance.
         heading_path: {type: array, items: {type: string}}
         text: {type: string}
         score: {type: number, description: Reciprocal rank fusion score; compare within one response only}
@@ -619,17 +814,24 @@ components:
         context: {$ref: "#/components/schemas/LessonContext"}
     Citation:
       type: object
-      description: One validated quote and the version it came from.
+      description: One validated quote, with the document, version, and page it came from.
       required: [marker, quote, chunk_id, document_id, document_title, version_id,
-                 version_number, page_start, page_end, heading_path]
+                 version_number, page, page_image_url, page_start, page_end, heading_path]
       properties:
         marker: {type: integer, minimum: 1, description: "Number used in `answer` as [n]"}
-        quote: {type: string, description: Verbatim text of the approved passage}
+        quote: {type: string, description: Verbatim text of the published passage}
         chunk_id: {type: string, format: uuid}
         document_id: {type: string, format: uuid}
         document_title: {type: string}
         version_id: {type: string, format: uuid}
         version_number: {type: integer, minimum: 1}
+        page:
+          type: integer
+          minimum: 1
+          description: The page or slide that holds the quote, between `page_start` and `page_end`.
+        page_image_url:
+          type: string
+          description: Path of the image of `page`; the same rule as in a search result.
         page_start: {type: [integer, "null"]}
         page_end: {type: [integer, "null"]}
         heading_path: {type: array, items: {type: string}}
@@ -641,7 +843,7 @@ components:
           type: string
           enum: [medic_level, off_topic, no_source, invalid_answer, answer_incomplete, ai_unavailable]
           description: >
-            medic_level - beyond Combat Lifesaver scope; off_topic - no approved passage is
+            medic_level - beyond Combat Lifesaver scope; off_topic - no published passage is
             even related; no_source - passages exist but none supports an answer;
             invalid_answer - the model's answer failed the validator; answer_incomplete - the
             model ran out of tokens; ai_unavailable - the gateway or model failed.

@@ -7,6 +7,8 @@ Rules for the data below (SEC-18, ADR-0008, ADR-0012):
 - No real names, units, or places. Users are pseudonymous IDs; `learner1` and the like are
   login handles for the demo only.
 - Every demo user shares the password from DEV_USER_PASSWORD.
+- Every seeded user is a demo account (`users.demo`): fake, so its free-text answers may reach
+  the labeled hosted model when the showcase is on (ADR-0014). Real users never come from here.
 - Running the seed twice changes nothing. It never deletes: a person who removes a demo user
   from this file removes it from the database by hand.
 """
@@ -85,10 +87,16 @@ def _upsert_user(conn: Connection, user: DemoUser, password: str) -> None:
                 password_hash=passwords.hash_password(password),
                 roles=sorted(user.roles),
                 clearance=user.clearance,
+                demo=True,
             )
         )
         return
-    values = {"username": user.username, "roles": sorted(user.roles), "clearance": user.clearance}
+    values = {
+        "username": user.username,
+        "roles": sorted(user.roles),
+        "clearance": user.clearance,
+        "demo": True,
+    }
     # Hash again only when the password changed, so a second run writes the same rows.
     if not passwords.verify_password(existing.password_hash, password):
         values["password_hash"] = passwords.hash_password(password)

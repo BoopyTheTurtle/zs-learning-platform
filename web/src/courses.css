@@ -1,0 +1,104 @@
+/* Course catalog, course page, and module view (LRN-09, LRN-10). */
+
+.course-list,
+.module-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-card {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1rem 1.15rem;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.course-card:hover {
+  border-color: var(--accent);
+}
+
+.course-card-title {
+  font-size: 1.2rem;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.course-card-open {
+  color: var(--accent);
+  font-size: 0.92rem;
+}
+
+.course-head {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.course-head h1 {
+  margin: 0;
+}
+
+.course-head p {
+  margin: 0;
+}
+
+.module-list {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+
+.module-row {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  row-gap: 0.15rem;
+  align-items: baseline;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.module-row:hover .module-title {
+  color: var(--accent);
+}
+
+.module-num {
+  color: var(--faint);
+}
+
+.module-title {
+  overflow-wrap: anywhere;
+}
+
+.module-state {
+  grid-column: 2;
+  color: var(--muted);
+  font: 400 0.76rem/1.3 var(--f-mono);
+  letter-spacing: 0.03em;
+}
+
+.module-row.is-test_passed .module-state {
+  color: var(--accent);
+}
+
+@media (min-width: 640px) {
+  .module-row {
+    grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+  }
+
+  .module-state {
+    grid-column: auto;
+    text-align: right;
+  }
+}
+
+.module-test p {
+  margin: 0;
+}

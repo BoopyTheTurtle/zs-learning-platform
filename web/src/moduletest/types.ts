@@ -1,0 +1,89 @@
+// Shapes of the module test API (contracts/core.openapi.yaml: Test, TestAttempt, TestAttemptResult).
+
+export type QuestionType = "single" | "multi" | "free_text";
+
+export interface Module {
+  id: string;
+  course_id: string;
+  title: { lv: string; en: string };
+  document_id: string;
+  version_id: string;
+  page_count: number | null;
+  test_id: string;
+}
+
+export interface TestInfo {
+  id: string;
+  module_id: string | null;
+  pass_mark_percent: number;
+  max_attempts: number | null;
+  question_count: number;
+}
+
+export interface TestQuestion {
+  id: string;
+  version: number;
+  type: QuestionType;
+  text: string;
+  options: { id: string; text: string }[];
+}
+
+export interface SourceRef {
+  document_id: string;
+  version_id: string;
+  page: number;
+}
+
+export interface GradedAnswer {
+  answer_id: string;
+  question_id: string;
+  type: QuestionType;
+  answer: { option_ids?: string[]; text?: string };
+  /** Null while the answer awaits a human. */
+  correct: boolean | null;
+  correct_option_ids?: string[];
+  explanation?: string;
+  source: SourceRef;
+  grade: { evaluated_by: "rule" | "ai" | "human"; reason?: string; comment?: string | null } | null;
+  review: { state: "none" | "awaiting_human" | "requested" | "resolved" };
+}
+
+export interface ModuleProgress {
+  module_id: string;
+  status: "not_started" | "in_progress" | "completed";
+}
+
+export interface TestResult {
+  attempt_id: string;
+  number: number;
+  status: "final" | "awaiting_review";
+  total: number;
+  correct: number;
+  /** Null while an answer awaits a human. */
+  score_percent: number | null;
+  pass_mark_percent: number;
+  passed: boolean | null;
+  pending_answers: number;
+  answers: GradedAnswer[];
+  module_progress?: ModuleProgress;
+}
+
+export interface TestAttempt {
+  id: string;
+  test_id: string;
+  number: number;
+  state: "open" | "submitted";
+  attempts_left: number | null;
+  questions: TestQuestion[];
+  result?: TestResult;
+}
+
+/** What a learner has entered so far, by question id. */
+export type Entry = { option_ids: string[] } | { text: string };
+export type Entries = Record<string, Entry>;
+
+export function isAnswered(entry: Entry | undefined): boolean {
+  if (!entry) return false;
+  if ("text" in entry) return entry.text.trim() !== "";
+  return entry.option_ids.length > 0;
+}

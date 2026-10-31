@@ -1,6 +1,6 @@
 # ADR-0010: Course content lives in git as files; merge is the approval
 
-Status: accepted, 2026-10-26
+Status: superseded by [ADR-0015](0015-courses-in-the-database.md), 2026-10-29. Accepted 2026-10-26.
 
 ## Context
 

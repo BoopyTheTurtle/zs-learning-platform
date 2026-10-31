@@ -1,13 +1,24 @@
-"""DOC-07, RAG-01, RAG-03, RAG-04, AST-01, PRN-07, ticket 33: approval embeds and indexes a version,
-search returns only approved passages the caller may read, and the AI read path sees a view."""
+"""DOC-07, RAG-01, RAG-03, RAG-04, AST-01, PRN-07, ticket 33: publication embeds and indexes a
+version, search returns only published passages the caller may read, and the AI read path sees a
+view. The deprecated approve call publishes a version left in review from before upload published."""
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.gateway import GatewayError, GatewayPolicyError
-from tests import corpus
-from tests.corpus import BLEEDING, DEPLOYMENT, DUTY, approve, as_user, search, texts, upload
+from tests import corpus, files
+from tests.corpus import (
+    BLEEDING,
+    DEPLOYMENT,
+    DUTY,
+    approve,
+    as_user,
+    leave_in_review,
+    search,
+    texts,
+    upload,
+)
 
 
 def count(env, sql: str) -> int:
@@ -15,25 +26,24 @@ def count(env, sql: str) -> int:
         return conn.execute(text(sql)).scalar_one()
 
 
-# --- RAG-01: only approved versions reach the index ---
+# --- RAG-01: only published versions reach the index ---
 
 
-def test_rag01_an_in_review_version_is_not_retrievable_until_approved(index_env):
+def test_rag01_a_version_left_in_review_is_not_retrievable_until_approved(index_env):
     result = upload(BLEEDING)
-    assert result["version"]["status"] == "in_review"
+    leave_in_review(index_env, result["version"]["id"])  # from before upload published
     assert texts(search("žņaugs")) == []
     assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
 
     approved = approve(result["version"]["id"])
     assert approved.status_code == 200, approved.text
-    assert approved.json()["status"] == "approved"
-    assert approved.json()["approved_by"] == "owner1"
+    assert approved.json()["status"] == "published"
+    assert approved.json()["published_by"] == "owner1"
     assert any("Žņaugu uzliek" in t for t in texts(search("žņaugs")))
 
 
-def test_rag01_approval_embeds_every_chunk_through_the_gateway(index_env):
-    result = upload(BLEEDING)
-    approve(result["version"]["id"])
+def test_rag01_publication_embeds_every_chunk_through_the_gateway(index_env):
+    upload(BLEEDING)
     chunks = count(index_env, "SELECT count(*) FROM chunks")
     assert chunks >= 2
     assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == chunks
@@ -43,19 +53,18 @@ def test_rag01_approval_embeds_every_chunk_through_the_gateway(index_env):
 
 
 def test_rag01_the_gateway_sees_each_chunk_with_its_documents_classification(index_env):
-    upload_result = upload(DUTY, classification="internal")
-    approve(upload_result["version"]["id"])
+    upload(DUTY, classification="internal")
     texts_sent, classification = index_env.gateway.embed_calls[0]
     assert classification == "internal"
     assert any("Sardzes maiņa" in t for t in texts_sent)
 
 
-def test_rag01_a_second_approval_of_the_same_version_conflicts(index_env):
+def test_rag01_a_second_approval_of_the_same_version_changes_nothing(index_env):
     version_id = upload(BLEEDING)["version"]["id"]
-    assert approve(version_id).status_code == 200
     again = approve(version_id)
-    assert again.status_code == 409
-    assert again.json()["detail"]["code"] == "version_not_in_review"
+    assert again.status_code == 200
+    assert again.json()["status"] == "published"
+    assert len(index_env.gateway.embed_calls) == 1
 
 
 def test_rag01_an_unknown_version_is_404(index_env):
@@ -65,24 +74,27 @@ def test_rag01_an_unknown_version_is_404(index_env):
     assert approve("not-a-uuid").status_code == 404
 
 
-def test_rag01_a_failing_embedding_model_changes_nothing(index_env):
+def test_rag01_a_failing_embedding_model_leaves_a_version_in_review_unchanged(index_env):
     version_id = upload(BLEEDING)["version"]["id"]
+    leave_in_review(index_env, version_id)
+    index_env.sink.events.clear()
     index_env.gateway.fail_embeddings = GatewayError("down")
     response = approve(version_id)
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "embedding_unavailable"
     assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
-    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='in_review'") == 1
+    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='processed'") == 1
     assert index_env.sink.events == []
 
 
-def test_rag01_a_gateway_policy_refusal_is_a_conflict_not_a_server_error(index_env):
+def test_rag01_a_gateway_policy_refusal_on_approve_is_a_refusal_not_a_server_error(index_env):
     version_id = upload(DUTY, classification="internal")["version"]["id"]
+    leave_in_review(index_env, version_id)
     index_env.gateway.fail_embeddings = GatewayPolicyError("no")
     response = approve(version_id)
-    assert response.status_code == 409
+    assert response.status_code == 422
     assert response.json()["detail"]["code"] == "embedding_policy_refused"
-    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='approved'") == 0
+    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='published'") == 0
 
 
 # --- ADR-0003 / PRN-09: the AI principal reads, humans write ---
@@ -230,18 +242,17 @@ def test_rag03_punctuation_in_a_query_cannot_break_the_keyword_query(index_env):
 # --- DOC-07: supersession ---
 
 
-def test_doc07_approving_a_new_version_removes_the_old_one_from_the_index(index_env):
+def test_doc07_publishing_a_new_version_removes_the_old_one_from_the_index(index_env):
     document_id, first = corpus.upload_and_approve(BLEEDING)
     revised = [*BLEEDING[:-1], ("p", "Spiedošo pārsēju maina reizi dienā, ja tas samirkst.")]
     second = upload(revised, document_id=document_id)["version"]["id"]
-    assert approve(second).status_code == 200
 
     found = texts(search("pārsēju", top_k=20))
     assert any("reizi dienā" in t for t in found)
     assert not any("cieši pārsien" in t for t in found)
     with index_env.engine.connect() as conn:
         statuses = dict(conn.execute(text("SELECT id::text, status FROM document_versions")).all())
-    assert statuses == {first: "superseded", second: "approved"}
+    assert statuses == {first: "superseded", second: "published"}
     old_chunks = f"SELECT count(*) FROM chunks WHERE version_id = '{first}'"
     assert count(index_env, old_chunks) == 0
     assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == count(
@@ -249,27 +260,15 @@ def test_doc07_approving_a_new_version_removes_the_old_one_from_the_index(index_
     )
 
 
-def test_doc07_approval_and_supersession_each_write_an_audit_event(index_env):
-    document_id, first = corpus.upload_and_approve(BLEEDING)
-    second = upload([*BLEEDING, ("p", "Nākamais teikums.")], document_id=document_id)
-    approve(second["version"]["id"])
-    assert index_env.sink.actions() == ["version.approve", "version.approve", "version.supersede"]
-    supersede = index_env.sink.events[-1]
-    assert (supersede.actor, supersede.target) == ("owner1", first)
-    assert supersede.detail["superseded_by"] == second["version"]["id"]
-    approval = index_env.sink.events[0]
-    assert approval.actor == "owner1"
-    assert approval.detail["classification"] == "public"
-
-
-def test_doc07_a_document_never_holds_two_approved_versions(index_env):
+def test_doc07_a_document_never_holds_two_published_versions(index_env):
     document_id, first = corpus.upload_and_approve(BLEEDING)
     second = upload([*BLEEDING, ("p", "Vēl viens.")], document_id=document_id)["version"]["id"]
-    with pytest.raises(Exception, match="uq_versions_one_approved"):
+    with pytest.raises(Exception, match="uq_versions_one_published"):
         with index_env.engine.begin() as conn:
             conn.execute(
-                text(f"UPDATE document_versions SET status='approved' WHERE id='{second}'")
+                text(f"UPDATE document_versions SET status='published' WHERE id='{first}'")
             )
+    assert second != first
 
 
 # --- ticket 33: the AI role reads one view and nothing else ---
@@ -284,23 +283,24 @@ def test_ticket33_the_ai_role_has_no_grant_on_the_base_tables(index_env, table):
             conn.execute(text(f"SELECT count(*) FROM {table}"))
 
 
-def test_ticket33_the_ai_role_cannot_read_chunks_of_an_in_review_version(index_env):
+def test_ticket33_the_ai_role_cannot_read_chunks_of_a_version_left_in_review(index_env):
     version_id = upload(BLEEDING)["version"]["id"]
+    leave_in_review(index_env, version_id)
     assert count(index_env, "SELECT count(*) FROM chunks") >= 2
     with index_env.ro_engine.connect() as conn:
-        assert conn.execute(text("SELECT count(*) FROM approved_chunks")).scalar_one() == 0
+        assert conn.execute(text("SELECT count(*) FROM published_chunks")).scalar_one() == 0
     approve(version_id)
     with index_env.ro_engine.connect() as conn:
-        seen = conn.execute(text("SELECT count(*) FROM approved_chunks")).scalar_one()
+        seen = conn.execute(text("SELECT count(*) FROM published_chunks")).scalar_one()
     assert seen == count(index_env, "SELECT count(*) FROM chunks")
 
 
 def test_ticket33_the_view_cannot_be_written_by_the_ai_role(index_env):
     corpus.upload_and_approve(BLEEDING)
     for statement in (
-        "DELETE FROM approved_chunks",
-        "UPDATE approved_chunks SET text = 'x'",
-        "INSERT INTO approved_chunks (chunk_id) VALUES (gen_random_uuid())",
+        "DELETE FROM published_chunks",
+        "UPDATE published_chunks SET text = 'x'",
+        "INSERT INTO published_chunks (chunk_id) VALUES (gen_random_uuid())",
     ):
         with pytest.raises((ProgrammingError, OperationalError)):
             with index_env.ro_engine.begin() as conn:
@@ -317,3 +317,54 @@ def test_ticket33_a_new_table_stays_closed_to_the_ai_role_until_granted(index_en
     finally:
         with index_env.engine.begin() as conn:
             conn.execute(text("DROP TABLE probe_future"))
+
+
+# --- the search result carries a page, a snippet, and a page image URL (AST-07) ---
+
+LONG = (
+    "Pirmā rindkopa par citu tēmu. " * 40 + "Žņaugu uzliek virs brūces. " + "Beigu teikums. " * 40
+)
+
+
+def test_ast07_a_result_carries_page_snippet_and_the_image_url_of_that_page(index_env):
+    _, version_id = corpus.upload_and_approve(BLEEDING)
+    hit = search("žņaugs").json()["results"][0]
+    assert hit["page"] == 1  # a text file has no pages; the field still holds a valid one
+    assert "Žņaugu uzliek virs brūces" in hit["snippet"]
+    assert hit["page_image_url"] == f"/v1/versions/{version_id}/pages/1/image"
+
+
+def test_ast07_a_snippet_is_a_short_excerpt_around_the_match_with_no_markup(index_env):
+    corpus.upload_and_approve([("h1", "Garš teksts"), ("p", LONG)])
+    hit = search("žņaugu virs brūces").json()["results"][0]
+    assert 0 < len(hit["snippet"]) <= 400
+    assert "Žņaugu uzliek virs brūces" in hit["snippet"]
+    assert hit["snippet"].startswith("…") and hit["snippet"].endswith("…")
+    assert "<" not in hit["snippet"]
+
+
+def test_ast07_a_result_found_by_meaning_alone_still_has_a_snippet(index_env):
+    corpus.upload_and_approve(BLEEDING)
+    hit = search("pilnīgi cits vārds").json()["results"]
+    assert all(r["snippet"] and r["page"] >= 1 for r in hit)
+
+
+def test_ast07_page_image_url_of_a_search_result_opens_through_the_image_route(index_env):
+    from tests.test_render import PDF_PAGES, SOFFICE, upload_file
+
+    index_env.settings.render_enabled = True
+    index_env.settings.render_soffice = SOFFICE or "soffice"
+    upload_file("lapas.pdf", files.make_pdf(PDF_PAGES))
+    hit = search("Otrā lapa", clearance="public").json()["results"][0]
+    assert hit["page_start"] <= hit["page"] <= hit["page_end"]
+    image = as_user("learner", clearance="public").get(hit["page_image_url"])
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+
+
+def test_rag04_a_page_image_url_gives_nothing_above_the_callers_clearance(index_env):
+    corpus.upload_and_approve(BLEEDING, classification="restricted")
+    hit = search("žņaugs", clearance="restricted").json()["results"][0]
+    assert search("žņaugs", clearance="public").json()["results"] == []
+    low = as_user("learner", clearance="public").get(hit["page_image_url"])
+    assert low.status_code == 404

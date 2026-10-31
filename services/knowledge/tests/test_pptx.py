@@ -434,7 +434,7 @@ def test_doc01_the_upload_route_stores_a_deck_and_reports_its_slides(curator, up
     response = post(curator, deck)
     assert response.status_code == 201, response.text
     version = response.json()["version"]
-    assert (version["format"], version["page_count"], version["status"]) == ("pptx", 3, "in_review")
+    assert (version["format"], version["page_count"], version["status"]) == ("pptx", 3, "published")
     assert version["chunk_count"] == 2
     detail = curator.get(f"/v1/versions/{version['id']}")
     assert detail.status_code == 200

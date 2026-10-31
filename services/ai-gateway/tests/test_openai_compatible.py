@@ -56,6 +56,22 @@ def test_chat_goes_to_the_configured_server_path():
     assert result["usage"]["completion_tokens"] == 2
 
 
+def test_greedy_chat_sends_top_p_one_unless_the_caller_set_it():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=REPLY)
+
+    provider = provider_with(handler)
+    asyncio.run(provider.chat({"model": "m", "messages": [], "temperature": 0}))
+    asyncio.run(provider.chat({"model": "m", "messages": [], "temperature": 0, "top_p": 0.5}))
+    asyncio.run(provider.chat({"model": "m", "messages": [], "temperature": 0.2}))
+    assert bodies[0]["top_p"] == 1
+    assert bodies[1]["top_p"] == 0.5
+    assert "top_p" not in bodies[2]
+
+
 def test_embeddings_go_to_the_embeddings_path():
     seen = []
 

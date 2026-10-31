@@ -1,16 +1,17 @@
 """Login, groups, and learner records. Visibility rules live in `app.visibility`."""
 
+import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import Connection, select
 
 from app import dev_idp
 from app.config import Settings, get_settings
 from app.deps import get_conn
-from app.identity import Principal, get_principal
-from app.models import groups, memberships
+from app.identity import Principal, get_principal, verified_claims
+from app.models import groups, memberships, users
 from app.visibility import (
     LearnerScope,
     instructed_group,
@@ -19,6 +20,8 @@ from app.visibility import (
 )
 
 router = APIRouter()
+
+CLOCK_SKEW_S = 60
 
 
 class LoginRequest(BaseModel):
@@ -36,6 +39,31 @@ def login(
     if user is None:
         raise HTTPException(status_code=401, detail="bad credentials")
     return dev_idp.issue_token(user, settings)
+
+
+@router.post("/v1/auth/refresh")
+def refresh(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    conn: Annotated[Connection, Depends(get_conn)],
+) -> dict:
+    """Renew a session: a still-valid token for a new one, never past the maximum session length.
+
+    The presented token is verified like on every call, so an expired or forged token fails. The
+    user is read again, so a deactivated account or a changed role takes effect here. The session
+    clock (`auth_time`) is the one set at password sign-in; this route never resets it.
+    """
+    claims = verified_claims(request, settings)
+    now = int(time.time())
+    auth_time = claims.get("auth_time", claims["iat"])
+    if isinstance(auth_time, bool) or not isinstance(auth_time, int):
+        raise HTTPException(status_code=401, detail="invalid token")
+    if auth_time > now + CLOCK_SKEW_S or now >= auth_time + settings.session_max_s:
+        raise HTTPException(status_code=401, detail="session too long")
+    user = conn.execute(select(users).where(users.c.id == claims["sub"])).first()
+    if user is None or not user.active:
+        raise HTTPException(status_code=401, detail="invalid token")
+    return dev_idp.issue_token(user, settings, auth_time=auth_time)
 
 
 @router.get("/v1/groups")

@@ -12,7 +12,7 @@ The TCCC MVP is the first course, and its rules and safeguards become platform f
 |---|---|---|
 | ILIAS: "keep and add a layer" versus "replace" | Pitch scenario 2 now; replacement stays an option. Confirm against Annex 2 (O8) | ADR-0001 update |
 | Hosted models versus "all processing on military servers" | Hosted models for development on public content only; the demo runs local with Wi-Fi off | ADR-0004 update, SEC-22 |
-| Git files versus in-app approval | Authored content lives in git and the merge is the approval; uploaded sources keep the in-app lifecycle; both write the same audit event | ADR-0010 |
+| Git files versus in-app approval | Superseded 2026-10-29: courses live in the database and the content owner approves in the app; uploaded sources publish on upload; both write audit events | ADR-0015, ADR-0016 |
 | "AI never writes answers" versus free-form RAG answers | Safety-critical courses limit the AI to narration and quoting approved text; other courses keep UC2 and UC3 behind human approval | ADR-0011 |
 | Open network in compose | Four networks; only `web` reaches the host; the override files add outbound access for development | ADR-0009 |
 | Plain usernames, no groups | Pseudonymous IDs, groups, scoped visibility | ADR-0012 |

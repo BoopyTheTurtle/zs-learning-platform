@@ -1,17 +1,17 @@
-"""DOC-05, DOC-06, PRN-11, RAG-01, ADR-0003: a content owner reads what they approve. Version
-detail, the extracted chunks, the original file, a classification change, and rejection are for
-curators only, and nothing a curator reads here reaches search or answers before approval."""
+"""DOC-05, DOC-06, PRN-11, RAG-01, ADR-0003, ADR-0016: the extraction check. Version detail, the
+extracted chunks, and the original file are for curators and the uploader; a classification change
+and the deprecated rejection are for curators only."""
 
 from urllib.parse import unquote
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy.exc import ProgrammingError
 
 from app.ingestion.blobstore import BlobError, LocalBlobStore
 from app.routes_review import pages_uncovered
 from tests import corpus, files
-from tests.corpus import BLEEDING, DUTY, approve, as_user, new_id, search, upload
+from tests.corpus import BLEEDING, DUTY, as_user, leave_in_review, new_id, search, upload
 from tests.test_answer import ask
 
 PDF_PAGES = [
@@ -66,7 +66,7 @@ def test_doc05_detail_shows_the_file_the_scan_the_extraction_and_the_uploader(in
     response = owner().get(f"/v1/versions/{version['id']}")
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["status"] == "in_review"
+    assert body["status"] == "published"
     assert body["document_title"] == "Asiņošana"
     assert body["classification"] == "internal"
     assert body["created_by"] == "instr1"
@@ -181,11 +181,12 @@ def test_prn07_the_ai_service_principal_gets_403_whatever_roles_it_carries(
     index_env, method, path, body
 ):
     version_id = upload(BLEEDING)["version"]["id"]
+    index_env.sink.events.clear()
     client = as_user("content_owner", "admin", sub="service:ai")
     response = client.request(method, path.format(id=version_id), json=body)
     assert response.status_code == 403
     assert index_env.sink.events == []
-    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='in_review'") == 1
+    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='published'") == 1
 
 
 @pytest.mark.parametrize("method,path,body", ENDPOINTS)
@@ -223,6 +224,7 @@ def test_sec01_the_review_endpoints_need_a_token(index_env, method, path, body):
 
 def test_rag01_chunks_of_a_version_in_review_never_reach_search_or_answers(index_env):
     version = upload(BLEEDING, "public")["version"]
+    leave_in_review(index_env, version["id"])  # from before upload published
     assert owner().get(f"/v1/versions/{version['id']}/chunks").json()["total"] >= 2
 
     assert search("žņaugs").json()["results"] == []
@@ -232,7 +234,7 @@ def test_rag01_chunks_of_a_version_in_review_never_reach_search_or_answers(index
     assert answer["status"] == "refused" and answer["citations"] == []
     assert index_env.gateway.chat_calls == []  # no passage, so the model was never asked
     with index_env.ro_engine.connect() as conn:
-        assert conn.execute(text("SELECT count(*) FROM approved_chunks")).scalar_one() == 0
+        assert conn.execute(text("SELECT count(*) FROM published_chunks")).scalar_one() == 0
     assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
 
 
@@ -245,11 +247,12 @@ def test_rag01_the_read_only_ai_role_cannot_read_the_review_tables(index_env):
 
 def test_rag01_reading_does_not_change_the_version(index_env):
     version = upload(BLEEDING)["version"]
+    index_env.sink.events.clear()
     client = owner()
     client.get(f"/v1/versions/{version['id']}")
     client.get(f"/v1/versions/{version['id']}/chunks")
     client.get(f"/v1/versions/{version['id']}/original")
-    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='in_review'") == 1
+    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='published'") == 1
     assert index_env.sink.events == []
 
 
@@ -349,7 +352,7 @@ def test_sec04_the_blob_store_streams_in_pieces_and_refuses_a_key_outside_its_ro
 # --- classification ---
 
 
-def test_doc06_a_curator_raises_the_classification_of_a_version_in_review(index_env):
+def test_doc06_a_curator_raises_the_classification_of_a_published_version(index_env):
     created = upload(BLEEDING, "public", "Asiņošana")
     version_id = created["version"]["id"]
     response = classify(version_id, "internal")
@@ -364,6 +367,7 @@ def test_doc06_a_curator_raises_the_classification_of_a_version_in_review(index_
 
 def test_prn11_classifying_writes_an_audit_event_with_coded_details_only(index_env):
     version_id = upload(BLEEDING, "public")["version"]["id"]
+    index_env.sink.events.clear()
     classify(version_id, "restricted")
     [event] = index_env.sink.events
     assert (event.action, event.actor, event.target) == (
@@ -377,6 +381,7 @@ def test_prn11_classifying_writes_an_audit_event_with_coded_details_only(index_e
 
 def test_doc06_setting_the_level_it_already_has_changes_nothing_and_logs_nothing(index_env):
     version_id = upload(BLEEDING, "internal")["version"]["id"]
+    index_env.sink.events.clear()
     response = classify(version_id, "internal")
     assert response.status_code == 200
     assert index_env.sink.events == []
@@ -384,6 +389,7 @@ def test_doc06_setting_the_level_it_already_has_changes_nothing_and_logs_nothing
 
 def test_sec01_a_curator_cannot_classify_above_their_own_clearance(index_env):
     version_id = upload(BLEEDING, "public")["version"]["id"]
+    index_env.sink.events.clear()
     response = classify(version_id, "restricted", owner("internal"))
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "classification_above_clearance"
@@ -415,49 +421,23 @@ def test_doc06_the_classification_body_takes_the_level_and_nothing_else(index_en
     )
 
 
-def test_doc06_only_a_version_in_review_can_be_reclassified(index_env):
-    _, version_id = corpus.upload_and_approve(BLEEDING)
+def test_doc06_only_a_published_version_can_be_reclassified(index_env):
+    version_id = upload(BLEEDING)["version"]["id"]
+    owner().post(f"/v1/versions/{version_id}/withdraw")
     response = classify(version_id, "internal")
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "version_not_in_review"
-    rejected = upload(DUTY)["version"]["id"]
-    reject(rejected)
-    assert classify(rejected, "internal").status_code == 409
-
-
-def test_doc06_the_classification_stays_while_another_version_is_approved(index_env):
-    document_id, first = corpus.upload_and_approve(BLEEDING, "public")
-    second = upload(DUTY, "public", document_id=document_id)["version"]["id"]
-    response = classify(second, "restricted")
-    assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "classification_locked"
-    assert any("Žņaugu" in t for t in corpus.texts(search("žņaugs")))
+    assert response.json()["detail"]["code"] == "version_not_published"
+    waiting = upload(DUTY)["version"]["id"]
+    leave_in_review(index_env, waiting)
+    assert classify(waiting, "internal").status_code == 409
 
 
 def test_doc06_a_reclassified_version_is_searchable_only_at_its_new_level(index_env):
     version_id = upload(BLEEDING, "public")["version"]["id"]
+    assert corpus.texts(search("žņaugs", clearance="public"))
     classify(version_id, "internal")
-    assert approve(version_id).status_code == 200
     assert corpus.texts(search("žņaugs", clearance="public")) == []
     assert any("Žņaugu" in t for t in corpus.texts(search("žņaugs", clearance="internal")))
-    assert index_env.gateway.embed_calls[0][1] == "internal"
-
-
-def test_doc06_approval_stops_when_the_classification_changed_during_embedding(index_env):
-    version_id = upload(BLEEDING, "public")["version"]["id"]
-    real_embed = index_env.gateway.embed
-
-    def embed_then_reclassify(texts, classification):
-        result = real_embed(texts, classification)
-        assert classify(version_id, "restricted").status_code == 200
-        return result
-
-    index_env.gateway.embed = embed_then_reclassify
-    response = approve(version_id)
-    assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "classification_changed"
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
-    assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='in_review'") == 1
 
 
 # --- rejection ---
@@ -465,12 +445,14 @@ def test_doc06_approval_stops_when_the_classification_changed_during_embedding(i
 
 def test_prn11_a_curator_rejects_a_version_with_a_coded_reason(index_env):
     version_id = upload(BLEEDING, "internal")["version"]["id"]
+    leave_in_review(index_env, version_id)
+    index_env.sink.events.clear()
     response = reject(version_id, "extraction_poor")
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["status"] == "rejected"
+    assert body["status"] == "withdrawn"
     assert (body["rejected_by"], body["reject_reason"]) == ("owner1", "extraction_poor")
-    assert body["rejected_at"] and body["approved_at"] is None
+    assert body["rejected_at"] and body["withdrawn_by"] == "owner1"
     [event] = index_env.sink.events
     assert (event.action, event.actor, event.target) == ("version.reject", "owner1", version_id)
     assert event.detail == {
@@ -481,36 +463,35 @@ def test_prn11_a_curator_rejects_a_version_with_a_coded_reason(index_env):
     }
 
 
-def test_rag01_a_rejected_version_never_reaches_search_and_keeps_its_text_for_the_record(
-    index_env,
-):
+def test_rag01_a_rejected_version_never_reaches_search_and_cannot_be_approved(index_env):
     version_id = upload(BLEEDING)["version"]["id"]
+    leave_in_review(index_env, version_id)
     reject(version_id)
     assert search("žņaugs").json()["results"] == []
-    assert approve(version_id).status_code == 409
+    assert corpus.approve(version_id).status_code == 409
     assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
-    assert count(index_env, "SELECT count(*) FROM chunks") >= 2
-    chunks = owner().get(f"/v1/versions/{version_id}/chunks").json()
-    assert chunks["total"] >= 2
+    assert count(index_env, "SELECT count(*) FROM chunks") == 0
     detail = owner().get(f"/v1/versions/{version_id}").json()
-    assert (detail["status"], detail["reject_reason"]) == ("rejected", "content_wrong")
+    assert (detail["status"], detail["reject_reason"]) == ("withdrawn", "content_wrong")
 
 
-def test_prn11_only_a_version_in_review_can_be_rejected(index_env):
-    _, approved = corpus.upload_and_approve(BLEEDING)
-    for version_id in (approved,):
-        response = reject(version_id)
-        assert response.status_code == 409
-        assert response.json()["detail"]["code"] == "version_not_in_review"
+def test_prn11_only_a_version_left_in_review_can_be_rejected(index_env):
+    published = upload(BLEEDING)["version"]["id"]
+    response = reject(published)
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "version_not_in_review"
     pending = upload(DUTY)["version"]["id"]
+    leave_in_review(index_env, pending)
+    index_env.sink.events.clear()
     assert reject(pending).status_code == 200
     assert reject(pending).status_code == 409
-    assert len(index_env.sink.events) == 2  # approve + the one reject
+    assert index_env.sink.actions() == ["version.reject"]
 
 
 @pytest.mark.parametrize("reason", ["", "bad", "CONTENT_WRONG", "Neder, jo satur kļūdas"])
 def test_adr0012_a_reason_outside_the_list_is_refused(index_env, reason):
     version_id = upload(BLEEDING)["version"]["id"]
+    index_env.sink.events.clear()
     response = reject(version_id, reason)
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "reject_reason_invalid"
@@ -519,6 +500,7 @@ def test_adr0012_a_reason_outside_the_list_is_refused(index_env, reason):
 
 def test_adr0012_rejection_takes_a_reason_code_and_no_free_text(index_env):
     version_id = upload(BLEEDING)["version"]["id"]
+    index_env.sink.events.clear()
     client = owner()
     path = f"/v1/versions/{version_id}/reject"
     assert client.post(path, json={}).status_code == 422
@@ -527,9 +509,9 @@ def test_adr0012_rejection_takes_a_reason_code_and_no_free_text(index_env):
     assert index_env.sink.events == []
 
 
-def test_doc05_the_same_file_cannot_be_uploaded_again_after_rejection(index_env):
+def test_doc05_the_same_file_cannot_be_uploaded_again_after_withdrawal(index_env):
     created = upload(BLEEDING)
-    reject(created["version"]["id"])
+    owner().post(f"/v1/versions/{created['version']['id']}/withdraw")
     client = as_user("instructor", sub="instr1")
     again = client.post(
         f"/v1/documents/{created['document']['id']}/versions",
@@ -540,26 +522,10 @@ def test_doc05_the_same_file_cannot_be_uploaded_again_after_rejection(index_env)
     assert again.json()["detail"]["code"] == "duplicate_version"
 
 
-def test_doc05_a_rejected_version_shows_in_the_version_list(index_env):
+def test_doc05_a_rejected_version_shows_in_the_version_list_as_withdrawn(index_env):
     created = upload(BLEEDING)
+    leave_in_review(index_env, created["version"]["id"])
     reject(created["version"]["id"], "duplicate")
     versions = owner().get(f"/v1/documents/{created['document']['id']}/versions").json()
-    assert versions[0]["status"] == "rejected"
+    assert versions[0]["status"] == "withdrawn"
     assert versions[0]["reject_reason"] == "duplicate"
-
-
-def test_prn11_the_database_refuses_a_rejected_version_without_who_and_why(index_env):
-    version_id = upload(BLEEDING)["version"]["id"]
-    with pytest.raises(IntegrityError), index_env.engine.begin() as conn:
-        conn.execute(
-            text("UPDATE document_versions SET status='rejected' WHERE id = :id"),
-            {"id": version_id},
-        )
-    with pytest.raises(IntegrityError), index_env.engine.begin() as conn:
-        conn.execute(
-            text(
-                "UPDATE document_versions SET status='in_review', reject_reason='unknown' "
-                "WHERE id = :id"
-            ),
-            {"id": version_id},
-        )

@@ -20,9 +20,9 @@ term in code and the Latvian term in the UI.
 | Model gateway | Modeļu vārteja | The `ai-gateway` service; the only path to any model |
 | Chunk | Fragments | A passage of a document version, the unit of retrieval |
 | Citation | Atsauce | A pointer from an answer to a document, version, and page |
-| Document version | Dokumenta versija | One uploaded revision of a document; only `approved` versions are searchable |
+| Document version | Dokumenta versija | One uploaded revision of a document; only `published` versions are searchable |
 | Approved | Apstiprināts | A human with authority has accepted the item |
-| Revoked | Atsaukts | An approved version withdrawn; removed from the index at once |
+| Withdrawn (revoked) | Atsaukts | A published version taken out of search; removed from the index at once |
 | Proposal | Priekšlikums | AI-generated draft (quiz, summary, source suggestion) awaiting human decision |
 | Classification | Informācijas klasifikācija | Sensitivity level of a document: `public`, `internal`, `restricted` |
 | Clearance | Pielaide | The highest classification a user may read |
@@ -44,8 +44,13 @@ term in code and the Latvian term in the UI.
 | Critical question | — | A question about a life-saving action; must be right to pass a lesson |
 | Safety-critical course | — | Course where the AI narrates and approved content decides (ADR-0011) |
 | Medical reviewer | — | Person who approves medical content with the content owner |
-| Content as code | — | Course content kept as versioned text files; the merge is the approval (ADR-0010) |
+| Content as code | — | Retired by ADR-0015: course content was versioned text files and the merge was the approval |
 | Closed mode | — | Deployment where no component can reach the internet; the network enforces it (ADR-0009) |
 | Pseudonymous ID | — | Learner identifier that carries no name; names stay in the customer's systems |
 | Group | — | Set of learners an instructor may see; the unit of visibility |
+| Module | — | One unit of a course: a source document (the lesson) and its test |
+| Deck | — | A slide presentation; for the TCCC course, one deck is one module |
+| Page image | — | A rendered picture of one page or slide of a document |
+| AI-evaluated | — | Label on a grade the AI gave to a free-text answer; a human can override it |
+| Problem report | — | A learner's or instructor's note that a question or slide looks wrong; goes to the course owner |
 | RTO / RPO | Atjaunošanas laika / punkta mērķis | Recovery time and recovery point objectives |
