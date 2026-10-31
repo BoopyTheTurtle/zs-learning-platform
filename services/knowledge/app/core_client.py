@@ -22,21 +22,21 @@ from app.errors import error
 log = logging.getLogger("knowledge.core")
 
 TOKEN_TTL_S = 300  # core refuses a service token that lives longer
+AUDIT_AUDIENCE = "core.audit"
 
 
-def _headers(settings: Settings) -> dict[str, str]:
+def _headers(settings: Settings, audience: str | None = None) -> dict[str, str]:
+    """Only the audit endpoint takes a token with an audience; core's other routes refuse one."""
     now = int(time.time())
-    token = jwt.encode(
-        {
-            "sub": "service:knowledge",
-            "roles": ["service"],
-            "aud": "core.audit",
-            "iat": now,
-            "exp": now + TOKEN_TTL_S,
-        },
-        settings.jwt_secret,
-        algorithm="HS256",
-    )
+    claims = {
+        "sub": "service:knowledge",
+        "roles": ["service"],
+        "iat": now,
+        "exp": now + TOKEN_TTL_S,
+    }
+    if audience:
+        claims["aud"] = audience
+    token = jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -58,7 +58,7 @@ class CoreAuditSink:
         response = httpx.post(
             self.settings.core_url.rstrip("/") + "/v1/audit/events",
             json=body,
-            headers=_headers(self.settings),
+            headers=_headers(self.settings, audience=AUDIT_AUDIENCE),
             timeout=self.settings.core_timeout_s,
         )
         response.raise_for_status()
