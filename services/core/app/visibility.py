@@ -49,7 +49,7 @@ class LearnerScope:
     group_ids: frozenset[str] | None
 
 
-def _shared_group_ids(conn: Connection, instructor_id: str, learner_id: str) -> frozenset[str]:
+def shared_group_ids(conn: Connection, instructor_id: str, learner_id: str) -> frozenset[str]:
     inst = memberships.alias("inst")
     lrn = memberships.alias("lrn")
     rows = conn.execute(
@@ -79,7 +79,7 @@ def resolve_learner_scope(
     if principal.sub == learner_id:
         return LearnerScope(learner_id, None)
     if "instructor" in principal.roles:
-        shared = _shared_group_ids(conn, principal.sub, learner_id)
+        shared = shared_group_ids(conn, principal.sub, learner_id)
         if shared:
             return LearnerScope(learner_id, shared)
     return None

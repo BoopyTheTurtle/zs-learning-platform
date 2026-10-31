@@ -114,6 +114,9 @@ learning_answers = Table(
     Column("grade_state", Text, nullable=False),  # 'graded' or 'pending' (free text, #105)
     # Why a pending answer waits: 'grader_human', 'ai_off', or 'ai_unverified'.
     Column("review_reason", Text),
+    # The learner asked a human to review an AI grade; a human graded the answer (#106).
+    Column("review_requested_at", DateTime(timezone=True)),
+    Column("review_resolved_at", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 
@@ -138,4 +141,7 @@ learning_grades = Table(
     Column("source_page", Integer),
     Column("points", JSONB),  # what the model judged, one boolean per expected point
     Column("generation", JSONB),  # model, model_version, provider, prompt_version, locality
+    # A human grade (#106) always names the instructor; any other grade has neither field.
+    Column("graded_by", Text),
+    Column("comment", Text),
 )

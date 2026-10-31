@@ -63,3 +63,10 @@ class AttemptAnswer(Strict):
 
 class AttemptSubmit(Strict):
     answers: list[AttemptAnswer]
+
+
+class HumanGradeWrite(Strict):
+    """There is no field for `evaluated_by`: a grade made through the API is always human."""
+
+    verdict: Literal["correct", "incorrect"]
+    comment: str | None = Field(default=None, max_length=1000)
