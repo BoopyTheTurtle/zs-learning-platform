@@ -52,7 +52,7 @@ export const routes: AppRoute[] = [
   { path: "/modules/:moduleId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <ModuleTestPage /> },
   // Legacy lesson pages: routed while the legacy API exists, but no longer in the navigation.
   { path: "/learn", labelKey: "nav.learn", icon: "book", roles: ["learner"], element: <LearnPage /> },
-  { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage />, tab: true },
+  { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage /> },
   { path: "/lessons/:lessonId", labelKey: "nav.lesson", icon: "book", roles: "any", element: <LessonPage /> },
   { path: "/lessons/:lessonId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <LessonTestPage /> },
   { path: "/dashboard", labelKey: "nav.dashboard", icon: "chart", roles: ["instructor"], element: <DashboardPage />, desk: true },

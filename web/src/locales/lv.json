@@ -62,7 +62,10 @@
     "continue": "Turpināt: {{title}}",
     "byModule": "Progress pa moduļiem",
     "material": "Viela",
-    "testAverage": "Testu vidējais"
+    "testAverage": "Testu vidējais",
+    "coursesTitle": "Jūsu kursi ir gatavi",
+    "coursesHint": "Atveriet kursu, izlasiet slaidus un kārtojiet moduļa testu.",
+    "openCourses": "Atvērt kursus"
   },
   "quiz": {
     "title": "Stundas tests",
@@ -502,7 +505,7 @@
     "emptyHint": "Kursi parādās, kad instruktors tos ir publicējis jūsu grupai.",
     "moduleCount_one": "{{count}} modulis",
     "moduleCount_other": "{{count}} moduļi",
-    "moduleCount_zero": "Nav moduļu",
+    "moduleCount_zero": "{{count}} moduļu",
     "open": "Atvērt kursu",
     "notFound": "Šis kurss nav pieejams.",
     "moduleNotFound": "Šis modulis nav pieejams.",
