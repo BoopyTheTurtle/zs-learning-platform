@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
+from app.core_client import get_ai_switch
 from app.main import app
 from tests import pg as pg_helper
 
@@ -23,6 +24,23 @@ def make_token(sub: str, *roles: str, **claims) -> str:
     # Parametrized clients are built at import, long before the last test runs.
     payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 3600, **claims}
     return jwt.encode(payload, SECRET, algorithm="HS256")
+
+
+class FakeAiSwitch:
+    """Core's AI switch, set by the test. On unless a test turns it off."""
+
+    def __init__(self, on: bool = True):
+        self.on = on
+
+    def enabled(self) -> bool:
+        return self.on
+
+
+@pytest.fixture(autouse=True)
+def ai_switch():
+    switch = FakeAiSwitch()
+    app.dependency_overrides[get_ai_switch] = lambda: switch
+    return switch
 
 
 @pytest.fixture(autouse=True)
@@ -126,6 +144,8 @@ class FakeGateway:
         self.chat_error: Exception | None = None
         self.locality = "local"
         self.showcase = False
+        self.model = "fake-chat-1"
+        self.model_version = "cfg-test"
 
     def embed(self, texts, classification):
         from app.gateway import Embeddings
@@ -165,7 +185,14 @@ class FakeGateway:
         reply = self.replies.pop(0) if len(self.replies) > 1 else (self.replies or [""])[0]
         if callable(reply):
             reply = reply(messages)
-        return Completion(reply, self.finish_reason, self.locality, self.showcase)
+        return Completion(
+            reply,
+            self.finish_reason,
+            self.locality,
+            self.showcase,
+            self.model,
+            self.model_version,
+        )
 
 
 class ListSink:

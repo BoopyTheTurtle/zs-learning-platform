@@ -36,6 +36,8 @@ class Completion:
     finish_reason: str | None
     locality: str  # local, private_cloud, public_cloud
     showcase: bool
+    model: str | None = None  # X-AI-Model: the model that answered (SEC-10)
+    model_version: str | None = None  # X-AI-Model-Version: the gateway's configuration version
 
 
 class Gateway(Protocol):
@@ -122,6 +124,8 @@ class HttpGateway:
             finish_reason=finish_reason,
             locality=response.headers.get("X-AI-Locality", "local"),
             showcase=response.headers.get("X-AI-Showcase", "false") == "true",
+            model=response.headers.get("X-AI-Model"),
+            model_version=response.headers.get("X-AI-Model-Version"),
         )
 
 

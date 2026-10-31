@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     # Audit events leave the service through a sink chosen by name. `log` writes one JSON
     # line; a sink that reports to core's audit log replaces it by configuration.
     audit_sink: str = "log"
+    # Core owns the audit log and the AI switch. Knowledge reaches both through its contract.
+    core_url: str = "http://core:8001"
+    core_timeout_s: float = 3.0
+    ai_switch_cache_s: float = 5.0
 
     # Ingestion. Each adapter is chosen by name, so a ClamAV or S3-compatible adapter drops in
     # by configuration (principle 3).
