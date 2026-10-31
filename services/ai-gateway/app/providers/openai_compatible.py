@@ -97,6 +97,9 @@ class OpenAICompatibleProvider:
         return assemble_stream(events)
 
     async def chat(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if payload.get("temperature") == 0 and "top_p" not in payload:
+            # Some hosted servers answer HTTP 400 to greedy sampling unless top_p is 1.
+            payload = {**payload, "top_p": 1}
         if self._stream:
             return await self._post_streaming("/chat/completions", payload)
         return await self._post("/chat/completions", payload)
