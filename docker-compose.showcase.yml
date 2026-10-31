@@ -19,7 +19,9 @@
 # passes the provider's HTTP 400 reason on, so the failure names the setting. Override with
 # GATEWAY_REASONING_EFFORT, KNOWLEDGE_ANSWER_REASONING_EFFORT, or
 # CORE_QUESTION_DRAFT_REASONING_EFFORT in .env. Thinking uses part of the token budget, so the
-# overlay also raises the answer budget; the drafting budgets are in docker-compose.yml.
+# overlay also raises the answer budget and the grading budget; the drafting budgets are in
+# docker-compose.yml. Without the grading budget a reasoning model spends the default 600 tokens
+# thinking, the gateway answers 502 "no answer text", and every free-text answer waits for a human.
 
 networks:
   egress: {}
@@ -40,3 +42,4 @@ services:
   core:
     environment:
       CORE_QUESTION_DRAFT_REASONING_EFFORT: ${CORE_QUESTION_DRAFT_REASONING_EFFORT:-low}
+      CORE_AI_GRADING_MAX_TOKENS: ${CORE_AI_GRADING_MAX_TOKENS:-3000}
