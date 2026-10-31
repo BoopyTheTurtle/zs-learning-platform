@@ -54,7 +54,7 @@ Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postg
 
 ## Working rules
 
-`main` has no GitHub protection on our plan, so these rules are the enforcement. Never commit on or push to `main`, and never use `--no-verify` or `ZS_ALLOW_MAIN_PUSH`: work on a branch and open a PR. Follow `docs/WORKFLOW.md`: branch `<area>/<topic>`, small PRs, contract changes in their own PR first, one worktree per task. Stay inside your task's directory. Match the surrounding code's style. Test names cite requirement IDs where they apply.
+`main` has no GitHub protection on our plan, so these rules are the enforcement. Never commit on or push to `main`, and never use `--no-verify` or `ZS_ALLOW_MAIN_PUSH`: work on a branch and open a PR. Follow `docs/WORKFLOW.md`: branch `<area>/<topic>`, small PRs, contract changes in their own PR first, one worktree per task. Stay inside your task's directory. Match the surrounding code's style. Test names cite requirement IDs where they apply. Before you start the stack, run the preflight in `docs/WORKFLOW.md` (branch up to date with `origin/main`, `.env` matches `.env.example`, right compose project and volumes).
 
 ## Writing
 
