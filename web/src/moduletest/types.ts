@@ -44,8 +44,8 @@ export interface GradedAnswer {
   correct_option_ids?: string[];
   explanation?: string;
   source: SourceRef;
-  grade: { evaluated_by: "rule" | "ai" | "human"; reason?: string; comment?: string | null } | null;
-  review: { state: "none" | "awaiting_human" | "requested" | "resolved" };
+  grade: { evaluated_by: "rule" | "ai" | "human"; reason?: string; comment?: string | null; graded_by?: string } | null;
+  review: { state: "none" | "awaiting_human" | "requested" | "resolved"; reason?: string | null };
 }
 
 export interface ModuleProgress {

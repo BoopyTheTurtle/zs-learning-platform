@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ApiError } from "../auth/api";
+import { useAuth } from "../auth/AuthContext";
 import PageViewer from "../knowledge/PageViewer";
+import "../reviews.css";
 import type { GradedAnswer, TestQuestion, TestResult } from "./types";
 
 interface Props {
@@ -93,8 +96,17 @@ export default function Feedback({ result, questions, versionId }: Props) {
               )}
               {answer.correct === null && <p className="notice mt-note">{t("moduleTest.awaitingNote")}</p>}
               {answer.grade?.evaluated_by === "ai" && (
+                <>
+                  <p className="notice mt-note">
+                    <span className="badge">{t("moduleTest.aiEvaluated")}</span> {answer.grade.reason}
+                  </p>
+                  <ReviewRequest answer={answer} />
+                </>
+              )}
+              {answer.grade?.evaluated_by === "human" && (
                 <p className="notice mt-note">
-                  <span className="badge">{t("moduleTest.aiEvaluated")}</span> {answer.grade.reason}
+                  <span className="badge">{t("moduleTest.gradedByInstructor")}</span>{" "}
+                  {answer.grade.comment ?? ""}
                 </p>
               )}
               {answer.explanation && (
@@ -156,6 +168,47 @@ function Chosen({
             <li key={id}>{textOf(id)}</li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Under an AI-evaluated grade: the learner may ask a human to review it (LRN-14). The AI grade
+ * stays until an instructor of the learner's group decides; the button shows once per grade.
+ */
+function ReviewRequest({ answer }: { answer: GradedAnswer }) {
+  const { t } = useTranslation();
+  const { post } = useAuth();
+  const [asked, setAsked] = useState(answer.review.state === "requested");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  if (answer.review.state === "resolved") return null;
+  if (asked) return <p className="muted small mt-note">{t("moduleTest.reviewRequested")}</p>;
+
+  async function ask() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await post(`/v1/answers/${answer.answer_id}/review-requests`, {});
+      setAsked(true);
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) setAsked(true);
+      else setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="review-request mt-note">
+      <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={ask}>
+        {t("moduleTest.requestReview")}
+      </button>
+      {failed && (
+        <span role="alert" className="error small">
+          {t("moduleTest.reviewError")}
+        </span>
       )}
     </div>
   );

@@ -33,7 +33,8 @@
     "course": "Course",
     "module": "Module",
     "questions": "Question queue",
-    "courseAdmin": "Course admin"
+    "courseAdmin": "Course admin",
+    "reviews": "Review queue"
   },
   "roles": {
     "learner": "Learner",
@@ -566,7 +567,11 @@
       "exhausted": "You have used all attempts for this test.",
       "error": "The test could not be loaded. Try again."
     },
-    "staysNote": "The module stays complete from an earlier attempt. Read the source pages for the answers you missed if you want to practise."
+    "staysNote": "The module stays complete from an earlier attempt. Read the source pages for the answers you missed if you want to practise.",
+    "requestReview": "Ask an instructor to review this grade",
+    "reviewRequested": "Review requested. An instructor will look at your answer; the AI grade stands until then.",
+    "reviewError": "The request did not go through. Try again.",
+    "gradedByInstructor": "Graded by an instructor"
   },
   "questions": {
     "title": "Question queue",
@@ -772,6 +777,41 @@
       "noModules": "Cannot publish: the course has no modules.",
       "badGroup": "The group is unknown, or you do not instruct it.",
       "invalid": "The request cannot be carried out."
+    }
+  },
+  "reviews": {
+    "queue": {
+      "title": "Review queue",
+      "intro": "Free-text answers that wait for a human grade: answers a learner asked to have reviewed, answers whose question a human grades, and answers the AI could not grade. You see only the groups you instruct. Your grade replaces the AI's; the earlier grade stays in the history.",
+      "filter": "Show answers",
+      "open": "Open",
+      "resolved": "Resolved",
+      "count_one": "{{count}} answer",
+      "count_other": "{{count}} answers",
+      "emptyOpen": "No answers wait for review.",
+      "emptyResolved": "No resolved reviews yet.",
+      "learner": "Learner {{id}}",
+      "answer": "Answer",
+      "expected": "Expected points",
+      "page": "p. {{page}}",
+      "noGrade": "No grade yet. Read the answer and the source page, then grade it.",
+      "byInstructor": "Instructor",
+      "verdict": {
+        "correct": "Correct",
+        "incorrect": "Incorrect"
+      },
+      "history": "Earlier grades kept: {{count}}.",
+      "comment": "Comment (optional, up to 1000 characters)",
+      "markCorrect": "Mark correct",
+      "markIncorrect": "Mark incorrect",
+      "gradeError": "The grade was not saved. Try again.",
+      "resolvedAt": "Resolved {{when}}.",
+      "reason": {
+        "learner_request": "Learner asked for review",
+        "grader_human": "A human grades this question",
+        "ai_off": "AI off or unavailable",
+        "ai_unverified": "AI quote did not check out"
+      }
     }
   }
 }

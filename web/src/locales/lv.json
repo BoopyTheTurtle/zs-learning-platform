@@ -33,7 +33,8 @@
     "course": "Kurss",
     "module": "Modulis",
     "questions": "Jautājumu rinda",
-    "courseAdmin": "Kursu pārvaldība"
+    "courseAdmin": "Kursu pārvaldība",
+    "reviews": "Pārskatīšanas rinda"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -569,7 +570,11 @@
       "error": "Testu neizdevās ielādēt. Mēģiniet vēlreiz."
     },
     "waitingNote": "Izvērtēšanu gaida brīvā teksta atbildes: {{count}}. Pēc tam rezultāts un moduļa pabeigšana kļūs galīgi.",
-    "staysNote": "Modulis paliek pabeigts no iepriekšēja mēģinājuma. Ja vēlaties atkārtot vielu, izlasiet avota lapas par kļūdainajām atbildēm."
+    "staysNote": "Modulis paliek pabeigts no iepriekšēja mēģinājuma. Ja vēlaties atkārtot vielu, izlasiet avota lapas par kļūdainajām atbildēm.",
+    "requestReview": "Lūgt instruktoram pārskatīt šo vērtējumu",
+    "reviewRequested": "Pārskatīšana pieprasīta. Instruktors apskatīs jūsu atbildi; līdz tam spēkā ir MI vērtējums.",
+    "reviewError": "Pieprasījumu neizdevās nosūtīt. Mēģiniet vēlreiz.",
+    "gradedByInstructor": "Novērtēja instruktors"
   },
   "questions": {
     "title": "Jautājumu rinda",
@@ -782,6 +787,41 @@
       "noModules": "Publicēt nevar: kursā nav moduļu.",
       "badGroup": "Grupa nav zināma, vai jūs to nevadāt.",
       "invalid": "Pieprasījumu nevar izpildīt."
+    }
+  },
+  "reviews": {
+    "queue": {
+      "title": "Pārskatīšanas rinda",
+      "intro": "Brīvā teksta atbildes, kas gaida cilvēka vērtējumu: atbildes, ko izglītojamais lūdza pārskatīt, atbildes uz jautājumiem, ko vērtē cilvēks, un atbildes, ko MI nevarēja novērtēt. Redzamas tikai jūsu vadīto grupu atbildes. Jūsu vērtējums aizstāj MI vērtējumu; iepriekšējais paliek vēsturē.",
+      "filter": "Rādīt atbildes",
+      "open": "Atvērtās",
+      "resolved": "Izskatītās",
+      "count_one": "{{count}} atbilde",
+      "count_other": "{{count}} atbildes",
+      "emptyOpen": "Neviena atbilde negaida pārskatīšanu.",
+      "emptyResolved": "Vēl nav izskatītu pārskatīšanu.",
+      "learner": "Izglītojamais {{id}}",
+      "answer": "Atbilde",
+      "expected": "Sagaidāmie punkti",
+      "page": "{{page}}. lpp.",
+      "noGrade": "Vērtējuma vēl nav. Izlasiet atbildi un avota lapu un novērtējiet to.",
+      "byInstructor": "Instruktors",
+      "verdict": {
+        "correct": "Pareizi",
+        "incorrect": "Nepareizi"
+      },
+      "history": "Saglabāti iepriekšējie vērtējumi: {{count}}.",
+      "comment": "Komentārs (nav obligāts, līdz 1000 rakstzīmēm)",
+      "markCorrect": "Atzīmēt kā pareizu",
+      "markIncorrect": "Atzīmēt kā nepareizu",
+      "gradeError": "Vērtējumu neizdevās saglabāt. Mēģiniet vēlreiz.",
+      "resolvedAt": "Izskatīts {{when}}.",
+      "reason": {
+        "learner_request": "Izglītojamais lūdza pārskatīt",
+        "grader_human": "Šo jautājumu vērtē cilvēks",
+        "ai_off": "MI izslēgts vai nav pieejams",
+        "ai_unverified": "MI citāts neizturēja pārbaudi"
+      }
     }
   }
 }

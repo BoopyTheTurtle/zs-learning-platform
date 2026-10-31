@@ -1,0 +1,69 @@
+/* Human review of grades (LRN-14): the instructor's queue and the learner's request. */
+
+.reviews-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.review-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-item {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+}
+
+.review-question {
+  margin: 0;
+  font-weight: 600;
+}
+
+.review-answer {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.review-answer q {
+  white-space: pre-wrap;
+}
+
+.review-form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.review-form textarea {
+  width: 100%;
+}
+
+/* The learner's side, under an AI-evaluated grade. */
+
+.review-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+@media (max-width: 480px) {
+  .review-form .btn,
+  .review-request .btn {
+    flex: 1 1 100%;
+  }
+}

@@ -1,0 +1,52 @@
+// Shapes of the human-review operations in contracts/core.openapi.yaml
+// (POST /v1/answers/{id}/review-requests, GET /v1/review-queue, POST /v1/answers/{id}/grades).
+
+export type Bilingual = { lv: string; en: string };
+
+export type ReviewReason = "grader_human" | "ai_off" | "ai_unverified" | "learner_request";
+
+export interface ReviewState {
+  state: "none" | "awaiting_human" | "requested" | "resolved";
+  reason?: ReviewReason | null;
+}
+
+export interface QueueGrade {
+  id: string;
+  evaluated_by: "rule" | "ai" | "human";
+  verdict: "correct" | "incorrect";
+  graded_at: string;
+  current: boolean;
+  reason?: string;
+  quote?: string;
+  source_page?: number;
+  graded_by?: string;
+  comment?: string | null;
+}
+
+export interface ReviewItem {
+  answer_id: string;
+  review: ReviewState;
+  /** A pseudonymous ID, never a name (SEC-18). */
+  learner_id: string;
+  group_id: string;
+  course: { id: string; title: Bilingual };
+  module: { id: string; title: Bilingual };
+  question: {
+    id: string;
+    type: "single" | "multi" | "free_text";
+    text: Bilingual;
+    explanation: Bilingual;
+    options?: { id: string; text: Bilingual; correct: boolean }[];
+    expected_points?: Bilingual[];
+    grader: "ai" | "human";
+    source: { document_id: string; version_id: string; page: number };
+  };
+  answer: { option_ids?: string[]; text?: string };
+  /** The current grade, or null while no grade exists. */
+  grade: QueueGrade | null;
+  grade_history: QueueGrade[];
+  requested_at: string;
+  resolved_at: string | null;
+}
+
+export const COMMENT_MAX = 1000;
