@@ -27,7 +27,7 @@ class Recorder:
 
 def claims_of(call):
     token = call[1]["headers"]["Authorization"].removeprefix("Bearer ")
-    return jwt.decode(token, SECRET, algorithms=["HS256"], audience="core.audit")
+    return jwt.decode(token, SECRET, algorithms=["HS256"], options={"verify_aud": False})
 
 
 def test_sec25_the_core_sink_is_chosen_by_configuration():
@@ -100,11 +100,17 @@ def test_scn06_the_answer_is_cached_for_a_few_seconds_then_asked_again(monkeypat
     assert len(recorder.calls) == 2  # at 0.0 and again at 5.1
 
 
-def test_scn06_the_switch_call_signs_as_the_service(monkeypatch):
+def test_scn06_the_switch_call_signs_as_the_service_without_an_audience(monkeypatch):
+    # Core's ordinary verifier refuses a token that carries an audience, so the status call must
+    # not send one: with the audit audience core answered 401 and the AI looked switched off.
     recorder = Recorder(payload={"enabled": True})
     switch(monkeypatch, recorder).enabled()
     assert recorder.calls[0][0] == "http://core:8001/v1/ai/status"
-    assert claims_of(recorder.calls[0])["sub"] == "service:knowledge"
+    claims = claims_of(recorder.calls[0])
+    assert claims["sub"] == "service:knowledge" and "aud" not in claims
+    # PyJWT, which core uses, rejects an audience claim when the verifier names none.
+    token = recorder.calls[0][1]["headers"]["Authorization"].removeprefix("Bearer ")
+    assert jwt.decode(token, SECRET, algorithms=["HS256"])["sub"] == "service:knowledge"
 
 
 def test_scn06_require_ai_answers_503_with_a_stable_code():
