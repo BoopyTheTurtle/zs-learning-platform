@@ -15,7 +15,7 @@ from app.config import Settings, get_settings
 from app.identity import Principal, get_principal
 from app.policy import is_allowed, normalize_classification
 from app.providers import build_provider
-from app.providers.base import Provider
+from app.providers.base import Provider, rejection_reason
 from app.schemas import ChatRequest, EmbeddingRequest
 
 audit = logging.getLogger("audit")
@@ -63,6 +63,14 @@ def _is_showcase(settings: Settings) -> bool:
     return settings.provider != "mock" and settings.provider_locality != "local"
 
 
+def _fingerprint(prompt_text: str, classification: str) -> str | None:
+    """A hash of the prompt for public payloads only. A learner's free text rides in a prompt whose
+    other parts are known, so the hash of a short answer could be guessed back (SEC-23)."""
+    if classification != "public":
+        return None
+    return hashlib.sha256(prompt_text.encode()).hexdigest()
+
+
 def _audit(**fields: Any) -> None:
     audit.info(json.dumps({"event": "ai_request", **fields}, ensure_ascii=False))
 
@@ -84,9 +92,10 @@ async def _call(
             status_code=504, detail=f"provider timed out ({type(exc).__name__})"
         ) from exc
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(
-            status_code=502, detail=f"provider error: HTTP {exc.response.status_code}"
-        ) from exc
+        detail = f"provider error: HTTP {exc.response.status_code}"
+        if reason := rejection_reason(exc.response):
+            detail += f": {reason}"
+        raise HTTPException(status_code=502, detail=detail) from exc
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=502, detail=f"provider error: {type(exc).__name__}"
@@ -121,7 +130,7 @@ async def _call(
         reasoning_tokens=reasoning_tokens(result),
         finish_reason=finish_reason,
         latency_ms=round((time.perf_counter() - started) * 1000),
-        prompt_sha256=hashlib.sha256(prompt_text.encode()).hexdigest(),
+        prompt_sha256=_fingerprint(prompt_text, classification),
     )
     return result
 

@@ -1,0 +1,131 @@
+"""Tables for database courses, modules, publication proposals, and module progress (ADR-0015).
+
+Migration `0006` creates these tables; keep the two in step. The prefix `learning_` keeps them
+apart from the file-based `courses` and `modules` in `content_tables`, which retire later.
+A module names its `knowledge` document and version by id only: core never joins to knowledge.
+"""
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Table,
+    Text,
+    false,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+from app.db import SCHEMA, metadata
+
+learning_courses = Table(
+    "learning_courses",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("title", JSONB, nullable=False),
+    Column("description", JSONB),
+    Column("safety_critical", Boolean, nullable=False),
+    Column("medical_review", Text, nullable=False, server_default="not_performed"),
+    Column("status", Text, nullable=False, server_default="draft"),  # 'draft' or 'published'
+    Column("created_by", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("published_at", DateTime(timezone=True)),
+    Column("published_by", Text),
+)
+
+learning_course_groups = Table(
+    "learning_course_groups",
+    metadata,
+    Column(
+        "course_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_courses.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "group_id", Text, ForeignKey(f"{SCHEMA}.groups.id", ondelete="CASCADE"), primary_key=True
+    ),
+)
+
+learning_modules = Table(
+    "learning_modules",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "course_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_courses.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("position", Integer, nullable=False),  # 1, 2, ... per course
+    Column("title", JSONB, nullable=False),
+    Column("document_id", UUID(as_uuid=True), nullable=False),  # a document in knowledge
+    Column("version_id", UUID(as_uuid=True), nullable=False),
+    Column("page_count", Integer),
+    Column("test_id", UUID(as_uuid=True), nullable=False, unique=True),  # reserved for #104
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+learning_slide_views = Table(
+    "learning_slide_views",
+    metadata,
+    Column(
+        "learner_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), primary_key=True
+    ),
+    Column(
+        "module_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_modules.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("page", Integer, primary_key=True),
+    Column("viewed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+learning_module_progress = Table(
+    "learning_module_progress",
+    metadata,
+    Column(
+        "learner_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), primary_key=True
+    ),
+    Column(
+        "module_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_modules.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    # The module-test result. A placeholder until #104 writes attempts and calls
+    # `course_progress.refresh_completion`.
+    Column("attempts", Integer, nullable=False, server_default="0"),
+    Column("best_score_percent", Integer),
+    Column("last_score_percent", Integer),
+    Column("passed", Boolean, nullable=False, server_default=false()),
+    Column("awaiting_review", Boolean, nullable=False, server_default=false()),
+    Column("completed_at", DateTime(timezone=True)),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+proposals = Table(
+    "proposals",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("kind", Text, nullable=False),  # 'course_publication' now; 'question' with #102
+    Column("status", Text, nullable=False, server_default="draft"),
+    Column("origin", Text, nullable=False, server_default="human"),
+    Column("proposed_by", Text, nullable=False),
+    Column("target_id", UUID(as_uuid=True), nullable=False),  # the course (or, later, question)
+    Column(
+        "course_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_courses.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("module_id", UUID(as_uuid=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("decided_by", Text),
+    Column("decided_at", DateTime(timezone=True)),
+    Column("decision_note", Text),
+)

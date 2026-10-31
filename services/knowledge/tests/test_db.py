@@ -49,7 +49,7 @@ def test_upgrade_records_the_head_revision_in_the_knowledge_schema(pg):
     command.upgrade(alembic_config(url), "head")
     with psycopg.connect(url) as conn:
         rows = conn.execute("SELECT version_num FROM knowledge.alembic_version").fetchall()
-    assert rows == [("0005",)]
+    assert rows == [("publish_lifecycle",)]
 
 
 def test_upgrade_can_run_twice(pg):

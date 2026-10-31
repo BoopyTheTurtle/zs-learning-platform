@@ -1,0 +1,91 @@
+// Shapes of the question and proposal operations in contracts/core.openapi.yaml
+// (GET /v1/proposals, POST /v1/proposals/{id}/approve, PATCH and DELETE /v1/questions/{id}).
+
+export interface Bilingual {
+  lv: string;
+  en?: string;
+}
+
+export type QuestionType = "single" | "multi" | "free_text";
+
+export interface ChoiceOption {
+  id: string;
+  text: Bilingual;
+  correct: boolean;
+}
+
+export interface SourceRef {
+  document_id: string;
+  version_id: string;
+  /** Counts from 1; a slide in a deck. */
+  page: number;
+}
+
+export interface GenerationInfo {
+  model: string;
+  model_version?: string | null;
+  provider: string;
+  prompt_version?: string | null;
+  locality: "local" | "hosted_showcase";
+}
+
+/** The staff view of a question, with its correct answers. */
+export interface Question {
+  id: string;
+  module_id: string;
+  version: number;
+  status: "draft" | "approved";
+  origin: "human" | "ai";
+  proposal_id?: string | null;
+  type: QuestionType;
+  critical: boolean;
+  tier: "CLS" | "medic";
+  text: Bilingual;
+  explanation: Bilingual;
+  options?: ChoiceOption[];
+  expected_points?: Bilingual[];
+  grader?: "ai" | "human";
+  source: SourceRef;
+  topics: string[];
+  generation?: GenerationInfo;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  approved_by?: string | null;
+  approved_at?: string | null;
+}
+
+export interface Proposal {
+  id: string;
+  kind: "question" | "course_publication";
+  status: "draft" | "approved" | "rejected";
+  origin: "human" | "ai";
+  proposed_by: string;
+  target_id: string;
+  course_id: string;
+  module_id?: string | null;
+  question?: Question;
+  generation?: GenerationInfo;
+  created_at: string;
+  decided_by?: string | null;
+  decided_at?: string | null;
+  decision_note?: string | null;
+}
+
+/** A proposal of kind `question` always carries its question. */
+export type QuestionProposal = Proposal & { question: Question };
+
+export function isQuestionProposal(p: Proposal): p is QuestionProposal {
+  return p.kind === "question" && p.question !== undefined;
+}
+
+/** The fields a PATCH may change (`QuestionPatch`). The status is not one of them. */
+export interface QuestionPatch {
+  text: Bilingual;
+  explanation: Bilingual;
+  options?: { id?: string; text: Bilingual; correct: boolean }[];
+  expected_points?: Bilingual[];
+  grader?: "ai" | "human";
+}
+
+export const TEXT_MAX = 1000;

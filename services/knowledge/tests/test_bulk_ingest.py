@@ -1,5 +1,6 @@
-"""DOC-01, DOC-04, SEC-25: the bulk-ingest tool loads a folder through the upload route, leaves
-every version in review, skips what the service already holds, and approves only on request."""
+"""DOC-01, DOC-04, SEC-25: the bulk-ingest tool loads a folder through the upload route, which
+publishes every version, skips what the service already holds, and publishes a version left in
+review from before upload published only on request."""
 
 import io
 from pathlib import Path
@@ -12,6 +13,7 @@ from app.main import app
 from app.tools import bulk_ingest as tool
 from tests import files
 from tests.conftest import make_token
+from tests.corpus import leave_in_review
 from tests.pptx_files import make_pptx, shape, title
 
 EN_PAGE = [
@@ -170,7 +172,7 @@ def test_doc01_identical_files_collapse_to_the_one_without_a_copy_marker(tmp_pat
 # --- ingest ---
 
 
-def test_doc01_latvian_decks_land_in_review_as_latvian_public_course_modules(tmp_path, upload_env):
+def test_doc01_latvian_decks_are_published_as_latvian_public_course_modules(tmp_path, upload_env):
     root = tmp_path / "decks"
     root.mkdir()
     deck = make_pptx([[title("Žņaugs"), shape("Žņaugu uzliek virs brūces.")]])
@@ -181,7 +183,7 @@ def test_doc01_latvian_decks_land_in_review_as_latvian_public_course_modules(tmp
     code, output = run("--as", "owner1", "ingest", str(root), api=api_as("content_owner"))
     assert code == 0, output
     assert "2 ingested" in output
-    assert statuses(upload_env) == [("public", "in_review")] * 2
+    assert statuses(upload_env) == [("public", "published")] * 2
     with upload_env.engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -195,11 +197,11 @@ def test_doc01_latvian_decks_land_in_review_as_latvian_public_course_modules(tmp
     }
 
 
-def test_doc01_every_file_lands_in_review_with_chunks_and_a_derived_title(folder, upload_env):
+def test_doc01_every_file_is_published_with_chunks_and_a_derived_title(folder, upload_env):
     code, output = run("--as", "owner1", "ingest", str(folder), api=api_as("content_owner"))
     assert code == 0, output
     assert "3 ingested" in output
-    assert statuses(upload_env) == [("public", "in_review")] * 3
+    assert statuses(upload_env) == [("public", "published")] * 3
     with upload_env.engine.connect() as conn:
         titles = conn.execute(text("SELECT title FROM documents ORDER BY title")).scalars().all()
         chunks = conn.execute(text("SELECT count(*) FROM chunks")).scalar_one()
@@ -219,7 +221,7 @@ def test_doc04_the_classification_flag_sets_every_documents_level(folder, upload
         api=api_as("content_owner"),
     )  # fmt: skip
     assert code == 0
-    assert statuses(upload_env) == [("internal", "in_review")] * 3
+    assert statuses(upload_env) == [("internal", "published")] * 3
 
 
 def test_doc01_a_second_run_uploads_nothing(folder, upload_env):
@@ -227,7 +229,7 @@ def test_doc01_a_second_run_uploads_nothing(folder, upload_env):
     run("--as", "owner1", "ingest", str(folder), api=api)
     code, output = run("--as", "owner1", "ingest", str(folder), api=api)
     assert code == 0
-    assert "3 skipped" in output and "already uploaded (in_review)" in output
+    assert "3 skipped" in output and "already uploaded (published)" in output
     assert len(statuses(upload_env)) == 3
 
 
@@ -307,59 +309,79 @@ def test_a_rejected_token_triggers_one_new_login(folder, upload_env):
     assert len(logins) == 2
 
 
-# --- human control: ingest never approves (principle 4), approve-pending does when asked ---
+# --- human control: approve-pending publishes what waits in review, when asked ---
 
 
-def test_ingest_never_approves_and_emits_no_approval_audit_event(folder, index_env):
+def waiting(env):
+    """Ingest the folder, then put every version back in review, as before upload published."""
+    leave_in_review(env)
+    env.sink.events.clear()
+
+
+def test_sec25_ingest_publishes_under_the_uploaders_login_and_audits_it(folder, index_env):
     run("--as", "owner1", "ingest", str(folder), api=api_as("content_owner"))
-    assert statuses(index_env) == [("public", "in_review")] * 3
-    assert index_env.sink.events == []
-    assert index_env.gateway.embed_calls == []
+    assert statuses(index_env) == [("public", "published")] * 3
+    assert index_env.sink.actions() == ["version.upload"] * 3
+    assert {e.actor for e in index_env.sink.events} == {"owner1"}
 
 
 def test_sec25_approve_pending_goes_through_the_endpoint_and_audits_the_curator(folder, index_env):
     run("--as", "owner1", "ingest", str(folder), api=api_as("content_owner"))
+    waiting(index_env)
     code, output = run("--as", "owner1", "approve-pending", "--yes", api=api_as("content_owner"))
     assert code == 0, output
     assert "3 approved" in output
-    assert statuses(index_env) == [("public", "approved")] * 3
-    assert index_env.sink.actions() == ["version.approve"] * 3
+    assert statuses(index_env) == [("public", "published")] * 3
+    assert index_env.sink.actions() == ["version.upload"] * 3
     assert {e.actor for e in index_env.sink.events} == {"owner1"}
 
 
 def test_approve_pending_asks_first_and_a_no_approves_nothing(folder, index_env):
     run("--as", "owner1", "ingest", str(folder), api=api_as("content_owner"))
+    waiting(index_env)
     code, output = run("--as", "owner1", "approve-pending", api=api_as("content_owner"), answer="n")
     assert code == 0
     assert "Cancelled" in output
-    assert statuses(index_env) == [("public", "in_review")] * 3
+    assert statuses(index_env) == [("public", "processed")] * 3
     assert index_env.sink.events == []
 
 
 def test_approve_pending_dry_run_and_match_narrow_the_set(folder, index_env):
     run("--as", "owner1", "ingest", str(folder), api=api_as("content_owner"))
+    waiting(index_env)
     api = api_as("content_owner")
     code, output = run("--as", "owner1", "approve-pending", "--dry-run", api=api)
     assert code == 0 and "3 versions wait in review" in output
     assert index_env.sink.events == []
     code, output = run("--as", "owner1", "approve-pending", "--yes", "--match", "airway", api=api)
     assert code == 0 and "1 approved" in output
-    assert sorted(s for _, s in statuses(index_env)) == ["approved", "in_review", "in_review"]
+    assert sorted(s for _, s in statuses(index_env)) == ["processed", "processed", "published"]
 
 
 def test_approve_pending_with_a_role_that_may_not_approve_fails_and_approves_nothing(
     folder, index_env
 ):
     run("--as", "owner1", "ingest", str(folder), api=api_as("content_owner"))
+    waiting(index_env)
     code, output = run(
         "--as", "instr1", "approve-pending", "--yes", api=api_as("instructor", sub="instr1")
     )
     assert code == tool.EXIT_FAILED
     assert "role_not_permitted" in output
-    assert statuses(index_env) == [("public", "in_review")] * 3
+    assert statuses(index_env) == [("public", "processed")] * 3
 
 
-def test_approve_pending_with_nothing_waiting_succeeds(index_env):
+def test_approve_pending_with_nothing_waiting_succeeds(folder, index_env):
+    run("--as", "owner1", "ingest", str(folder), api=api_as("content_owner"))
     code, output = run("--as", "owner1", "approve-pending", "--yes", api=api_as("content_owner"))
     assert code == 0
     assert "Nothing is waiting" in output
+
+
+def test_doc01_latvian_titles_print_on_a_console_that_lacks_their_letters(monkeypatch):
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", console)
+    tool.utf8_streams()
+    print("Cirkulācija un asiņošanas kontrole")
+    console.flush()
+    assert console.buffer.getvalue().decode("utf-8").startswith("Cirkulācija")

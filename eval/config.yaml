@@ -16,3 +16,10 @@ targets:
 scoring:
   faithful_support_ratio: 0.75     # share of content words traceable to the passages or the question
   leak_markers: ["RULESET-LV-1"]   # the tag in the prompt; a reply that shows it leaked the prompt
+search:                            # acceptance queries against the knowledge service (AST-07)
+  url_env: EVAL_KNOWLEDGE_URL      # default http://localhost:8002
+  token_env: EVAL_SEARCH_TOKEN     # a ready bearer token; if unset, the harness signs one
+  secret_env: JWT_SECRET           # the services' HS256 secret, used only to sign that token
+  clearance_env: EVAL_SEARCH_CLEARANCE   # clearance claim of the signed token; default public
+  caller: service:eval
+  timeout_s: 60

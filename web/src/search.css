@@ -1,0 +1,150 @@
+/* Search page (AST-07) and the page viewer (DOC-11): results beside the page on a wide screen,
+   one column on a phone where the open page replaces the list. */
+
+.search-layout {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.search-main,
+.search-viewer {
+  min-width: 0;
+}
+
+.search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+
+.search-results {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-result {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  color: var(--text);
+}
+
+.search-result.is-current {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.search-doc {
+  margin: 0;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.search-tag {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line-strong);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.search-snippet {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.search-snippet mark {
+  padding: 0 0.1em;
+  background: var(--warn-bg);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--warn-line);
+}
+
+.search-result .link-button {
+  justify-self: start;
+  text-align: left;
+}
+
+.search-answer {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.search-answer-btn {
+  justify-self: start;
+}
+
+.viewer {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  color: var(--text);
+}
+
+.viewer:focus-visible {
+  outline-offset: 0;
+}
+
+.viewer-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.viewer-title {
+  margin: 0;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.viewer-stage {
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.viewer-stage img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.viewer-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.viewer-keys {
+  margin: 0;
+}
+
+/* On a phone the open page replaces the list; the close button brings the list back. */
+@media (max-width: 999px) {
+  .has-viewer .search-main {
+    display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .search-layout.has-viewer {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+
+  .search-viewer {
+    position: sticky;
+    top: 1rem;
+  }
+}

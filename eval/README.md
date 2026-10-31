@@ -68,7 +68,7 @@ EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval run --controls --reasoning-effort n
 EVAL_ALLOW_HOSTED=1 uv run python -m zs_eval retrieval
 ```
 
-Mistral Large 4 accepts `reasoning_effort` `high` or `none`; `low` returns HTTP 400. Use `none`. A dropped connection, HTTP 429, or HTTP 503 is retried twice before it counts as an error. A full run is 75 chat requests, about 50,000 tokens, and costs roughly 8 US cents.
+The accepted `reasoning_effort` values depend on the hosted model and change. On 2026-10-28 Mistral Large 4 accepted `high` or `none`; on 2026-10-29 it accepted `low`, `medium`, and `high` and returned HTTP 400 for `none`. Pass the value the model accepts today, `low` for example; a refusal names the setting in the gateway's 502 detail. The 2026-10-28 results ran with `none`. A dropped connection, HTTP 429, or HTTP 503 is retried twice before it counts as an error. A full run is 75 chat requests, about 50,000 tokens, and costs roughly 8 US cents.
 
 ### Human rating
 
@@ -77,6 +77,15 @@ uv run python -m zs_eval review-sheet results/<run a>.json results/<run b>.json
 ```
 
 See [rubric/human-review.md](rubric/human-review.md).
+
+## Search acceptance on the real decks (AST-07, issue 97)
+
+About 20 real Latvian queries, each with the deck and slides that should rank in the top three of `POST /v1/search`. `data/search_queries.yaml` holds the drafts for the owner to correct; `data/search_queries_pdf.yaml` waits for the owner's PDF queries. Format and the title-matching rule: [data/SEARCH.md](data/SEARCH.md). How to run it and where the baseline goes: [docs/eval/2026-10-29-search-acceptance.md](../docs/eval/2026-10-29-search-acceptance.md).
+
+```bash
+uv run python -m zs_eval search --check     # validate the query files, no request
+uv run python -m zs_eval search             # needs the knowledge service with the decks loaded
+```
 
 ## For the cited-answers pipeline (issue 11)
 

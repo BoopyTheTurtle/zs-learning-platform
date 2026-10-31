@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 // Dev proxy: the browser talks to one origin; Vite forwards to the services.
 // Inside compose the targets are service names; on the host they are localhost.
@@ -9,6 +9,7 @@ const gateway = process.env.GATEWAY_URL ?? "http://localhost:8003";
 
 export default defineConfig({
   plugins: [react()],
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"], restoreMocks: true },
   server: {
     port: 5173,
     proxy: {

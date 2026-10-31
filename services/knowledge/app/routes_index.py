@@ -1,9 +1,11 @@
-"""Approve a version into the index, revoke it, and search it (DOC-07, DOC-08, RAG-01, RAG-03,
-RAG-04, AST-01).
+"""Withdraw a published version, search the published index, and the deprecated approve, reject,
+and revoke calls (DOC-07, DOC-08, RAG-01, RAG-03, RAG-04, AST-01, AST-06).
 
-Approval is the only door into the index. It embeds the version's chunks through the gateway,
-then in one transaction stores the embeddings, marks the version approved, and supersedes the
-version it replaces. Search reads through the read-only AI role and the view of approved chunks.
+Upload publishes (ADR-0016; see routes_documents), so nothing waits for approval. Withdrawal is the
+only way a version leaves the index besides supersession: one transaction changes the status and
+deletes the chunks and their embeddings. Search reads through the read-only AI role and the view
+of published chunks. `approve` and `revoke` stay as thin wrappers until the web drops them:
+`revoke` calls withdraw, and `approve` publishes only a version that predates the change.
 """
 
 import logging
@@ -18,9 +20,11 @@ from app import repo
 from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
 from app.config import Settings, get_settings
 from app.db import get_ai_ro_engine, get_rw_engine
-from app.gateway import Gateway, GatewayError, GatewayPolicyError, get_gateway
+from app.errors import error
+from app.gateway import Gateway, GatewayError, get_gateway
 from app.identity import Principal, get_principal
-from app.routes_documents import VersionOut, error, require_manager
+from app.publication import audit_publication, embed_texts, supersede_current
+from app.routes_documents import VersionOut, require_manager
 from app.search import Passage, search_passages
 
 log = logging.getLogger("knowledge.index")
@@ -41,20 +45,10 @@ def parse_version_id(value: str) -> uuid.UUID:
         raise error(404, "version_not_found", "No such version.") from None
 
 
-def embed_all(
-    gateway: Gateway, rows: list[tuple[uuid.UUID, str]], classification: str, batch: int
-) -> tuple[str, list[list[float]]]:
-    """Embed every chunk text in batches. Returns the model id the gateway reports and the
-    vectors in chunk order. One model must serve all batches."""
-    vectors: list[list[float]] = []
-    model = ""
-    for start in range(0, len(rows), batch):
-        result = gateway.embed([text for _, text in rows[start : start + batch]], classification)
-        if model and result.model != model:
-            raise GatewayError("the embedding model changed in the middle of one version")
-        model = result.model
-        vectors.extend(result.vectors)
-    return model, vectors
+def _version_out(conn, principal: Principal, version_id: uuid.UUID) -> VersionOut:
+    return VersionOut.model_validate(
+        repo.get_version(conn, version_id, principal.clearance), from_attributes=True
+    )
 
 
 def approve_version(
@@ -65,114 +59,85 @@ def approve_version(
     principal: Principal,
     version_id: uuid.UUID,
 ) -> VersionOut:
+    """Deprecated. A published version is returned unchanged: the upload already approved it.
+    A `processed` version, left over from before upload published, is published now, so the
+    versions that waited in review are not stranded. Any other status is a conflict."""
     with engine.connect() as conn:
         found = repo.get_version(conn, version_id, principal.clearance)
         if found is None:
             raise error(404, "version_not_found", "No such version.")
-        if found.status != "in_review":
+        if found.status == "published":
+            return VersionOut.model_validate(found, from_attributes=True)
+        if found.status != "processed":
             raise error(
                 409, "version_not_in_review", "Only a version that is in review can be approved."
             )
         rows = repo.chunk_texts(conn, version_id)
 
     # The model call happens before the transaction opens, so no row stays locked while it runs.
-    try:
-        model, vectors = embed_all(gateway, rows, found.classification, settings.embed_batch_size)
-    except GatewayPolicyError as exc:
-        raise error(
-            409,
-            "embedding_policy_refused",
-            "The model gateway may not receive a document with this classification.",
-        ) from exc
-    except GatewayError as exc:
-        log.error("embedding failed for version %s: %s", version_id, exc)
-        raise error(
-            503, "embedding_unavailable", "The embedding model is unavailable. Try again later."
-        ) from exc
+    model, vectors = embed_texts(
+        gateway, [text for _, text in rows], found.classification, settings.embed_batch_size
+    )
 
-    superseded = None
     with engine.begin() as conn:
         current = repo.get_version(conn, version_id, principal.clearance, lock=True)
         if current is None:
             raise error(404, "version_not_found", "No such version.")
-        if current.status != "in_review":
+        if current.status != "processed":
             raise error(
                 409, "version_not_in_review", "Only a version that is in review can be approved."
             )
-        if current.classification != found.classification:
-            # The chunks went to the gateway under the old level. Embed again under the new one.
-            raise error(
-                409,
-                "classification_changed",
-                "The classification changed while the version was being approved. Approve again.",
-            )
         repo.lock_document(conn, current.document_id)
-        previous = repo.approved_version_of(conn, current.document_id)
-        if previous is not None:
-            repo.drop_from_index(conn, previous.id)
-            repo.set_status(conn, previous.id, "superseded")
-            superseded = previous
+        superseded = supersede_current(conn, current.document_id)
         repo.store_embeddings(conn, rows, vectors, model)
         repo.set_status(
-            conn, version_id, "approved", approved_at=func.now(), approved_by=principal.sub
+            conn, version_id, "published", published_at=func.now(), published_by=principal.sub
         )
-        out = VersionOut.model_validate(
-            repo.get_version(conn, version_id, principal.clearance), from_attributes=True
-        )
+        out = _version_out(conn, principal, version_id)
 
-    detail = {
-        "document_id": str(found.document_id),
-        "version_number": found.version_number,
-        "classification": found.classification,
-    }
-    emit_safely(
+    audit_publication(
         sink,
-        AuditEvent(
-            "version.approve",
-            principal.sub,
-            str(version_id),
-            {**detail, "chunks": len(rows), "embedding_model": model},
-        ),
+        principal.sub,
+        version_id=version_id,
+        document_id=found.document_id,
+        version_number=found.version_number,
+        classification=found.classification,
+        chunks=len(rows),
+        model=model,
+        superseded=superseded,
+        via="approve",
     )
-    if superseded is not None:
-        emit_safely(
-            sink,
-            AuditEvent(
-                "version.supersede",
-                principal.sub,
-                str(superseded.id),
-                {
-                    **detail,
-                    "version_number": superseded.version_number,
-                    "superseded_by": str(version_id),
-                },
-            ),
-        )
     return out
 
 
-def revoke_version(
-    engine: Engine, sink: AuditSink, principal: Principal, version_id: uuid.UUID
+def withdraw_version(
+    engine: Engine,
+    sink: AuditSink,
+    principal: Principal,
+    version_id: uuid.UUID,
+    curators: tuple[str, ...],
 ) -> VersionOut:
     """One transaction: the status change and the deletion of the chunks and their embeddings.
-    No reader sees the version without its chunks gone, or its chunks without the status."""
+    No reader sees the version without its chunks gone, or its chunks without the status.
+    A curator may withdraw any version; an instructor only one they uploaded."""
     with engine.begin() as conn:
         found = repo.get_version(conn, version_id, principal.clearance, lock=True)
         if found is None:
             raise error(404, "version_not_found", "No such version.")
-        if found.status != "approved":
-            raise error(409, "version_not_approved", "Only an approved version can be revoked.")
+        is_uploader = found.created_by == principal.sub
+        if not principal.roles.intersection(curators) and not is_uploader:
+            raise error(403, "role_not_permitted", "Only the uploader or a curator may withdraw.")
+        if found.status != "published":
+            raise error(409, "version_not_published", "Only a published version can be withdrawn.")
         removed = repo.drop_from_index(conn, version_id)
         repo.set_status(
-            conn, version_id, "revoked", revoked_at=func.now(), revoked_by=principal.sub
+            conn, version_id, "withdrawn", withdrawn_at=func.now(), withdrawn_by=principal.sub
         )
-        out = VersionOut.model_validate(
-            repo.get_version(conn, version_id, principal.clearance), from_attributes=True
-        )
+        out = _version_out(conn, principal, version_id)
     emit_safely(
         sink,
         AuditEvent(
-            "version.revoke",
+            "version.withdraw",
             principal.sub,
             str(version_id),
             {
@@ -180,6 +145,7 @@ def revoke_version(
                 "version_number": found.version_number,
                 "classification": found.classification,
                 "chunks_removed": removed,
+                "by_uploader": is_uploader,
             },
         ),
     )
@@ -207,8 +173,11 @@ class PassageOut(BaseModel):
     version_id: uuid.UUID
     version_number: int
     classification: str
+    page: int
     page_start: int | None
     page_end: int | None
+    snippet: str
+    page_image_url: str
     heading_path: list[str]
     text: str
     score: float
@@ -252,15 +221,29 @@ def run_search(
     return ("hybrid" if embedding is not None else "keyword"), passages
 
 
-def build_index_router(curators: tuple[str, ...]) -> APIRouter:
+def build_index_router(curators: tuple[str, ...], uploaders: tuple[str, ...]) -> APIRouter:
     router = APIRouter()
 
     def curator(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
         return require_manager(principal, curators)
 
-    Curator = Annotated[Principal, Depends(curator)]
+    def withdrawer(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+        """Whether an instructor uploaded the version is known once it is loaded."""
+        return require_manager(principal, uploaders)
 
-    @router.post("/v1/versions/{version_id}/approve", response_model=VersionOut)
+    Curator = Annotated[Principal, Depends(curator)]
+    Withdrawer = Annotated[Principal, Depends(withdrawer)]
+
+    @router.post("/v1/versions/{version_id}/withdraw", response_model=VersionOut)
+    def withdraw(
+        version_id: str,
+        principal: Withdrawer,
+        engine: Annotated[Engine, Depends(get_engine)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
+    ):
+        return withdraw_version(engine, sink, principal, parse_version_id(version_id), curators)
+
+    @router.post("/v1/versions/{version_id}/approve", response_model=VersionOut, deprecated=True)
     def approve(
         version_id: str,
         principal: Curator,
@@ -273,14 +256,15 @@ def build_index_router(curators: tuple[str, ...]) -> APIRouter:
             engine, gateway, sink, settings, principal, parse_version_id(version_id)
         )
 
-    @router.post("/v1/versions/{version_id}/revoke", response_model=VersionOut)
+    @router.post("/v1/versions/{version_id}/revoke", response_model=VersionOut, deprecated=True)
     def revoke(
         version_id: str,
         principal: Curator,
         engine: Annotated[Engine, Depends(get_engine)],
         sink: Annotated[AuditSink, Depends(get_audit_sink)],
     ):
-        return revoke_version(engine, sink, principal, parse_version_id(version_id))
+        # A curator holds a curator role, so the uploader rule never applies here.
+        return withdraw_version(engine, sink, principal, parse_version_id(version_id), curators)
 
     @router.post("/v1/search", response_model=SearchResponse)
     def search(

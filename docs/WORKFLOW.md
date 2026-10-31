@@ -11,7 +11,7 @@ One directory has one owner team (see `.github/CODEOWNERS`). Work inside your ar
 | `services/core/` | A (`AgateKa`), Em (`Emils-T`) |
 | `services/knowledge/` | A (`AgateKa`), Ed (`BoopyTheTurtle`) |
 | `services/ai-gateway/`, `eval/`, `infra/`, `.github/` | Ed |
-| `web/` | S (joins later; Ed until then) |
+| `web/` | S (`sintijamarkus`) |
 | `content/` | Content owner (to be named; Ed until then). Content authors do not edit code; code authors do not edit wording or answers |
 | `contracts/` | All four; every owner of an affected service approves |
 | `docs/`, root files | Ed; anyone may propose |
@@ -58,6 +58,24 @@ Rules for agents (also in `CLAUDE.md`):
 3. Never commit secrets, `.env` files, real documents, or model weights.
 4. Run the service's tests and lint before pushing.
 5. Cite requirement IDs (`AST-02`) in PR descriptions and test names where they apply.
+6. Run the preflight below before starting the stack. State the branch and commit you run.
+
+## Running the stack locally
+
+Run this preflight before `docker compose up`. Each check below comes from a failure on 2026-10-31.
+
+1. **Branch.** `git branch --show-current` and `git fetch`, then `git rev-list --count HEAD..origin/main`. Run the app from up-to-date `main`, or a branch rebased on it. A stale branch lacks migrations that the shared database volume already applied, and core and knowledge exit with `Can't locate revision`. Login then fails with a proxy error, because the web app cannot reach core.
+2. **`.env`.** Compare its keys with `.env.example`. An old `.env` without `CORE_ENV` stops compose before anything starts.
+3. **Project and volumes.** Compose names the project after the folder, and data lives in `<project>_pgdata` and `<project>_knowledge_blobs`. A different project name shows an empty or older database. If a course looks gone, list `docker volume ls` and look in the other volumes before suspecting data loss. Never `docker compose down -v`.
+4. **Demo stack.** The published TCCC course and the hosted Mistral showcase (ADR-0014) belong to project `zsdemo`:
+
+   ```bash
+   docker compose -p zsdemo --env-file <demo .env> \
+     -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.showcase.yml up --build -d
+   ```
+
+   Never swap in the mock gateway for a demo.
+5. **Gateway and provider.** If answers fail with `HTTP 502`, the knowledge log hides the reason. Call the gateway with a test token, or the provider directly, and read the body. Provider quirks live in the adapter (`services/ai-gateway/app/providers/`). Example: Mistral Large 4 answers HTTP 400 to `temperature: 0` unless `top_p` is 1 (fixed in #136).
 
 ## Enforcing the rules without GitHub protection
 

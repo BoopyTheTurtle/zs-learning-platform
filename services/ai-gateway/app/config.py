@@ -50,9 +50,16 @@ class Settings(BaseSettings):
     external_hosts: str = ""  # comma-separated allow-list, for example "api.mistral.ai"
 
     # Default reasoning effort for providers that support it; a caller may override per request.
+    # Which values a provider accepts varies by model (some reject `none`, some reject `low`):
+    # the provider's HTTP 400 comes back in the gateway's 502 detail.
     reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
 
-    max_tokens_per_request: int = 4096
+    # Ceiling on a request's `max_tokens` and the default when a caller sets none (NFR-10). A
+    # reasoning model spends part of it on thinking before the answer, so it is generous.
+    max_tokens_per_request: int = 16000
+    # Read provider answers as a stream and fold them into one completion, so a long generation is
+    # not cut by a provider's idle-connection limit. Off only for a server that mishandles streams.
+    stream_upstream: bool = True
     request_timeout_s: float = 300.0  # CPU inference loads and runs slowly
 
     jwt_secret: str = Field(

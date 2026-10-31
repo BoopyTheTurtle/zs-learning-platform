@@ -14,5 +14,6 @@ def build_provider(settings: Settings) -> Provider:
             base_url=settings.base_url,
             api_key=settings.api_key,
             timeout_s=settings.request_timeout_s,
+            stream=settings.stream_upstream,
         )
     raise ValueError(f"unknown provider: {settings.provider}")

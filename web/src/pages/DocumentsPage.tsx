@@ -13,7 +13,14 @@ function formatSize(bytes: number): string {
 
 function Status({ status }: { status: DocVersion["status"] }) {
   const { t } = useTranslation();
-  const tone = status === "approved" ? "badge-ok" : status === "in_review" ? "badge-warn" : status === "revoked" ? "badge-crit" : "";
+  const tone =
+    status === "approved" || status === "published"
+      ? "badge-ok"
+      : status === "in_review"
+        ? "badge-warn"
+        : status === "revoked" || status === "withdrawn"
+          ? "badge-crit"
+          : "";
   return <span className={`badge ${tone}`}>{t(`documents.status.${status}`)}</span>;
 }
 

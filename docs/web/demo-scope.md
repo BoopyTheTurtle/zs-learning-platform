@@ -34,7 +34,7 @@ Each of these shows a visible "Simulēts" badge or a labelled placeholder, never
 | Module-end test | #60 | not shown; tests stay per lesson |
 | Per-person answer history, learner-question analytics | #59 | not shown |
 | Voice answers, offline and sync | not built | not shown |
-| In-app content editing | ADR-0010: instructors propose, the content owner approves, `content/` stays the source of truth | not shown |
+| In-app course editing | ADR-0015: instructors create courses and tests in the app, the content owner approves; ticket #108 | not shown |
 
 ## Running it
 

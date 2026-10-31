@@ -50,6 +50,8 @@ services:
       GATEWAY_CONFIG_VERSION: ${GATEWAY_CONFIG_VERSION:-dev-1}
       GATEWAY_HOSTED_SHOWCASE: ${GATEWAY_HOSTED_SHOWCASE:-false}
       GATEWAY_REASONING_EFFORT: ${GATEWAY_REASONING_EFFORT:-}
+      GATEWAY_MAX_TOKENS_PER_REQUEST: ${GATEWAY_MAX_TOKENS_PER_REQUEST:-16000}
+      GATEWAY_STREAM_UPSTREAM: ${GATEWAY_STREAM_UPSTREAM:-true}
       GATEWAY_EXTERNAL_HOSTS: ${GATEWAY_EXTERNAL_HOSTS:-}
     networks:
       app: {}
@@ -85,6 +87,8 @@ services:
       CORE_DATABASE_URL: postgresql://core_app:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       CORE_KNOWLEDGE_URL: http://knowledge:8002
       CORE_GATEWAY_URL: http://ai-gateway:8003
+      CORE_QUESTION_DRAFT_MAX_TOKENS: ${CORE_QUESTION_DRAFT_MAX_TOKENS:-12000}
+      CORE_QUESTION_DRAFT_REASONING_EFFORT: ${CORE_QUESTION_DRAFT_REASONING_EFFORT:-}
     volumes:
       # Course files (ADR-0010). The loader reads them at start; core never writes here.
       - ./content:/content:ro
