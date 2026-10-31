@@ -101,4 +101,4 @@ Removal waits on finding 2: the instructor dashboard needs a module-test version
 
 ## Left behind
 
-The QA copy runs as Docker project `zsqa` (containers, the volumes `zsqa_pgdata` and `zsqa_knowledge_blobs`, and the network set). It holds the QA uploads and attempts and never touches `zsdemo`. The `zs_ollama` volume was mounted into it as an external volume and is unchanged. Stop it with `docker compose -p zsqa down` and remove the two `zsqa_` volumes by name when the report is no longer needed. Never name `zs_ollama` in that cleanup.
+The QA copy ran as Docker project `zsqa`. It is stopped, and its containers are gone. Two volumes remain, `zsqa_pgdata` and `zsqa_knowledge_blobs`, with the QA uploads and attempts; remove them by name when the report is no longer needed. The `zs_ollama` volume was mounted into the copy as an external volume and is unchanged; never name it in that cleanup. The demo stack (`zsdemo`) kept running and its data is unchanged.
