@@ -59,6 +59,14 @@ def _label(response: Response, settings: Settings) -> None:
     response.headers["X-AI-Showcase"] = "true" if _is_showcase(settings) else "false"
 
 
+def _label_model(
+    response: Response, settings: Settings, result: dict[str, Any], requested: str
+) -> None:
+    """Name the model and setup that answered, so a caller can audit them (SEC-10)."""
+    response.headers["X-AI-Model"] = str(result.get("model") or requested)
+    response.headers["X-AI-Model-Version"] = settings.config_version
+
+
 def _is_showcase(settings: Settings) -> bool:
     return settings.provider != "mock" and settings.provider_locality != "local"
 
@@ -176,7 +184,9 @@ async def chat_completions(
         payload["reasoning_effort"] = settings.reasoning_effort
     prompt = "\n".join(m.content for m in body.messages)
     _label(response, settings)
-    return await _call("chat", payload, prompt, principal, settings, provider, classification)
+    result = await _call("chat", payload, prompt, principal, settings, provider, classification)
+    _label_model(response, settings, result, payload["model"])
+    return result
 
 
 @app.post("/v1/embeddings")
@@ -194,4 +204,6 @@ async def embeddings(
     payload.setdefault("model", settings.embedding_model)
     text = body.input if isinstance(body.input, str) else "\n".join(body.input)
     _label(response, settings)
-    return await _call("embeddings", payload, text, principal, settings, provider, classification)
+    result = await _call("embeddings", payload, text, principal, settings, provider, classification)
+    _label_model(response, settings, result, payload["model"])
+    return result
