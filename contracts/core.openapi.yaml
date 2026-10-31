@@ -1334,6 +1334,41 @@ paths:
               schema: {$ref: "#/components/schemas/AuditPage"}
         "401": {description: Missing or invalid bearer token}
         "403": {description: Caller is not an administrator}
+  /v1/audit/events:
+    post:
+      summary: Append an event another service reports (service principals only)
+      description: >
+        The way a service records an audit event in the hash-chained log without reading or
+        writing core's tables (ADR-0002, SEC-25, PRN-11). Only a service principal named in core's
+        configuration (for example `service:knowledge`) may call it, with a short-lived token
+        whose `aud` is `core.audit`. Learners, instructors, content owners, administrators, and
+        the AI service principal get 403. Core accepts only the action codes and detail keys
+        listed under `ServiceAuditEvent`, refuses personal data and free text with 422 (the
+        same scrubbing as every other entry), and adds `reported_by` (the caller's `sub`) to the
+        detail. The hash chain is unchanged. A repeated `event_id` records nothing and answers 200
+        with the first entry's `seq`, so a sender can retry safely. Until the implementation
+        lands the operation answers 501.
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ServiceAuditEvent"}
+      responses:
+        "201":
+          description: Appended
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ServiceAuditReceipt"}
+        "200":
+          description: Already recorded; nothing appended
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ServiceAuditReceipt"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not a configured service principal}
+        "422": {description: Unknown action code, unknown or forbidden detail key, wrong value type, free text, or an email-shaped value}
+        "501": {description: Not implemented yet}
   /v1/audit/verify:
     get:
       summary: Recompute the hash chain and report the first broken entry (administrators only)
@@ -2556,6 +2591,33 @@ components:
         detail: {type: object, description: "Coded values only; no names or free text from users"}
         prev_hash: {type: string, description: "Hash of the previous entry; 64 zeros for the first"}
         hash: {type: string, description: "SHA-256 hex over the entry's fields and prev_hash"}
+    ServiceAuditEvent:
+      type: object
+      required: [event_id, action, actor, target, detail]
+      additionalProperties: false
+      properties:
+        event_id: {type: string, format: uuid, description: Idempotency key; the sender keeps it across retries}
+        action:
+          type: string
+          enum: [version.approve, version.supersede, version.revoke, version.classify, version.reject, ai.answer]
+          description: >
+            The allow-list. Core's own codes (`ai.switch`, `user.access`, `content.approve`) are
+            not on it. Allowed detail keys per action - version.approve - document_id,
+            version_number, classification, chunks, embedding_model; version.supersede -
+            document_id, version_number, classification, superseded_by; version.revoke -
+            document_id, version_number, classification, chunks_removed; version.classify -
+            document_id, version_number, from, to; version.reject - document_id,
+            version_number, classification, reason; ai.answer - outcome (answered or refused),
+            reason (the refusal code), model, model_version, locality, showcase, document_ids,
+            version_ids. An `ai.answer` entry never carries the question or the answer text.
+        actor: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "Pseudonymous ID of the person who acted, or service:<name>"}
+        target: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "ID of the thing acted on (a version ID for version.*; the asker's pseudonymous ID for ai.answer)"}
+        detail: {type: object, description: "Coded values only; keys as listed under `action`"}
+    ServiceAuditReceipt:
+      type: object
+      required: [seq]
+      properties:
+        seq: {type: integer, minimum: 1}
     AuditPage:
       type: object
       required: [entries]

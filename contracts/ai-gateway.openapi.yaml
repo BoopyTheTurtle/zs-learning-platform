@@ -51,6 +51,12 @@ paths:
             X-AI-Showcase:
               description: '"true" when a hosted provider answered under the showcase exception'
               schema: {type: string}
+            X-AI-Model:
+              description: Name of the model that answered, as the provider reports it (falls back to the configured name)
+              schema: {type: string}
+            X-AI-Model-Version:
+              description: The gateway's configuration version (`GATEWAY_CONFIG_VERSION`), which pins the model setup in use
+              schema: {type: string}
         "403":
           description: Policy forbids sending this classification to the configured provider
         "429":
@@ -82,6 +88,12 @@ paths:
               schema: {type: string}
             X-AI-Showcase:
               description: '"true" when a hosted provider answered under the showcase exception'
+              schema: {type: string}
+            X-AI-Model:
+              description: Name of the model that answered, as the provider reports it (falls back to the configured name)
+              schema: {type: string}
+            X-AI-Model-Version:
+              description: The gateway's configuration version (`GATEWAY_CONFIG_VERSION`), which pins the model setup in use
               schema: {type: string}
         "403":
           description: Policy forbids sending this classification to the configured provider

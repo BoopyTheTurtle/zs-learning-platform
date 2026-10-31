@@ -98,3 +98,9 @@ def change_access(user_id: str, body: AccessChange, admin: Admin, conn: Conn) ->
         },
     )
     return AccessChange(roles=roles, clearance=body.clearance)
+
+
+@router.post("/v1/audit/events", status_code=501)
+def append_service_event(_: Annotated[Principal, Depends(get_principal)]):
+    """Stub until the implementation PR: a service reports an event (SEC-25, PRN-11)."""
+    raise HTTPException(status_code=501, detail="not implemented yet")

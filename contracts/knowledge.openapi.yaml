@@ -438,6 +438,7 @@ paths:
               schema: {$ref: "#/components/schemas/SearchResponse"}
         "401": {description: Missing or invalid bearer token}
         "422": {description: The query is empty or too long}
+        "503": {$ref: "#/components/responses/Error"}
   /v1/answer:
     post:
       summary: Grounded answer built from quoted published passages, or a refusal
@@ -453,7 +454,12 @@ paths:
         as untrusted data (RAG-05). With `context` set (the "explain this concept" action from
         a lesson test result) a refusal also carries a pointer back to the lesson, and the
         answer never reveals which option of a test question is correct. The response names
-        where the model ran, so the UI can label a hosted showcase (ADR-0014).
+        where the model ran, so the UI can label a hosted showcase (ADR-0014). While an
+        administrator has the AI switched off (SCN-06), the service answers 503 with the code
+        `ai_switched_off` for every caller, before it retrieves or calls a model. It asks core for
+        the switch and fails closed: when core cannot be reached, the AI counts as off. Each
+        answer, refusal included, reports an `ai.answer` event to core's audit log with coded
+        values only; the question never leaves this service.
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -468,6 +474,7 @@ paths:
               schema: {$ref: "#/components/schemas/AnswerResponse"}
         "401": {description: Missing or invalid bearer token}
         "422": {description: The question is empty or too long}
+        "503": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -499,6 +506,10 @@ components:
         404 version_not_found (also for a version that is not published and a document above
         the caller's clearance), page_not_found; 503 storage_unavailable. Deprecated approve
         and reject - 409 version_not_in_review; reject also 422 reject_reason_invalid.
+        Search and answer - 503 ai_switched_off (the AI is switched off in core, or core could
+        not be asked; lessons and tests are unaffected). Withdrawal, review, and revocation do not
+        depend on the switch: they are curator actions, and the embedding at publication is index
+        infrastructure.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
