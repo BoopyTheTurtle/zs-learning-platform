@@ -38,6 +38,12 @@ def login(
     return dev_idp.issue_token(user, settings)
 
 
+@router.post("/v1/auth/refresh")
+def refresh(principal: Annotated[Principal, Depends(get_principal)]) -> dict:
+    """Stub until the core refresh PR: it checks the token like the real route, then answers 501."""
+    raise HTTPException(status_code=501, detail="not implemented")
+
+
 @router.get("/v1/groups")
 def list_my_groups(
     principal: Annotated[Principal, Depends(get_principal)],
