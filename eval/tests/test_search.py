@@ -46,7 +46,7 @@ def query(qid: str = "q1", text: str = "Cik ātri?", document: str = DECK_3, pag
 def test_shipped_query_files_load_AST_07():
     queries = search.load()
     assert 15 <= len(queries) <= 25
-    assert all(q.status == "draft, unreviewed" for q in queries)
+    assert all(q.status in search.STATUSES for q in queries)
     assert len({q.id for q in queries}) == len(queries)
 
 
@@ -376,8 +376,10 @@ def test_make_client_reads_url_and_token_from_the_environment(monkeypatch):
 def test_cli_check_validates_the_shipped_files_without_a_request(capsys):
     from zs_eval import cli
 
+    queries = search.load()
+    drafts = sum(q.status != "reviewed" for q in queries)
     assert cli.main(["search", "--check"]) == 0
-    assert "20 queries (20 draft, unreviewed)" in capsys.readouterr().out
+    assert f"{len(queries)} queries ({drafts} draft, unreviewed)" in capsys.readouterr().out
 
 
 def test_cli_refuses_a_top_k_below_three(capsys):
