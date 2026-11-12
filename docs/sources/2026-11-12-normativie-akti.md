@@ -46,9 +46,28 @@ Source 15, the book *Bruņoto konfliktu likums* (MVP, 2009), which serves topic 
 
 ## Ingest
 
-No file is in the index yet. On 2026-11-12 at 12:56 UTC the agent, on the owner's instruction, uploaded ten files to the `zsdemo` stack as `owner1` with classification `public`. Every upload failed at the embedding step, and the knowledge service published nothing: `zsdemo` still holds its 16 TCCC decks and no other document.
+Ten files are in the index of the `zsdemo` stack. On 2026-11-12 between 14:46 and 14:51 UTC the agent, on the owner's instruction, uploaded them through `POST /v1/documents` as `owner1` with classification `public` and language `lv`. The stack ran from `main` at `4afd934` with the hosted embedder of the showcase (ADR-0014). Before the upload the agent checked each file against its hash in the tables above; all matched.
 
-The hosted provider caused the failure. It answers HTTP 402, `billing_payment_failure`, to both embedding and chat requests until the owner settles the account. The upload is idempotent, so the same command runs again once the provider answers.
+| File | Document id | Version id | Pages | Chunks |
+|---|---|---|---|---|
+| `likumi_63405_militara-dienesta-likums_red-2025-06-20.html` | `4a60cbcf-2c0a-4d5d-a0aa-0b6c0ef497a2` | `d26baa25-ddc5-4785-9f58-1bfee9dbf669` | 51 | 76 |
+| `likumi_210634_zemessardzes-likums_red-2026-05-29.html` | `8bda0cee-d473-4ef8-9153-4ac6bcedee04` | `83ad4237-ea37-4e78-86d2-183c776ac7ba` | 32 | 48 |
+| `likumi_318749_militaras-disciplinaratbildibas-likums_red-2023-04-19.html` | `8a769941-5b49-4831-b1af-53335bc3670f` | `6755ca13-5542-4683-be67-41d8c9aabea0` | 14 | 21 |
+| `likumi_88966_kriminallikums_red-2026-11-05.html` | `cb6123c0-958e-4d8a-a179-be6fc064f03e` | `da06d9f8-65fc-4721-bc88-0f3299438b33` | 189 | 269 |
+| `likumi_311981_mk-26_karavira-formas-terpi_red-2025-02-06.html` | `e85b5907-af8d-4290-b2ac-b3783fb22ac1` | `b7de4cb2-fcce-4121-bc90-60bad07c056d` | 45 | 16 |
+| `mil_militara-dienesta-iekartas-reglaments.pdf` | `f31a465d-a4a6-4d2d-9758-cc0cf285ed4f` | `7c9efd57-f2e0-479b-9fc1-4f8530e98208` | 73 | 401 |
+| `mil_apbalvosanas-reglaments.pdf` | `61bfba22-e363-4a73-8c84-db7868b9816d` | `0fc661e3-9d34-46b8-9218-4a7935c4dd75` | 27 | 127 |
+| `mil_sardzes-reglaments.pdf` | `c21fad2c-a60c-42a8-80ab-1ad22e7b4862` | `d9560c33-55c5-400d-8cbf-abeaa70c75f7` | 60 | 254 |
+| `mil_ierindas-noteikumi.pdf` | `c53fb360-ec7f-46a7-9981-5526e0fb146b` | `d3ea3f5b-2e84-4a9e-9d04-b866e0a1385e` | 121 | 260 |
+| `mod_karavira-individualas-aizsardzibas-sistema_2008.pdf` | `e8a4b0bb-5d18-4032-8070-32accdfb0970` | `bffc67a4-67e9-429f-97d8-bdca830efb45` | 160 | 109 |
+
+All ten versions have status `published`; together they hold 1,581 chunks. The knowledge service wrote its own audit event for each upload under `owner1`.
+
+A first attempt at 12:56 UTC published nothing. The hosted provider answered HTTP 402, `billing_payment_failure`, until the owner settled the account.
+
+The agent checked the result three ways. A learner login found the new documents with six Latvian test queries, and a seventh still found the TCCC decks. One rendered page of the Militārā dienesta likums (page 7, sections 13 and 14) reads cleanly. The agent wrote the seven queries itself; nobody has reviewed them, and they are no acceptance set.
+
+Three weaknesses remain. Regulation Nr. 26 yields 16 chunks from 45 pages, so most of its pages hold little text the index can use. The 2008 manual's text layer garbles some headings. Likumi.lv writes paragraph numbers such as 4¹ with a superscript, and the extraction flattens them to "4 1".
 
 The agent held two files back: the 2009 "Ieroču reglaments" (finding 2) and regulation Nr. 18-NOT (finding 1). Each waits for the owner's decision.
 
