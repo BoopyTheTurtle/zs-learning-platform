@@ -84,9 +84,28 @@ The draft course "Normatīvie akti" exists in `zsdemo` (id `2dc8252f-bede-4ab9-9
 | 5 | 4.6 Militārā dienesta likums | Militārā dienesta likums | 51 |
 | 6 | 4.7 Zemessardzes likums | Latvijas Republikas Zemessardzes likums | 32 |
 | 7 | 4.8 Sardzes (apsardzes) reglaments | regulation Nr. 63-NOT | 60 |
-| 8 | 4.9 Noziedzīgi nodarījumi militārajā dienestā | Krimināllikums, whole law | 189 |
+| 8 | 4.9 Noziedzīgi nodarījumi militārajā dienestā | Krimināllikums, chapter XXV (extract) | 8 |
 
-Three parts of the syllabus are missing from the course. Topic 4.3 has no module, because its source (15) is absent. The final test of topic 4.10 and a pass mark per test answer HTTP 501 in core until ticket #109 lands, so every module test keeps the stack-wide pass mark of 80% where the syllabus asks for 70%. Module 8 links the whole Krimināllikums, 189 pages, for a topic that needs chapter XXV alone.
+Two parts of the syllabus are missing from the course. Topic 4.3 has no module, because its source (15) is absent. The final test of topic 4.10 and a pass mark per test answer HTTP 501 in core until ticket #109 lands, so every module test keeps the stack-wide pass mark of 80% where the syllabus asks for 70%.
+
+## The chapter XXV extract
+
+Module 8 links an extract, not the whole law. On 2026-11-12 at 14:58 UTC the agent cut chapter XXV (sections 331 to 356) out of the audited Krimināllikums file, uploaded the extract as `owner1` with classification `public`, and at 14:59 UTC pointed module 8 at it as `instructor1`. The owner approved the step beforehand.
+
+| Field | Value |
+|---|---|
+| File | `likumi_88966_kriminallikums_xxv-nodala_red-2026-11-05_izvilkums.html` |
+| SHA-256 | `811765e03e6567d34b410a4775c3faa5a7c423bf6f649c15b097a71efddf3ca0` |
+| Cut from | `likumi_88966_kriminallikums_red-2026-11-05.html`, characters 852722 to 888005, edition 05.11.2026 to 24.11.2026 |
+| Document id | `57862942-5063-4fb2-b464-b2c04fdb140b` |
+| Version id | `8d43173a-b112-4863-ac5b-586776ec3762` |
+| Pages, chunks | 8, 9 |
+
+The agent copied the chapter's markup unchanged and added a four-line header in Latvian that names the law, the edition, the source address, and the extract's purpose. The whole law stays in the index for search, so a search may return a section of chapter XXV twice. The extract shares the law's expiry: cut it again from the edition of 25.11.2026.
+
+## A defect in the six HTML documents
+
+Hidden counters from likumi.lv show in the rendered pages and in the indexed text. Likumi.lv marks each section with an element such as `<div class='panta-doc-npk' style='display:none;'>471</div>`. The knowledge service ignores the inline `display:none`, so a stray number ("471") stands on its own line after each section, in the page image and in the page text alike. The Militārā dienesta likums alone holds 125 of them. The five laws and the extract carry the defect; the PDF regulations are free of it. A reader may take such a number for part of the law, so the documents need a fix in the service and a new upload before the course is published.
 
 ## The remaining sources
 
