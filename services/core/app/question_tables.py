@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    SmallInteger,
     Table,
     Text,
     false,
@@ -37,6 +38,7 @@ learning_questions = Table(
     Column("type", Text, nullable=False),  # 'single', 'multi', or 'free_text'
     Column("critical", Boolean, nullable=False, server_default=false()),
     Column("tier", Text, nullable=False, server_default="CLS"),
+    Column("level", SmallInteger),  # 1 remember, 2 understand, 3 apply; null when unset
     Column("text", JSONB, nullable=False),
     Column("explanation", JSONB, nullable=False),
     Column("options", JSONB),  # [{id, text, correct}], choice questions only

@@ -217,7 +217,7 @@ def get_questions(question_id: str, principal: Author, conn: Conn):
 def patch_questions(question_id: str, body: QuestionPatch, principal: Author, conn: Conn):
     question, module = questions_service.require_question(conn, principal, question_id, lock=True)
     changes = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
-    if any(v is None for v in changes.values()):
+    if any(v is None for k, v in changes.items() if k != "level"):  # null clears the level
         raise HTTPException(status_code=422, detail="a question field cannot be null")
     return questions_service.edit_question(conn, principal, question, module, changes)
 
