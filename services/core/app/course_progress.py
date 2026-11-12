@@ -2,7 +2,8 @@
 
 A module is complete when the learner has viewed every slide and passed the module test; a
 completed module stays complete. `record_test_result` rewrites the test result of
-`learning_module_progress` from the learner's submitted attempts (#104).
+`learning_module_progress` from the learner's submitted attempts (#104). A final test keeps no
+progress row: its state is read from its attempts (#109).
 `rule_complete` states what the rules found. It certifies nothing: an instructor confirms
 competence, and no field here records competence.
 """
@@ -14,7 +15,7 @@ from sqlalchemy import Connection, Row, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.course_tables import learning_module_progress, learning_slide_views
-from app.courses_service import modules_of
+from app.courses_service import final_test_of, module_pass_mark, modules_of
 from app.question_tables import learning_test_attempts
 
 
@@ -41,7 +42,7 @@ def _results(conn: Connection, learner_id: str, module_ids: list[UUID]) -> dict[
 
 
 def _module_progress(
-    module: Row, viewed: int, result: Row | None, pass_mark_percent: int
+    module: Row, viewed: int, result: Row | None, default_pass_mark: int
 ) -> dict[str, Any]:
     slides_complete = module.page_count is not None and viewed >= module.page_count
     completed_at = result.completed_at if result else None
@@ -57,7 +58,7 @@ def _module_progress(
         "slides_complete": slides_complete,
         "test": {
             "test_id": str(module.test_id),
-            "pass_mark_percent": pass_mark_percent,
+            "pass_mark_percent": module_pass_mark(module, default_pass_mark),
             "attempts": result.attempts if result else 0,
             "best_score_percent": result.best_score_percent if result else None,
             "last_score_percent": result.last_score_percent if result else None,
@@ -79,19 +80,70 @@ def modules_progress(
     ]
 
 
-def course_progress(
-    conn: Connection, learner_id: str, course_id: UUID, pass_mark_percent: int
+def modules_complete(conn: Connection, learner_id: str, course_id: UUID) -> bool:
+    """Every module of the course is complete; a course without modules never is."""
+    ids = [m.id for m in modules_of(conn, course_id)]
+    done = conn.execute(
+        select(func.count())
+        .select_from(learning_module_progress)
+        .where(
+            learning_module_progress.c.learner_id == learner_id,
+            learning_module_progress.c.module_id.in_(ids),
+            learning_module_progress.c.completed_at.is_not(None),
+        )
+    ).scalar()
+    return bool(ids) and done == len(ids)
+
+
+def _final_test_progress(
+    conn: Connection, learner_id: str, final: Row, unlocked: bool
 ) -> dict[str, Any]:
-    modules = modules_progress(conn, learner_id, modules_of(conn, course_id), pass_mark_percent)
+    """`passed` once any attempt passed; `locked` until every module is complete; `exhausted`
+    when no attempt is left and none is open; otherwise `open`."""
+    a = learning_test_attempts
+    totals = conn.execute(
+        select(
+            func.count().label("used"),
+            func.count().filter(a.c.state == "open").label("open"),
+            func.max(a.c.score_percent).filter(a.c.status == "final").label("best"),
+            func.bool_or(a.c.passed).label("passed"),
+        ).where(a.c.learner_id == learner_id, a.c.final_test_id == final.id)
+    ).one()
+    if totals.passed:
+        state = "passed"
+    elif not unlocked and not totals.open:
+        state = "locked"
+    elif not totals.open and final.max_attempts is not None and totals.used >= final.max_attempts:
+        state = "exhausted"
+    else:
+        state = "open"
+    return {
+        "test_id": str(final.id),
+        "state": state,
+        "attempts_used": totals.used,
+        "max_attempts": final.max_attempts,
+        "best_score_percent": totals.best,
+    }
+
+
+def course_progress(
+    conn: Connection, learner_id: str, course_id: UUID, default_pass_mark: int
+) -> dict[str, Any]:
+    modules = modules_progress(conn, learner_id, modules_of(conn, course_id), default_pass_mark)
     completed = sum(1 for m in modules if m["status"] == "completed")
+    all_modules = bool(modules) and completed == len(modules)
+    final = final_test_of(conn, course_id)
+    final_progress = (
+        None if final is None else _final_test_progress(conn, learner_id, final, all_modules)
+    )
     return {
         "course_id": str(course_id),
         "learner_id": learner_id,
         "modules": modules,
-        "final_test": None,  # final tests arrive with #103
+        "final_test": final_progress,
         "modules_completed": completed,
         "modules_total": len(modules),
-        "rule_complete": bool(modules) and completed == len(modules),
+        "rule_complete": all_modules and (final is None or final_progress["state"] == "passed"),
     }
 
 
