@@ -1,10 +1,11 @@
 """The gate every AI-drafted question passes before core stores it (#102, AUT-02, ADR-0011).
 
 In a safety-critical course the approved deck decides, so a draft must prove it came from the
-deck: its source page exists, the passage it quotes appears on that page, and the question is
-well formed (type rules, Latvian, distinct options). A draft that fails is dropped and counted
-under one code; nothing is saved. The check is mechanical. It cannot tell whether the quote
-supports the answer: the content owner reads every draft before it counts (ADR-0003).
+deck: its source page exists, the passage it quotes appears on that page (spacing aside; see
+`_quoted`), and the question is well formed (type rules, Latvian, distinct options). A draft
+that fails is dropped and counted under one code; nothing is saved. The check is mechanical.
+It cannot tell whether the quote supports the answer: the content owner reads every draft
+before it counts (ADR-0003).
 
 A draft may state a cognitive level, 1 to 3 (remember, understand, apply). A level-3 draft
 sets a situation the source does not describe, so no check here can cover the situation: the
@@ -49,6 +50,25 @@ def normalize(text: str) -> str:
     """Case, accents' composition, punctuation, and spacing do not make a quote different."""
     folded = unicodedata.normalize("NFKC", text).casefold()
     return NON_WORD.sub(" ", folded).strip()
+
+
+def squeeze(text: str) -> str:
+    """`normalize` with the spacing gone: the letters and digits, in order."""
+    return normalize(text).replace(" ", "")
+
+
+def _quoted(quote: str, page_text: str) -> bool:
+    """Whether the page holds the quote.
+
+    The words must match in order. Spacing alone is forgiven: the text layer of a PDF breaks
+    words ("48 stundu l aikā"), and a model that copies such a line mends it. A changed letter,
+    digit, or word order still fails, and so does a quote too short to prove anything.
+    """
+    wanted = normalize(quote)
+    if len(wanted) >= MIN_QUOTE_CHARS and wanted in normalize(page_text):
+        return True
+    packed = squeeze(quote)
+    return len(packed) >= MIN_QUOTE_CHARS and packed in squeeze(page_text)
 
 
 def _text(value: Any) -> str:
@@ -113,8 +133,7 @@ def validate(raw: Any, deck: Deck, page_count: int | None, *, require_level: boo
     last_page = page_count if page_count is not None else deck.last_page
     if not 1 <= page <= last_page:
         raise Rejected(SOURCE_PAGE_MISSING)
-    wanted = normalize(quote)
-    if len(wanted) < MIN_QUOTE_CHARS or wanted not in normalize(deck.page_text(page)):
+    if not _quoted(quote, deck.page_text(page)):
         raise Rejected(QUOTE_NOT_FOUND)
 
     fields: dict[str, Any] = {
