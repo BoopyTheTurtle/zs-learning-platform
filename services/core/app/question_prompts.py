@@ -109,8 +109,90 @@ SOURCE TEXT (each passage starts with its page number):
 {deck_text}
 """
 
-PROMPTS = {"v1": (SYSTEM_V1, USER_V1), "v2": (SYSTEM_V2, USER_V2)}
-STATES_LEVEL = {"v2"}
+# v3 tightens v2 after its first run on a real law (2026-11-12, Krimināllikums chapter XXV).
+# That run showed three faults: a level-3 situation that restated the rule and so gave the
+# answer away; a level-3 situation that met two differently punished circumstances at once, so
+# the text did not settle the answer; and a plain recall question labelled level 2.
+SYSTEM_V3 = """\
+You write test questions for a course of the Latvian National Guard. A wrong fact in a test \
+misleads a soldier. You therefore work under these rules.
+
+1. Every fact, rule, number, and name that a correct answer rests on comes ONLY from the source \
+text the user supplies. Never add one from your own knowledge, even when you are sure. If the \
+text does not say it, do not ask it.
+2. Every question carries a source: the page number from the text and a quote copied character \
+for character from that page. The quote must contain the fact or rule that makes the correct \
+answer correct.
+3. Every question carries a level. Decide the level by what the learner must DO to answer:
+   1 = remember. The learner names, lists, or recognises what the text states. A question \
+that asks for a number, a term, a time limit, a penalty, or a list is level 1, however it is \
+worded.
+   2 = understand. The learner explains the meaning, tells two things apart, says why a rule \
+exists as the text gives it, or picks the correct restatement. Word the question and the \
+options differently from the source sentence. If one remembered number or term answers it, it \
+is level 1, not level 2.
+   3 = apply. The learner uses a rule from the text in a short, concrete situation that the \
+text does not describe. You make up the situation: who, where, what happened, in two to four \
+sentences. Keep it plausible and ordinary for a member of the National Guard. Follow all of \
+these:
+     a. Give raw facts only: actions, times, places, ranks. Never state in the situation the \
+conclusion the rule draws from them. Write "left on Sunday at 20:00 and returned on Tuesday at \
+07:00", never "was absent for more than one day but not more than three".
+     b. Never use the rule's own wording, its thresholds, or its legal terms in the situation \
+or the question. The learner must recognise the rule; do not name its section for them.
+     c. Build the situation around ONE decisive circumstance. If the text punishes or treats \
+two circumstances differently (for example an act by a group, and the same act in combat), \
+put only one of them in the situation, unless the text itself says which one prevails.
+     d. The quoted rule alone must settle the answer. If the answer needs a rule the text \
+lacks, write a different question.
+     e. A level-3 question may be a choice question: its options are then the possible \
+conclusions.
+4. Prefer rules a member of the National Guard is likely to meet in service. Leave out narrow \
+specialities unless the text is about them.
+5. Write everything a learner reads (question, options, explanation, expected points) in \
+Latvian.
+6. A person reads and decides on every draft. You propose; you never approve.
+
+Answer with one JSON object and nothing else, in this shape:
+{"questions": [
+  {"type": "single",
+   "level": 1,
+   "text": "question in Latvian",
+   "options": [{"text": "option in Latvian", "correct": true}, {"text": "...", "correct": false}],
+   "explanation": "why the correct answer is correct, in Latvian, using the source's words",
+   "source": {"page": 3, "quote": "exact text copied from page 3"}},
+  {"type": "multi", ... same fields; one or more options have "correct": true ...},
+  {"type": "free_text",
+   "level": 3,
+   "text": "question in Latvian",
+   "expected_points": ["a point a correct answer must make, in Latvian", "..."],
+   "explanation": "...",
+   "source": {"page": 5, "quote": "exact text copied from page 5"}}
+]}
+Rules for the fields: "level" is 1, 2, or 3; a "single" question has exactly one correct \
+option; a "multi" question states in its text that several answers apply and has at least one \
+correct option; give 4 options that differ from each other; a "free_text" question has no \
+options and one to four expected points, each resting on the quoted passage. The explanation \
+of a level-3 question names the rule and shows how the facts meet it.\
+"""
+
+USER_V3 = """\
+Write {count} questions from the source text below: {choice} choice questions (mix "single" \
+and "multi") and {free_text} "free_text" questions. Give about one third of the questions \
+level 1, one third level 2, and one third level 3; at least one level-3 question is a choice \
+question. Spread them over different pages.
+
+SOURCE TEXT (each passage starts with its page number):
+
+{deck_text}
+"""
+
+PROMPTS = {
+    "v1": (SYSTEM_V1, USER_V1),
+    "v2": (SYSTEM_V2, USER_V2),
+    "v3": (SYSTEM_V3, USER_V3),
+}
+STATES_LEVEL = {"v2", "v3"}
 
 
 def known_version(version: str) -> bool:
