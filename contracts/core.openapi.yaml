@@ -802,8 +802,12 @@ paths:
         Core reads the page text of the linked version through the knowledge contract, asks the
         gateway for the configured number of questions (a setting, 8 by default: 6 choice and 2
         free-text), and checks every draft before it files it. A validator drops a draft whose
-        source page does not exist in the linked version, whose correct answer is not quoted from
-        that page, or that lacks expected points; each drop is counted under `rejected`. Every
+        source page does not exist in the linked version, whose quote does not appear on that
+        page, whose level is not 1, 2, or 3, or that lacks expected points; each drop is counted
+        under `rejected`. The prompt version (a setting) decides whether the AI states a level.
+        A prompt that does spreads the drafts over the three levels. A level-3 draft sets a
+        situation of its own making, and the rule it applies must still be quoted from the
+        source page; the validator cannot judge the situation, so the content owner does. Every
         surviving draft is stored with status `draft`, `origin: ai`, and its source page, and
         enters the owner's queue as a `question` proposal. The AI never approves, publishes, or
         edits an approved question. The call writes a `question.draft` audit event with the
@@ -1880,12 +1884,21 @@ components:
       allOf:
         - {$ref: "#/components/schemas/ChoiceOptionWrite"}
         - {type: object, required: [id]}
+    QuestionLevel:
+      type: [integer, "null"]
+      enum: [1, 2, 3, null]
+      description: >
+        The cognitive level the question tests, after Bloom's taxonomy: 1 remember (name, list,
+        recognise), 2 understand (explain in one's own words), 3 apply (use the rule in a
+        situation the source does not describe). Null means nobody has set it; a question
+        written before the field existed has null.
     QuestionFields:
       type: object
       properties:
         type: {type: string, enum: [single, multi, free_text]}
         critical: {type: boolean, default: false}
         tier: {type: string, enum: [CLS, medic], default: CLS}
+        level: {$ref: "#/components/schemas/QuestionLevel"}
         text: {$ref: "#/components/schemas/BilingualText"}
         explanation: {$ref: "#/components/schemas/BilingualText"}
         options:
@@ -1933,6 +1946,7 @@ components:
         type: {type: string, enum: [single, multi, free_text]}
         critical: {type: boolean}
         tier: {type: string, enum: [CLS, medic]}
+        level: {$ref: "#/components/schemas/QuestionLevel"}
         text: {$ref: "#/components/schemas/BilingualText"}
         explanation: {$ref: "#/components/schemas/BilingualText"}
         options:
