@@ -618,6 +618,12 @@
     "expectedPoints": "Atbildē jābūt",
     "explanation": "Paskaidrojums",
     "graderIs": "Vērtē: {{grader}}",
+    "level": {
+      "1": "1. līmenis: atceras",
+      "2": "2. līmenis: izprot",
+      "3": "3. līmenis: lieto",
+      "unset": "Nav noteikts"
+    },
     "grader": {
       "ai": "MI (atzīmēts un labojams)",
       "human": "instruktors"
@@ -653,6 +659,7 @@
       "addPoint": "Pievienot punktu",
       "removePoint": "Noņemt",
       "grader": "Kas vērtē atbildi",
+      "level": "Līmenis (Blūma taksonomija)",
       "explanation": "Paskaidrojums",
       "stillDraft": "Saglabāšana neapstiprina jautājumu. Tas paliek melnraksts, līdz to apstiprināsiet.",
       "save": "Saglabāt",

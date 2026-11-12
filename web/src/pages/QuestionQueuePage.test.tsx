@@ -191,6 +191,19 @@ describe("question queue", () => {
     expect(screen.getByText("3 jautājumi")).toBeTruthy();
   });
 
+  it("sets the level of a draft through the edit form and sends only what changed", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Labot" }));
+    const level = screen.getByLabelText("Līmenis (Blūma taksonomija)") as HTMLSelectElement;
+    expect(level.value).toBe(""); // the fixture question has no level
+    await userEvent.selectOptions(level, "3");
+    await userEvent.click(screen.getByRole("button", { name: "Saglabāt" }));
+
+    await waitFor(() => expect(auth.patch).toHaveBeenCalledTimes(1));
+    const [, body] = auth.patch.mock.calls[0] as [string, { level?: number | null }];
+    expect(body.level).toBe(3);
+  });
+
   it("moves the correct mark between the options of a single-choice draft", async () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Labot" }));

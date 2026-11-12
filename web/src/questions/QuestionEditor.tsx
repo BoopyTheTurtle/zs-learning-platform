@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { TEXT_MAX } from "./types";
-import type { Bilingual, Question, QuestionPatch } from "./types";
+import type { Bilingual, Question, QuestionLevel, QuestionPatch } from "./types";
 
 interface Props {
   question: Question;
@@ -53,6 +53,7 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
     (question.expected_points ?? []).map((p) => ({ lv: p.lv, en: p.en })),
   );
   const [grader, setGrader] = useState<"ai" | "human">(question.grader ?? "human");
+  const [level, setLevel] = useState<QuestionLevel | null>(question.level ?? null);
   const [shown, setShown] = useState(false);
 
   const free = question.type === "free_text";
@@ -73,6 +74,7 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
       text: same(question.text, text),
       explanation: same(question.explanation, explanation),
     };
+    if (level !== (question.level ?? null)) patch.level = level;
     if (free) {
       patch.expected_points = points.filter((p) => p.lv.trim()).map((p) => ({ ...p, lv: p.lv.trim() }));
       patch.grader = grader;
@@ -172,6 +174,19 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
           </label>
         </>
       )}
+
+      <label>
+        <span>{t("questions.edit.level")}</span>
+        <select
+          value={level ?? ""}
+          onChange={(e) => setLevel(e.target.value ? (Number(e.target.value) as QuestionLevel) : null)}
+        >
+          <option value="">{t("questions.level.unset")}</option>
+          <option value="1">{t("questions.level.1")}</option>
+          <option value="2">{t("questions.level.2")}</option>
+          <option value="3">{t("questions.level.3")}</option>
+        </select>
+      </label>
 
       <label>
         <span>{t("questions.edit.explanation")}</span>

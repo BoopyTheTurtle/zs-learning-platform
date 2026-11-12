@@ -40,6 +40,8 @@ export interface Question {
   type: QuestionType;
   critical: boolean;
   tier: "CLS" | "medic";
+  /** Cognitive level after Bloom: 1 remember, 2 understand, 3 apply. Null or absent when unset. */
+  level?: QuestionLevel | null;
   text: Bilingual;
   explanation: Bilingual;
   options?: ChoiceOption[];
@@ -86,6 +88,10 @@ export interface QuestionPatch {
   options?: { id?: string; text: Bilingual; correct: boolean }[];
   expected_points?: Bilingual[];
   grader?: "ai" | "human";
+  /** Null clears the level. */
+  level?: QuestionLevel | null;
 }
+
+export type QuestionLevel = 1 | 2 | 3;
 
 export const TEXT_MAX = 1000;

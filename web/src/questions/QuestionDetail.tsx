@@ -64,6 +64,7 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
           {q.origin === "human" && <span className="badge">{t("questions.humanDrafted")}</span>}
           <span className="badge">{t("questions.version", { n: q.version })}</span>
           <span className="badge">{t(`questions.type.${q.type}`)}</span>
+          {q.level != null && <span className="badge">{t(`questions.level.${q.level}`)}</span>}
           {q.critical && <span className="badge badge-crit">{t("questions.critical")}</span>}
         </div>
         {generation && (
