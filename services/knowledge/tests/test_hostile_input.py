@@ -298,6 +298,14 @@ def test_sec01_an_html_comment_is_checked():
     assert rejected(page, "dok.html").code == "classified_material_rejected"
 
 
+def test_sec01_hidden_html_text_is_checked_though_it_is_not_content():
+    page = (
+        b"<html><body><div style='display:none'><p>SLEPENI</p><p>cits</p></div>"
+        b"<p>Teksts.</p></body></html>"
+    )
+    assert rejected(page, "dok.html").code == "classified_material_rejected"
+
+
 def test_sec01_the_html_title_is_not_content_but_is_kept_out_of_the_chunks():
     page = b"<html><head><title>Parasts nosaukums</title></head><body><p>Teksts.</p></body></html>"
     assert [c.text for c in run(page, "dok.html").chunks] == ["Teksts."]
