@@ -44,6 +44,14 @@ Source 15, the book *Bruņoto konfliktu likums* (MVP, 2009), which serves topic 
 4. **Two editions expire soon.** The Krimināllikums edition ends on 24.11.2026; fetch the next one on 25.11.2026. The Militārā dienesta likums edition ends on 31.12.2026; fetch the next one on 01.01.2027. Likumi.lv also lists editions of that law for 01.01.2028 and 01.01.2030.
 5. **Four ministry regulations lack a status check.** Mil.lv may lag behind the ministry's own record. Someone with access to that record confirms that the fetched editions of Nr. 21-NOT, Nr. 34-NOT, Nr. 63-NOT, and Nr. 8-not are current.
 
+## Ingest
+
+No file is in the index yet. On 2026-11-12 at 12:56 UTC the agent, on the owner's instruction, uploaded ten files to the `zsdemo` stack as `owner1` with classification `public`. Every upload failed at the embedding step, and the knowledge service published nothing: `zsdemo` still holds its 16 TCCC decks and no other document.
+
+The hosted provider caused the failure. It answers HTTP 402, `billing_payment_failure`, to both embedding and chat requests until the owner settles the account. The upload is idempotent, so the same command runs again once the provider answers.
+
+The agent held two files back: the 2009 "Ieroču reglaments" (finding 2) and regulation Nr. 18-NOT (finding 1). Each waits for the owner's decision.
+
 ## The remaining sources
 
 The owner asked for all 39 syllabus sources in the index. The agent holds 9 of them after today, counting Nr. 26 for source 14. It has searched for none of the other 30.
