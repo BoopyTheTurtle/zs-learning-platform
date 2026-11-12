@@ -105,7 +105,26 @@ The agent copied the chapter's markup unchanged and added a four-line header in 
 
 ## A defect in the six HTML documents
 
-Hidden counters from likumi.lv show in the rendered pages and in the indexed text. Likumi.lv marks each section with an element such as `<div class='panta-doc-npk' style='display:none;'>471</div>`. The knowledge service ignores the inline `display:none`, so a stray number ("471") stands on its own line after each section, in the page image and in the page text alike. The Militārā dienesta likums alone holds 125 of them. The five laws and the extract carry the defect; the PDF regulations are free of it. A reader may take such a number for part of the law, so the documents need a fix in the service and a new upload before the course is published.
+Hidden counters from likumi.lv show in the rendered pages and in the indexed text. Likumi.lv marks each section with an element such as `<div class='panta-doc-npk' style='display:none;'>471</div>`. The knowledge service ignores the inline `display:none`, so a stray number ("471") stands on its own line after each section, in the page image and in the page text alike. The Militārā dienesta likums alone holds 125 of them. The five laws and the extract carry the defect; the PDF regulations are free of it. A reader may take such a number for part of the law, so the documents needed a fix in the service and a new upload before the course is published. Both are done; see the next section.
+
+## Replacement of the six HTML documents
+
+The six HTML documents in the index are new ones, free of the stray numbers. PR #158 made the knowledge service drop hidden elements; the owner had it merged on 2026-11-12 at 15:21 UTC, and the stack was rebuilt from `main` at `806e0af`. The service refuses an identical file as a new version of the same document, so, with the owner's approval, the agent replaced the documents:
+
+1. 15:42 to 15:44 UTC: uploaded the same six files, unchanged and checked against their hashes, as new documents (`owner1`, classification `public`).
+2. 15:44 UTC: pointed modules 2, 3, 5, 6, and 8 of the course at the new documents (`instructor1`).
+3. 15:44 UTC: withdrew the six earlier versions (`owner1`). Their ids in the tables above now name withdrawn versions.
+
+| File | New document id | New version id | Pages | Chunks |
+|---|---|---|---|---|
+| `likumi_63405_militara-dienesta-likums_red-2025-06-20.html` | `68085ff8-5c20-4896-bc10-9620ba4d7926` | `8a476c86-eb2c-4e36-aeee-11b2e04437b8` | 51 | 76 |
+| `likumi_210634_zemessardzes-likums_red-2026-05-29.html` | `bd709c9d-9068-41e0-8966-fde2350f1467` | `2b938e6f-cc6c-4430-ab09-875273d26375` | 32 | 47 |
+| `likumi_318749_militaras-disciplinaratbildibas-likums_red-2023-04-19.html` | `10104ba9-652c-42a3-9941-eae35757499b` | `02615789-879e-42ff-9a2b-0fdb8645a22e` | 14 | 21 |
+| `likumi_88966_kriminallikums_red-2026-11-05.html` | `d1869fcc-92ae-443d-b032-df539a104e16` | `a35cc9b8-59bf-474e-8e40-e29cb1b6a426` | 188 | 267 |
+| `likumi_311981_mk-26_karavira-formas-terpi_red-2025-02-06.html` | `8fb6c753-be19-43e9-83f9-e820a1e01338` | `dc269c40-ea69-43f6-9b50-bef0257cd616` | 45 | 16 |
+| `likumi_88966_kriminallikums_xxv-nodala_red-2026-11-05_izvilkums.html` | `1701dc5c-e7c3-441b-9fb2-ebd8d088991d` | `0e75136e-f743-4cad-aa7e-e22627e7bab4` | 8 | 9 |
+
+The agent then checked the result. The first 50 chunks of each new version and the text of pages 1 to 3 hold no number standing alone. Page 1 of the extract shows sections 331 to 334 without the counters. Four learner searches return no withdrawn version, and the TCCC query still finds its decks. The index holds 27 published documents and 6 withdrawn ones. The two largest laws have more than 50 chunks; the rest of theirs went unread.
 
 ## The remaining sources
 
