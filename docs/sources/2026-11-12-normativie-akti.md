@@ -71,6 +71,23 @@ Three weaknesses remain. Regulation Nr. 26 yields 16 chunks from 45 pages, so mo
 
 The agent held two files back: the 2009 "Ieroču reglaments" (finding 2) and regulation Nr. 18-NOT (finding 1). Each waits for the owner's decision.
 
+## Course
+
+The draft course "Normatīvie akti" exists in `zsdemo` (id `2dc8252f-bede-4ab9-9ddb-f782266c9ac1`). On 2026-11-12 at 14:53 UTC the agent, on the owner's instruction, created it through core's API as `instructor1`, for the group "Demo group Alpha", with `safety_critical` false. It holds eight modules and no question. No learner sees it: only a content owner's approval publishes a course.
+
+| Module | Syllabus topic | Linked document | Pages |
+|---|---|---|---|
+| 1 | 4.1 Militārā dienesta iekārtas reglaments | regulation Nr. 21-NOT | 73 |
+| 2 | 4.2 Formas tērpi, atšķirības zīmes | Cabinet regulation Nr. 26 | 45 |
+| 3 | 4.4 Militārā disciplīna | Militārās disciplināratbildības likums | 14 |
+| 4 | 4.5 Karavīru apbalvošanas reglaments | regulation Nr. 34-NOT | 27 |
+| 5 | 4.6 Militārā dienesta likums | Militārā dienesta likums | 51 |
+| 6 | 4.7 Zemessardzes likums | Latvijas Republikas Zemessardzes likums | 32 |
+| 7 | 4.8 Sardzes (apsardzes) reglaments | regulation Nr. 63-NOT | 60 |
+| 8 | 4.9 Noziedzīgi nodarījumi militārajā dienestā | Krimināllikums, whole law | 189 |
+
+Three parts of the syllabus are missing from the course. Topic 4.3 has no module, because its source (15) is absent. The final test of topic 4.10 and a pass mark per test answer HTTP 501 in core until ticket #109 lands, so every module test keeps the stack-wide pass mark of 80% where the syllabus asks for 70%. Module 8 links the whole Krimināllikums, 189 pages, for a topic that needs chapter XXV alone.
+
 ## The remaining sources
 
 The owner asked for all 39 syllabus sources in the index. The agent holds 9 of them after today, counting Nr. 26 for source 14. It has searched for none of the other 30.
