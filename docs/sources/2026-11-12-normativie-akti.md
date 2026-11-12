@@ -65,9 +65,9 @@ All ten versions have status `published`; together they hold 1,581 chunks. The k
 
 A first attempt at 12:56 UTC published nothing. The hosted provider answered HTTP 402, `billing_payment_failure`, until the owner settled the account.
 
-The agent checked the result three ways. A learner login found the new documents with six Latvian test queries, and a seventh still found the TCCC decks. One rendered page of the Militārā dienesta likums (page 7, sections 13 and 14) reads cleanly. The agent wrote the seven queries itself; nobody has reviewed them, and they are no acceptance set.
+The agent checked the result three ways. A learner login found the new documents with six Latvian test queries, and a seventh still found the TCCC decks. One rendered page of the Militārā dienesta likums (page 7, sections 13 and 14) is legible, apart from the stray number described under the defect below. The agent wrote the seven queries itself; nobody has reviewed them, and they are no acceptance set.
 
-Three weaknesses remain. Regulation Nr. 26 yields 16 chunks from 45 pages, so most of its pages hold little text the index can use. The 2008 manual's text layer garbles some headings. Likumi.lv writes paragraph numbers such as 4¹ with a superscript, and the extraction flattens them to "4 1".
+Three weaknesses remain. Regulation Nr. 26 yields 16 chunks from 45 pages, so most of its pages hold little text the index can use. The 2008 manual's text layer garbles some headings. Likumi.lv writes paragraph numbers such as 4¹ with a superscript; the agent has not checked how the index writes them.
 
 The agent held two files back: the 2009 "Ieroču reglaments" (finding 2) and regulation Nr. 18-NOT (finding 1). Each waits for the owner's decision.
 
