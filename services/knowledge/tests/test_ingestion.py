@@ -362,3 +362,39 @@ def test_local_blob_store_round_trips_and_deletes(tmp_path):
 def test_local_blob_store_stays_inside_its_directory(tmp_path, key):
     with pytest.raises(BlobError):
         LocalBlobStore(tmp_path / "blobs").put(key, b"x")
+
+
+# --- hidden HTML elements (DOC-01) ---
+
+HIDDEN_PAGE = (
+    "<html><body>"
+    "<p>Pirmais pants ir redzams.</p>"
+    "<div class='panta-doc-npk' style='display:none;'>471</div>"
+    "<p>Otrais pants<span hidden> slēpts vārds</span> turpinās.</p>"
+    '<div style="color: red; DISPLAY : NONE"><div>iekšējais</div>ārējais</div>'
+    '<p style="visibility:hidden">neredzama rindkopa</p>'
+    "<p>Trešais pants ir redzams.</p>"
+    "</body></html>"
+).encode()
+
+
+def test_doc01_html_drops_elements_hidden_by_their_own_attributes():
+    text = "\n".join(c.text for c in run(HIDDEN_PAGE, "likums.html").chunks)
+    for shown in ("Pirmais pants ir redzams.", "Otrais pants turpinās.", "Trešais pants"):
+        assert shown in text
+    for hidden in ("471", "slēpts", "iekšējais", "ārējais", "neredzama"):
+        assert hidden not in text, hidden
+
+
+def test_doc01_a_hidden_paragraph_without_an_end_tag_hides_only_itself():
+    page = "<body><p hidden>slēpts<p>Redzams teksts pēc tā.<br hidden>Vēl viena rinda.</body>"
+    text = "\n".join(c.text for c in run(page.encode(), "a.html").chunks)
+    assert "slēpts" not in text
+    assert "Redzams teksts pēc tā." in text and "Vēl viena rinda." in text
+
+
+def test_doc01_html_without_hidden_elements_reaches_the_parser_unchanged():
+    from app.ingestion.htmlvisible import split_hidden
+
+    page = "<p>Teksts ar <b>treknrakstu</b>, kurā vārds hidden un display:none ir saturs.</p>"
+    assert split_hidden(page) == (page, [])

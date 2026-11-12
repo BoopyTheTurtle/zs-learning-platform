@@ -31,6 +31,7 @@ from lxml import etree
 
 from app.ingestion import text as T
 from app.ingestion.filetype import Format, decode_text
+from app.ingestion.htmlvisible import split_hidden
 from app.ingestion.zipguard import ArchiveRejected, BudgetedReader, ZipBudget
 
 
@@ -795,7 +796,11 @@ class HtmlExtractor:
         text = decode_text(data)
         if text is None:
             raise ExtractionError("The HTML file uses an encoding the service cannot read.")
+        text, hidden = split_hidden(text)
         parser = _HtmlBlocks(limits)
+        # Hidden text is not content, but the SEC-01 check reads it, as it reads comments.
+        for part in hidden:
+            parser.extra_lines += [line for line in T.normalize(part).splitlines() if line]
         try:
             parser.feed(text)
             parser.close()

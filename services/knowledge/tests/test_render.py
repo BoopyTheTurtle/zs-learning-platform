@@ -259,6 +259,31 @@ def test_doc11_text_and_html_convert_with_their_diacritics(fmt, data):
     assert "neredzams skripts" not in text  # a script's source is not page text
 
 
+HIDDEN_HTML = (
+    "<html><body><p>331. pants. Redzams teksts.</p>"
+    "<div class='panta-doc-npk' style='display:none;'>471</div>"
+    "<p>Otrā rinda<span hidden>slēpts</span> ar asti.</p></body></html>"
+).encode()
+
+
+def test_doc11_the_renderer_never_receives_hidden_html_elements():
+    prepared = render._prepare_input(Format.HTML, HIDDEN_HTML).decode("utf-8-sig")
+    assert "471" not in prepared and "slēpts" not in prepared
+    assert "331. pants. Redzams teksts." in prepared
+    assert "Otrā rinda ar asti." in prepared  # the text after a hidden element stays
+
+
+def test_doc11_html_with_nothing_hidden_is_prepared_as_before():
+    page = "<html><body><p>Žņaugu uzliek virs brūces.</p></body></html>"
+    assert render._prepare_input(Format.HTML, page.encode()).decode("utf-8-sig") == page
+
+
+@needs_soffice
+def test_doc11_a_hidden_html_element_is_not_on_the_page():
+    text = " ".join(pdf_text(render.convert_to_pdf(Format.HTML, HIDDEN_HTML, CONFIG)))
+    assert "Redzams teksts" in text and "471" not in text and "slēpts" not in text
+
+
 @needs_soffice
 def test_doc11_an_old_latvian_codepage_text_file_still_shows_its_letters():
     data = files.make_txt(encoding="cp1257")

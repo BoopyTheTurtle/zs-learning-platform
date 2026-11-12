@@ -25,6 +25,7 @@ from pathlib import Path
 
 from app.ingestion.blobstore import BlobStore
 from app.ingestion.filetype import Format, decode_text
+from app.ingestion.htmlvisible import split_hidden
 
 log = logging.getLogger("knowledge.render")
 
@@ -192,7 +193,8 @@ def _run(
 
 def _prepare_input(fmt: Format, data: bytes) -> bytes:
     """LibreOffice guesses the encoding of text and HTML from the system locale. Decode here and
-    hand it UTF-8 with a byte-order mark, so Latvian diacritics survive."""
+    hand it UTF-8 with a byte-order mark, so Latvian diacritics survive. An HTML page loses its
+    hidden elements first: LibreOffice would draw them (see `htmlvisible`)."""
     if fmt not in (Format.TXT, Format.HTML):
         return data
     text = decode_text(data)
@@ -200,6 +202,8 @@ def _prepare_input(fmt: Format, data: bytes) -> bytes:
         raise RenderError(
             "render_failed", "The text file uses an encoding the renderer cannot read."
         )
+    if fmt is Format.HTML:
+        text, _ = split_hidden(text)
     return b"\xef\xbb\xbf" + text.encode("utf-8", errors="replace")
 
 
