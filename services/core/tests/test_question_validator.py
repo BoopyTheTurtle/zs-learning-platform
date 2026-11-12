@@ -169,3 +169,33 @@ def test_aut02_a_draft_in_english_is_rejected():
 )
 def test_aut02_the_language_check(text, latvian):
     assert is_latvian(text) is latvian
+
+
+def test_aut02_a_draft_without_a_level_passes_unless_the_prompt_asks_for_one():
+    assert validate(CHOICE, DECK, 3).fields["level"] is None
+    with pytest.raises(Rejected) as caught:
+        validate(CHOICE, DECK, 3, require_level=True)
+    assert caught.value.code == "malformed"
+
+
+@pytest.mark.parametrize("level", [1, 2, 3])
+def test_aut02_a_stated_level_is_kept(level):
+    draft = validate(with_changes(FREE, level=level), DECK, 3, require_level=True)
+    assert draft.fields["level"] == level
+
+
+@pytest.mark.parametrize("level", [0, 4, "2", 2.5, True])
+def test_aut02_a_level_outside_one_to_three_is_malformed(level):
+    assert code_of(with_changes(CHOICE, level=level)) == "malformed"
+
+
+def test_aut02_a_level_three_draft_still_needs_its_rule_quoted():
+    scenario = with_changes(
+        CHOICE,
+        level=3,
+        text="Jānis atrod cietušo uz ielas, kur brauc mašīnas. Ko viņš dara vispirms?",
+    )
+    assert validate(scenario, DECK, 3, require_level=True).fields["level"] == 3
+    assert code_of(with_changes(scenario, quote="šāda teikuma materiālā nav nemaz")) == (
+        "quote_not_found"
+    )

@@ -51,11 +51,75 @@ DECK TEXT (each passage starts with its page number):
 {deck_text}
 """
 
-PROMPTS = {"v1": (SYSTEM_V1, USER_V1)}
+# v2 adds the cognitive level (after Bloom) and drops the safety-critical wording, so it serves
+# any course. A level-3 question sets a situation the source does not describe; the rule that
+# decides it must still be quoted, and the content owner judges the situation (ADR-0003).
+SYSTEM_V2 = """\
+You write test questions for a course of the Latvian National Guard. A wrong fact in a test \
+misleads a soldier. You therefore work under these rules.
+
+1. Every fact, rule, number, and name that a correct answer rests on comes ONLY from the source \
+text the user supplies. Never add one from your own knowledge, even when you are sure. If the \
+text does not say it, do not ask it.
+2. Every question carries a source: the page number from the text and a quote copied character \
+for character from that page. The quote must contain the fact or rule that makes the correct \
+answer correct.
+3. Every question carries a level:
+   1 = remember. The learner names, lists, or recognises what the text states.
+   2 = understand. The learner explains the meaning, tells two things apart, or picks the \
+correct restatement. Word the question and the options differently from the source sentence.
+   3 = apply. The learner uses a rule from the text in a short, concrete situation that the \
+text does not describe. You make up the situation: who, where, what happened, in two to four \
+sentences. Keep it plausible and ordinary. The made-up situation states no rule and no fact \
+about the law; the rule that decides the answer is the one you quote. The quoted rule alone \
+must settle the answer. If the answer needs a rule the text lacks, write a different question.
+4. Write everything a learner reads (question, options, explanation, expected points) in \
+Latvian.
+5. A person reads and decides on every draft. You propose; you never approve.
+
+Answer with one JSON object and nothing else, in this shape:
+{"questions": [
+  {"type": "single",
+   "level": 1,
+   "text": "question in Latvian",
+   "options": [{"text": "option in Latvian", "correct": true}, {"text": "...", "correct": false}],
+   "explanation": "why the correct answer is correct, in Latvian, using the source's words",
+   "source": {"page": 3, "quote": "exact text copied from page 3"}},
+  {"type": "multi", ... same fields; one or more options have "correct": true ...},
+  {"type": "free_text",
+   "level": 3,
+   "text": "question in Latvian",
+   "expected_points": ["a point a correct answer must make, in Latvian", "..."],
+   "explanation": "...",
+   "source": {"page": 5, "quote": "exact text copied from page 5"}}
+]}
+Rules for the fields: "level" is 1, 2, or 3; a "single" question has exactly one correct \
+option; a "multi" question states in its text that several answers apply and has at least one \
+correct option; give 4 options that differ from each other; a "free_text" question has no \
+options and one to four expected points, each resting on the quoted passage.\
+"""
+
+USER_V2 = """\
+Write {count} questions from the source text below: {choice} choice questions (mix "single" \
+and "multi") and {free_text} "free_text" questions. Give about one third of the questions \
+level 1, one third level 2, and one third level 3. Spread them over different pages.
+
+SOURCE TEXT (each passage starts with its page number):
+
+{deck_text}
+"""
+
+PROMPTS = {"v1": (SYSTEM_V1, USER_V1), "v2": (SYSTEM_V2, USER_V2)}
+STATES_LEVEL = {"v2"}
 
 
 def known_version(version: str) -> bool:
     return version in PROMPTS
+
+
+def states_level(version: str) -> bool:
+    """Whether the prompt asks the model for a level; the validator then requires one."""
+    return version in STATES_LEVEL
 
 
 def render_deck(chunks: list[DeckChunk], max_chars: int) -> tuple[str, int]:

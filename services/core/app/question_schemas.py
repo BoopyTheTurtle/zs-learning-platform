@@ -4,12 +4,15 @@ No write schema has a field for `status`, `version`, `origin`, or the approver: 
 starts as a draft and only an approved proposal changes that (CNT-02, PRN-07).
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field
 
 from app.course_schemas import Strict
+
+# 1 remember, 2 understand, 3 apply. Strict, so neither "3" nor true passes for a level.
+Level = Annotated[int, Field(strict=True, ge=1, le=3)]
 
 
 class BilingualText(Strict):
@@ -33,6 +36,7 @@ class QuestionWrite(Strict):
     type: Literal["single", "multi", "free_text"]
     critical: bool = False
     tier: Literal["CLS", "medic"] = "CLS"
+    level: Level | None = None
     text: BilingualText
     explanation: BilingualText
     options: list[ChoiceOptionWrite] | None = None
@@ -46,6 +50,7 @@ class QuestionPatch(Strict):
     type: Literal["single", "multi", "free_text"] | None = None
     critical: bool | None = None
     tier: Literal["CLS", "medic"] | None = None
+    level: Level | None = None
     text: BilingualText | None = None
     explanation: BilingualText | None = None
     options: list[ChoiceOptionWrite] | None = None
