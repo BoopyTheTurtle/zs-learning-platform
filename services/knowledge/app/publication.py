@@ -67,8 +67,10 @@ def audit_publication(
     model: str,
     superseded: Row | None,
     via: str | None = None,
+    ocr_engine: str | None = None,
 ) -> None:
-    """`version.upload`, then `version.supersede` when a version was replaced."""
+    """`version.upload`, then `version.supersede` when a version was replaced. An upload whose
+    text came from OCR names the engine, so the log shows which published text no person typed."""
     detail = {
         "document_id": str(document_id),
         "version_number": version_number,
@@ -80,7 +82,13 @@ def audit_publication(
             "version.upload",
             actor,
             str(version_id),
-            {**detail, "chunks": chunks, "embedding_model": model, **({"via": via} if via else {})},
+            {
+                **detail,
+                "chunks": chunks,
+                "embedding_model": model,
+                **({"via": via} if via else {}),
+                **({"ocr_engine": ocr_engine} if ocr_engine else {}),
+            },
         ),
     )
     if superseded is not None:

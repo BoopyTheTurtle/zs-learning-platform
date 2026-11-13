@@ -40,6 +40,7 @@ def main() -> int:
             "units": [[u.kind, u.text, u.level, u.page] for u in doc.units],
             "page_count": doc.page_count,
             "raw_lines": doc.raw_lines,
+            "control_chars": doc.control_chars,
         }
     except ExtractionError as exc:
         result = {"ok": False, "message": str(exc)}

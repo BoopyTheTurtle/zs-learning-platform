@@ -86,4 +86,5 @@ def extract_isolated(
         [Unit(kind, text, level, page) for kind, text, level, page in result["units"]],
         page_count=result["page_count"],
         raw_lines=result["raw_lines"],
+        control_chars=result.get("control_chars", 0),
     )

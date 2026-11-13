@@ -71,6 +71,9 @@ class ExtractedDoc:
     # The source's own lines, before paragraphs are joined. Set where joining would hide a
     # banner line (PDF, TXT); other formats fall back to the units.
     raw_lines: list[str] | None = None
+    # Control codes the source's text held before `normalize` dropped them (PDF only). Many of
+    # them mean the text layer is damaged; `ocr.needs_ocr` reads the count.
+    control_chars: int = 0
 
     def __post_init__(self) -> None:
         path: list[tuple[int, str]] = []
@@ -125,6 +128,12 @@ def _isolate_headings(text: str) -> str:
     return "\n".join(out)
 
 
+def page_units(text: str, page: int) -> list[Unit]:
+    """The units of one PDF page's text. The OCR path builds its units here too, so a scanned
+    page chunks like a typed one."""
+    return _units_from_paragraphs(T.paragraphs(_isolate_headings(text)), page)
+
+
 class TextExtractor:
     def extract(self, data: bytes, limits: ExtractLimits = DEFAULT_LIMITS) -> ExtractedDoc:
         text = decode_text(data)
@@ -150,11 +159,15 @@ class PdfExtractor:
                 raise ExtractionError(f"The PDF has more than {limits.max_pdf_pages} pages.")
             units: list[Unit] = []
             raw_lines: list[str] = []
+            controls = 0
             for number, page in enumerate(pages, start=1):
                 text = page.extract_text() or ""
-                units += _units_from_paragraphs(T.paragraphs(_isolate_headings(text)), number)
+                units += page_units(text, number)
                 raw_lines += T.normalize(text).split("\n")
-            return ExtractedDoc(units, page_count=len(pages), raw_lines=raw_lines)
+                controls += T.count_controls(text)
+            return ExtractedDoc(
+                units, page_count=len(pages), raw_lines=raw_lines, control_chars=controls
+            )
         except ExtractionError:
             raise
         except (PyPdfError, ValueError, KeyError, TypeError, RecursionError, OSError) as exc:

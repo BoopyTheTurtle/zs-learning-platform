@@ -1,8 +1,9 @@
 """The ingestion pipeline: bytes in, chunks out. It touches no database and no disk.
 
-Stages, in order: size and type checks, archive guards, malware scan, extraction, state-secret
-check, render (PDF and page images), page assignment, chunking. The converter runs only after the
-scan, so it never sees an unscanned file. The first failure stops the run with an `IngestError`;
+Stages, in order: size and type checks, archive guards, malware scan, extraction, OCR (only for
+a PDF whose own text is missing or damaged), state-secret check, render (PDF and page images),
+page assignment, chunking. The converter and the OCR engine run only after the scan, so they
+never see an unscanned file. The first failure stops the run with an `IngestError`;
 the caller stores nothing. The route persists a successful run as a version in `in_review`
 (spec 5.1). A run that rendered pages holds a temporary directory of images: the caller stores
 them with `render.save` and calls `Ingested.close()`.
@@ -18,9 +19,10 @@ from pathlib import PurePosixPath, PureWindowsPath
 from app.config import Settings
 from app.ingestion import classified
 from app.ingestion.chunker import ChunkDraft, chunk
-from app.ingestion.extractors import ExtractionError, ExtractLimits, Unit
+from app.ingestion.extractors import ExtractedDoc, ExtractionError, ExtractLimits, Unit
 from app.ingestion.filetype import EXTENSIONS, OFFICE_FORMATS, Format, detect_format
 from app.ingestion.isolated import ExtractionTimeout, extract_isolated
+from app.ingestion.ocr import OcrConfig, OcrEngine, OcrError, needs_ocr, read_document
 from app.ingestion.officeguard import check_package
 from app.ingestion.paging import assign_pages
 from app.ingestion.render import RenderConfig, Rendered, RenderError, render
@@ -46,6 +48,7 @@ class IngestConfig:
     # None skips the render stage (tests that need no pages); `from_settings` sets it unless
     # KNOWLEDGE_RENDER_ENABLED is false.
     render: RenderConfig | None = None
+    ocr: OcrConfig = OcrConfig()  # applies only when `ingest` is given an engine
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "IngestConfig":
@@ -57,6 +60,7 @@ class IngestConfig:
             extract_timeout_s=settings.extract_timeout_s,
             extract_memory_mb=settings.extract_memory_mb,
             render=RenderConfig.from_settings(settings) if settings.render_enabled else None,
+            ocr=OcrConfig.from_settings(settings),
         )
 
     @property
@@ -89,6 +93,8 @@ class Ingested:
     scan: ScanResult
     stage_times: dict[str, str] = field(default_factory=dict)  # lifecycle stage -> UTC time
     rendered: Rendered | None = None  # the PDF and page images; None when rendering is off
+    text_source: str = "file"  # `ocr` when an engine read the page images (DOC-03)
+    ocr_engine: str | None = None  # the engine's name; None for `file`
 
     def close(self) -> None:
         """Drop the temporary page images. Safe to call twice."""
@@ -146,6 +152,26 @@ def _place_on_pages(
     return assign_pages(units, texts), rendered.page_count
 
 
+def _read_by_ocr(
+    data: bytes, extracted: ExtractedDoc, engine: OcrEngine, config: IngestConfig
+) -> ExtractedDoc:
+    """The text an OCR engine reads from the pages of a PDF whose own text is unusable. A PDF
+    the engine reads nothing from keeps what text it had."""
+    try:
+        read = read_document(
+            data, extracted.page_count or 0, engine, config.ocr, config.render or RenderConfig()
+        )
+    except (OcrError, RenderError) as exc:
+        raise IngestError(exc.status, exc.code, exc.message) from exc
+    if len(read.units) > config.max_units:
+        raise IngestError(
+            422,
+            "extraction_failed",
+            f"The document has more than {config.max_units} paragraphs and headings.",
+        )
+    return read if read.has_text else extracted
+
+
 def ingest(
     data: bytes,
     filename: str,
@@ -153,6 +179,7 @@ def ingest(
     scanner: Scanner,
     config: IngestConfig = DEFAULT_CONFIG,
     language: str | None = None,
+    ocr_engine: OcrEngine | None = None,
 ) -> Ingested:
     filename = safe_filename(filename)
     if not data:
@@ -221,16 +248,26 @@ def ingest(
         raise IngestError(422, "extraction_timeout", str(exc)) from exc
     except ExtractionError as exc:
         raise IngestError(422, "extraction_failed", str(exc)) from exc
+    # The state-secret check reads the file's own text and what OCR read: either may hold the
+    # marking the other missed (SEC-01).
+    lines = extracted.lines()
+    read_by: str | None = None
+    if detected == Format.PDF and ocr_engine is not None and needs_ocr(extracted, config.ocr):
+        read = _read_by_ocr(data, extracted, ocr_engine, config)
+        if read is not extracted:
+            lines = lines + read.lines()
+            extracted, read_by = read, ocr_engine.name
     if not extracted.has_text:
-        raise IngestError(
-            422,
-            "no_text",
-            "The file holds no extractable text. Scanned images need OCR, "
-            "which is not available yet.",
-        )
+        if detected != Format.PDF:
+            hint = "OCR reads scanned pages from PDF files only."
+        elif ocr_engine is None:
+            hint = "Scanned pages need OCR, which is switched off."
+        else:
+            hint = "OCR read none from its pages either."
+        raise IngestError(422, "no_text", f"The file holds no extractable text. {hint}")
     times["extracted"] = _now()
 
-    marking = classified.find_marking(extracted.lines())
+    marking = classified.find_marking(lines)
     if marking:
         raise IngestError(
             422,
@@ -273,4 +310,6 @@ def ingest(
         scan=scan,
         stage_times=times,
         rendered=rendered,
+        text_source="ocr" if read_by else "file",
+        ocr_engine=read_by,
     )

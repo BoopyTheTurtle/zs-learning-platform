@@ -158,7 +158,7 @@ def _kill_tree(process: subprocess.Popen) -> None:
     process.kill()
 
 
-def _run(
+def run_child(
     argv: list[str],
     *,
     input_bytes: bytes | None,
@@ -233,7 +233,7 @@ def convert_to_pdf(fmt: Format, data: bytes, config: RenderConfig) -> bytes:
             str(source),
         ]
         try:
-            done = _run(
+            done = run_child(
                 argv,
                 input_bytes=None,
                 timeout_s=config.convert_timeout_s,
@@ -269,17 +269,21 @@ def convert_to_pdf(fmt: Format, data: bytes, config: RenderConfig) -> bytes:
         return result.read_bytes()
 
 
-def rasterize(pdf: bytes, out_dir: Path, config: RenderConfig) -> list[str]:
-    """Render every page of `pdf` to `<out_dir>/<n>.png`; returns the text of each page."""
+def rasterize(
+    pdf: bytes, out_dir: Path, config: RenderConfig, *, grayscale: bool = False
+) -> list[str]:
+    """Render every page of `pdf` to `<out_dir>/<n>.png`; returns the text of each page.
+    `grayscale` draws without colour: a third of the size, and all an OCR engine needs."""
     arguments = json.dumps(
         {
             "out_dir": str(out_dir),
             "width": config.image_width,
             "max_pages": config.max_pages,
+            "grayscale": grayscale,
         }
     )
     try:
-        done = _run(
+        done = run_child(
             [sys.executable, "-m", "app.ingestion.rasterize_worker", arguments],
             input_bytes=pdf,
             timeout_s=config.raster_timeout_s,
