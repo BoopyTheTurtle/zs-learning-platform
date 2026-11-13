@@ -28,6 +28,7 @@ from app.knowledge_client import (
     UnknownDocument,
 )
 from app.models import memberships
+from app.question_tables import learning_final_tests
 
 STAFF_ROLES = frozenset({"instructor", "content_owner", "admin"})
 
@@ -127,6 +128,19 @@ def module_json(module: Row) -> dict[str, Any]:
     }
 
 
+def module_pass_mark(module: Row, default_percent: int) -> int:
+    """The module test's own pass mark, or the setting's default when none is stored (#109)."""
+    stored = module.test_pass_mark_percent
+    return default_percent if stored is None else stored
+
+
+def final_test_of(conn: Connection, course_id: UUID) -> Row | None:
+    """The course's final test, if it has one."""
+    return conn.execute(
+        select(learning_final_tests).where(learning_final_tests.c.course_id == course_id)
+    ).first()
+
+
 def modules_of(conn: Connection, course_id: UUID) -> list[Row]:
     return list(
         conn.execute(
@@ -138,6 +152,7 @@ def modules_of(conn: Connection, course_id: UUID) -> list[Row]:
 
 
 def course_json(conn: Connection, course: Row) -> dict[str, Any]:
+    final = final_test_of(conn, course.id)
     return {
         "id": str(course.id),
         "title": course.title,
@@ -147,7 +162,7 @@ def course_json(conn: Connection, course: Row) -> dict[str, Any]:
         "status": course.status,
         "group_ids": group_ids_of(conn, course.id),
         "modules": [module_json(m) for m in modules_of(conn, course.id)],
-        "final_test_id": None,  # final tests arrive with #103
+        "final_test_id": str(final.id) if final else None,
         "created_by": course.created_by,
         "created_at": course.created_at.isoformat(),
         "updated_at": course.updated_at.isoformat(),

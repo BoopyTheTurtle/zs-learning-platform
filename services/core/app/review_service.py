@@ -16,8 +16,8 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Row, and_, exists, func, insert, or_, select, update
 
-from app import audit, course_progress
-from app.attempts_service import graded_answer_json, module_of
+from app import audit
+from app.attempts_service import graded_answer_json, record_result
 from app.course_tables import learning_courses, learning_modules
 from app.courses_service import not_found, parse_uuid
 from app.errors import DomainError
@@ -149,21 +149,25 @@ def review_queue(
         .order_by(func.coalesce(a.c.review_requested_at, a.c.created_at), a.c.id)
         .limit(limit)
     )
-    if module_id is not None:
-        query = query.where(t.c.module_id == module_id)
+    if module_id is not None:  # the question's module, so a final test's answers match too
+        of_module = select(learning_questions.c.id).where(
+            learning_questions.c.module_id == module_id
+        )
+        query = query.where(a.c.question_id.in_(of_module))
     return [_item(conn, instructor, answer_id) for answer_id in conn.execute(query).scalars()]
 
 
 def _item(conn: Connection, instructor: Principal, answer_id: UUID) -> dict[str, Any]:
     answer, attempt, snapshot = _load(conn, answer_id)
+    question = conn.execute(
+        select(learning_questions).where(learning_questions.c.id == answer.question_id)
+    ).one()
+    # The question's module: a final-test attempt has none of its own.
     module = conn.execute(
-        select(learning_modules).where(learning_modules.c.id == attempt.module_id)
+        select(learning_modules).where(learning_modules.c.id == question.module_id)
     ).one()
     course = conn.execute(
         select(learning_courses).where(learning_courses.c.id == module.course_id)
-    ).one()
-    question = conn.execute(
-        select(learning_questions).where(learning_questions.c.id == answer.question_id)
     ).one()
     shown = graded_answer_json(answer, snapshot, _grades(conn, answer.id), "lv")
     # The question as the learner met it: today's record, overlaid with the attempt's snapshot.
@@ -192,7 +196,8 @@ def _item(conn: Connection, instructor: Principal, answer_id: UUID) -> dict[str,
 
 
 def _rescore(conn: Connection, attempt: Row) -> None:
-    """Recount the attempt from its answers, then recompute the module's progress (LRN-09)."""
+    """Recount the attempt from its answers, then recompute the module's progress (LRN-09).
+    A final test's state follows from the attempt itself."""
     a = learning_answers
     counts = conn.execute(
         select(
@@ -211,7 +216,7 @@ def _rescore(conn: Connection, attempt: Row) -> None:
             passed=None if counts.pending else score >= attempt.pass_mark_percent,
         )
     )
-    course_progress.record_test_result(conn, attempt.learner_id, module_of(conn, attempt))
+    record_result(conn, attempt)
 
 
 def grade_as_human(

@@ -1,4 +1,5 @@
-"""Request bodies of the question and test-attempt operations (contracts/core.openapi.yaml).
+"""Request bodies of the question, test, and test-attempt operations
+(contracts/core.openapi.yaml).
 
 No write schema has a field for `status`, `version`, `origin`, or the approver: a question
 starts as a draft and only an approved proposal changes that (CNT-02, PRN-07).
@@ -7,7 +8,7 @@ starts as a draft and only an approved proposal changes that (CNT-02, PRN-07).
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from app.course_schemas import Strict
 
@@ -58,6 +59,34 @@ class QuestionPatch(Strict):
     grader: Literal["ai", "human"] | None = None
     source: SourceRef | None = None
     topics: list[str] | None = None
+
+
+class ModuleDraw(BaseModel):
+    module_id: UUID
+    count: int = Field(ge=1)
+
+
+class FinalComposition(BaseModel):
+    """`question_ids` belongs to mode `pick`, `per_module` to mode `random_per_module`; the
+    service checks that the mode's own list is there and drops the other."""
+
+    mode: Literal["pick", "random_per_module"]
+    question_ids: list[UUID] | None = None
+    per_module: list[ModuleDraw] | None = None
+
+
+class FinalTestWrite(Strict):
+    pass_mark_percent: int = Field(default=80, ge=1, le=100)
+    max_attempts: int | None = Field(default=2, ge=1)  # null is unlimited
+    composition: FinalComposition
+
+
+class TestPatch(Strict):
+    """Only the fields the caller sent change. `max_attempts: null` lifts the limit."""
+
+    pass_mark_percent: int | None = Field(default=None, ge=1, le=100)
+    max_attempts: int | None = Field(default=None, ge=1)
+    composition: FinalComposition | None = None
 
 
 class AttemptAnswer(Strict):

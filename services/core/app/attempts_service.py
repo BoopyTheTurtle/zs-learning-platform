@@ -1,8 +1,10 @@
-"""Module tests: attempts, answers, and rule scoring (ADR-0015, LRN-06, LRN-09, LRN-11, LRN-12).
+"""Test attempts, answers, and rule scoring (ADR-0015, LRN-06, LRN-09, LRN-11, LRN-12).
 
-A module has one test, whose id is `learning_modules.test_id`. An attempt draws every approved
-question of the module and fixes them: later edits, withdrawals, and new approvals do not change
-an attempt already started, and each answer keeps the version it answered (CNT-05). A draft never
+A module has one test, whose id is `learning_modules.test_id`; a course may have a final test
+(`tests_service`, #109). An attempt at a module test draws every approved question of the module;
+an attempt at a final test draws what its composition says. The attempt fixes its questions and
+its pass mark: later edits, withdrawals, new approvals, and changed settings do not change an
+attempt already started, and each answer keeps the version it answered (CNT-05). A draft never
 reaches a learner (CNT-03). A retry draws from the approved set as it stands then.
 
 Scoring is by rule and happens at submit:
@@ -14,7 +16,8 @@ Scoring is by rule and happens at submit:
   the answer is stored and left `pending` for a human. An empty answer is wrong at once.
 A question left out counts as wrong. The score is the share of right answers, in whole percent
 with halves rounded up. While any answer is pending the attempt is `awaiting_review` and has no
-score. The module test passes at the pass mark (default 80); retries are unlimited.
+score. A test passes at its pass mark (default 80). Retries are unlimited unless the test has
+`max_attempts`; a final test has 2 by default and opens when every module is complete.
 """
 
 import uuid
@@ -23,68 +26,26 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Row, func, insert, select, text, update
 
-from app import audit, course_progress
+from app import audit, course_progress, tests_service
 from app.ai_grading import AiGrade, FreeTextGrader, NoGrade
 from app.course_tables import learning_modules
-from app.courses_service import not_found, parse_uuid, require_module
+from app.courses_service import not_found, parse_uuid
 from app.errors import DomainError
-from app.identity import Principal
 from app.models import users
 from app.question_tables import (
     learning_answers,
     learning_attempt_questions,
     learning_grades,
-    learning_questions,
     learning_test_attempts,
 )
 from app.questions_service import CHOICE, fields_of, unprocessable
 from app.quiz_rules import percent
 from app.routes_audit import ai_enabled
+from app.tests_service import CourseTest
 
 
 def localized(value: dict[str, Any], lang: str) -> str:
     return value.get(lang) or value["lv"]
-
-
-# --- the test ------------------------------------------------------------------------------
-
-
-def approved_questions(conn: Connection, module_id: UUID) -> list[Row]:
-    return list(
-        conn.execute(
-            select(learning_questions)
-            .where(
-                learning_questions.c.module_id == module_id,
-                learning_questions.c.status == "approved",
-            )
-            .order_by(learning_questions.c.created_at, learning_questions.c.id)
-        )
-    )
-
-
-def require_test_module(conn: Connection, principal: Principal, test_id: str) -> Row:
-    """The module whose test this is, under the module's visibility."""
-    uid = parse_uuid(test_id)
-    module = (
-        None
-        if uid is None
-        else conn.execute(select(learning_modules).where(learning_modules.c.test_id == uid)).first()
-    )
-    if module is None:
-        raise not_found()
-    return require_module(conn, principal, str(module.id))[0]
-
-
-def module_test_json(conn: Connection, module: Row, pass_mark_percent: int) -> dict[str, Any]:
-    return {
-        "id": str(module.test_id),
-        "course_id": str(module.course_id),
-        "kind": "module",
-        "module_id": str(module.id),
-        "pass_mark_percent": pass_mark_percent,
-        "max_attempts": None,
-        "question_count": len(approved_questions(conn, module.id)),
-    }
 
 
 # --- an attempt ----------------------------------------------------------------------------
@@ -100,20 +61,34 @@ def _attempt_questions(conn: Connection, attempt_id: UUID) -> list[Row]:
     )
 
 
+def _used(conn: Connection, learner_id: str, test_id: UUID) -> int:
+    """The attempts the learner has started at the test, the open one included."""
+    attempts = learning_test_attempts
+    return conn.execute(
+        select(func.count())
+        .select_from(attempts)
+        .where(attempts.c.learner_id == learner_id, attempts.c.test_id == test_id)
+    ).scalar()
+
+
 def attempt_json(
-    conn: Connection, attempt: Row, module: Row, lang: str, pass_mark_percent: int
+    conn: Connection, attempt: Row, lang: str, default_pass_mark: int
 ) -> dict[str, Any]:
     """The attempt as its learner sees it: no correct option and no explanation before submit."""
+    test = tests_service.find_test(conn, attempt.test_id)
+    limit = test.max_attempts
     body = {
         "id": str(attempt.id),
         "test_id": str(attempt.test_id),
-        "kind": "module",
-        "module_id": str(attempt.module_id),
+        "kind": test.kind,
+        "module_id": str(attempt.module_id) if attempt.module_id else None,
         "number": attempt.number,
         "state": attempt.state,
         "started_at": attempt.started_at.isoformat(),
         "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
-        "attempts_left": None,
+        "attempts_left": (
+            None if limit is None else max(0, limit - _used(conn, attempt.learner_id, test.id))
+        ),
         "questions": [
             {
                 "id": str(q.question_id),
@@ -129,36 +104,49 @@ def attempt_json(
         ],
     }
     if attempt.state == "submitted":
-        body["result"] = result_json(conn, attempt, module, lang, pass_mark_percent)
+        body["result"] = result_json(conn, attempt, lang, default_pass_mark)
     return body
 
 
 def start_attempt(
-    conn: Connection, learner_id: str, module: Row, pass_mark_percent: int
+    conn: Connection, learner_id: str, test: CourseTest, default_pass_mark: int
 ) -> tuple[Row, bool]:
-    """The learner's open attempt (resumed, False) or a new one (True)."""
+    """The learner's open attempt (resumed, False) or a new one (True).
+
+    A new attempt takes the test's pass mark as it stands now and keeps it. The attempt limit
+    holds here, on the server; a final test also waits for every module to be complete (LRN-09).
+    """
     conn.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"attempt:{learner_id}:{module.test_id}"},
+        {"key": f"attempt:{learner_id}:{test.id}"},
     )
     attempts = learning_test_attempts
-    scope = (attempts.c.learner_id == learner_id, attempts.c.test_id == module.test_id)
+    scope = (attempts.c.learner_id == learner_id, attempts.c.test_id == test.id)
     open_attempt = conn.execute(select(attempts).where(*scope, attempts.c.state == "open")).first()
     if open_attempt is not None:
         return open_attempt, False
-    questions = approved_questions(conn, module.id)
+    if test.final is not None and not course_progress.modules_complete(
+        conn, learner_id, test.course_id
+    ):
+        raise DomainError(
+            409, "modules_incomplete", "the final test opens when every module is complete"
+        )
+    used = _used(conn, learner_id, test.id)
+    if test.max_attempts is not None and used >= test.max_attempts:
+        raise DomainError(409, "attempts_exhausted", "no attempt is left at this test")
+    questions = tests_service.draw(conn, test)
     if not questions:
         raise not_found()
-    number = conn.execute(select(func.count()).select_from(attempts).where(*scope)).scalar() + 1
     attempt_id = uuid.uuid4()
     conn.execute(
         insert(attempts).values(
             id=attempt_id,
-            test_id=module.test_id,
-            module_id=module.id,
+            test_id=test.id,
+            module_id=test.module.id if test.module is not None else None,
+            final_test_id=test.final.id if test.final is not None else None,
             learner_id=learner_id,
-            number=number,
-            pass_mark_percent=pass_mark_percent,
+            number=used + 1,
+            pass_mark_percent=test.pass_mark(default_pass_mark),
         )
     )
     conn.execute(
@@ -195,6 +183,13 @@ def module_of(conn: Connection, attempt: Row) -> Row:
     return conn.execute(
         select(learning_modules).where(learning_modules.c.id == attempt.module_id)
     ).one()
+
+
+def record_result(conn: Connection, attempt: Row) -> None:
+    """A module test's result moves the module's progress. A final test has no progress row:
+    its state is read from its attempts."""
+    if attempt.module_id is not None:
+        course_progress.record_test_result(conn, attempt.learner_id, module_of(conn, attempt))
 
 
 # --- submit --------------------------------------------------------------------------------
@@ -281,8 +276,8 @@ def submit_attempt(
     submitted: list[dict[str, Any]],
     grader: FreeTextGrader,
 ) -> None:
-    """Check, score, and store the answers; update the module's progress. Nothing is stored
-    when an answer is refused."""
+    """Check, score, and store the answers; update the module's progress (module tests).
+    Nothing is stored when an answer is refused."""
     if attempt.state != "open":
         raise DomainError(409, "already_submitted", "the attempt was already submitted")
     questions = {q.question_id: q for q in _attempt_questions(conn, attempt.id)}
@@ -357,7 +352,7 @@ def submit_attempt(
             passed=None if pending else score >= attempt.pass_mark_percent,
         )
     )
-    course_progress.record_test_result(conn, learner_id, module_of(conn, attempt))
+    record_result(conn, attempt)
 
 
 # --- the result ----------------------------------------------------------------------------
@@ -437,7 +432,7 @@ def graded_answer_json(
 
 
 def result_json(
-    conn: Connection, attempt: Row, module: Row, lang: str, pass_mark_percent: int
+    conn: Connection, attempt: Row, lang: str, default_pass_mark: int
 ) -> dict[str, Any]:
     answers = {
         a.question_id: a
@@ -459,10 +454,10 @@ def result_json(
         critical_missed += bool(q.snapshot["critical"]) and answer.correct is False
         graded.append(graded_answer_json(answer, q.snapshot, grades.get(answer.id, []), lang))
     pending = sum(1 for a in answers.values() if a.grade_state == "pending")
-    return {
+    body = {
         "attempt_id": str(attempt.id),
         "test_id": str(attempt.test_id),
-        "kind": "module",
+        "kind": "module" if attempt.module_id else "final",
         "number": attempt.number,
         "status": attempt.status,
         "total": attempt.total,
@@ -473,7 +468,9 @@ def result_json(
         "pending_answers": pending,
         "critical_missed": critical_missed,
         "answers": graded,
-        "module_progress": course_progress.modules_progress(
-            conn, attempt.learner_id, [module], pass_mark_percent
-        )[0],
     }
+    if attempt.module_id is not None:
+        body["module_progress"] = course_progress.modules_progress(
+            conn, attempt.learner_id, [module_of(conn, attempt)], default_pass_mark
+        )[0]
+    return body

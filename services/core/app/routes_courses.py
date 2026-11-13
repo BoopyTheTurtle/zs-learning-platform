@@ -1,13 +1,14 @@
 """Courses, modules, questions, tests, attempts, grades, and progress.
 
 Courses, modules, and progress are built (#99); questions, the module test, and its attempts
-are built (#104), as are AI drafting (#102), AI grading (#105), and human review of grades
-(#106). The routes for final tests are authorized and answer 501 until their ticket lands
-(#109). Problem
-reports live in `routes_reports` (#107). The role guards already match
-contracts/core.openapi.yaml, so a refused role gets 403 now and the same 403 later (PRN-07,
-PRN-09, SEC-19). A final test is written by instructors and administrators; the module-test
-case of PATCH and DELETE narrows to instructors when the route is built.
+are built (#104), as are AI drafting (#102), AI grading (#105), human review of grades
+(#106), and the final test with per-test settings (#109). Problem reports live in
+`routes_reports` (#107). The role guards match contracts/core.openapi.yaml (PRN-07, PRN-09,
+SEC-19). A final test is written by instructors and administrators; a module test's settings
+by instructors only, which `tests_service.edit_test` checks.
+
+`settings.module_pass_mark_percent` is the default pass mark of a module test: a test with a
+stored pass mark uses its own.
 """
 
 from typing import Annotated, Literal
@@ -24,6 +25,7 @@ from app import (
     question_drafting,
     questions_service,
     review_service,
+    tests_service,
 )
 from app.ai_grading import FreeTextGrader, get_free_text_grader
 from app.config import Settings, get_settings
@@ -33,7 +35,14 @@ from app.deps import get_conn
 from app.gateway_client import Gateway, get_gateway
 from app.identity import Principal, bearer_token, get_principal, require_roles
 from app.knowledge_client import KnowledgeCatalog, get_knowledge_catalog
-from app.question_schemas import AttemptSubmit, HumanGradeWrite, QuestionPatch, QuestionWrite
+from app.question_schemas import (
+    AttemptSubmit,
+    FinalTestWrite,
+    HumanGradeWrite,
+    QuestionPatch,
+    QuestionWrite,
+    TestPatch,
+)
 from app.routes_dashboard import instructor_scope
 from app.visibility import LearnerScope, acting_learner, instructed_group
 
@@ -52,10 +61,6 @@ Token = Annotated[str, Depends(bearer_token)]
 Lang = Annotated[Literal["lv", "en"], Query()]
 Acting = Annotated[LearnerScope, Depends(acting_learner)]
 Grader = Annotated[FreeTextGrader, Depends(get_free_text_grader)]
-
-
-def not_implemented() -> HTTPException:
-    return HTTPException(status_code=501, detail="not implemented yet")
 
 
 @router.get("/catalog/courses")
@@ -237,27 +242,36 @@ def post_questions_withdraw(question_id: str, principal: ContentOwner, conn: Con
 @router.get("/modules/{module_id}/test")
 def get_modules_test(module_id: str, principal: Anyone, conn: Conn, settings: Config):
     module, _ = courses_service.require_module(conn, principal, module_id)
-    return attempts_service.module_test_json(conn, module, settings.module_pass_mark_percent)
+    test = tests_service.module_test(module)
+    return tests_service.test_json(conn, test, settings.module_pass_mark_percent)
 
 
 @router.post("/courses/{course_id}/final-test", status_code=201)
-def post_courses_final_test(course_id: str, _: TestAuthor):
-    raise not_implemented()
+def post_courses_final_test(
+    course_id: str, body: FinalTestWrite, principal: TestAuthor, conn: Conn, settings: Config
+):
+    course = courses_service.require_course(conn, principal, course_id)
+    test = tests_service.create_final_test(conn, principal, course, body.model_dump())
+    return tests_service.test_json(conn, test, settings.module_pass_mark_percent)
 
 
 @router.get("/tests/{test_id}")
-def get_tests(test_id: str, _: Anyone):
-    raise not_implemented()
+def get_tests(test_id: str, principal: Anyone, conn: Conn, settings: Config):
+    test = tests_service.require_test(conn, principal, test_id)
+    return tests_service.test_json(conn, test, settings.module_pass_mark_percent)
 
 
 @router.patch("/tests/{test_id}")
-def patch_tests(test_id: str, _: TestAuthor):
-    raise not_implemented()
+def patch_tests(test_id: str, body: TestPatch, principal: TestAuthor, conn: Conn, settings: Config):
+    test = tests_service.require_test(conn, principal, test_id)
+    fields = {k: v for k, v in body.model_dump().items() if k in body.model_fields_set}
+    edited = tests_service.edit_test(conn, principal, test, fields)
+    return tests_service.test_json(conn, edited, settings.module_pass_mark_percent)
 
 
 @router.delete("/tests/{test_id}", status_code=204)
-def delete_tests(test_id: str, _: TestAuthor):
-    raise not_implemented()
+def delete_tests(test_id: str, principal: TestAuthor, conn: Conn):
+    tests_service.delete_test(conn, principal, tests_service.require_test(conn, principal, test_id))
 
 
 @router.post("/tests/{test_id}/attempts", status_code=201)
@@ -270,12 +284,12 @@ def post_tests_attempts(
     settings: Config,
     lang: Lang = "lv",
 ):
-    module = attempts_service.require_test_module(conn, principal, test_id)
-    pass_mark = settings.module_pass_mark_percent
-    attempt, created = attempts_service.start_attempt(conn, scope.learner_id, module, pass_mark)
+    test = tests_service.require_test(conn, principal, test_id)
+    default_mark = settings.module_pass_mark_percent
+    attempt, created = attempts_service.start_attempt(conn, scope.learner_id, test, default_mark)
     if not created:
         response.status_code = 200
-    return attempts_service.attempt_json(conn, attempt, module, lang, pass_mark)
+    return attempts_service.attempt_json(conn, attempt, lang, default_mark)
 
 
 @router.get("/test-attempts/{attempt_id}")
@@ -283,9 +297,7 @@ def get_test_attempts(
     attempt_id: str, scope: Acting, conn: Conn, settings: Config, lang: Lang = "lv"
 ):
     attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id)
-    module = attempts_service.module_of(conn, attempt)
-    pass_mark = settings.module_pass_mark_percent
-    return attempts_service.attempt_json(conn, attempt, module, lang, pass_mark)
+    return attempts_service.attempt_json(conn, attempt, lang, settings.module_pass_mark_percent)
 
 
 @router.post("/test-attempts/{attempt_id}/submit")
@@ -302,10 +314,7 @@ def post_test_attempts_submit(
     answers = [a.model_dump(mode="json") for a in body.answers]
     attempts_service.submit_attempt(conn, scope.learner_id, attempt, answers, grader)
     attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id)
-    module = attempts_service.module_of(conn, attempt)
-    return attempts_service.result_json(
-        conn, attempt, module, lang, settings.module_pass_mark_percent
-    )
+    return attempts_service.result_json(conn, attempt, lang, settings.module_pass_mark_percent)
 
 
 @router.post("/answers/{answer_id}/review-requests", status_code=201)

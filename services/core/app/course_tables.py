@@ -67,6 +67,10 @@ learning_modules = Table(
     Column("version_id", UUID(as_uuid=True), nullable=False),
     Column("page_count", Integer),
     Column("test_id", UUID(as_uuid=True), nullable=False, unique=True),  # reserved for #104
+    # The module test's own settings (#109). Null keeps the default: the setting's pass mark
+    # and no attempt limit.
+    Column("test_pass_mark_percent", Integer),
+    Column("test_max_attempts", Integer),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 

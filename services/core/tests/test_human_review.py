@@ -72,7 +72,12 @@ def queue(client, **params):
 
 
 def audit_entries(admin):
-    return admin.get("/v1/audit", params={"limit": 500}).json()["entries"]
+    """The whole log, page by page: over a test session it outgrows one page of 500."""
+    entries, after = [], 0
+    while page := admin.get("/v1/audit", params={"after": after, "limit": 500}).json()["entries"]:
+        entries += page
+        after = page[-1]["seq"]
+    return entries
 
 
 # --- the learner asks ----------------------------------------------------------------------
