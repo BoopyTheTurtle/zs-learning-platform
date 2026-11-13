@@ -187,12 +187,45 @@ SOURCE TEXT (each passage starts with its page number):
 {deck_text}
 """
 
+# v4 is v3 plus the module's learning outcomes. The v3 runs asked sound questions that missed
+# what the syllabus wants from a topic, because the prompt knew only the source text. The
+# outcomes say what to ask about. They are no source of facts: rule 1 and the quote still bind.
+_V3_LAST_RULE = "6. A person reads and decides on every draft. You propose; you never approve.\n"
+_OUTCOMES_RULE = """\
+7. The user may state the module's LEARNING OUTCOMES: what a learner must be able to do after \
+it. Write most of the questions toward them, and cover each outcome with at least one question \
+where the source text allows. An outcome tells you what to ask about. It gives you no fact: \
+the answer still comes only from the quoted source text. If the source text does not cover an \
+outcome, leave that outcome out; never fill the gap from your own knowledge.
+"""
+assert SYSTEM_V3.count(_V3_LAST_RULE) == 1
+SYSTEM_V4 = SYSTEM_V3.replace(_V3_LAST_RULE, _V3_LAST_RULE + _OUTCOMES_RULE)
+
+USER_V4 = """\
+Write {count} questions from the source text below: {choice} choice questions (mix "single" \
+and "multi") and {free_text} "free_text" questions. Give about one third of the questions \
+level 1, one third level 2, and one third level 3; at least one level-3 question is a choice \
+question. Spread them over different pages.
+
+{outcomes}SOURCE TEXT (each passage starts with its page number):
+
+{deck_text}
+"""
+
+OUTCOMES_BLOCK = """\
+LEARNING OUTCOMES of this module (what to ask about; not a source of facts):
+{outcomes}
+
+"""
+
 PROMPTS = {
     "v1": (SYSTEM_V1, USER_V1),
     "v2": (SYSTEM_V2, USER_V2),
     "v3": (SYSTEM_V3, USER_V3),
+    "v4": (SYSTEM_V4, USER_V4),
 }
-STATES_LEVEL = {"v2", "v3"}
+STATES_LEVEL = {"v2", "v3", "v4"}
+TAKES_OUTCOMES = {"v4"}
 
 
 def known_version(version: str) -> bool:
@@ -226,13 +259,36 @@ def render_deck(chunks: list[DeckChunk], max_chars: int) -> tuple[str, int]:
     return "\n\n".join(parts), last_page
 
 
-def messages(version: str, deck: Deck, count: int, free_text: int, max_chars: int):
-    """The chat messages and the last page the prompt covers."""
+def takes_outcomes(version: str) -> bool:
+    """Whether the prompt has a place for a module's learning outcomes."""
+    return version in TAKES_OUTCOMES
+
+
+def messages(
+    version: str,
+    deck: Deck,
+    count: int,
+    free_text: int,
+    max_chars: int,
+    outcomes: str | None = None,
+):
+    """The chat messages and the last page the prompt covers.
+
+    `outcomes` reaches the model only under a version that takes them; a blank value sends
+    nothing, so a module without outcomes drafts as under the version before.
+    """
     system, user = PROMPTS[version]
     deck_text, last_page = render_deck(deck.chunks, max_chars)
-    body = user.format(
-        count=count, choice=count - free_text, free_text=free_text, deck_text=deck_text
-    )
+    fields = {
+        "count": count,
+        "choice": count - free_text,
+        "free_text": free_text,
+        "deck_text": deck_text,
+    }
+    if takes_outcomes(version):
+        stated = (outcomes or "").strip()
+        fields["outcomes"] = OUTCOMES_BLOCK.format(outcomes=stated) if stated else ""
+    body = user.format(**fields)
     return [{"role": "system", "content": system}, {"role": "user", "content": body}], last_page
 
 

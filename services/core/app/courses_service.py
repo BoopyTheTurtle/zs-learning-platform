@@ -120,6 +120,7 @@ def module_json(module: Row) -> dict[str, Any]:
         "course_id": str(module.course_id),
         "position": module.position,
         "title": module.title,
+        "outcomes": module.outcomes,
         "document_id": str(module.document_id),
         "version_id": str(module.version_id),
         "page_count": module.page_count,
@@ -331,6 +332,11 @@ def _renumber(conn: Connection, course_id: UUID, ordered_ids: list[UUID]) -> Non
     touch(conn, course_id)
 
 
+def _outcomes(value: str | None) -> str | None:
+    """The outcomes as stored: trimmed, and null when nothing is left."""
+    return (value or "").strip() or None
+
+
 def add_module(conn: Connection, course: Row, fields: dict[str, Any], linked: LinkedVersion) -> Row:
     if course.status == "published":
         raise course_published()
@@ -342,6 +348,7 @@ def add_module(conn: Connection, course: Row, fields: dict[str, Any], linked: Li
             course_id=course.id,
             position=len(existing) + 1,
             title=fields["title"],
+            outcomes=_outcomes(fields.get("outcomes")),
             document_id=linked.document_id,
             version_id=linked.version_id,
             page_count=linked.page_count,
@@ -365,6 +372,8 @@ def edit_module(
     values: dict[str, Any] = {}
     if "title" in fields:
         values["title"] = fields["title"]
+    if "outcomes" in fields:
+        values["outcomes"] = _outcomes(fields["outcomes"])  # null or blank clears them
     if linked is not None:
         values.update(
             document_id=linked.document_id,

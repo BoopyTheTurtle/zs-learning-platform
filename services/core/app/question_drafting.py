@@ -25,7 +25,13 @@ from app.gateway_client import Gateway, GatewayError, GatewayInfo
 from app.identity import Principal
 from app.knowledge_client import KnowledgeUnavailable, UnknownDocument
 from app.proposals_service import proposal_view
-from app.question_prompts import known_version, messages, parse_questions, states_level
+from app.question_prompts import (
+    known_version,
+    messages,
+    parse_questions,
+    states_level,
+    takes_outcomes,
+)
 from app.question_validator import MALFORMED, Rejected, normalize, validate
 from app.routes_audit import ai_enabled
 
@@ -69,7 +75,9 @@ def _read_deck(deck_source: DeckSource, token: str, module: Row) -> Deck:
     return deck
 
 
-def _ask(gateway: Gateway, settings: Settings, deck: Deck) -> tuple[list, GatewayInfo, int]:
+def _ask(
+    gateway: Gateway, settings: Settings, deck: Deck, outcomes: str | None
+) -> tuple[list, GatewayInfo, int]:
     """The model's drafts, the gateway's description, and the last deck page the prompt holds."""
     chat, last_page = messages(
         settings.question_prompt_version,
@@ -77,6 +85,7 @@ def _ask(gateway: Gateway, settings: Settings, deck: Deck) -> tuple[list, Gatewa
         settings.question_draft_count,
         settings.question_draft_free_text,
         settings.question_draft_max_chars,
+        outcomes,
     )
     try:
         info = gateway.info()
@@ -110,7 +119,8 @@ def draft_questions(
     if not known_version(settings.question_prompt_version):
         raise _unavailable("CORE_QUESTION_PROMPT_VERSION names no prompt")
     deck = _read_deck(deck_source, token, module)
-    raw_questions, info, pages_sent = _ask(gateway, settings, deck)
+    raw_questions, info, pages_sent = _ask(gateway, settings, deck, module.outcomes)
+    outcomes_sent = bool(module.outcomes) and takes_outcomes(settings.question_prompt_version)
     generation = generation_info(info, settings)
 
     choice_left = settings.question_draft_count - settings.question_draft_free_text
@@ -170,6 +180,7 @@ def draft_questions(
             "drafted": len(filed),
             "rejected": dict(sorted(rejected.items())),
             "pages_sent": pages_sent,
+            "outcomes_sent": outcomes_sent,
             "model": generation["model"],
             "provider": generation["provider"],
             "prompt_version": generation["prompt_version"],
