@@ -457,3 +457,28 @@ def test_prn07_a_question_proposal_is_for_the_ai_service_and_waits_for_its_ticke
     body = {"kind": "question", "module_id": str(uuid4()), "question": {}, "generation": {}}
     assert instructor.post("/v1/proposals", json=body).status_code == 403
     assert ai.post("/v1/proposals", json=body).status_code == 501
+
+
+def test_cnt01_a_module_states_its_learning_outcomes(instructor):
+    course = make_course(instructor)
+    plain = add_module(instructor, course["id"])
+    assert plain["outcomes"] is None  # nobody stated any
+    stated = add_module(instructor, course["id"], outcomes="  Nosauc sarga pienākumus.  ")
+    assert stated["outcomes"] == "Nosauc sarga pienākumus."  # trimmed
+    assert instructor.get(f"/v1/modules/{stated['id']}").json()["outcomes"] == stated["outcomes"]
+    too_long = instructor.post(
+        f"/v1/courses/{course['id']}/modules",
+        json={"title": {"lv": "M", "en": "M"}, "document_id": str(DOC), "outcomes": "a" * 601},
+    )
+    assert too_long.status_code == 422
+
+
+def test_cnt01_a_patch_sets_and_clears_the_outcomes(instructor):
+    module = add_module(instructor, make_course(instructor)["id"])
+    changed = instructor.patch(f"/v1/modules/{module['id']}", json={"outcomes": "Paskaidro."})
+    assert changed.status_code == 200 and changed.json()["outcomes"] == "Paskaidro."
+    assert changed.json()["title"] == module["title"]  # nothing else moves
+    for empty in (None, "   "):
+        instructor.patch(f"/v1/modules/{module['id']}", json={"outcomes": "Paskaidro."})
+        cleared = instructor.patch(f"/v1/modules/{module['id']}", json={"outcomes": empty})
+        assert cleared.status_code == 200 and cleared.json()["outcomes"] is None

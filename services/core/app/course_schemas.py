@@ -32,6 +32,7 @@ class CoursePatch(Strict):
 
 class ModuleWrite(Strict):
     title: LocalizedText
+    outcomes: str | None = Field(default=None, max_length=600)
     document_id: UUID
     version_id: UUID | None = None
     position: int | None = Field(default=None, ge=1)
@@ -39,6 +40,7 @@ class ModuleWrite(Strict):
 
 class ModulePatch(Strict):
     title: LocalizedText | None = None
+    outcomes: str | None = Field(default=None, max_length=600)
     document_id: UUID | None = None
     version_id: UUID | None = None
     position: int | None = Field(default=None, ge=1)

@@ -196,6 +196,7 @@ def test_aut02_model_provider_and_prompt_version_are_recorded_from_configuration
         "drafted": 8,
         "rejected": {},
         "pages_sent": 3,
+        "outcomes_sent": False,
         "model": "fake-model",
         "provider": "fake-provider",
         "prompt_version": "v1",
@@ -447,3 +448,53 @@ def test_aut02_an_earlier_prompt_version_keeps_its_words():
 
     assert "Give raw facts only" not in PROMPTS["v2"][0]  # a version in use is never edited
     assert "SAFETY-CRITICAL" in PROMPTS["v1"][0]
+
+
+OUTCOMES = "Nosauc zemessargam piemērojamos disciplinārsodus. Paskaidro, kas tos piemēro."
+
+
+def with_prompt(db_app, version):
+    settings = db_app.dependency_overrides[get_settings]().model_copy(
+        update={"question_prompt_version": version}
+    )
+    db_app.dependency_overrides[get_settings] = lambda: settings
+
+
+def test_aut02_prompt_v4_carries_the_modules_outcomes(
+    db_app, instructor, deck_source, gateway, core_engine
+):
+    with_prompt(db_app, "v4")
+    module = add_module(instructor, make_course(instructor)["id"], outcomes=OUTCOMES)
+    gateway.answer = answer([{**q, "level": 1} for q in eight()])
+    assert draft(instructor, module).status_code == 201
+    system, user = (m["content"] for m in gateway.chats[0][0])
+    assert "LEARNING OUTCOMES of this module" in user and OUTCOMES in user
+    assert user.index(OUTCOMES) < user.index("SOURCE TEXT")
+    assert "It gives you no fact" in system and "ONLY from the source" in system
+    (event,) = audit_entries(core_engine, "question.draft", f"module/{module['id']}")
+    assert event["detail"]["outcomes_sent"] is True and event["detail"]["prompt_version"] == "v4"
+
+
+def test_aut02_prompt_v4_without_outcomes_says_nothing_about_them(
+    db_app, instructor, module, deck_source, gateway, core_engine
+):
+    with_prompt(db_app, "v4")
+    gateway.answer = answer([{**q, "level": 2} for q in eight()])
+    assert draft(instructor, module).status_code == 201
+    user = gateway.chats[0][0][1]["content"]
+    assert "LEARNING OUTCOMES of this module" not in user and "{outcomes}" not in user
+    (event,) = audit_entries(core_engine, "question.draft", f"module/{module['id']}")
+    assert event["detail"]["outcomes_sent"] is False
+
+
+def test_aut02_an_earlier_prompt_does_not_carry_outcomes(
+    db_app, instructor, deck_source, gateway, core_engine
+):
+    with_prompt(db_app, "v3")
+    module = add_module(instructor, make_course(instructor)["id"], outcomes=OUTCOMES)
+    gateway.answer = answer([{**q, "level": 3} for q in eight()])
+    assert draft(instructor, module).status_code == 201
+    system, user = (m["content"] for m in gateway.chats[0][0])
+    assert OUTCOMES not in user and "LEARNING OUTCOMES" not in system
+    (event,) = audit_entries(core_engine, "question.draft", f"module/{module['id']}")
+    assert event["detail"]["outcomes_sent"] is False

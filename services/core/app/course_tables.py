@@ -62,6 +62,7 @@ learning_modules = Table(
     ),
     Column("position", Integer, nullable=False),  # 1, 2, ... per course
     Column("title", JSONB, nullable=False),
+    Column("outcomes", Text),  # what a learner can do after the module; null when unset
     Column("document_id", UUID(as_uuid=True), nullable=False),  # a document in knowledge
     Column("version_id", UUID(as_uuid=True), nullable=False),
     Column("page_count", Integer),
