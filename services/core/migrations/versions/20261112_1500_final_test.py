@@ -8,7 +8,7 @@
   (`final_test_id`), never both. `test_id` names the test in both cases.
 
 Revision ID: final_test
-Revises: human_review
+Revises: question_level
 Create Date: 2026-11-12 15:00
 """
 
@@ -17,7 +17,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 revision = "final_test"
-down_revision = "human_review"
+down_revision = "question_level"
 branch_labels = None
 depends_on = None
 
