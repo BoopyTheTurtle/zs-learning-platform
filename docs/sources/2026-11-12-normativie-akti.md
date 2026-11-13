@@ -38,7 +38,7 @@ Source 15, the book *Bruņoto konfliktu likums* (MVP, 2009), which serves topic 
 
 ## Findings the owner must settle
 
-1. **Source 14 changed hands.** The syllabus cites the ministry's 2012 regulation Nr. 18-NOT. The Cabinet's regulation Nr. 26 of 2020 now governs the soldier's uniform, and section 37 of the Zemessardzes likums binds guardsmen to the soldiers' rules. The agent takes Nr. 26 as the current source under the syllabus rule on replaced acts. It found no document that repeals Nr. 18-NOT, and Nr. 26 may omit the appearance requirements that topic 4.2 names.
+1. **Source 14 changed hands.** The syllabus cites the ministry's 2012 regulation Nr. 18-NOT. The Cabinet's regulation Nr. 26 of 2020 now governs the soldier's uniform, and section 37 of the Zemessardzes likums binds guardsmen to the soldiers' rules. The agent takes Nr. 26 as the current source under the syllabus rule on replaced acts. It found no document that repeals Nr. 18-NOT. A check on 2026-11-13 confirmed that Nr. 26 omits the appearance requirements and the wearing order that topic 4.2 names; see the changes of that day.
 2. **Source 33 is the wrong act.** The syllabus cites Nr. 38-NOT of 29.11.2019. Mil.lv publishes only the 2009 regulation Nr. 60-NOT. Keep the fetched file out of the index until the owner supplies the 2019 act.
 3. **Topic 4.9 needs the Krimināllikums.** The syllabus cites the disciplinary law for criminal offences in military service. Chapter XXV of the Krimināllikums defines them, so the agent added it.
 4. **Two editions expire soon.** The Krimināllikums edition ends on 24.11.2026; fetch the next one on 25.11.2026. The Militārā dienesta likums edition ends on 31.12.2026; fetch the next one on 01.01.2027. Likumi.lv also lists editions of that law for 01.01.2028 and 01.01.2030.
@@ -125,6 +125,26 @@ The six HTML documents in the index are new ones, free of the stray numbers. PR 
 | `likumi_88966_kriminallikums_xxv-nodala_red-2026-11-05_izvilkums.html` | `1701dc5c-e7c3-441b-9fb2-ebd8d088991d` | `0e75136e-f743-4cad-aa7e-e22627e7bab4` | 8 | 9 |
 
 The agent then checked the result. The first 50 chunks of each new version and the text of pages 1 to 3 hold no number standing alone. Page 1 of the extract shows sections 331 to 334 without the counters. Four learner searches return no withdrawn version, and the TCCC query still finds its decks. The index holds 27 published documents and 6 withdrawn ones. The two largest laws have more than 50 chunks; the rest of theirs went unread.
+
+## Changes of 2026-11-13
+
+**Module 2 changed its source.** The syllabus asks topic 4.2 for the appearance requirements and the wearing order of the combat uniform. Cabinet regulation Nr. 26 describes the uniforms and holds neither; the ministry's regulation Nr. 18-NOT holds the wearing order (section II), and its annex 1 holds the appearance requirements. The owner accepted Nr. 18-NOT as the module's source although nobody has confirmed that it is still in force (finding 1).
+
+| Step | Time (UTC) | Detail |
+|---|---|---|
+| Annex 1 fetched | 09:01 | [mil.lv](https://www.mil.lv/sites/mil/files/document/Prasibas_arejam_izskatam.pdf), "Prasības ārējam izskatam, valkājot formas tērpu", amended by Nr. 48-NOT of 19.12.2013; file `mil_18-not_1-pielikums_prasibas-arejam-izskatam.pdf`, 3 pages, SHA-256 `9fee2fba5b54742ea7c8bffb6af7918458ca24bccc7132fdd635bbfa70adfb20` |
+| Regulation and annex joined | 09:01 | `mil_18-not_ar-1-pielikumu_apvienots.pdf`: the 16 pages of the audited regulation file (SHA-256 `74f94730...`) followed by the 3 pages of the annex, pages unchanged; SHA-256 `f4d0c39b13001e192bd20b7f1731fa31900354fc9dacc039018f6952ee17cd31` |
+| Joined file uploaded | 09:01 | as `owner1`, classification `public`; document `1edfd594-9d5a-4912-b686-3f7ecb8f8769`, version `bf0239e7-fc02-4ba8-a89e-cb8aa5d304bc`, 19 pages, 75 chunks, published |
+| Module 2 linked to it | 09:01 | as `instructor1`; before that it linked Cabinet regulation Nr. 26, which stays in the index for search |
+
+The 14 drafts that module 2 held before the change cite Cabinet regulation Nr. 26, no longer the module's document. The content owner discards them or checks each against the new source.
+
+**Other changes of the day, all on the owner's instruction:**
+
+- Topic 4.3 is shelved; the course runs with eight modules.
+- Every module test of the course passes at 70%, as the syllabus requires (set at 07:39 UTC as `instructor1`). The course has no final test yet: one needs approved questions.
+- Each module carries the syllabus's learning outcomes, word for word (set at 07:55 UTC as `instructor1`). The drafting prompt reads them.
+- Two reminders exist for the law editions that expire: 25.11.2026 (Krimināllikums) and 01.01.2027 (Militārā dienesta likums).
 
 ## The remaining sources
 
