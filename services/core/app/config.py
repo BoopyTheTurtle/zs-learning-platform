@@ -48,7 +48,8 @@ class Settings(BaseSettings):
     # Questions in a first attempt. Every critical question is in, even past this number.
     quiz_test_size: int = Field(default=6, ge=1)
 
-    # Pass mark of a module test (LRN-09). Until #104 stores it on the test, one value serves all.
+    # Default pass mark of a module test (LRN-09). A test with a stored pass mark uses its own
+    # (`PATCH /v1/tests/{test_id}`, #109).
     module_pass_mark_percent: int = Field(default=80, ge=0, le=100)
 
     # AI question drafting (#102, AUT-02). The model and provider are the gateway's configuration;

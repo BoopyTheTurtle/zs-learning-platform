@@ -1,9 +1,10 @@
-"""Tables for questions, module-test attempts, answers, and grades (ADR-0015, #104).
+"""Tables for questions, final tests, test attempts, answers, and grades (ADR-0015, #104, #109).
 
-Migration `0007` creates these tables; keep the two in step. A question belongs to a module and
-names its source by id into `knowledge`; core never joins to knowledge. An attempt stores a
-snapshot of every question it drew, so a later edit never rewrites what a learner answered
-(CNT-05). The proposals table lives in `course_tables`: kind `question` targets a question.
+Migration `0007` creates these tables and `final_test` adds the final test; keep them in step.
+A question belongs to a module and names its source by id into `knowledge`; core never joins to
+knowledge. An attempt stores a snapshot of every question it drew, so a later edit never rewrites
+what a learner answered (CNT-05). The proposals table lives in `course_tables`: kind `question`
+targets a question.
 """
 
 from sqlalchemy import (
@@ -57,16 +58,42 @@ learning_questions = Table(
     Column("approved_at", DateTime(timezone=True)),
 )
 
+learning_final_tests = Table(
+    "learning_final_tests",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "course_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_courses.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,  # a course has at most one final test
+    ),
+    Column("pass_mark_percent", Integer, nullable=False),
+    Column("max_attempts", Integer),  # null is unlimited
+    # {mode: 'pick', question_ids: [...]} or {mode: 'random_per_module', per_module: [...]}
+    Column("composition", JSONB, nullable=False),
+    Column("created_by", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
 learning_test_attempts = Table(
     "learning_test_attempts",
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
-    Column("test_id", UUID(as_uuid=True), nullable=False),  # the module's `test_id`
+    # The module's `test_id`, or the final test's id.
+    Column("test_id", UUID(as_uuid=True), nullable=False),
+    # Exactly one of `module_id` (a module test) and `final_test_id` (a final test) is set.
     Column(
         "module_id",
         UUID(as_uuid=True),
         ForeignKey(f"{SCHEMA}.learning_modules.id", ondelete="CASCADE"),
-        nullable=False,
+    ),
+    Column(
+        "final_test_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_final_tests.id", ondelete="CASCADE"),
     ),
     Column(
         "learner_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False
