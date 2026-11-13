@@ -169,3 +169,80 @@ def test_aut02_a_draft_in_english_is_rejected():
 )
 def test_aut02_the_language_check(text, latvian):
     assert is_latvian(text) is latvian
+
+
+def test_aut02_a_draft_without_a_level_passes_unless_the_prompt_asks_for_one():
+    assert validate(CHOICE, DECK, 3).fields["level"] is None
+    with pytest.raises(Rejected) as caught:
+        validate(CHOICE, DECK, 3, require_level=True)
+    assert caught.value.code == "malformed"
+
+
+@pytest.mark.parametrize("level", [1, 2, 3])
+def test_aut02_a_stated_level_is_kept(level):
+    draft = validate(with_changes(FREE, level=level), DECK, 3, require_level=True)
+    assert draft.fields["level"] == level
+
+
+@pytest.mark.parametrize("level", [0, 4, "2", 2.5, True])
+def test_aut02_a_level_outside_one_to_three_is_malformed(level):
+    assert code_of(with_changes(CHOICE, level=level)) == "malformed"
+
+
+def test_aut02_a_level_three_draft_still_needs_its_rule_quoted():
+    scenario = with_changes(
+        CHOICE,
+        level=3,
+        text="Jānis atrod cietušo uz ielas, kur brauc mašīnas. Ko viņš dara vispirms?",
+    )
+    assert validate(scenario, DECK, 3, require_level=True).fields["level"] == 3
+    assert code_of(with_changes(scenario, quote="šāda teikuma materiālā nav nemaz")) == (
+        "quote_not_found"
+    )
+
+
+# --- spacing inside words (a PDF's text layer breaks them; a model that quotes mends them) ---
+
+BROKEN = Deck(
+    "public",
+    [
+        DeckChunk(1, 1, "Karavīrs nevada transportlīdzekli 48 stundu l aikā pēc medicīniskām"),
+        DeckChunk(1, 1, "procedūrām, kuras veiktas vispārējā anestēzijā."),
+    ],
+)
+
+
+def spaced(quote):
+    return with_changes(CHOICE, quote=quote)
+
+
+def test_aut02_a_quote_that_mends_a_broken_word_still_counts():
+    draft = validate(spaced("48 stundu laikā pēc medicīniskām procedūrām"), BROKEN, 1)
+    assert (
+        draft.quote == "48 stundu laikā pēc medicīniskām procedūrām"
+    )  # kept as the model wrote it
+
+
+def test_aut02_a_quote_that_breaks_a_whole_word_still_counts():
+    assert validate(spaced("nevada transport līdzekli 48 stundu"), BROKEN, 1).page == 1
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "48 stundu laika pēc medicīniskām procedūrām",  # a letter changed: ā became a
+        "48 stundu laikā pēc visām medicīniskām procedūrām",  # a word added
+        "pēc medicīniskām procedūrām 48 stundu laikā",  # the order changed
+        "72 stundu laikā pēc medicīniskām procedūrām",  # a number changed
+    ],
+)
+def test_aut02_spacing_is_all_the_check_forgives(quote):
+    with pytest.raises(Rejected) as caught:
+        validate(spaced(quote), BROKEN, 1)
+    assert caught.value.code == "quote_not_found"
+
+
+def test_aut02_a_quote_of_spaces_and_a_few_letters_proves_nothing():
+    with pytest.raises(Rejected) as caught:
+        validate(spaced("4 8 s t u n d u"), BROKEN, 1)  # eight letters and digits
+    assert caught.value.code == "quote_not_found"

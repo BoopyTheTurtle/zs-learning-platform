@@ -285,3 +285,27 @@ def test_cnt02_a_course_publishes_only_with_an_approved_question_in_every_module
     assert owner.post(f"/v1/questions/{kept['id']}/withdraw").status_code == 200
     assert owner.post(f"/v1/proposals/{proposal.json()['id']}/approve").status_code == 422
     assert instructor.get(f"/v1/courses/{course['id']}").json()["status"] == "draft"
+
+
+def test_cnt03_a_question_carries_a_level_from_one_to_three(instructor, module):
+    unset = write_question(instructor, module, question_body(module))
+    assert unset["level"] is None  # nobody set it
+    applied = write_question(instructor, module, question_body(module, level=3))
+    assert applied["level"] == 3
+    for bad in (0, 4, "3", True):
+        refused = instructor.post(
+            f"/v1/modules/{module['id']}/questions", json=question_body(module, level=bad)
+        )
+        assert refused.status_code == 422, bad
+
+
+def test_cnt03_a_patch_sets_and_clears_the_level(instructor, module):
+    question = write_question(instructor, module, question_body(module, level=1))
+    raised = instructor.patch(f"/v1/questions/{question['id']}", json={"level": 2})
+    assert raised.status_code == 200 and raised.json()["level"] == 2
+    cleared = instructor.patch(f"/v1/questions/{question['id']}", json={"level": None})
+    assert cleared.status_code == 200 and cleared.json()["level"] is None
+    # Null still clears nothing else.
+    assert (
+        instructor.patch(f"/v1/questions/{question['id']}", json={"text": None}).status_code == 422
+    )

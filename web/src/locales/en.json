@@ -614,6 +614,12 @@
     "expectedPoints": "A correct answer contains",
     "explanation": "Explanation",
     "graderIs": "Graded by: {{grader}}",
+    "level": {
+      "1": "Level 1: remember",
+      "2": "Level 2: understand",
+      "3": "Level 3: apply",
+      "unset": "Not set"
+    },
     "grader": {
       "ai": "AI (labeled, overridable)",
       "human": "instructor"
@@ -648,6 +654,7 @@
       "addPoint": "Add a point",
       "removePoint": "Remove",
       "grader": "Who grades the answer",
+      "level": "Level (Bloom's taxonomy)",
       "explanation": "Explanation",
       "stillDraft": "Saving does not approve the question. It stays a draft until you approve it.",
       "save": "Save",

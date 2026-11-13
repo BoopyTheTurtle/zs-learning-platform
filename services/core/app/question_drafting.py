@@ -25,7 +25,7 @@ from app.gateway_client import Gateway, GatewayError, GatewayInfo
 from app.identity import Principal
 from app.knowledge_client import KnowledgeUnavailable, UnknownDocument
 from app.proposals_service import proposal_view
-from app.question_prompts import known_version, messages, parse_questions
+from app.question_prompts import known_version, messages, parse_questions, states_level
 from app.question_validator import MALFORMED, Rejected, normalize, validate
 from app.routes_audit import ai_enabled
 
@@ -118,6 +118,7 @@ def draft_questions(
     rejected: Counter[str] = Counter()
     seen: set[str] = set()
     filed: list[dict[str, Any]] = []
+    with_level = states_level(settings.question_prompt_version)
     for raw in raw_questions:
         kind = raw.get("type") if isinstance(raw, dict) else None
         if (kind == "free_text" and free_left <= 0) or (
@@ -125,7 +126,7 @@ def draft_questions(
         ):
             continue  # more of this kind than the setting asks for, neither stored nor counted
         try:
-            draft = validate(raw, deck, module.page_count)
+            draft = validate(raw, deck, module.page_count, require_level=with_level)
             key = normalize(draft.fields["text"]["lv"])
             if key in seen:
                 raise Rejected(MALFORMED)  # the same question twice

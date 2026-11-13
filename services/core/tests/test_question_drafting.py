@@ -385,3 +385,65 @@ def test_aut02_nothing_in_a_learner_path_calls_the_gateway(
     learner.get("/v1/catalog/courses")
     learner.get("/v1/me/progress")
     assert gateway.chats == []
+
+
+def test_aut02_prompt_v2_asks_for_levels_and_the_drafts_keep_them(
+    db_app, instructor, module, deck_source, gateway
+):
+    settings = db_app.dependency_overrides[get_settings]().model_copy(
+        update={"question_prompt_version": "v2"}
+    )
+    db_app.dependency_overrides[get_settings] = lambda: settings
+    levels = [1, 2, 3, 1, 2, 3, 2, 3]
+    drafts = [{**q, "level": level} for q, level in zip(eight(), levels, strict=True)]
+    gateway.answer = answer(drafts + [choice(9)])  # the ninth states no level
+    body = draft(instructor, module).json()
+    assert sorted(p["question"]["level"] for p in body["proposals"]) == sorted(levels)
+    assert body["generation"]["prompt_version"] == "v2"
+    system, user = (m["content"] for m in gateway.chats[0][0])
+    assert "3 = apply" in system and "one third level 3" in user
+    assert "SAFETY-CRITICAL" not in system
+
+
+def test_aut02_prompt_v2_drops_a_draft_that_states_no_level(
+    db_app, instructor, module, deck_source, gateway
+):
+    settings = db_app.dependency_overrides[get_settings]().model_copy(
+        update={"question_prompt_version": "v2"}
+    )
+    db_app.dependency_overrides[get_settings] = lambda: settings
+    gateway.answer = answer([{**choice(1), "level": 2}, choice(2)])
+    body = draft(instructor, module).json()
+    assert [p["question"]["level"] for p in body["proposals"]] == [2]
+    assert body["rejected"] == [{"code": "malformed", "count": 1}]
+
+
+def test_aut02_prompt_v1_drafts_have_no_level(instructor, module, deck_source, gateway):
+    body = draft(instructor, module).json()
+    assert {p["question"]["level"] for p in body["proposals"]} == {None}
+
+
+def test_aut02_prompt_v3_keeps_levels_and_forbids_giving_the_rule_away(
+    db_app, instructor, module, deck_source, gateway
+):
+    settings = db_app.dependency_overrides[get_settings]().model_copy(
+        update={"question_prompt_version": "v3"}
+    )
+    db_app.dependency_overrides[get_settings] = lambda: settings
+    levels = [1, 2, 3, 1, 2, 3, 2, 3]
+    drafts = [{**q, "level": level} for q, level in zip(eight(), levels, strict=True)]
+    gateway.answer = answer(drafts + [choice(9)])  # the ninth states no level and is dropped
+    body = draft(instructor, module).json()
+    assert sorted(p["question"]["level"] for p in body["proposals"]) == sorted(levels)
+    assert body["generation"]["prompt_version"] == "v3"
+    system, user = (m["content"] for m in gateway.chats[0][0])
+    assert "Give raw facts only" in system and "ONE decisive circumstance" in system
+    assert "it is level 1, not level 2" in system
+    assert "at least one level-3 question is a choice question" in user
+
+
+def test_aut02_an_earlier_prompt_version_keeps_its_words():
+    from app.question_prompts import PROMPTS
+
+    assert "Give raw facts only" not in PROMPTS["v2"][0]  # a version in use is never edited
+    assert "SAFETY-CRITICAL" in PROMPTS["v1"][0]
