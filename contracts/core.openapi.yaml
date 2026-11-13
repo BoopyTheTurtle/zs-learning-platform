@@ -807,7 +807,9 @@ paths:
         under `rejected`. The prompt version (a setting) decides whether the AI states a level.
         A prompt that does spreads the drafts over the three levels. A level-3 draft sets a
         situation of its own making, and the rule it applies must still be quoted from the
-        source page; the validator cannot judge the situation, so the content owner does. Every
+        source page; the validator cannot judge the situation, so the content owner does. When
+        the module states `outcomes` and the prompt version supports them, the prompt carries
+        them and asks for questions toward them. Every
         surviving draft is stored with status `draft`, `origin: ai`, and its source page, and
         enters the owner's queue as a `question` proposal. The AI never approves, publishes, or
         edits an approved question. The call writes a `question.draft` audit event with the
@@ -1837,10 +1839,20 @@ components:
         updated_at: {type: string, format: date-time}
         published_at: {type: [string, "null"], format: date-time}
         published_by: {type: [string, "null"], description: Pseudonymous ID of the content owner who approved}
+    ModuleOutcomes:
+      type: [string, "null"]
+      maxLength: 600
+      description: >
+        What a learner can do after the module, in a few short lines, as the syllabus states it
+        (for example "Nosauc zemessargam piemērojamos disciplinārsodus. Paskaidro, kādus sodus
+        var piemērot komandieri līdz rotas komandierim."). The drafting prompt carries it, so the
+        AI writes questions toward these outcomes; it grants the AI no fact beyond the source
+        text. Null means none is stated.
     ModuleFields:
       type: object
       properties:
         title: {$ref: "#/components/schemas/LocalizedText"}
+        outcomes: {$ref: "#/components/schemas/ModuleOutcomes"}
         document_id: {type: string, format: uuid, description: "A document in `knowledge`; validated through the knowledge contract"}
         version_id: {type: string, format: uuid, description: "A version of that document; defaults to its current approved version"}
         position: {type: integer, minimum: 1}
@@ -1869,6 +1881,7 @@ components:
         course_id: {type: string, format: uuid}
         position: {type: integer, minimum: 1}
         title: {$ref: "#/components/schemas/LocalizedText"}
+        outcomes: {$ref: "#/components/schemas/ModuleOutcomes"}
         document_id: {type: string, format: uuid}
         version_id: {type: string, format: uuid}
         page_count: {type: [integer, "null"], description: "Pages or slides of the linked version, as knowledge counted them"}
