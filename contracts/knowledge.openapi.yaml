@@ -494,10 +494,14 @@ components:
         classification_mismatch, unsupported_type, type_mismatch, malware_detected,
         extraction_failed, extraction_timeout, render_failed (conversion or page rendering
         failed or exceeded its memory cap), render_timeout (it exceeded its time cap),
-        archive_rejected, invalid_content, no_text, embedding_policy_refused (the gateway
+        archive_rejected, invalid_content, no_text (also a scanned PDF when OCR is switched off
+        or reads nothing), ocr_failed (the OCR engine could not read a page), ocr_timeout (it
+        exceeded its time cap), ocr_page_limit (the scan has more pages than OCR may read),
+        embedding_policy_refused (the gateway
         refused the chunks' classification; nothing is stored);
         413 file_too_large; 409 duplicate_version;
         404 document_not_found; 403 classification_above_clearance; 503 scanner_unavailable,
+        ocr_unavailable (the OCR engine or its language data is missing),
         storage_unavailable, embedding_unavailable (the gateway or its model failed; nothing is
         stored or published). Withdraw and revoke - 403 role_not_permitted; 404
         version_not_found; 409 version_not_published. Classification - 403
@@ -549,7 +553,9 @@ components:
             PDF, DOCX, PPTX, TXT, or HTML. The size limit is 25 MB by default and 100 MB for
             PPTX and DOCX, which carry embedded images; both limits are configurable.
             A PPTX yields one page per slide, so a citation reads "slide 7". Every format
-            renders to a PDF and page images.
+            renders to a PDF and page images. A scanned PDF, one with no usable text layer, is
+            read by OCR from its page images when the service has an OCR engine configured;
+            the version then carries `text_source: ocr`.
         classification:
           allOf:
             - $ref: "#/components/schemas/Classification"
@@ -575,7 +581,7 @@ components:
     Version:
       type: object
       required: [id, document_id, version_number, status, filename, format, size_bytes, sha256,
-                 language, page_count, chunk_count, scanner, created_at, created_by]
+                 language, page_count, chunk_count, scanner, text_source, created_at, created_by]
       properties:
         id: {type: string, format: uuid}
         document_id: {type: string, format: uuid}
@@ -589,6 +595,20 @@ components:
         page_count: {type: integer, minimum: 1, description: Number of rendered pages or slides}
         chunk_count: {type: integer}
         scanner: {type: string, description: Name of the scanner that cleared the file}
+        text_source:
+          type: string
+          enum: [file, ocr]
+          description: >
+            Where the version's text came from. `file` - the file's own text. `ocr` - optical
+            character recognition of the page images, because the PDF had no usable text layer.
+            OCR misreads letters, diacritics, and tables: show the mark with the version, so a
+            person checks the text against the page images. Versions stored before this field
+            existed read `file`.
+        ocr_engine:
+          type: [string, "null"]
+          description: >
+            Name of the OCR engine that read the pages, as the service's configuration names it.
+            Null when `text_source` is `file`.
         created_at: {type: string, format: date-time}
         created_by: {type: string, description: Pseudonymous ID of the uploader}
         published_at: {type: [string, "null"], format: date-time}
