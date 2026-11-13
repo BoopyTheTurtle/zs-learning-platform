@@ -26,7 +26,7 @@ Checked on 2026-11-12 between 12:05 and 12:17 UTC.
 | 5 | 4.5 | AM 22.05.2008 noteikumi Nr. 34-NOT, "Karavīru un zemessargu apbalvošanas reglaments" | [mil.lv](https://www.mil.lv/sites/mil/files/document/Apbalvosanas_reglaments.pdf) | unconfirmed | amended to 12.02.2018 (Nr. 4-NOT) | `mil_apbalvosanas-reglaments.pdf` | `3ab7c1acd5905378111e7b18c81f3df44bc7dcc267a73e433d817e31d750e3d2` |
 | 6 | 4.8 | AM 21.07.2008 noteikumi Nr. 63-NOT, "Sardzes (apsardzes) reglaments" | [mil.lv](https://www.mil.lv/sites/mil/files/document/sardzes_reglaments.pdf) | unconfirmed | cites no amendment | `mil_sardzes-reglaments.pdf` | `8d8bb0e7c72d13d211c3362528c2ddf580503071d7ef37db22c05166e796a74d` |
 
-Source 15, the book *Bruņoto konfliktu likums* (MVP, 2009), which serves topic 4.3, has no public copy the agent could find. The owner supplies it.
+Source 15, the book *Bruņoto konfliktu likums* (MVP, 2009), which serves topic 4.3, has no public copy the agent could find. On 2026-11-13 the owner shelved topic 4.3 and decided against sourcing the book, so the course runs without that topic for now.
 
 ## Other syllabus sources found on the way
 
@@ -86,7 +86,7 @@ The draft course "Normatīvie akti" exists in `zsdemo` (id `2dc8252f-bede-4ab9-9
 | 7 | 4.8 Sardzes (apsardzes) reglaments | regulation Nr. 63-NOT | 60 |
 | 8 | 4.9 Noziedzīgi nodarījumi militārajā dienestā | Krimināllikums, chapter XXV (extract) | 8 |
 
-Two parts of the syllabus are missing from the course. Topic 4.3 has no module, because its source (15) is absent. The final test of topic 4.10 and a pass mark per test answer HTTP 501 in core until ticket #109 lands, so every module test keeps the stack-wide pass mark of 80% where the syllabus asks for 70%.
+Two parts of the syllabus are missing from the course. Topic 4.3 has no module: its source (15) is absent, and the owner shelved the topic on 2026-11-13. The final test of topic 4.10 and a pass mark per test answer HTTP 501 in core until ticket #109 lands, so every module test keeps the stack-wide pass mark of 80% where the syllabus asks for 70%.
 
 ## The chapter XXV extract
 
