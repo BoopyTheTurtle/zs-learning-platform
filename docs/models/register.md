@@ -16,6 +16,22 @@ Policy: [ADR-0013](../adr/0013-model-provenance.md). A model enters the gateway 
 | Mistral Embed (`mistral-embed`) | Mistral AI | France | No excluded lineage found; training data undisclosed | Proprietary, API terms only (written terms unconfirmed, O15) | Mistral API; no weights | hosted showcase embedder, public content only (ADR-0014); chosen by the owner 2026-10-28; 1024 dimensions and 8k context per Mistral's docs, confirm before relying on them |
 | Granite Embedding 311M Multilingual R2 | IBM | United States | IBM encoder; distillation teachers Mistral-7B-Instruct-v0.2 and Granite 3.3 8B; synthetic data by gpt-oss-120b; the paper states no Qwen, BGE, or GTE; some judge models unnamed | Apache 2.0 | Hugging Face (ibm-granite) | candidate (embedding); Ollama cannot run it, so use llama.cpp, vLLM, or sentence-transformers |
 
+## OCR engine and language data
+
+Policy: ADR-0013 covers OCR models and any tool that bundles one. The owner chose Tesseract as the closed-mode default on 2026-11-13: it runs on a CPU with the network off, and a bad scan comes out as garbage, never as plausible invented text. Research date: 2026-11-13, from the Tesseract repositories and documentation, the Debian package pages, and the GitHub API.
+
+| Model or family | Developer | Jurisdiction | Lineage | License | Weights source | Status |
+|---|---|---|---|---|---|---|
+| Tesseract OCR 5 (the engine; 5.5.0 in Debian 13, 5.5.4 upstream on 2026-10-28) | Hewlett-Packard, Bristol and Greeley, 1985 to 1994; open-sourced by HP in 2005; Google, 2006 to August 2017; since then the open-source project (lead developer Stefan Weil, Mannheim University Library; maintainer Zdenko Podobny) | United States, United Kingdom; Germany for the current lead | A program, with no weights of its own: an LSTM line recognizer since version 4, on the Leptonica image library (BSD 2-clause). No excluded lineage found | Apache 2.0 | No weights. Binary: Debian 13 package `tesseract-ocr` 5.5.0-1, or a build from `github.com/tesseract-ocr/tesseract` | candidate (OCR engine), the owner's choice for closed mode; install waits for the owner's approval of this row |
+| Tesseract language data `lav` and `eng` (`tessdata_fast` 4.1.0) | Google: the project's data-files page says the official files were "trained at Google" | United States | LSTM models, integer versions of a smaller network than `tessdata_best`. The project's training page gives about 400,000 text lines over about 4,500 fonts for Latin-script models. No base model of another developer is named. The training text of the official models is undocumented | Apache 2.0 | `github.com/tesseract-ocr/tessdata_fast` at tag `4.1.0` (commit `6572757`): `lav.traineddata`, 2,717,247 bytes, git blob `71d925c8`; `eng.traineddata`, 4,113,088 bytes, git blob `bbef4675`. Debian 13 packages `tesseract-ocr-lav` and `tesseract-ocr-eng` 1:4.1.0-2 build from the same repository | candidate (OCR weights); not approved to pull |
+| Tesseract orientation data `osd` (`tessdata_fast` 4.1.0) | Google, as above | United States | Legacy classifier for page orientation and script. The service does not use it | Apache 2.0 | Same repository and tag: `osd.traineddata`, 10,562,727 bytes, git blob `527457ca`. Debian's `tesseract-ocr` depends on `tesseract-ocr-osd`, so the Debian install pulls it | candidate; arrives only with the Debian package |
+
+Three facts for the owner's decision:
+
+- **Packager.** One person maintains Debian's `tesseract` and `tesseract-lang` packages, with an address at mail.ru (`tracker.debian.org/pkg/tesseract-lang`). The developers are HP and Google; Debian builds the binary from source on its own machines. ADR-0013 counts "the publisher of any quantized build" as origin, and the owner decides whether a distribution packager falls under it. Copying the three data files from the upstream repository at tag `4.1.0`, with checksums, takes the packager out of the weights. The engine binary then still comes from the Debian package, or from a source build in the image.
+- **Network.** Debian links the engine against libcurl. The engine fetches over the network only when its input argument is a URL (`src/api/baseapi.cpp` at tag 5.5.0). The adapter passes local file paths, and closed mode gives the service no route out.
+- **Age.** The language data dates from 2017 (imported to GitHub on 2017-09-14) and has had no retraining since; tag `4.1.0` is the latest.
+
 ## Not shortlisted or needing a decision
 
 | Model or family | Developer | Jurisdiction | Reason | Status |
@@ -66,6 +82,6 @@ The 6 GB laptop fully runs only Gemma 4 E2B and Ministral 3 3B, and both rate po
 
 ## Not verified
 
-Real speed and VRAM use on the GTX 1660 Ti; official llama.cpp support for Gemma 4, Ministral 3, TildeOpen-64k, and Granite R2; the Latvian figures in vendor documents; whether undisclosed post-training data hides excluded lineage; Ollama tag licenses (the Hugging Face cards were used instead).
+Real speed and VRAM use on the GTX 1660 Ti; official llama.cpp support for Gemma 4, Ministral 3, TildeOpen-64k, and Granite R2; the Latvian figures in vendor documents; whether undisclosed post-training data hides excluded lineage; Ollama tag licenses (the Hugging Face cards were used instead). For OCR: Latvian accuracy, above all on tables and on scans with diacritics (no data pulled, so nothing measured); the training text of the official language data; whether Debian's data files match the upstream files byte for byte (compare checksums at the pull); the current maintainers' locations beyond their own GitHub profiles.
 
 Record a weights checksum and the exact license text when a model moves to `approved`.
