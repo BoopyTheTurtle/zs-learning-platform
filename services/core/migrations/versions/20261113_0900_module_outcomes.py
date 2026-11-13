@@ -5,7 +5,7 @@ lines. The drafting prompt carries it. Null means none is stated, which is true 
 created before this revision.
 
 Revision ID: module_outcomes
-Revises: question_level
+Revises: final_test
 Create Date: 2026-11-13 09:00
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "module_outcomes"
-down_revision = "question_level"
+down_revision = "final_test"
 branch_labels = None
 depends_on = None
 
