@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useCoreGet } from "../auth/useCoreGet";
 import { courseFraction, missingPositions, moduleState } from "../courses/progress";
 import type { Course, CourseProgress, ModuleProgress } from "../courses/types";
+import FinalTestPanel from "../finaltest/FinalTestPanel";
 import { localized } from "../ui/code";
 import { Meter } from "../ui/marks";
 import "../courses.css";
@@ -18,7 +19,10 @@ function stateLabel(t: Translate, progress: ModuleProgress | undefined, pageCoun
   return t("courses.state.in_progress", { viewed: progress.slides_viewed, total: progress.slide_count ?? pageCount ?? "?" });
 }
 
-/** One course: the title, an overall progress bar, and its modules in order with their states (LRN-09, LRN-10). */
+/**
+ * One course: the title, an overall progress bar, its modules in order with their states, and the
+ * final test when the course has one (LRN-09, LRN-10).
+ */
 export default function CoursePage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
@@ -95,6 +99,8 @@ export default function CoursePage() {
           );
         })}
       </ol>
+
+      {data.final_test_id && <FinalTestPanel courseId={data.id} finalTestId={data.final_test_id} progress={progress} />}
     </>
   );
 }

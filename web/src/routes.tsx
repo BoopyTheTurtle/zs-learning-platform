@@ -11,6 +11,7 @@ import CourseAdminPage from "./pages/CourseAdminPage";
 import CoursePage from "./pages/CoursePage";
 import DashboardPage from "./pages/DashboardPage";
 import DocumentsPage from "./pages/DocumentsPage";
+import FinalTestPage from "./pages/FinalTestPage";
 import HomePage from "./pages/HomePage";
 import ModuleTestPage from "./pages/ModuleTestPage";
 import ModulePage from "./pages/ModulePage";
@@ -46,6 +47,7 @@ export const routes: AppRoute[] = [
   { path: "/", labelKey: "nav.home", icon: "home", roles: "any", element: <HomePage />, tab: true },
   { path: "/courses", labelKey: "nav.courses", icon: "book", roles: ["learner"], element: <CatalogPage />, tab: true },
   { path: "/courses/:courseId", labelKey: "nav.course", icon: "book", roles: ["learner"], element: <CoursePage /> },
+  { path: "/courses/:courseId/final-test", labelKey: "nav.finalTest", icon: "book", roles: ["learner"], element: <FinalTestPage /> },
   { path: "/modules/:moduleId", labelKey: "nav.module", icon: "book", roles: ["learner"], element: <ModulePage /> },
   { path: "/modules/:moduleId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <ModuleTestPage /> },
   { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage /> },

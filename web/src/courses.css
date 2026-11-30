@@ -102,3 +102,8 @@
 .module-test p {
   margin: 0;
 }
+
+/* The final test under the module list (LRN-09). */
+.final-test {
+  margin-top: 1.5rem;
+}

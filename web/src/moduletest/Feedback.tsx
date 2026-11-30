@@ -11,6 +11,8 @@ interface Props {
   questions: TestQuestion[];
   /** The module's document version; the source page of every answer is a page of it. */
   versionId: string;
+  /** A final test completes no module: its banner speaks of the test and the course (LRN-09, LRN-13). */
+  kind?: "module" | "final";
 }
 
 /**
@@ -19,8 +21,9 @@ interface Props {
  * and a button that opens the source page in the page viewer. A free-text answer waits for an
  * evaluation; until then the score and completion are not final.
  */
-export default function Feedback({ result, questions, versionId }: Props) {
+export default function Feedback({ result, questions, versionId, kind = "module" }: Props) {
   const { t } = useTranslation();
+  const final = kind === "final";
   const heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState<{ answerId: string; version: string; page: number } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -45,12 +48,12 @@ export default function Feedback({ result, questions, versionId }: Props) {
     <div className="stack-lg">
       <section className={`quiz-banner ${tone}`} aria-labelledby="mt-result-title">
         <h2 id="mt-result-title" ref={heading} tabIndex={-1}>
-          {waiting ? t("moduleTest.waitingTitle") : complete ? t("moduleTest.completeTitle") : t("moduleTest.notYetTitle")}
+          {waiting ? t("moduleTest.waitingTitle") : complete ? t(final ? "finalTest.completeTitle" : "moduleTest.completeTitle") : t("moduleTest.notYetTitle")}
         </h2>
         {waiting ? (
           <>
             <p>{t("moduleTest.waitingScore", { correct: choiceRight, total: choiceTotal })}</p>
-            <p className="muted">{t("moduleTest.waitingNote", { count: result.pending_answers })}</p>
+            <p className="muted">{t(final ? "finalTest.waitingNote" : "moduleTest.waitingNote", { count: result.pending_answers })}</p>
           </>
         ) : (
           <p>
@@ -62,9 +65,9 @@ export default function Feedback({ result, questions, versionId }: Props) {
             })}
           </p>
         )}
-        {!waiting && complete && <p>{t("moduleTest.completeNote")}</p>}
+        {!waiting && complete && <p>{t(final ? "finalTest.instructorConfirms" : "moduleTest.completeNote")}</p>}
         {!waiting && !complete && !stays && (
-          <p className="muted">{t("moduleTest.notYetNote", { mark: result.pass_mark_percent })}</p>
+          <p className="muted">{t(final ? "finalTest.notYetNote" : "moduleTest.notYetNote", { mark: result.pass_mark_percent })}</p>
         )}
         {stays && <p className="muted">{t("moduleTest.staysNote")}</p>}
       </section>
@@ -94,7 +97,7 @@ export default function Feedback({ result, questions, versionId }: Props) {
               {answer.correct === false && answer.correct_option_ids && (
                 <Chosen label={t("moduleTest.correctAnswerIs")} answer={answer} question={question} correct />
               )}
-              {answer.correct === null && <p className="notice mt-note">{t("moduleTest.awaitingNote")}</p>}
+              {answer.correct === null && <p className="notice mt-note">{t(final ? "finalTest.awaitingNote" : "moduleTest.awaitingNote")}</p>}
               {answer.grade?.evaluated_by === "ai" && (
                 <>
                   <p className="notice mt-note">

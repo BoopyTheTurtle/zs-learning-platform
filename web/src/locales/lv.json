@@ -33,7 +33,8 @@
     "module": "Modulis",
     "questions": "Jautājumu rinda",
     "courseAdmin": "Kursu pārvaldība",
-    "reviews": "Pārskatīšanas rinda"
+    "reviews": "Pārskatīšanas rinda",
+    "finalTest": "Noslēguma tests"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -830,6 +831,50 @@
         "ai_off": "MI izslēgts vai nav pieejams",
         "ai_unverified": "MI citāts neizturēja pārbaudi"
       }
+    }
+  },
+  "finalTest": {
+    "title": "Noslēguma tests",
+    "back": "Atpakaļ uz kursu",
+    "locked": "Noslēguma tests atvērsies, kad būs pabeigti visi moduļi.",
+    "lockedCount": "Pabeigti moduļi: {{done}} no {{total}}.",
+    "continueModule": "Turpināt ar {{n}}. moduli",
+    "ready": "Visi moduļi ir pabeigti. Varat kārtot noslēguma testu.",
+    "passMark": "Tests ir nokārtots no {{mark}}%.",
+    "attemptsLeft": "Atlikuši mēģinājumi: {{left}} no {{max}}.",
+    "attemptsLeftAfter": "Atlikuši mēģinājumi: {{left}}.",
+    "unlimited": "Mēģinājumu skaits nav ierobežots.",
+    "bestSoFar": "Labākais rezultāts līdz šim: {{score}}%.",
+    "best": "Labākais rezultāts: {{score}}%.",
+    "lastOpen": "Jums ir iesākts pēdējais mēģinājums. Turpiniet to un iesniedziet atbildes.",
+    "take": "Kārtot noslēguma testu",
+    "open": "Atvērt noslēguma testu",
+    "start": "Sākt testu",
+    "starting": "Sagatavo testu…",
+    "resume": "Turpināt testu",
+    "startNote": "Sākot testu, tiek izmantots viens mēģinājums. Iesāktu mēģinājumu var turpināt vēlāk.",
+    "passed": "Noslēguma tests nokārtots. Jūsu rezultāts: {{score}}%.",
+    "passedNoScore": "Noslēguma tests nokārtots.",
+    "instructorConfirms": "Kursa prasības pēc noteikumiem ir izpildītas. Kompetenci apstiprina instruktors.",
+    "exhausted": "Visi mēģinājumi ir izmantoti, un tests nav nokārtots.",
+    "askInstructor": "Vērsieties pie sava instruktora: mēģinājumu skaitu nosaka instruktors.",
+    "stateError": "Noslēguma testa stāvokli neizdevās ielādēt. Atveriet testa lapu vai mēģiniet vēlāk.",
+    "intro": "Atbildiet uz visiem jautājumiem un pārbaudiet atbildes. Tests ir nokārtots no {{mark}}%.",
+    "attempt": "{{n}}. mēģinājums.",
+    "retry": "Mēģināt vēlreiz",
+    "completeTitle": "Noslēguma tests nokārtots",
+    "notYetTitle": "Vēl nenokārtots",
+    "notYetNote": "Lai nokārtotu testu, vajag {{mark}}%. Izlasiet avota lapas par kļūdainajām atbildēm.",
+    "waitingNote": "Izvērtēšanu gaida brīvā teksta atbildes: {{count}}. Pēc tam rezultāts kļūs galīgs.",
+    "awaitingNote": "Šī atbilde gaida izvērtēšanu. Testa rezultātā to ieskaitīs pēc izvērtēšanas.",
+    "waitingBack": "Rezultāts parādīsies kursa lapā, kad atbildes būs izvērtētas.",
+    "problem": {
+      "none": "Šim kursam nav noslēguma testa.",
+      "missing": "Šāda kursa vai testa nav, vai testā vēl nav apstiprinātu jautājumu.",
+      "forbidden": "Noslēguma testu kārto tikai audzēkņi.",
+      "locked": "Noslēguma tests atvērsies, kad būs pabeigti visi moduļi. Atgriezieties kursā un pabeidziet moduļus.",
+      "exhausted": "Visi mēģinājumi ir izmantoti. Vērsieties pie sava instruktora.",
+      "error": "Testu neizdevās ielādēt. Mēģiniet vēlreiz."
     }
   }
 }
