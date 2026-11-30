@@ -14,7 +14,7 @@ import jwt
 GATEWAY = os.environ.get("GATEWAY_URL", "http://ai-gateway:8003")
 NOW = int(time.time())
 TOKEN = jwt.encode(
-    {"sub": "service:core", "roles": ["ai_service"], "iat": NOW, "exp": NOW + 300},
+    {"sub": "service:core", "roles": ["service"], "iat": NOW, "exp": NOW + 300},
     os.environ["JWT_SECRET"],
     algorithm="HS256",
 )
@@ -66,7 +66,15 @@ vectors = [d["embedding"] for d in emb.get("data", [])] if status == 200 else []
 check("embeddings return two vectors", len(vectors) == 2, f"dim={len(vectors[0]) if vectors else 0}, {seconds:.1f}s")
 
 status, _, _ = call("POST", "/v1/chat/completions", {"messages": [{"role": "user", "content": "x"}], "max_tokens": 10**6}, classification="public")
-check("a request above the token limit is refused (429)", status == 429, f"got {status}")
+check("a request above the token limit is refused (400)", status == 400, f"got {status}")
+
+LEARNER = jwt.encode(
+    {"sub": "user:smoke-learner", "roles": ["learner"], "iat": NOW, "exp": NOW + 300},
+    os.environ["JWT_SECRET"],
+    algorithm="HS256",
+)
+status, _, _ = call("GET", "/v1/models", token=LEARNER)
+check("a person's token is refused (403)", status == 403, f"got {status}")
 
 status, _, _ = call("POST", "/v1/chat/completions", {"messages": [{"role": "user", "content": "x"}]}, token=None)
 check("a request without a token is refused (401)", status == 401, f"got {status}")

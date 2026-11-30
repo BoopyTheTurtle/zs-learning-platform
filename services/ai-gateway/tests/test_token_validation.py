@@ -22,7 +22,7 @@ def settings_override():
 
 def claims(**overrides) -> dict:
     now = int(time.time())
-    base = {"sub": "service:core", "roles": ["ai_service"], "iat": now, "exp": now + 300}
+    base = {"sub": "service:core", "roles": ["service"], "iat": now, "exp": now + 300}
     return {k: v for k, v in {**base, **overrides}.items() if v is not MISSING}
 
 
@@ -56,9 +56,9 @@ def test_an_expired_token_is_rejected():
         {"sub": MISSING},
         {"sub": ""},
         {"sub": 42},
-        {"roles": "ai_service"},
-        {"roles": ["ai_service", 7]},
-        {"roles": {"ai_service": True}},
+        {"roles": "service"},
+        {"roles": ["service", 7]},
+        {"roles": {"service": True}},
         {"clearance": "top-secret"},
         {"clearance": ["public"]},
     ],

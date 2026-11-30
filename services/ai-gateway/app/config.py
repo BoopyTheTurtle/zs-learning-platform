@@ -62,10 +62,18 @@ class Settings(BaseSettings):
     stream_upstream: bool = True
     request_timeout_s: float = 300.0  # CPU inference loads and runs slowly
 
+    # The services the gateway answers (SEC-08): comma-separated token subjects. A caller needs the
+    # `service` role and a `sub` equal to one entry; a new service gets access here, on purpose.
+    allowed_callers: str = "service:core,service:knowledge"
+
     jwt_secret: str = Field(
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",
     )
+
+    @property
+    def caller_list(self) -> frozenset[str]:
+        return frozenset(c.strip() for c in self.allowed_callers.split(",") if c.strip())
 
     @field_validator("reasoning_effort", mode="before")
     @classmethod

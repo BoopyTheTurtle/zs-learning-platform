@@ -6,7 +6,7 @@ import jwt
 import pytest
 
 from app.config import Settings
-from app.gateway import GatewayError, GatewayPolicyError, HttpGateway
+from app.gateway import GatewayCallerError, GatewayError, GatewayPolicyError, HttpGateway
 from tests.conftest import SECRET
 
 
@@ -82,6 +82,32 @@ def test_adr0011_a_list_of_parts_from_the_gateway_is_refused_never_read(gateway,
     monkeypatch.setattr(httpx, "post", Recorder(payload=chat_payload(parts)))
     with pytest.raises(GatewayError, match="non-text"):
         gateway.chat([{"role": "user", "content": "q"}], "public", max_tokens=10)
+
+
+def test_sec08_a_refused_caller_is_told_from_a_refused_classification(gateway, monkeypatch):
+    for detail in ("caller lacks the service role", "caller is not in GATEWAY_ALLOWED_CALLERS"):
+        monkeypatch.setattr(httpx, "post", Recorder(status=403, payload={"detail": detail}))
+        for use in (
+            lambda: gateway.embed(["a"], "public"),
+            lambda: gateway.chat([{"role": "user", "content": "q"}], "public", max_tokens=10),
+        ):
+            with pytest.raises(GatewayCallerError) as caught:
+                use()
+            assert not isinstance(caught.value, GatewayPolicyError)
+            assert str(caught.value) == f"the gateway refused this caller: {detail}"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"detail": "classification 'restricted' may not reach a 'public_cloud' provider"},
+        {"detail": ["caller"]},
+    ],
+)
+def test_sec08_any_other_403_stays_a_refused_classification(gateway, monkeypatch, payload):
+    monkeypatch.setattr(httpx, "post", Recorder(status=403, payload=payload))
+    with pytest.raises(GatewayPolicyError):
+        gateway.embed(["a"], "restricted")
 
 
 @pytest.mark.parametrize(
