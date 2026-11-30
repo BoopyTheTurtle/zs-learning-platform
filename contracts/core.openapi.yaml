@@ -44,6 +44,67 @@ info:
     none.
 
 
+    LTI 1.3 (spec #216, ADR-0001, ADR-0006). Core can run as an LTI 1.3 tool that a learning
+    platform launches; the platform owns sign-in, course membership, and the gradebook. The
+    routes sit under `/v1/lti`. They name no platform product: any platform that speaks the
+    standard works the same way (PRN-01). The standalone sign-in keeps working beside them.
+
+
+    Platform registration is configuration, not an API. Each registration holds: `issuer`
+    (the platform's `iss`), `client_id` (ours at that platform), `deployment_ids` (one or
+    more), `auth_login_url` (the platform's OIDC authorization endpoint), `key_set_url` (the
+    platform's public keys), `token_url` (the platform's access-token endpoint for the
+    services below), the role table (LTI role URI to one of `learner`, `instructor`,
+    `content_owner`, `admin`), and the presentation (`frame` or `new_tab`). Several
+    registrations are allowed, keyed by `issuer` and `client_id`. With none configured every
+    `/v1/lti` route answers 404 with code `lti_disabled`. Every URL of a registration must be
+    reachable inside the deployment's own networks; core calls nothing else (closed mode,
+    ADR-0009).
+
+
+    Identity. A launch maps `iss` plus `sub` to one user, created on the first launch with a
+    new pseudonymous ID. Core stores `iss`, `sub`, and nothing that names a person: the
+    claims `name`, `given_name`, `family_name`, `email`, and `picture` are dropped when the
+    token is read and reach no table, log, or audit entry (ADR-0012). A launch never sets a
+    clearance: a new user starts at `public`, an existing user keeps theirs, and only an
+    administrator of ours changes it (`PUT /v1/admin/users/{user_id}/access`). The role
+    table decides the roles of the session; a role outside the table maps to nothing, and
+    `medical_reviewer` is never mapped. When a launch changes a user's stored roles, core
+    writes `user.access` with `via: lti`. A user created by a launch has no password and
+    cannot use `/v1/auth/login`.
+
+
+    Groups. The LTI context (the platform's course) of a registration maps to one group of
+    ours, created on the first launch from that context. The launching user joins it with
+    the role of the launch.
+
+
+    Outbound calls, made by core and described here because they are no operation of this
+    API. Both authenticate with an access token that core requests at the registration's
+    `token_url` by a client-credentials grant signed with our key (the key set at
+    `GET /v1/lti/jwks`).
+    Grade return (Assignment and Grade Services 2.0, ticket #260): when an attempt of a
+    linked module test or final test is submitted, core posts one score to the line item of
+    the link: the user's `sub`, `scoreGiven` equal to `score_percent`, `scoreMaximum` 100,
+    `activityProgress` `Completed`, and `gradingProgress` `FullyGraded`, or `Pending` while
+    the attempt is `awaiting_review`. A human grade that changes the attempt's score posts
+    the corrected score. A practice attempt posts nothing. A post that fails stays in an
+    outbox and is retried; `GET /v1/groups/{group_id}/lti/grade-posts` shows it to the
+    instructor. The post states a result; it certifies no competence (LRN-13).
+    Roster sync (Names and Role Provisioning Services 2.0, ticket #261): at a launch that
+    offers the service, and on a schedule, core reads the members of the context and makes
+    the group match: new members join with their mapped role, and a member the platform no
+    longer lists leaves the group at that sync and loses its scope (SEC-19). Names and
+    e-mail addresses in the service's answer are dropped as in a launch. Each sync writes a
+    `group.sync` audit event with the counts.
+
+
+    Audit events of the LTI routes, coded values only: `lti.launch` (the user, the
+    registration, the deployment, the message type, the target, whether the user was
+    created), `lti.launch_refused` (the refusal code and, when it could be read, the issuer;
+    never the token), `lti.deep_link` (the instructor and the targets linked).
+
+
     Markers. An operation with `x-status: planned` is agreed and not served yet; `x-planned-by`
     names the ticket that implements it and removes both lines. The contract test skips a
     planned operation. A field with `x-added-by` entered the contract in that ticket; the
@@ -94,6 +155,238 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/TokenResponse"}
         "401": {description: Missing, invalid, or expired token; deactivated user; or the maximum session length is reached}
+  /v1/lti/login:
+    get:
+      x-status: planned
+      x-planned-by: "#257"
+      summary: OIDC login initiation by an LTI platform; redirects the browser to the platform's authorization endpoint
+      description: >
+        Step 1 of an LTI 1.3 launch (third-party-initiated login). The platform sends the
+        browser here; no bearer token is involved. Core finds the registration by `iss` and,
+        when the issuer has more than one, by `client_id`. It creates a `state` and a
+        `nonce`, keeps the nonce for one use within five minutes, binds the state to the
+        browser with a cookie (`Secure`, `HttpOnly`, `SameSite=None`, `Partitioned`, five
+        minutes), and answers 302 to the registration's `auth_login_url` with `scope=openid`,
+        `response_type=id_token`, `response_mode=form_post`, `prompt=none`, `client_id`,
+        `redirect_uri` (the URL of `POST /v1/lti/launch`), `login_hint`, `lti_message_hint`
+        when given, `state`, and `nonce`. The parameters arrive in the query here and in a
+        form body on the `post` form of this route; both behave the same.
+
+
+        Refusals: 400 with code `lti_invalid_request` when `iss`, `login_hint`, or
+        `target_link_uri` is missing; 400 with code `lti_platform_unknown` when no
+        registration matches, or `lti_deployment_id` is given and not registered; 400 with
+        code `lti_target_invalid` when `target_link_uri` is not a URL of this deployment; 404
+        with code `lti_disabled` when no registration is configured. A refusal redirects
+        nowhere and writes `lti.launch_refused`.
+      security: []
+      parameters:
+        - {name: iss, in: query, required: true, schema: {type: string, maxLength: 500}, description: The platform's issuer}
+        - {name: login_hint, in: query, required: true, schema: {type: string, maxLength: 2000}, description: Opaque to core; passed back to the platform}
+        - {name: target_link_uri, in: query, required: true, schema: {type: string, format: uri, maxLength: 2000}}
+        - {name: lti_message_hint, in: query, required: false, schema: {type: string, maxLength: 4000}}
+        - {name: client_id, in: query, required: false, schema: {type: string, maxLength: 200}, description: Required when the issuer has more than one registration}
+        - {name: lti_deployment_id, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        "302": {description: "Redirect to the platform's authorization endpoint; sets the state cookie"}
+        "400": {$ref: "#/components/responses/DomainError"}
+        "404": {$ref: "#/components/responses/DomainError"}
+    post:
+      x-status: planned
+      x-planned-by: "#257"
+      summary: OIDC login initiation by an LTI platform, sent as a form
+      description: The same operation as the `get` form; platforms may use either.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {$ref: "#/components/schemas/LtiLoginForm"}
+      responses:
+        "302": {description: "Redirect to the platform's authorization endpoint; sets the state cookie"}
+        "400": {$ref: "#/components/responses/DomainError"}
+        "404": {$ref: "#/components/responses/DomainError"}
+  /v1/lti/launch:
+    post:
+      x-status: planned
+      x-planned-by: "#257"
+      summary: Receive a launch from an LTI platform, verify it, and send the browser to the target page
+      description: >
+        Step 2 of a launch. The platform posts the browser here with an `id_token` and the
+        `state`. No bearer token is involved; the signed `id_token` is the credential. Core
+        accepts the launch only when every check passes: the `state` is one core issued, is
+        at most five minutes old, and matches the browser's state cookie; the token's
+        signature verifies against a key of the registration's `key_set_url` (RS256, chosen
+        by `kid`); `iss` is the registration's issuer; `aud` holds the registration's
+        `client_id` (and `azp` equals it when `aud` has several values); `exp` is in the
+        future and `iat` at most five minutes old, with 60 seconds of tolerance; `nonce` is
+        the one core issued with this `state` and was never used before; the deployment ID
+        claim is one of the registration's `deployment_ids`; the LTI version claim is
+        `1.3.0`; the message type is `LtiResourceLinkRequest` or `LtiDeepLinkingRequest`;
+        and the target is valid (`LtiTarget`, from the link's custom parameters `target`,
+        `course_id`, `module_id`).
+
+
+        Then core maps `iss` plus `sub` to a user, creating one on the first launch, maps the
+        roles by the registration's table, and maps the context to a group, as the contract's
+        introduction states. A launch never sets clearance and stores no name or e-mail. Core
+        issues no session here. It stores the launch for 60 seconds under a single-use `code`
+        and answers 303 to the web app's launch page with the `code` in the URL fragment, so
+        the code reaches no server log; the web app exchanges it at `POST /v1/lti/session`.
+        A deep-linking request follows the same path, with the picker as the target page.
+        Success writes `lti.launch`.
+
+
+        Refusals, each with `lti.launch_refused`, no session, and no user created: 400
+        `lti_invalid_request` (no `id_token` or `state`), 400 `lti_state_invalid`, 401
+        `lti_signature_invalid`, 401 `lti_issuer_unknown`, 401 `lti_audience_invalid`, 401
+        `lti_token_expired`, 401 `lti_nonce_replayed`, 401 `lti_deployment_unknown`, 401
+        `lti_message_unsupported`, 403 `lti_no_role` (no role of the launch is in the role
+        table), 403 `lti_user_inactive` (an administrator of ours deactivated the user), 422
+        `lti_target_invalid`, 404 `lti_disabled`. The response says only the code; it never
+        echoes the token.
+
+
+        The target grants nothing. Every later call checks role, group, and clearance as for
+        any session, so a learner launched at `review_queue` gets 403 from that queue.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {$ref: "#/components/schemas/LtiLaunchForm"}
+      responses:
+        "303": {description: "Redirect to the web app's launch page with a single-use `code` in the URL fragment"}
+        "400": {$ref: "#/components/responses/DomainError"}
+        "401": {$ref: "#/components/responses/DomainError"}
+        "403": {$ref: "#/components/responses/DomainError"}
+        "404": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/DomainError"}
+  /v1/lti/session:
+    post:
+      x-status: planned
+      x-planned-by: "#257"
+      summary: Exchange the single-use code of a verified launch for a session token and the launch context
+      description: >
+        Step 3 of a launch, called by the web app in launched mode. The `code` is the one
+        `POST /v1/lti/launch` put in the fragment: it works once, within 60 seconds. The
+        answer is a token like the one `/v1/auth/login` issues, for the launch's user, with
+        the roles mapped from the launch and the user's own clearance, plus what the web app
+        needs to open the page: the target, the locale, and the presentation. The session
+        renews through `POST /v1/auth/refresh` and ends by the same maximum session length.
+        A code that is unknown, used, or expired answers 401 with code `lti_code_invalid`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LtiSessionRequest"}
+      responses:
+        "200":
+          description: The session and the launch context
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LtiSession"}
+        "401": {$ref: "#/components/responses/DomainError"}
+        "404": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/lti/jwks:
+    get:
+      x-status: planned
+      x-planned-by: "#257"
+      summary: Our public signing keys as a JWK Set, for platforms to verify what the tool signs
+      description: >
+        Public and unauthenticated; the platform's registration of the tool points here. The
+        set holds the RSA public keys (RS256) that sign our deep-linking responses and our
+        client assertions for grade return and roster sync. Each key has a `kid`. On rotation
+        the old key stays in the set until nothing signed with it can still be valid. The
+        private keys are deployment secrets and never in git. The response carries
+        `Cache-Control: public, max-age=300`. It answers 404 with code `lti_disabled` when no
+        registration is configured.
+      security: []
+      responses:
+        "200":
+          description: The key set
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/JwkSet"}
+        "404": {$ref: "#/components/responses/DomainError"}
+  /v1/lti/deep-link-response:
+    post:
+      x-status: planned
+      x-planned-by: "#259"
+      summary: Build the signed deep-linking response for the content an instructor picked (instructors and content owners in a deep-linking launch)
+      description: >
+        Deep Linking 2.0. After a launch of message type `LtiDeepLinkingRequest` the web app
+        shows the caller the content they may link (the courses, modules, and tests they see
+        through this API, and the tools) and posts the choice here. Core checks that the
+        `deep_link_id` belongs to the caller's own launch, is unused, and is at most one hour
+        old; that every item is a valid `LtiTarget` the caller may see; and that the number of
+        items respects the platform's `accept_multiple`. It answers the platform's return URL
+        and a JWT, which the web app posts to that URL as the form field `JWT`.
+
+
+        The JWT is signed with our key (RS256, `kid` in `GET /v1/lti/jwks`) and holds: `iss`
+        our `client_id`, `aud` the platform's issuer, the deployment ID, message type
+        `LtiDeepLinkingResponse`, version `1.3.0`, a `nonce`, `iat`, `exp` five minutes
+        later, the platform's `data` value when the request carried one, and one content
+        item of type `ltiResourceLink` per item: `url` (the URL of `POST /v1/lti/launch`),
+        `title`, and `custom` with `target`, `course_id`, and `module_id`. An item whose
+        target is `module_test` or `final_test` also carries a `lineItem` with
+        `scoreMaximum` 100 and the title as label, so the platform creates the gradebook
+        column that grade return posts to. A `practice` item carries none.
+
+
+        Refusals: 403 for a caller without the instructor or content owner role; 404 with
+        code `lti_deep_link_unknown` for an ID that is not the caller's or is too old; 409
+        with code `lti_deep_link_used` for a second response to the same request; 422 for an
+        invalid item or too many items. Success writes `lti.deep_link`.
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LtiDeepLinkRequest"}
+      responses:
+        "200":
+          description: The return URL and the signed response
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LtiDeepLinkResponse"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/DomainError"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/groups/{group_id}/lti/grade-posts:
+    get:
+      x-status: planned
+      x-planned-by: "#260"
+      summary: The state of grade return for one group's attempts (instructors of that group only)
+      description: >
+        Shows what core posted, or still has to post, to the platform's gradebook for the
+        attempts of the group's learners on linked tests, so a failed post is visible. It
+        reads core's outbox; it calls no platform. Learners appear by pseudonymous ID. A
+        group the caller does not instruct is 404; administrators, content owners, learners,
+        and the AI service principal get 403 (PRN-09, SEC-19). A group that came from no LTI
+        context answers an empty list.
+      security: [{bearer: []}]
+      parameters:
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {name: state, in: query, required: false, schema: {type: string, enum: [pending, sent, failed]}, description: Only posts in this state; absent, every state}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200":
+          description: Posts, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/LtiGradePost"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/me:
     get:
       summary: The authenticated principal, as the server reads it from the token
@@ -2279,7 +2572,7 @@ components:
       type: object
       required: [access_token, token_type, expires_in]
       properties:
-        access_token: {type: string, description: "HS256 JWT with sub, roles, clearance, iat, exp, auth_time"}
+        access_token: {type: string, description: "HS256 JWT with sub, roles, clearance, iat, exp, auth_time. A session from an LTI launch (`POST /v1/lti/session`) carries the same claims: the roles mapped from the launch and the user's own clearance."}
         token_type: {type: string, enum: [bearer]}
         expires_in: {type: integer, description: Lifetime of this token in seconds}
         session_expires_in:
@@ -2287,6 +2580,156 @@ components:
           description: >
             Seconds until the maximum session length ends. A refresh cannot extend a token past
             it. Absent from services that do not enforce a maximum.
+    LtiLoginForm:
+      x-added-by: "#256"
+      type: object
+      description: The parameters of an OIDC third-party-initiated login, as LTI 1.3 defines them.
+      required: [iss, login_hint, target_link_uri]
+      properties:
+        iss: {type: string, maxLength: 500}
+        login_hint: {type: string, maxLength: 2000}
+        target_link_uri: {type: string, format: uri, maxLength: 2000}
+        lti_message_hint: {type: string, maxLength: 4000}
+        client_id: {type: string, maxLength: 200}
+        lti_deployment_id: {type: string, maxLength: 200}
+    LtiLaunchForm:
+      x-added-by: "#256"
+      type: object
+      required: [id_token, state]
+      properties:
+        id_token: {type: string, description: "The platform's signed JWT (RS256) with the LTI claims"}
+        state: {type: string, maxLength: 500, description: The value core sent to the platform at login initiation}
+    LtiTarget:
+      x-added-by: "#256"
+      type: object
+      description: >
+        The page a launch opens. A resource link names it with the custom parameters
+        `target`, `course_id`, and `module_id`. Needed IDs by target: course - `course_id`;
+        module - `module_id`; module_test - `module_id`; final_test - `course_id`; practice -
+        `module_id` or `course_id`, not both; assistant - none, `course_id` optional;
+        search - none; review_queue - none; dashboard - none (the group is the launch's
+        context); course_admin - none, `course_id` optional. A missing or unknown `target`, a
+        missing ID, and an ID that is no UUID make the target invalid.
+      required: [target]
+      additionalProperties: false
+      properties:
+        target:
+          type: string
+          enum: [course, module, module_test, final_test, practice, assistant, search, review_queue, dashboard, course_admin]
+        course_id: {type: string, format: uuid}
+        module_id: {type: string, format: uuid}
+    LtiSessionRequest:
+      x-added-by: "#256"
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code: {type: string, minLength: 20, maxLength: 200, description: "Single use, valid for 60 seconds"}
+    LtiLaunchContext:
+      x-added-by: "#256"
+      type: object
+      description: What the web app needs to open the launched page. It holds no name and no e-mail.
+      required: [message_type, target, locale, presentation, group_id, deep_link]
+      properties:
+        message_type: {type: string, enum: [LtiResourceLinkRequest, LtiDeepLinkingRequest]}
+        target:
+          oneOf:
+            - {$ref: "#/components/schemas/LtiTarget"}
+            - {type: "null"}
+          description: Null for a deep-linking request, which opens the picker
+        locale:
+          type: string
+          enum: [lv, en]
+          default: lv
+          description: "From the launch's locale claim: `en` when it starts with `en`, else `lv`"
+        presentation:
+          type: string
+          enum: [frame, new_tab]
+          description: "From the registration: the web app stays in the platform's frame, or opens itself in a new tab"
+        group_id: {type: [string, "null"], description: "The group the launch's context maps to; null when the launch names no context"}
+        deep_link:
+          type: [object, "null"]
+          description: Set for a deep-linking request
+          required: [deep_link_id, accept_multiple]
+          properties:
+            deep_link_id: {type: string, format: uuid, description: "Names this request in `POST /v1/lti/deep-link-response`"}
+            accept_multiple: {type: boolean, description: Whether the platform takes more than one item}
+    LtiSession:
+      x-added-by: "#256"
+      description: A session token, as `TokenResponse`, with the launch context.
+      allOf:
+        - {$ref: "#/components/schemas/TokenResponse"}
+        - type: object
+          required: [launch]
+          properties:
+            launch: {$ref: "#/components/schemas/LtiLaunchContext"}
+    JwkSet:
+      x-added-by: "#256"
+      type: object
+      description: A JSON Web Key Set (RFC 7517) with public keys only.
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [kty, kid, use, alg, n, e]
+            properties:
+              kty: {type: string, enum: [RSA]}
+              kid: {type: string}
+              use: {type: string, enum: [sig]}
+              alg: {type: string, enum: [RS256]}
+              n: {type: string}
+              e: {type: string}
+    LtiDeepLinkRequest:
+      x-added-by: "#256"
+      type: object
+      required: [deep_link_id, items]
+      additionalProperties: false
+      properties:
+        deep_link_id: {type: string, format: uuid}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: More than one only when the launch's `accept_multiple` is true
+          items:
+            type: object
+            required: [target]
+            additionalProperties: false
+            properties:
+              target: {$ref: "#/components/schemas/LtiTarget"}
+              title: {type: string, minLength: 1, maxLength: 200, description: "Optional. Default: the title of the course or module in the launch's locale, or the tool's name"}
+    LtiDeepLinkResponse:
+      x-added-by: "#256"
+      type: object
+      required: [return_url, jwt]
+      properties:
+        return_url: {type: string, format: uri, description: "The platform's deep-link return URL from the launch"}
+        jwt: {type: string, description: "The signed response; the web app posts it to `return_url` as the form field `JWT`"}
+    LtiGradePost:
+      x-added-by: "#256"
+      type: object
+      description: One score core posts to the platform's gradebook, and how the post stands.
+      required: [id, attempt_id, test_id, learner_id, score_percent, grading_progress, state, tries, last_tried_at, last_error, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        attempt_id: {type: string, format: uuid}
+        test_id: {type: string, format: uuid}
+        learner_id: {type: string, description: Pseudonymous ID}
+        score_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: Null while the attempt awaits review}
+        grading_progress: {type: string, enum: [Pending, FullyGraded]}
+        state:
+          type: string
+          enum: [pending, sent, failed]
+          description: "pending - waits for its first try or a retry; sent - the platform accepted it; failed - the tries are used up, and a new score for the attempt starts a new post"
+        tries: {type: integer, minimum: 0}
+        last_tried_at: {type: [string, "null"], format: date-time}
+        last_error:
+          type: [string, "null"]
+          enum: [platform_unreachable, token_refused, line_item_missing, score_refused, null]
+          description: A code, never the platform's message
+        created_at: {type: string, format: date-time}
     Me:
       type: object
       required: [sub, roles, clearance]
@@ -2520,7 +2963,8 @@ components:
             levels, and the tutor add not_practice, already_answered, already_submitted,
             level_locked, below_floor, graded_attempt_open. Drafting, summaries, and the
             medical review add drafting_in_progress, not_approved, medical_review_not_required,
-            same_approver, already_approved.
+            same_approver, already_approved. The LTI routes add the `lti_` codes their
+            operations list.
     BilingualText:
       type: object
       description: Latvian first. Approval needs `lv`; `en` may follow.
