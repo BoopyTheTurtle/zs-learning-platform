@@ -15,7 +15,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
-from sqlalchemy import Connection
+from sqlalchemy import Connection, Engine
 
 from app import (
     attempts_service,
@@ -31,7 +31,7 @@ from app.ai_grading import FreeTextGrader, get_free_text_grader
 from app.config import Settings, get_settings
 from app.course_schemas import CoursePatch, CourseWrite, ModuleOrder, ModulePatch, ModuleWrite
 from app.deck_client import DeckSource, get_deck_source
-from app.deps import get_conn
+from app.deps import get_conn, get_db
 from app.gateway_client import Gateway, get_gateway
 from app.identity import Principal, bearer_token, get_principal, require_roles
 from app.knowledge_client import KnowledgeCatalog, get_knowledge_catalog
@@ -201,14 +201,14 @@ def post_modules_question_drafts(
     module_id: str,
     principal: Author,
     token: Token,
-    conn: Conn,
+    engine: Annotated[Engine, Depends(get_db)],
     settings: Config,
     deck_source: Annotated[DeckSource, Depends(get_deck_source)],
     gateway: Annotated[Gateway, Depends(get_gateway)],
 ):
-    module, _ = courses_service.require_module(conn, principal, module_id)
+    # No `Conn` here: this route calls a model and holds no transaction while it works (#176).
     return question_drafting.draft_questions(
-        conn, principal, token, module, settings, deck_source, gateway
+        engine, principal, token, module_id, settings, deck_source, gateway
     )
 
 
