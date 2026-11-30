@@ -39,9 +39,9 @@ FORBIDDEN_KEYS = {"answer", "explanation", "correct", "is_correct", "critical", 
 
 
 @pytest.fixture
-def make_world(core_engine, db_app, tmp_path):
+def make_world(pg, core_engine, db_app, tmp_path):
     """Load the quiz fixture content and set the quiz rules. Returns the world."""
-    content_db.wipe(core_engine)
+    content_db.wipe(pg)
     root = tmp_path / "content"
     shutil.copytree(FIXTURES, root)
     load_content(core_engine, root, on_approved=lambda e: None)

@@ -50,6 +50,18 @@ Only `ai-gateway` may open connections to external hosts. Documents cross the fi
 | T10 | No trace of who approved what | Audit events for approve, publish, revoke, role change | Planned |
 | T11 | Model output leaks other users' data | Retrieval filtered per user before prompting; no cross-user context | Planned |
 | T12 | Runaway AI cost or denial of service | Token counters and per-user limits in the gateway | Planned |
+| T13 | A fault or a compromise in core rewrites the audit log | Core serves as `core_app`, which owns nothing and holds `SELECT` and `INSERT` on `core.audit_log`; `core_owner` owns the schema and runs migrations through `CORE_MIGRATION_DATABASE_URL`, which the start command drops before the server runs; append-only trigger; hash chain; `infra/postgres/verify-roles.sh` | New databases (#189); existing databases move with #190 |
+
+## Database roles
+
+| Role | Used by | Rights |
+|---|---|---|
+| `core_owner` | Core's migrations (`CORE_MIGRATION_DATABASE_URL`, password `CORE_OWNER_DB_PASSWORD`) | Owns the `core` schema and every object in it |
+| `core_app` | Core at run time and its seed and content loader (`CORE_DATABASE_URL`) | `USAGE` on `core`; `SELECT` and `INSERT` on `audit_log`; row rights on the other tables, granted table by table in migrations; no `TRUNCATE`, no DDL |
+| `knowledge_rw` | Knowledge: ingestion, publication, withdrawal, and its migrations | Owns the `knowledge` schema |
+| `knowledge_ai_ro` | Knowledge's retrieval path | `SELECT` on the views a migration grants |
+
+No default privilege opens a new table to `core_app` or `knowledge_ai_ro`. A migration that adds a table grants its rights in the same file.
 
 ## Open points
 

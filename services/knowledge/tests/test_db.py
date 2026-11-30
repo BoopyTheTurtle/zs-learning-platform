@@ -132,7 +132,7 @@ def test_writer_can_change_the_knowledge_base(pg, probe_table):
 
 @pytest.mark.parametrize("role", ["knowledge_rw", "knowledge_ai_ro"])
 def test_knowledge_roles_cannot_read_the_core_schema(pg, role):
-    with psycopg.connect(pg.url_for("core_app"), autocommit=True) as conn:
+    with psycopg.connect(pg.url_for("core_owner"), autocommit=True) as conn:
         conn.execute("CREATE TABLE core.probe_isolation (id int)")
     engine = db.make_engine(pg.url_for(role))
     try:
@@ -140,7 +140,7 @@ def test_knowledge_roles_cannot_read_the_core_schema(pg, role):
             run_as(engine, "SELECT * FROM core.probe_isolation")
     finally:
         engine.dispose()
-        with psycopg.connect(pg.url_for("core_app"), autocommit=True) as conn:
+        with psycopg.connect(pg.url_for("core_owner"), autocommit=True) as conn:
             conn.execute("DROP TABLE core.probe_isolation")
 
 

@@ -21,6 +21,8 @@ from sqlalchemy.engine import make_url
 INIT_SCRIPT = Path(__file__).resolve().parents[3] / "infra" / "postgres" / "init" / "01-roles.sh"
 DATABASE = "zs_test"
 ROLE_PASSWORDS = {
+    # The quotes prove the init script passes a password as a quoted client variable (#189).
+    "core_owner": ("CORE_OWNER_DB_PASSWORD", "owner-'test\"-pw"),
     "core_app": ("CORE_DB_PASSWORD", "core-test-pw"),
     "knowledge_rw": ("KNOWLEDGE_RW_DB_PASSWORD", "rw-test-pw"),
     "knowledge_ai_ro": ("KNOWLEDGE_AI_RO_DB_PASSWORD", "ro-test-pw"),
@@ -41,11 +43,14 @@ def _url(base: str, **parts) -> str:
 
 
 def init_sql(available_extensions: set[str]) -> str:
-    """The SQL body of the init script, with test passwords filled in."""
+    """The SQL body of the init script, with test passwords filled in as psql fills them."""
     script = INIT_SCRIPT.read_text(encoding="utf-8")
-    body = re.search(r"<<SQL\r?\n(.*?)\r?\nSQL", script, re.S).group(1)
-    for name, password in ROLE_PASSWORDS.values():
-        body = body.replace("${" + name + "}", password)
+    body = re.search(r"<<'SQL'\r?\n(.*?)\r?\nSQL", script, re.S).group(1)
+    passwords = dict(ROLE_PASSWORDS.values())
+    # psql replaces :'name' with the client variable as a quoted literal; do the same here.
+    for variable, env_name in re.findall(r'-v (\w+)="\$(\w+)"', script):
+        literal = "'" + passwords[env_name].replace("'", "''") + "'"
+        body = body.replace(f":'{variable}'", literal)
     # An embedded server may lack contrib extensions; skip only those it cannot load.
     for ext in re.findall(r"CREATE EXTENSION IF NOT EXISTS (\w+);", body):
         if ext not in available_extensions:

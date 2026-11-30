@@ -43,6 +43,8 @@ A change to anything in `contracts/` goes in its own PR, merged before the code 
 
 Each service owns its schema and its `migrations/` directory. Name migrations with a timestamp prefix (`20261027_1430_add_proposals.py`) so independent branches rarely collide. Never edit a merged migration; add a new one.
 
+Core's migrations run as `core_owner`, which owns the `core` schema; set `CORE_MIGRATION_DATABASE_URL` to its connection. Core serves as `core_app`, which owns nothing. A migration that adds a core table grants `core_app` the rights that table needs in the same file; no default privilege does it (SEC-25).
+
 ## Agents
 
 Each person runs their AI agents in a separate git worktree per task:
