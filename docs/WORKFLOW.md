@@ -79,6 +79,31 @@ Run this preflight before `docker compose up`. Each check below comes from a fai
    Never swap in the mock gateway for a demo.
 5. **Gateway and provider.** If answers fail with `HTTP 502`, the knowledge log hides the reason. Call the gateway with a test token, or the provider directly, and read the body. Provider quirks live in the adapter (`services/ai-gateway/app/providers/`). Example: Mistral Large 4 answers HTTP 400 to `temperature: 0` unless `top_p` is 1 (fixed in #136).
 
+## Moving an existing database to the owner-role split
+
+A database built before #189 has `core_app` as the owner of the `core` schema and no `core_owner`. Core now migrates as `core_owner` at start, so on such a database core stops at the migration step. Move each existing stack once, before its first start on the new code. A new database needs no move: the init script builds the split.
+
+`infra/postgres/move-to-owner-role.sh` does the move in one transaction. It creates `core_owner`, moves what `core_app` owns in the `core` schema to it, and grants `core_app` the rights that the migration `core_app_grants` gives. It changes roles, ownership, and grants only: every row, table, and volume stays, the published course and the model weights included. Nothing runs it at container start.
+
+The script takes the compose project as its argument and acts on that project's running `postgres` container. Without `--apply` it runs the move and rolls back. It stops, and changes nothing, when core still runs, when the database has no `core` schema, or when a role other than `core_app` owns an object in the schema.
+
+For the demo stack, project `zsdemo`:
+
+1. Add `CORE_OWNER_DB_PASSWORD` to the demo `.env`.
+2. Stop core and leave `postgres` running: `docker compose -p zsdemo --env-file <demo .env> stop core`.
+3. Give the shell the same password, then run the dry run and the move:
+
+   ```bash
+   read -rs CORE_OWNER_DB_PASSWORD && export CORE_OWNER_DB_PASSWORD
+   bash infra/postgres/move-to-owner-role.sh zsdemo
+   bash infra/postgres/move-to-owner-role.sh zsdemo --apply
+   ```
+
+4. Start the stack with the demo command in the preflight above. Core applies the remaining migrations as `core_owner`.
+5. Prove the roles: `COMPOSE_PROJECT_NAME=zsdemo bash infra/postgres/verify-roles.sh`.
+
+A second run moves nothing. Every run sets `core_owner`'s password, so a run with the right value corrects a mistyped one.
+
 ## Enforcing the rules without GitHub protection
 
 GitHub enforces branch protection on private repos only with a paid plan, and ours has none. Three layers stand in, from soft to hard:

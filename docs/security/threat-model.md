@@ -52,7 +52,7 @@ The gateway answers only the services named in `GATEWAY_ALLOWED_CALLERS`, by def
 | T10 | No trace of who approved what | Audit events for approve, publish, revoke, role change | Planned |
 | T11 | Model output leaks other users' data | Retrieval filtered per user before prompting; no cross-user context | Planned |
 | T12 | Runaway AI cost or denial of service | Token counters and per-user limits in the gateway | Planned |
-| T13 | A fault or a compromise in core rewrites the audit log | Core serves as `core_app`, which owns nothing and holds `SELECT` and `INSERT` on `core.audit_log`; `core_owner` owns the schema and runs migrations through `CORE_MIGRATION_DATABASE_URL`, which the start command drops before the server runs; append-only trigger; hash chain; `infra/postgres/verify-roles.sh` | New databases (#189); existing databases move with #190 |
+| T13 | A fault or a compromise in core rewrites the audit log | Core serves as `core_app`, which owns nothing and holds `SELECT` and `INSERT` on `core.audit_log`; `core_owner` owns the schema and runs migrations through `CORE_MIGRATION_DATABASE_URL`, which the start command drops before the server runs; append-only trigger; hash chain; `infra/postgres/verify-roles.sh` | New databases (#189); an existing database moves once with `infra/postgres/move-to-owner-role.sh` (#190) |
 
 ## Database roles
 
