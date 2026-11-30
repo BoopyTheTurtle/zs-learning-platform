@@ -14,10 +14,8 @@ SECRET = "test-secret-test-secret-test-secret-0123"
 os.environ.setdefault("GATEWAY_ENV", "dev")
 
 
-def make_token(
-    sub: str = "service:core", roles: tuple[str, ...] = ("ai_service",), **claims
-) -> str:
-    """A valid token: signed with the test secret, with iat and exp."""
+def make_token(sub: str = "service:core", roles: tuple[str, ...] = ("service",), **claims) -> str:
+    """A valid token of a listed service: signed with the test secret, with iat and exp."""
     now = int(time.time())
     payload = {"sub": sub, "roles": list(roles), "iat": now, "exp": now + 300, **claims}
     return jwt.encode(payload, SECRET, algorithm="HS256")

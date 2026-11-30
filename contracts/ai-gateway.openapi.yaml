@@ -7,6 +7,19 @@ info:
     audit logging, and token limits. Callers authenticate with a service-principal JWT and
     declare the data classification of the payload in `X-Data-Classification`
     (`public`, `internal`, `restricted`; default `restricted`).
+
+
+    The gateway serves listed services only. Every operation except `/health` needs a valid
+    token whose `roles` claim holds `service` and whose `sub` claim equals, character for
+    character, an entry of the caller list `GATEWAY_ALLOWED_CALLERS` (comma-separated subjects;
+    default `service:core,service:knowledge`). A person's token gets 403.
+
+
+    The gateway checks a request in a fixed order and answers with the first failure: the token
+    (401), the caller (403), the body's shape (422), the classification (403), the model (400),
+    `max_tokens` (400). A refusal's body is `{"detail": "<reason>"}`. The reasons that the
+    responses below quote are stable: a caller may compare them. No reason holds a token, a
+    subject, a prompt, or a requested model name.
 servers:
   - url: http://localhost:8003
 paths:
@@ -26,6 +39,8 @@ paths:
             Active configuration. `locality` is local, private_cloud, or public_cloud. `showcase`
             is true when a hosted provider runs under the labeled showcase exception (ADR-0014);
             callers must then show the label to users.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/CallerRefused"}
   /v1/chat/completions:
     post:
       summary: Chat completion (OpenAI-compatible)
@@ -57,10 +72,18 @@ paths:
             X-AI-Model-Version:
               description: The gateway's configuration version (`GATEWAY_CONFIG_VERSION`), which pins the model setup in use
               schema: {type: string}
-        "403":
-          description: Policy forbids sending this classification to the configured provider
-        "429":
-          description: Token limit exceeded
+        "400":
+          description: >
+            The request names a model other than the configured chat model, or a `max_tokens`
+            above the ceiling. Reasons: `model is not the configured chat model
+            (GATEWAY_CHAT_MODEL)`; `max_tokens is above the limit
+            (GATEWAY_MAX_TOKENS_PER_REQUEST)`. The model check comes first.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Refused"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
         "502":
           description: >
             The provider failed, or returned no answer text (for example the whole token budget
@@ -95,8 +118,16 @@ paths:
             X-AI-Model-Version:
               description: The gateway's configuration version (`GATEWAY_CONFIG_VERSION`), which pins the model setup in use
               schema: {type: string}
-        "403":
-          description: Policy forbids sending this classification to the configured provider
+        "400":
+          description: >
+            The request names a model other than the configured embedding model. Reason:
+            `model is not the configured embedding model (GATEWAY_EMBEDDING_MODEL)`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Refused"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -106,7 +137,43 @@ components:
       in: header
       required: false
       schema: {type: string, enum: [public, internal, restricted], default: restricted}
+  responses:
+    Unauthorized:
+      description: >
+        No bearer token, or a token that is unsigned, expired, or malformed. Reasons:
+        `missing bearer token`; `invalid token`.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    CallerRefused:
+      description: >
+        The token is valid and the caller may not use the gateway. Reasons: `caller lacks the
+        service role` when the `roles` claim holds no `service`; `caller is not in
+        GATEWAY_ALLOWED_CALLERS` when the role is present and the `sub` claim is absent from
+        the caller list. The role check comes first.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Refused:
+      description: >
+        The caller may not use the gateway (reasons as in `CallerRefused`: `caller lacks the
+        service role`; `caller is not in GATEWAY_ALLOWED_CALLERS`), or policy forbids sending
+        this classification to the configured provider (reason: `classification '<level>' may
+        not reach a '<locality>' provider`). A caller reason starts with `caller`, a policy
+        reason with `classification`.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Unprocessable:
+      description: >
+        The body has the wrong shape. `detail` is then a list of validation errors, not a
+        string.
   schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail: {type: string, description: The reason for the refusal}
     ChatMessage:
       type: object
       required: [role, content]
@@ -117,7 +184,11 @@ components:
       type: object
       required: [messages]
       properties:
-        model: {type: string, description: Optional; defaults to the configured chat model}
+        model:
+          type: string
+          description: >
+            Optional; defaults to the configured chat model. A name must equal the configured
+            chat model (`chat_model` in `/v1/models`), or the gateway answers 400.
         reasoning_effort:
           type: string
           enum: [none, low, medium, high]
@@ -129,12 +200,21 @@ components:
           type: array
           items: {$ref: "#/components/schemas/ChatMessage"}
         temperature: {type: number}
-        max_tokens: {type: integer}
+        max_tokens:
+          type: integer
+          description: >
+            Optional; defaults to the ceiling `GATEWAY_MAX_TOKENS_PER_REQUEST`. A value above
+            the ceiling answers 400.
     EmbeddingRequest:
       type: object
       required: [input]
       properties:
-        model: {type: string}
+        model:
+          type: string
+          description: >
+            Optional; defaults to the configured embedding model. A name must equal the
+            configured embedding model (`embedding_model` in `/v1/models`), or the gateway
+            answers 400.
         input:
           oneOf:
             - {type: string}

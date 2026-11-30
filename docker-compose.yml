@@ -52,6 +52,7 @@ services:
       GATEWAY_REASONING_EFFORT: ${GATEWAY_REASONING_EFFORT:-}
       GATEWAY_MAX_TOKENS_PER_REQUEST: ${GATEWAY_MAX_TOKENS_PER_REQUEST:-16000}
       GATEWAY_STREAM_UPSTREAM: ${GATEWAY_STREAM_UPSTREAM:-true}
+      GATEWAY_ALLOWED_CALLERS: ${GATEWAY_ALLOWED_CALLERS:-service:core,service:knowledge}
       GATEWAY_EXTERNAL_HOSTS: ${GATEWAY_EXTERNAL_HOSTS:-}
     networks:
       app: {}
@@ -100,7 +101,8 @@ services:
       app: {}
       data: {}
 
-  # The only service the browser reaches. It proxies /api/* to core and knowledge over `app`.
+  # The only service the browser reaches: a static server with the built bundle. It proxies
+  # /api/core and /api/knowledge over `app`, and the gateway's health check alone.
   web:
     build: ./web
     environment:
