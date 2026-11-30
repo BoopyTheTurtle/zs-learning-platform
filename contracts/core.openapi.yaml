@@ -33,7 +33,9 @@ info:
     `course.publish`, `course.unpublish`, `question.draft`, `question.approve`,
     `question.withdraw`, `proposal.reject`, `grade.ai`, `grade.human`, `review.request`,
     `report.file`, `report.close`. `question.draft` and `grade.ai` carry the model, provider, and
-    prompt version from configuration (#73). Ticket #226 adds `level.set`, `level.clear`, and
+    prompt version from configuration (#73). Ticket #235 adds `grade.example` (an instructor's
+    decision stored as a confirmed example) and `grade.example_delete`, and `grade.ai` then
+    names the ids of the examples the grader saw (`example_ids`). Ticket #226 adds `level.set`, `level.clear`, and
     `level.floor` for an instructor's change of a practice level; a learner's own change writes
     none.
 
@@ -770,6 +772,70 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/DomainError"}
+  /v1/questions/{question_id}/examples:
+    get:
+      x-status: planned
+      x-planned-by: "#235"
+      summary: List the confirmed examples of a question, newest first (content owners only)
+      description: >
+        A confirmed example is an instructor's decision on one free-text answer, kept so the
+        AI grader sees it the next time it grades the same question (PRN-08, LRN-14). Core
+        stores one when an instructor grades an answer that the AI graded, or one the AI left
+        pending (`ai_off`, `ai_unverified`), unless the grade says `reuse: false`. A later
+        human grade of the same answer replaces the answer's example. The grading prompt
+        carries at most five examples of the question, newest first, marked as instructor
+        decisions; an example informs the grader and decides nothing.
+
+
+        Hygiene. An example belongs to the expected points it judged: when an edit changes
+        the text, the order, the number, or a weight of the question's expected points, core
+        deletes the question's examples; any other edit keeps them.
+
+
+        Classification (SEC-23). An example from a demo account is `public`; one from a real
+        learner is `restricted`. A grading call takes the strictest class among the answer and
+        its examples, so a real learner's example never reaches a hosted model.
+
+
+        The response names the instructor and never the learner: the content owner reads no
+        learner identity (SEC-19). Instructors, administrators, learners, and the AI service
+        principal get 403. A question that does not exist is 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/QuestionId"}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {$ref: "#/components/parameters/Lang"}
+      responses:
+        "200":
+          description: Examples, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/GradeExample"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/questions/{question_id}/examples/{example_id}:
+    delete:
+      x-status: planned
+      x-planned-by: "#235"
+      summary: Delete one confirmed example, so the grader no longer sees it (content owners only)
+      description: >
+        Removes the example; the grade it came from and the learner's score stay as they are.
+        Writes the audit event `grade.example_delete` with the example as target and the
+        question and its version, never the answer text. Same roles as the list. An example
+        that does not exist, or belongs to another question, is 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/QuestionId"}
+        - {name: example_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "204": {description: Deleted}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /v1/modules/{module_id}/test:
     get:
       summary: The module's test
@@ -947,6 +1013,15 @@ paths:
         of demo accounts only, labeled as showcase (SEC-23, ADR-0014). A question left out counts
         as wrong. An answer for a question outside the attempt, or with the wrong shape for its
         type, answers 422 and nothing is stored. A second submit answers 409.
+        Partial credit (ticket #233). A graded free-text answer scores the weight of its
+        covered expected points over the total weight, a number from 0 to 1; a choice answer
+        scores 0 or 1. The attempt's `score` is the sum of its answers' scores and
+        `score_percent` follows it. `correct` on an answer is true only at score 1, and the
+        attempt's `correct` counts those answers. An AI grade counts at once in a final test
+        as in a module test; a review or an override rescores the attempt in both. A grade
+        shows its `points` and `quote` only here and afterwards, never before submit
+        (ticket #232). The length limit of a free-text answer is configuration, 6000
+        characters by default; a longer text answers 422.
         A practice attempt (ticket #225) is closed here as well, by choice and before its last
         question: `answers` may hold answers to questions not answered yet, graded as
         `POST /v1/test-attempts/{attempt_id}/answers` grades them, and may be empty. A
@@ -1161,9 +1236,19 @@ paths:
         `review.state` becomes `requested`. Writes a `review.request` audit event. Answers 409
         with code `not_ai_graded` for any other answer and `already_requested` for a second
         request on the same grade. Another learner's answer is 404.
+        The body is optional (ticket #234). Its `note`, at most 500 characters, says what the
+        learner thinks is wrong with the correction. The note reaches the review queue with
+        the answer, the grade's points, and the quote (`ReviewItem.review.note`), and the
+        learner reads it back on their own answer. It goes to no model and to no audit event;
+        the event records only that a note was given. A longer note answers 422.
       security: [{bearer: []}]
       parameters:
         - {$ref: "#/components/parameters/AnswerId"}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ReviewRequestWrite"}
       responses:
         "201":
           description: The answer, now in the queue
@@ -1174,6 +1259,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/review-queue:
     get:
       summary: Answers that wait for a human grade, for the instructor's own groups (instructors only)
@@ -1212,6 +1298,16 @@ paths:
         and in module progress; the earlier grades stay in `grade_history` (LRN-14, PRN-08,
         LRN-13). A module the learner already completed stays complete. Resolves the answer's
         review item. Writes a `grade.human` audit event with the verdicts before and after.
+        Per point (ticket #233). On a free-text answer the request may carry `points`, one
+        boolean per expected point of the question version the learner answered, in order;
+        the score is the covered weight over the total weight. A plain `verdict` still works
+        and means all points or none. The request holds `verdict`, `points`, or both; with
+        both, `verdict` must be `correct` exactly when every point is true. `points` on a
+        choice answer, a wrong number of points, and a request with neither field answer 422.
+        Example (ticket #235). When the answer is free text and the AI graded it or left it
+        pending, the decision is stored as a confirmed example of the question and writes a
+        `grade.example` audit event, unless `reuse` is false; see
+        `GET /v1/questions/{question_id}/examples`.
         Instructors of other groups get 404; administrators, content owners, learners, and the
         AI service principal get 403.
       security: [{bearer: []}]
@@ -2138,6 +2234,36 @@ components:
       properties:
         lv: {type: string, minLength: 1}
         en: {type: string}
+    ExpectedPoint:
+      x-added-by: "#231"
+      description: >
+        One thing a correct free-text answer must contain. It is a `BilingualText` with an
+        optional weight, so a point written before the field existed reads as weight 1.
+      allOf:
+        - {$ref: "#/components/schemas/BilingualText"}
+        - type: object
+          properties:
+            weight:
+              type: integer
+              minimum: 1
+              maximum: 10
+              default: 1
+              description: >
+                How much the point counts in the score: covered weight over total weight.
+                Whoever may edit the question sets it; the content owner approves the
+                question with it. Ticket #233 serves it.
+    PointJudgement:
+      x-added-by: "#231"
+      type: object
+      description: >
+        Whether an answer covers one expected point. A list of these follows the order of
+        `expected_points` of the question version the learner answered. It shows the text of
+        the expected point, so a learner receives it only with a result, after submit.
+      required: [text, covered, weight]
+      properties:
+        text: {type: string, description: "The expected point in the requested language, or in Latvian where it has no text in it"}
+        covered: {type: boolean}
+        weight: {type: integer, minimum: 1, maximum: 10}
     SourceRef:
       type: object
       description: >
@@ -2303,8 +2429,12 @@ components:
           items: {$ref: "#/components/schemas/ChoiceOptionWrite"}
         expected_points:
           type: array
-          description: Free-text questions only, at least one. What a correct answer must contain.
-          items: {$ref: "#/components/schemas/BilingualText"}
+          description: >
+            Free-text questions only, at least one. What a correct answer must contain. Each
+            point may carry a `weight`; a change to the points of an approved question is an
+            edit like any other (new version, new approval) and drops the question's
+            confirmed examples.
+          items: {$ref: "#/components/schemas/ExpectedPoint"}
         grader:
           type: string
           enum: [ai, human]
@@ -2354,7 +2484,7 @@ components:
           items: {$ref: "#/components/schemas/ChoiceOption"}
         expected_points:
           type: array
-          items: {$ref: "#/components/schemas/BilingualText"}
+          items: {$ref: "#/components/schemas/ExpectedPoint"}
         grader: {type: string, enum: [ai, human]}
         source: {$ref: "#/components/schemas/SourceRef"}
         topics: {type: array, items: {type: string}}
@@ -2512,6 +2642,14 @@ components:
           type: array
           description: Empty for free_text
           items: {$ref: "#/components/schemas/TestQuestionOption"}
+        answer_max_chars:
+          x-added-by: "#231"
+          type: [integer, "null"]
+          minimum: 1
+          description: >
+            Free-text questions: the most characters `TestAnswerInput.text` may hold, from
+            configuration (6000 by default), so the answer box can count down. Null for a
+            choice question. Ticket #232 serves it.
         reason:
           x-added-by: "#224"
           oneOf:
@@ -2567,12 +2705,18 @@ components:
       type: object
       description: >
         `option_ids` for a single or multi question (exactly one for single); `text` for a free-text
-        question, at most 2000 characters.
+        question, at most `answer_max_chars` characters.
       required: [question_id]
       properties:
         question_id: {type: string, format: uuid}
         option_ids: {type: array, items: {type: string}}
-        text: {type: string, maxLength: 2000}
+        text:
+          type: string
+          maxLength: 6000
+          description: >
+            The limit is configuration: 6000 characters by default (2000 before ticket
+            #232). The server enforces the configured value and answers 422 above it; the
+            `maxLength` here states the default.
     TestSubmit:
       type: object
       required: [answers]
@@ -2587,7 +2731,15 @@ components:
         id: {type: string, format: uuid}
         answer_id: {type: string, format: uuid}
         verdict: {type: string, enum: [correct, incorrect]}
-        score: {type: number, minimum: 0, maximum: 1, description: "1 for correct, 0 for incorrect"}
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >
+            The share of the answer that is right. A choice answer scores 1 or 0. A free-text
+            answer scores the weight of its covered expected points over the total weight,
+            rounded to four decimals (from ticket #233; before it, and for every grade stored
+            before it, 1 or 0). `verdict` is `correct` only at 1.
         evaluated_by: {type: string, enum: [rule, ai, human]}
         graded_at: {type: string, format: date-time}
         current: {type: boolean, description: True for exactly one grade of an answer; the others are history}
@@ -2611,8 +2763,16 @@ components:
             evaluated_by: {type: string, enum: [ai]}
             label: {type: string, enum: [ai_evaluated]}
             reason: {type: string, description: "What was right or wrong, in the answer's language"}
-            quote: {type: string, description: Verbatim from the source page}
+            quote: {type: string, description: "Verbatim from the source page: the passage the AI relied on. The learner sees it after submit (ticket #232)."}
             source_page: {type: integer, minimum: 1}
+            points:
+              x-added-by: "#231"
+              type: array
+              description: >
+                The AI's judgement per expected point. Required once ticket #232 serves it.
+                Visible to the learner after submit only, and to the instructor in the
+                review queue.
+              items: {$ref: "#/components/schemas/PointJudgement"}
             generation: {$ref: "#/components/schemas/GenerationInfo"}
     HumanGrade:
       allOf:
@@ -2623,6 +2783,18 @@ components:
             evaluated_by: {type: string, enum: [human]}
             graded_by: {type: string, description: Pseudonymous ID of the instructor}
             comment: {type: [string, "null"]}
+            points:
+              x-added-by: "#231"
+              type: array
+              description: >
+                The instructor's judgement per expected point of a free-text answer. A plain
+                verdict reads as all points covered or none. Empty for a choice answer.
+              items: {$ref: "#/components/schemas/PointJudgement"}
+            reuse:
+              x-added-by: "#231"
+              type: boolean
+              default: true
+              description: Whether the decision may be kept as a confirmed example; see `HumanGradeRequest.reuse`.
     Grade:
       oneOf:
         - {$ref: "#/components/schemas/RuleGrade"}
@@ -2632,12 +2804,73 @@ components:
         propertyName: evaluated_by
     HumanGradeRequest:
       type: object
-      description: There is no field for `evaluated_by`; a grade made through the API is always human.
-      required: [verdict]
+      description: >
+        There is no field for `evaluated_by`; a grade made through the API is always human.
+        The request holds `verdict`, `points`, or both (`verdict` alone was required before
+        ticket #233).
+      anyOf:
+        - {required: [verdict]}
+        - {required: [points]}
       additionalProperties: false
       properties:
-        verdict: {type: string, enum: [correct, incorrect]}
+        verdict:
+          type: string
+          enum: [correct, incorrect]
+          description: >
+            A plain right or wrong: every expected point covered, or none. With `points` it
+            must be `correct` exactly when every point is true.
+        points:
+          x-added-by: "#231"
+          type: array
+          minItems: 1
+          items: {type: boolean}
+          description: >
+            Free-text answers only. One boolean per expected point of the question version
+            the learner answered, in order; true means covered. No default: absent, `verdict`
+            decides all points.
+        reuse:
+          x-added-by: "#231"
+          type: boolean
+          default: true
+          description: >
+            False keeps this decision out of the question's confirmed examples ("do not
+            reuse"): a one-off does not teach the grader. It changes nothing else about the
+            grade. Ticket #235 serves it.
         comment: {type: string, maxLength: 1000}
+    ReviewRequestWrite:
+      x-added-by: "#231"
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Optional. What the learner thinks is wrong with the correction.
+    GradeExample:
+      x-added-by: "#231"
+      type: object
+      description: >
+        An instructor's decision on one free-text answer, kept for the AI grader. It names
+        the instructor and never the learner.
+      required: [id, question_id, question_version, answer_text, points, score, verdict, classification, graded_by, grade_id, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        question_id: {type: string, format: uuid}
+        question_version: {type: integer, minimum: 1, description: The version whose expected points the decision judged}
+        answer_text: {type: string, description: "The learner's answer, as written"}
+        points:
+          type: array
+          items: {$ref: "#/components/schemas/PointJudgement"}
+        score: {type: number, minimum: 0, maximum: 1}
+        verdict: {type: string, enum: [correct, incorrect]}
+        classification:
+          type: string
+          enum: [public, restricted]
+          description: "public - the answer came from a demo account; restricted - from a real learner (SEC-23)"
+        graded_by: {type: string, description: Pseudonymous ID of the instructor who decided}
+        grade_id: {type: string, format: uuid, description: The human grade the example came from}
+        created_at: {type: string, format: date-time}
     ReviewState:
       type: object
       required: [state]
@@ -2653,6 +2886,14 @@ components:
           type: [string, "null"]
           enum: [grader_human, ai_off, ai_unverified, learner_request, null]
           description: Why the answer is in the queue
+        note:
+          x-added-by: "#231"
+          type: [string, "null"]
+          maxLength: 500
+          description: >
+            The note the learner gave with the review request; null when none. The learner
+            reads it on their own answer and the instructors of the learner's group read it in
+            the review queue. Nobody else does, and it goes to no model. Ticket #234 serves it.
     PracticeStart:
       x-added-by: "#224"
       type: object
@@ -2881,7 +3122,16 @@ components:
           properties:
             option_ids: {type: array, items: {type: string}}
             text: {type: string}
-        correct: {type: [boolean, "null"], description: Null while the answer awaits a human}
+        correct: {type: [boolean, "null"], description: "True only at full score (`score` 1); false below it, a partly right answer included. Null while the answer awaits a human. Every list that counts right and wrong answers (the dashboard, rule R7) reads this field, so a partly right answer counts as a miss there."}
+        score:
+          x-added-by: "#231"
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+          description: >
+            The score of the current grade, from 0 to 1; null while the answer awaits a
+            human. An answer left out scores 0. Ticket #233 serves it; a caller that gets
+            none reads `correct` as 1 or 0.
         hints_used:
           x-added-by: "#224"
           type: array
@@ -2924,8 +3174,15 @@ components:
           enum: [final, awaiting_review]
           description: awaiting_review while any answer waits for a human grade
         total: {type: integer, minimum: 0, description: "Questions that count: every drawn question of a test; in practice only the answered ones, so 0 is possible there"}
-        correct: {type: integer, minimum: 0}
-        score_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "Whole percent, halves rounded up; null while awaiting_review, and null for a practice attempt with no answer. In practice it informs the learner and is stored nowhere else."}
+        correct: {type: integer, minimum: 0, description: "Answers at full score (`GradedAnswer.correct`)"}
+        score:
+          x-added-by: "#231"
+          type: [number, "null"]
+          minimum: 0
+          description: >
+            The sum of the answers' scores, at most `total`; null while awaiting_review.
+            Ticket #233 serves it.
+        score_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "`score` over `total` as a whole percent, halves rounded up (before ticket #233, `correct` over `total`); null while awaiting_review, and null for a practice attempt with no answer. In practice it informs the learner and is stored nowhere else."}
         pass_mark_percent: {type: [integer, "null"], minimum: 1, maximum: 100, description: Null for practice}
         passed: {type: [boolean, "null"], description: "Null while awaiting_review, and always null for practice"}
         pending_answers: {type: integer, minimum: 0}
