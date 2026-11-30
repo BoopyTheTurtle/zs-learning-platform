@@ -1,0 +1,47 @@
+# Edge server for the web image (ADR-0009, SEC-21): serves the built bundle and forwards the
+# three API routes. The entrypoint fills in CORE_URL, KNOWLEDGE_URL, GATEWAY_URL, and the
+# container's own resolver at start; compose passes the same three URLs the dev server reads.
+# Any static server with reverse proxy support can replace this file's server.
+
+# The path after the /api/<service> prefix, as the browser sent it (query string included).
+map $request_uri $api_path {
+    ~^/api/(?:core|knowledge)(?<rest>/.*)$ $rest;
+}
+
+server {
+    listen 5173;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # Upstreams are variables, so the server resolves them per request, not at start: it starts
+    # before core and knowledge do, and follows them when a restart changes their address.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+
+    location /api/core/ {
+        set $core ${CORE_URL};
+        proxy_pass $core$api_path;
+    }
+
+    location /api/knowledge/ {
+        set $knowledge ${KNOWLEDGE_URL};
+        proxy_pass $knowledge$api_path;
+    }
+
+    # Health only: browsers never talk to the model gateway, but the status page may ask if it is up.
+    location = /api/gateway/health {
+        set $gateway ${GATEWAY_URL};
+        proxy_pass $gateway/health;
+    }
+
+    # A missing asset is an error, not the app.
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    # The app routes in the browser: every other path serves a file or the index page.
+    location / {
+        try_files $uri /index.html;
+    }
+}

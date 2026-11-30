@@ -86,6 +86,20 @@ closed_checks() {
     code=$(curl -s -o /dev/null -w '%{http_code}' "localhost:5173/api/$path/health")
     [ "$code" = "200" ] && ok "/api/$path/health -> 200" || bad "/api/$path/health -> $code"
   done
+
+  echo "== web is a static server with the built bundle, nothing more (SEC-21)"
+  index=$(curl -s localhost:5173/)
+  case "$index" in
+    *'src="/assets/'*) ok "SEC-21 index page serves the built bundle";;
+    *) bad "SEC-21 index page is not the built bundle";;
+  esac
+  code=$(curl -s -o /dev/null -w '%{http_code}' localhost:5173/no/such/page)
+  [ "$code" = "200" ] && [ "$(curl -s localhost:5173/no/such/page)" = "$index" ] \
+    && ok "SEC-21 unknown app path returns the index page" || bad "SEC-21 unknown app path -> $code, not the index page"
+  uid=$(docker compose exec -T web stat -c %u /proc/1 2>/dev/null | tr -d '\r')
+  [ -n "$uid" ] && [ "$uid" != "0" ] && ok "SEC-21 web process runs as a non-root user (uid $uid)" || bad "SEC-21 web process uid: ${uid:-unknown}"
+  found=$(docker compose exec -T web find / -xdev -type d -name node_modules 2>/dev/null | tr -d '\r' | grep -c .)
+  [ "$found" = "0" ] && ok "SEC-21 web image holds no node_modules" || bad "SEC-21 web image holds $found node_modules directories"
 }
 
 echo "== control: a container on the default network CAN reach the internet"
