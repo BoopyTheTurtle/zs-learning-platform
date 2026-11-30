@@ -2,8 +2,10 @@
  * Sample data for the course admin pages, answered inside the browser (VITE_MOCK_CORE=1, or
  * `npm run dev:mock`). It stands in, for staff only, for `GET /v1/catalog/courses`, `/v1/courses/{id}`,
  * `PATCH /v1/courses/{id}`, `POST /v1/courses/{id}/unpublish`, `GET /v1/groups`,
- * `GET /v1/modules/{id}/questions`, `POST /v1/proposals` of kind `course_publication` and its approval, and
- * `POST /v1/modules/{id}/question-drafts` of contracts/core.openapi.yaml. Learners fall through to
+ * `GET /v1/modules/{id}/questions`, `POST /v1/proposals` of kind `course_publication` and its approval,
+ * `POST /v1/modules/{id}/question-drafts`, and course building (`POST /v1/courses`,
+ * `POST /v1/courses/{id}/modules`, `PUT /v1/courses/{id}/modules/order`, `PATCH` and `DELETE
+ * /v1/modules/{id}`) of contracts/core.openapi.yaml. Learners fall through to
  * the course mock. Install it last, after core.ts and questions.ts: it reads the questions mock, so
  * approving a draft in the owner's queue lets this course publish.
  *
@@ -15,6 +17,7 @@
  * mock writes no audit event.
  */
 import { COURSE_ID, MODULES } from "./core";
+import { DOCS } from "./knowledge";
 import { questionsOfModule } from "./questions";
 
 const EMPTY_ID = "c0000000-0000-4000-8000-000000000002";
@@ -23,13 +26,38 @@ const GROUPS = [
   { id: "g-2", label: "Grupa Bravo", member_role: "instructor" },
 ];
 
+interface MockModule {
+  id: string;
+  course_id: string;
+  position: number;
+  title: { lv: string; en: string };
+  outcomes?: string | null;
+  document_id: string;
+  version_id: string;
+  page_count: number;
+  test_id: string;
+}
+
 interface MockCourse {
   id: string;
   title: { lv: string; en: string };
+  description?: { lv: string; en: string } | null;
+  safety_critical?: boolean;
   status: "draft" | "published";
   group_ids: string[];
-  modules: typeof MODULES;
+  modules: MockModule[];
   published_at: string | null;
+}
+
+let made = 0;
+/** A fresh UUID-shaped ID for a course (`c`), a module (`a`), or its test (`e`) made in the browser. */
+function newId(prefix: string): string {
+  made += 1;
+  return `${prefix}0000000-0000-4000-8000-9${String(made).padStart(11, "0")}`;
+}
+
+function renumber(course: MockCourse): void {
+  course.modules = course.modules.map((m, i) => ({ ...m, position: i + 1 }));
 }
 
 const courses: MockCourse[] = [
@@ -73,8 +101,8 @@ function detail(course: MockCourse) {
   return {
     id: course.id,
     title: course.title,
-    description: null,
-    safety_critical: false,
+    description: course.description ?? null,
+    safety_critical: course.safety_critical ?? false,
     medical_review: "not_performed",
     status: course.status,
     group_ids: course.group_ids,
@@ -135,6 +163,88 @@ function route(path: string, query: URLSearchParams, init: RequestInit | undefin
 
   if (rest === "/catalog/courses" && method === "GET") return json(courses.map(summary));
   if (rest === "/groups" && method === "GET") return json(role === "instructor" ? GROUPS : []);
+
+  const body = () => JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+  const forbidden = () => json({ detail: "role not permitted" }, 403);
+  const locked = () => json({ detail: "a published course cannot change this way", code: "course_published" }, 409);
+
+  if (rest === "/courses" && method === "POST") {
+    if (role !== "instructor") return forbidden();
+    const sent = body() as { title?: { lv?: string; en?: string }; description?: { lv: string; en: string }; safety_critical?: boolean };
+    if (!sent.title?.lv) return json({ detail: "title.lv is required" }, 422);
+    const course: MockCourse = {
+      id: newId("c"),
+      title: { lv: sent.title.lv, en: sent.title.en ?? "" },
+      description: sent.description ?? null,
+      safety_critical: sent.safety_critical ?? false,
+      status: "draft",
+      group_ids: [],
+      modules: [],
+      published_at: null,
+    };
+    courses.push(course);
+    return json(detail(course), 201);
+  }
+
+  const building = rest.match(/^\/courses\/([^/]+)\/modules(\/order)?$/);
+  if (building) {
+    const course = courses.find((c) => c.id === building[1]);
+    if (!course) return json({ detail: "not found" }, 404);
+    if (role !== "instructor") return forbidden();
+    if (course.status === "published") return locked();
+    if (!building[2] && method === "POST") {
+      const sent = body() as { title: { lv: string; en?: string }; outcomes?: string; document_id: string };
+      // Like core: the document must exist and be current. Every sample document is published.
+      const doc = DOCS.find((d) => d.id === sent.document_id);
+      if (!doc) return json({ detail: "no such document, or no current approved version of it", code: "unknown_document" }, 422);
+      const module: MockModule = {
+        id: newId("a"),
+        course_id: course.id,
+        position: course.modules.length + 1,
+        title: { lv: sent.title.lv, en: sent.title.en ?? "" },
+        outcomes: sent.outcomes?.trim() || null,
+        document_id: doc.id,
+        version_id: doc.version,
+        page_count: doc.pages.length,
+        test_id: newId("e"),
+      };
+      course.modules = [...course.modules, module];
+      return json(module, 201);
+    }
+    if (building[2] && method === "PUT") {
+      const ids = (body() as { module_ids?: string[] }).module_ids ?? [];
+      if ([...ids].sort().join() !== course.modules.map((m) => m.id).sort().join()) {
+        return json({ detail: "list every module of the course exactly once" }, 422);
+      }
+      course.modules = ids.map((id) => course.modules.find((m) => m.id === id)!);
+      renumber(course);
+      return json(course.modules);
+    }
+  }
+
+  const shaped = rest.match(/^\/modules\/([^/]+)$/);
+  if (shaped && (method === "PATCH" || method === "DELETE")) {
+    const course = courses.find((c) => c.modules.some((m) => m.id === shaped[1]));
+    if (!course) return json({ detail: "not found" }, 404);
+    if (role !== "instructor") return forbidden();
+    if (course.status === "published") return locked();
+    if (method === "DELETE") {
+      course.modules = course.modules.filter((m) => m.id !== shaped[1]);
+      renumber(course);
+      return new Response(null, { status: 204 });
+    }
+    const sent = body() as { title?: { lv: string; en?: string }; outcomes?: string | null };
+    course.modules = course.modules.map((m) =>
+      m.id !== shaped[1]
+        ? m
+        : {
+            ...m,
+            ...(sent.title ? { title: { lv: sent.title.lv, en: sent.title.en ?? "" } } : {}),
+            ...("outcomes" in sent ? { outcomes: (sent.outcomes ?? "").trim() || null } : {}),
+          },
+    );
+    return json(course.modules.find((m) => m.id === shaped[1]));
+  }
 
   const one = rest.match(/^\/courses\/([^/]+)(\/unpublish)?$/);
   if (one) {
@@ -222,5 +332,5 @@ export function installCourseAdminMock(): void {
     await new Promise((resolve) => setTimeout(resolve, 200));
     return response;
   };
-  console.info("[mock] sample course admin is on: draft courses, groups, publication, and unpublishing are answered in the browser");
+  console.info("[mock] sample course admin is on: draft courses, course building, groups, publication, and unpublishing are answered in the browser");
 }

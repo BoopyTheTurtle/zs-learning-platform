@@ -269,7 +269,11 @@
       "role_not_permitted": "Jūsu loma neatļauj augšupielādēt dokumentus.",
       "scanner_unavailable": "Ļaunprātīgas programmatūras pārbaude šobrīd nav pieejama. Mēģiniet vēlāk.",
       "storage_unavailable": "Datņu krātuve šobrīd nav pieejama. Mēģiniet vēlāk."
-    }
+    },
+    "donePublished": "Dokuments “{{title}}”, versija {{version}}, ir augšupielādēts un publicēts.",
+    "next": "Ko darīt tālāk?",
+    "makeCourse": "Izveidot kursu no šī dokumenta",
+    "makeModule": "Pievienot kā moduli esošam kursam"
   },
   "common": {
     "loading": "Ielādē…",
@@ -718,7 +722,28 @@
         "draft": "melnraksts",
         "approved": "apstiprināts"
       },
-      "countsError": "Jautājumu skaitu neizdevās ielādēt."
+      "countsError": "Jautājumu skaitu neizdevās ielādēt.",
+      "outcomes": "Sasniedzamie rezultāti",
+      "noOutcomes": "Sasniedzamie rezultāti nav norādīti.",
+      "outcomesField": "Sasniedzamie rezultāti (līdz 600 rakstzīmēm)",
+      "outcomesHelp": "Ko audzēknis zinās vai pratīs pēc moduļa. Testi un jautājumu melnraksti tiecas uz šiem rezultātiem.",
+      "outcomesCount": "{{count}} no 600 rakstzīmēm",
+      "titleLv": "Moduļa nosaukums latviski",
+      "titleEn": "Moduļa nosaukums angliski (neobligāts)",
+      "titleRequired": "Norādiet moduļa nosaukumu latviski.",
+      "edit": "Labot moduli",
+      "save": "Saglabāt moduli",
+      "saving": "Saglabā…",
+      "cancel": "Atcelt",
+      "saved": "Modulis saglabāts.",
+      "moveUp": "Pārvietot augstāk",
+      "moveDown": "Pārvietot zemāk",
+      "remove": "Noņemt moduli",
+      "removeAsk": "Noņemt šo moduli no kursa? Tā jautājumi un tests tiks dzēsti. Dokuments paliek.",
+      "removeYes": "Jā, noņemt",
+      "removed": "Modulis noņemts.",
+      "lockedInstructor": "Publicēta kursa moduļus mainīt nevar. Lūdziet satura atbildīgajai personai atsaukt publicēšanu, tad pievienojiet, labojiet vai pārkārtojiet moduļus.",
+      "noneInstructor": "Kursā vēl nav moduļu. Pievienojiet pirmo moduli no publicēta dokumenta."
     },
     "error": {
       "generic": "Darbību neizdevās veikt. Mēģiniet vēlreiz.",
@@ -733,7 +758,43 @@
       "incomplete": "Publicēt nevar: ne katram modulim ir apstiprināts jautājums.",
       "noModules": "Publicēt nevar: kursā nav moduļu.",
       "badGroup": "Grupa nav zināma, vai jūs to nevadāt.",
-      "invalid": "Pieprasījumu nevar izpildīt."
+      "invalid": "Pieprasījumu nevar izpildīt.",
+      "hasAttempts": "To nevar noņemt: kāds audzēknis jau ir kārtojis šī moduļa testu.",
+      "unknownDocument": "Dokumentam nav spēkā esošas publicētas versijas. Izvēlieties citu dokumentu vai augšupielādējiet jaunu versiju.",
+      "knowledgeUnavailable": "Dokumentu pakalpojums neatbild. Mēģiniet vēlreiz pēc brīža."
+    },
+    "new": "Jauns kurss",
+    "pickCourse": "Izvēlieties kursu, kuram pievienot moduli no augšupielādētā dokumenta, vai izveidojiet jaunu kursu.",
+    "create": {
+      "heading": "Jauns kurss",
+      "intro": "Kurss sākas kā melnraksts. Pēc izveides pievienojiet moduļus no publicētiem dokumentiem.",
+      "titleLv": "Kursa nosaukums latviski",
+      "titleEn": "Kursa nosaukums angliski (neobligāts)",
+      "description": "Īss apraksts (neobligāts)",
+      "safetyCritical": "Drošības kritisks kurss",
+      "safetyCriticalHelp": "Atzīmējiet, ja kļūda saturā var apdraudēt veselību vai dzīvību. Šādā kursā izšķir apstiprinātais saturs, nevis mākslīgais intelekts.",
+      "submit": "Izveidot kursu",
+      "creating": "Izveido…",
+      "cancel": "Atcelt",
+      "titleRequired": "Norādiet kursa nosaukumu latviski."
+    },
+    "addModule": {
+      "open": "Pievienot moduli",
+      "heading": "Pievienot moduli",
+      "intro": "Viens modulis ir viens publicēts dokuments un tā tests. Modulis tiek pievienots kursa beigās.",
+      "document": "Dokuments",
+      "choose": "Izvēlieties dokumentu",
+      "option": "{{title}} ({{version}}. versija)",
+      "submit": "Pievienot moduli",
+      "adding": "Pievieno…",
+      "cancel": "Atcelt",
+      "added": "Modulis pievienots. Tagad sagatavojiet tā jautājumus.",
+      "documentRequired": "Izvēlieties dokumentu.",
+      "noDocuments": "Nav neviena publicēta dokumenta, ko jūs drīkstat redzēt. Vispirms augšupielādējiet dokumentu.",
+      "uploadLink": "Augšupielādēt dokumentu",
+      "loadError": "Dokumentu sarakstu neizdevās ielādēt.",
+      "retry": "Mēģināt vēlreiz",
+      "missing": "Norādītais dokuments nav atrasts starp publicētajiem. Izvēlieties citu."
     }
   },
   "reviews": {

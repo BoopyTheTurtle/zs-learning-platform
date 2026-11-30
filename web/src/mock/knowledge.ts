@@ -1,14 +1,15 @@
 /**
  * Sample data for the search page, answered inside the browser (`npm run dev:mock`, or
  * VITE_MOCK_KNOWLEDGE=1). It stands in for the sign-in and the session renewal, `POST /v1/search`, the page list, the page
- * images, and `POST /v1/answer` of contracts/knowledge.openapi.yaml until the services have them.
+ * images, `POST /v1/answer`, the document list, a document's versions, and an upload of
+ * contracts/knowledge.openapi.yaml until the services have them.
  * Everything else goes to the real services. Off by default and never part of a normal build.
  *
  * The documents are invented samples about ordinary duty matters, not course content. The mock
  * filters by the sample user's clearance the way the service does, so the clearance case can be seen.
  */
 import type { Clearance, Role } from "../auth/types";
-import type { AnswerResult, Passage, PageList, SearchResponse } from "../knowledge/types";
+import type { AnswerResult, Doc, DocVersion, Passage, PageList, SearchResponse } from "../knowledge/types";
 
 interface SamplePage {
   heading: string;
@@ -155,6 +156,79 @@ function visibleDocs(clearance: Clearance): SampleDoc[] {
   return DOCS.filter((d) => RANK[d.classification] <= RANK[clearance]);
 }
 
+/** Who uploaded a sample document made in the browser, and versions withdrawn there. */
+const uploaders = new Map<string, string>();
+export const withdrawn = new Set<string>();
+
+function versionOf(doc: SampleDoc): DocVersion {
+  const gone = withdrawn.has(doc.version);
+  return {
+    id: doc.version,
+    document_id: doc.id,
+    version_number: 1,
+    status: gone ? "withdrawn" : "published",
+    filename: `${doc.title.replace(/^Paraugs: /, "").toLowerCase().replace(/\s+/g, "-")}.pptx`,
+    format: "pptx",
+    size_bytes: 180_000 * doc.pages.length,
+    sha256: doc.version.replace(/-/g, "").padEnd(64, "0"),
+    language: "lv",
+    page_count: doc.pages.length,
+    chunk_count: gone ? 0 : doc.pages.length,
+    scanner: "mock",
+    created_at: "2026-10-28T09:00:00Z",
+    created_by: uploaders.get(doc.id) ?? "mock-owner1",
+    approved_at: "2026-10-28T09:00:00Z",
+    approved_by: uploaders.get(doc.id) ?? "mock-owner1",
+    revoked_at: gone ? "2026-12-01T09:00:00Z" : null,
+    revoked_by: null,
+    rejected_at: null,
+    rejected_by: null,
+    reject_reason: null,
+  };
+}
+
+function docOf(doc: SampleDoc): Doc {
+  const latest = versionOf(doc);
+  return {
+    id: doc.id,
+    title: doc.title,
+    classification: doc.classification,
+    language: "lv",
+    created_at: latest.created_at,
+    created_by: latest.created_by,
+    version_count: 1,
+    latest_version: latest,
+  };
+}
+
+/**
+ * A sample upload: the mock reads no file. It files a two-slide document under the title given, so
+ * the path from an upload to a course can be walked. A reload forgets it.
+ */
+function uploadSample(form: FormData, sub: string, clearance: Clearance): Response {
+  const title = String(form.get("title") ?? "").trim();
+  const classification = String(form.get("classification") ?? "internal") as Clearance;
+  if (!title) return json({ detail: { code: "title_required", message: "title is required" } }, 422);
+  if (!(classification in RANK)) return json({ detail: { code: "classification_invalid", message: "unknown classification" } }, 422);
+  if (RANK[classification] > RANK[clearance]) {
+    return json({ detail: { code: "classification_above_clearance", message: "classification above clearance" } }, 403);
+  }
+  const n = String(DOCS.length + 1).padStart(12, "0");
+  const doc: SampleDoc = {
+    id: `d1000000-0000-4000-8000-${n}`,
+    version: `a1000000-0000-4000-8000-${n}`,
+    title,
+    classification,
+    pages: [
+      { heading: title, text: "Parauga augšupielāde: lietotne datni nelasa, tāpēc šis slaids ir izdomāts." },
+      { heading: "Otrais slaids", text: "Īstā vidē šeit būtu augšupielādētā dokumenta otrā lapa." },
+    ],
+  };
+  DOCS.push(doc);
+  uploaders.set(doc.id, sub);
+  return json({ document: docOf(doc), version: versionOf(doc) }, 201);
+}
+
 function search(query: string, clearance: Clearance, topK: number): SearchResponse {
   const stems = terms(query);
   const scored: Passage[] = [];
@@ -254,9 +328,21 @@ function route(path: string, init: RequestInit | undefined): Response | null {
     const body = JSON.parse(String(init?.body ?? "{}")) as { question: string };
     return json(answer(body.question, who.clearance));
   }
+  const method = (init?.method ?? "GET").toUpperCase();
+  const staff = who.roles.some((r) => r !== "learner");
+  if (path === "/api/knowledge/v1/documents") {
+    if (!staff) return json({ detail: { code: "role_not_permitted", message: "role not permitted" } }, 403);
+    if (method === "POST" && init?.body instanceof FormData) return uploadSample(init.body, who.sub, who.clearance);
+    if (method === "GET") return json(visibleDocs(who.clearance).map(docOf));
+  }
+  const versions = path.match(/^\/api\/knowledge\/v1\/documents\/([^/]+)\/versions$/);
+  if (versions && method === "GET") {
+    const doc = staff ? visibleDocs(who.clearance).find((d) => d.id === versions[1]) : undefined;
+    return doc ? json([versionOf(doc)]) : notFound();
+  }
   const pages = path.match(/^\/api\/knowledge\/v1\/versions\/([^/]+)\/pages(?:\/(\d+)\/image)?$/);
   if (pages) {
-    const doc = visibleDocs(who.clearance).find((d) => d.version === pages[1]);
+    const doc = visibleDocs(who.clearance).find((d) => d.version === pages[1] && !withdrawn.has(d.version));
     if (!doc) return notFound();
     if (pages[2] === undefined) {
       const list: PageList = {
@@ -285,5 +371,5 @@ export function installKnowledgeMock(): void {
     await new Promise((resolve) => setTimeout(resolve, path.endsWith("/image") ? 80 : 250));
     return response;
   };
-  console.info("[mock] sample knowledge data is on: sign-in, search, pages, and answers are answered in the browser");
+  console.info("[mock] sample knowledge data is on: sign-in, search, pages, answers, the document list, and sample uploads are answered in the browser");
 }

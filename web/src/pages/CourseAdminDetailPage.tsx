@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Group } from "../auth/types";
+import AddModulePanel from "../courseadmin/AddModulePanel";
 import GroupsPanel from "../courseadmin/GroupsPanel";
 import { countQuestions } from "../courseadmin/logic";
 import ModuleCard from "../courseadmin/ModuleCard";
 import PublishPanel from "../courseadmin/PublishPanel";
 import type { Counts } from "../courseadmin/types";
-import type { Course } from "../courses/types";
+import type { Course, Module } from "../courses/types";
 import type { Proposal, Question } from "../questions/types";
 import { localized } from "../ui/code";
 import "../courseadmin.css";
@@ -17,16 +18,20 @@ type AdminCourse = Course & { published_at?: string | null };
 
 /**
  * One course for the content owner and instructors (ADR-0015): publication, groups, and each
- * module with its deck, its questions, and the AI drafting button. The page only reads and asks;
- * core decides and writes the audit events.
+ * module with its deck, its questions, and the AI drafting button. An instructor also shapes an
+ * unpublished course here (CNT-01): add a module from a document, edit, reorder, remove. The page
+ * only reads and asks; core decides and writes the audit events.
  */
 export default function CourseAdminDetailPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
   const { courseId = "" } = useParams();
-  const { get, hasRole } = useAuth();
+  const { get, put, hasRole } = useAuth();
   const isOwner = hasRole("content_owner");
   const isInstructor = hasRole("instructor");
+  // `?document=<id>`: the instructor comes from an upload, and the picker opens on that document.
+  const [search, setSearch] = useSearchParams();
+  const offered = search.get("document");
 
   const [course, setCourse] = useState<AdminCourse | null>(null);
   const [failedStatus, setFailedStatus] = useState<number | null | false>(false);
@@ -91,6 +96,30 @@ export default function CourseAdminDetailPage() {
   const counts: Record<string, Counts> = {};
   for (const [id, list] of Object.entries(questions)) if (list) counts[id] = countQuestions(list);
 
+  // Only an instructor writes a course, and core refuses module changes on a published one.
+  const canShape = isInstructor && course.status === "draft";
+  const setModules = (modules: Module[]) => setCourse((current) => current && { ...current, modules });
+
+  async function move(moduleId: string, delta: -1 | 1) {
+    const ids = course!.modules.map((m) => m.id);
+    const from = ids.indexOf(moduleId);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    setModules(await put<Module[]>(`/v1/courses/${course!.id}/modules/order`, { module_ids: ids }));
+  }
+
+  function removed(moduleId: string) {
+    // Core renumbers the rest; read its order, and fall back to our own count if the read fails.
+    loadCourse().catch(() => setModules(course!.modules.filter((m) => m.id !== moduleId).map((m, i) => ({ ...m, position: i + 1 }))));
+  }
+
+  function added(module: Module) {
+    setModules([...course!.modules, module]);
+    void loadQuestions(module.id);
+    if (offered) setSearch({}, { replace: true });
+  }
+
   return (
     <>
       <Link className="back" to="/admin/courses">
@@ -121,19 +150,36 @@ export default function CourseAdminDetailPage() {
       </div>
 
       <h2>{t("courseAdmin.modules.heading")}</h2>
+      {isInstructor && course.status === "published" && <p className="notice">{t("courseAdmin.modules.lockedInstructor")}</p>}
       {course.modules.length === 0 ? (
-        <p className="panel-quiet">{t("courseAdmin.modules.none")}</p>
+        <p className="panel-quiet">{canShape ? t("courseAdmin.modules.noneInstructor") : t("courseAdmin.modules.none")}</p>
       ) : (
         <div className="ca-modules">
-          {course.modules.map((module) => (
+          {course.modules.map((module, index) => (
             <ModuleCard
               key={module.id}
               module={module}
               questions={questions[module.id]}
               showQueueLink={isOwner}
               onDrafted={(id) => void loadQuestions(id)}
+              manage={
+                canShape
+                  ? {
+                      first: index === 0,
+                      last: index === course.modules.length - 1,
+                      onMove: (delta) => move(module.id, delta),
+                      onSaved: (saved) => setModules(course.modules.map((m) => (m.id === saved.id ? saved : m))),
+                      onRemoved: removed,
+                    }
+                  : undefined
+              }
             />
           ))}
+        </div>
+      )}
+      {canShape && (
+        <div className="ca-add">
+          <AddModulePanel key={course.id} courseId={course.id} documentId={offered} onAdded={added} />
         </div>
       )}
     </>

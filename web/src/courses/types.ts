@@ -22,6 +22,8 @@ export interface Module {
   /** Counts from 1 and may skip a number when the course lacks that module. */
   position: number;
   title: LocalizedText;
+  /** What the learner will know or do after the module; up to 600 characters. */
+  outcomes?: string | null;
   document_id: string;
   version_id: string;
   page_count: number | null;

@@ -1,5 +1,6 @@
 import { ApiError } from "../auth/api";
 import type { Module } from "../courses/types";
+import type { Doc } from "../knowledge/types";
 import type { Question } from "../questions/types";
 import type { Counts } from "./types";
 
@@ -19,6 +20,17 @@ export function modulesLackingApproval(modules: Module[], counts: Record<string,
   return modules.filter((m) => counts[m.id] !== undefined && counts[m.id].approved === 0);
 }
 
+/** Core's limit on a module's learning outcomes (`ModuleWrite.outcomes`). */
+export const OUTCOMES_MAX = 600;
+
+/**
+ * A document a module may link to: its newest version is the current one. Core resolves the link
+ * the same way (`published`, or `approved` from before ADR-0016) and has the last word.
+ */
+export function linkable(doc: Doc): boolean {
+  return doc.latest_version.status === "published" || doc.latest_version.status === "approved";
+}
+
 /** The i18n key under `courseAdmin.error` for a failed operation. */
 export function errorKey(error: unknown): string {
   if (error instanceof ApiError) {
@@ -29,6 +41,9 @@ export function errorKey(error: unknown): string {
     if (error.status === 409 && code === "course_published") return "published";
     if (error.status === 409 && code === "not_published") return "notPublished";
     if (error.status === 409 && code === "not_draft") return "notDraft";
+    if (error.status === 409 && code === "has_attempts") return "hasAttempts";
+    if (error.status === 409 && code === "knowledge_unavailable") return "knowledgeUnavailable";
+    if (error.status === 422 && code === "unknown_document") return "unknownDocument";
     if (error.status === 403) return "forbidden";
     if (error.status === 404) return "gone";
     if (error.status === 422) {

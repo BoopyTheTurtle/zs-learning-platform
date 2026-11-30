@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Group } from "../auth/types";
+import NewCourseForm from "../courseadmin/NewCourseForm";
 import type { CourseSummary } from "../courses/types";
 import { localized } from "../ui/code";
 import "../courseadmin.css";
@@ -10,12 +11,20 @@ import "../courseadmin.css";
 /**
  * Every course for the content owner and instructors, drafts included (GET /v1/catalog/courses
  * shows staff the drafts that learners never see). The detail page takes a course from draft to
- * visible.
+ * visible. An instructor starts a course here (CNT-01): `?new=1` opens the form, and `?document=<id>`
+ * carries a just-uploaded document on to the course that gets it as a module.
  */
 export default function CourseAdminPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
-  const { get } = useAuth();
+  const { get, hasRole } = useAuth();
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const creating = search.get("new") === "1";
+  const documentId = search.get("document");
+  // Only an instructor creates a course (POST /v1/courses).
+  const canCreate = hasRole("instructor");
+  const carry = documentId ? `?${new URLSearchParams({ document: documentId })}` : "";
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -41,6 +50,18 @@ export default function CourseAdminPage() {
       <h1>{t("courseAdmin.title")}</h1>
       <p className="muted">{t("courseAdmin.intro")}</p>
 
+      {canCreate && !creating && (
+        <p>
+          <Link className="btn btn-primary btn-sm" to={`/admin/courses?${new URLSearchParams({ new: "1", ...(documentId ? { document: documentId } : {}) })}`}>
+            {t("courseAdmin.new")}
+          </Link>
+        </p>
+      )}
+      {canCreate && creating && (
+        <NewCourseForm onCreated={(course) => navigate(`/admin/courses/${course.id}${carry}`)} onCancel={() => navigate(`/admin/courses${carry}`)} />
+      )}
+      {canCreate && documentId && !creating && <p className="notice">{t("courseAdmin.pickCourse")}</p>}
+
       {failed && (
         <p role="alert" className="error">
           {t("courseAdmin.loadError")}
@@ -65,7 +86,7 @@ export default function CourseAdminPage() {
               {courses.map((course) => (
                 <tr key={course.id}>
                   <td>
-                    <Link to={`/admin/courses/${course.id}`}>{localized(course.title, lang)}</Link>
+                    <Link to={`/admin/courses/${course.id}${canCreate ? carry : ""}`}>{localized(course.title, lang)}</Link>
                   </td>
                   <td>
                     <span className={course.status === "published" ? "badge badge-ok" : "badge"}>{t(`courseAdmin.status.${course.status}`)}</span>
