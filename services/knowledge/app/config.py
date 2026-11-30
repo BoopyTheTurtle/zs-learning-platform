@@ -93,6 +93,23 @@ class Settings(BaseSettings):
     render_raster_memory_mb: int = 2048
     render_image_width: int = 1600  # pixels; a 16:9 slide comes out 1600 by 900
 
+    # OCR (DOC-01, DOC-03): a scanned PDF has no usable text layer, so an engine reads its page
+    # images. The engine is an adapter chosen by name and runs inside this container with no
+    # network (principles 3 and 5). `off` refuses a scan with `no_text`, as before OCR existed;
+    # the image that installs an engine switches it on. Every engine and its language data
+    # need a row in docs/models/register.md first (ADR-0013).
+    ocr_engine: str = "off"
+    ocr_command: str = ""  # the engine's binary; empty takes the adapter's default
+    ocr_languages: str = "lv,en"  # ISO 639-1 codes; the adapter maps them to the engine's own
+    ocr_data_dir: str = ""  # the engine's language data; empty takes the engine's default
+    ocr_min_chars_per_page: int = 50  # a PDF with less text than this per page is a scan
+    ocr_max_control_share: float = 0.01  # more control codes than this: a damaged text layer
+    ocr_max_pages: int = 150
+    ocr_page_timeout_s: float = 60.0
+    ocr_timeout_s: float = 480.0  # the whole document; stays under the upload clients' timeout
+    ocr_memory_mb: int = 2048  # address-space cap for the engine, where the OS supports it
+    ocr_image_width: int = 2400  # pixels; near 290 dots per inch on an A4 page
+
     def upload_ceiling(self) -> int:
         """The largest body any upload may have; per-format limits apply after type detection."""
         return max(self.max_upload_bytes, self.max_upload_bytes_office)

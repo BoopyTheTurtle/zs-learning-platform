@@ -233,6 +233,9 @@ def test_the_read_only_role_cannot_change_the_document_tables(migrated, statemen
         "UPDATE document_versions SET status = 'searchable'",
         "UPDATE document_versions SET format = 'exe'",
         "UPDATE document_versions SET version_number = 0",
+        "UPDATE document_versions SET text_source = 'guess'",
+        "UPDATE document_versions SET text_source = 'ocr'",  # OCR text names its engine
+        "UPDATE document_versions SET ocr_engine = 'x'",  # and only OCR text does
         "UPDATE chunks SET classification = 'classified'",
         "INSERT INTO document_versions (id, document_id, version_number, status, filename,"
         " format, size_bytes, sha256, language, chunk_count, scanner, blob_key, stage_times,"

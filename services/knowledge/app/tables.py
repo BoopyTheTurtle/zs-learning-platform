@@ -45,6 +45,8 @@ REJECT_REASONS = (
     "other",
 )
 FORMATS = ("pdf", "docx", "pptx", "txt", "html")
+# Where a version's text came from: the file's own text, or OCR of its page images.
+TEXT_SOURCES = ("file", "ocr")
 
 
 class Vector(UserDefinedType):
@@ -87,6 +89,9 @@ versions = Table(
     Column("page_count", Integer),
     Column("chunk_count", Integer, nullable=False),
     Column("scanner", Text, nullable=False),
+    # `ocr` tells a reviewer to check the text against the page images (DOC-03).
+    Column("text_source", Text, nullable=False, server_default="file"),
+    Column("ocr_engine", Text),  # the engine that read the pages; null for `file`
     Column("blob_key", Text, nullable=False),  # where the original lives in the blob store
     Column("stage_times", JSONB, nullable=False),  # when each lifecycle stage finished
     Column("created_by", Text, nullable=False),
@@ -107,6 +112,10 @@ versions = Table(
         name="ck_versions_reject_reason",
     ),
     CheckConstraint(_in("format", FORMATS), name="ck_versions_format"),
+    CheckConstraint(_in("text_source", TEXT_SOURCES), name="ck_versions_text_source"),
+    CheckConstraint(
+        "(text_source = 'ocr') = (ocr_engine IS NOT NULL)", name="ck_versions_ocr_engine"
+    ),
 )
 
 chunks = Table(

@@ -150,6 +150,17 @@ def make_pdf(pages: list[list[str]]) -> bytes:
     return bytes(out)
 
 
+def make_scan_pdf(pages: int = 1, images: list | None = None) -> bytes:
+    """A PDF of page pictures with no text layer, the way a scanner writes one. The pictures
+    are blank unless `images` supplies them: most tests hand a fake engine the text to read."""
+    from PIL import Image
+
+    sheets = images or [Image.new("L", (620, 877), 255) for _ in range(pages)]
+    buffer = io.BytesIO()
+    sheets[0].save(buffer, "PDF", save_all=True, append_images=sheets[1:])
+    return buffer.getvalue()
+
+
 # --- ZIP and DOCX builders for the hostile-input tests ---
 
 

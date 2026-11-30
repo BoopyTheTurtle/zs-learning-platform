@@ -35,7 +35,8 @@ def main() -> int:
                 page = pdf[number]
                 width, height = page.get_size()
                 scale = min(options["width"] / width, MAX_SIDE / height, MAX_SCALE)
-                page.render(scale=scale).to_pil().save(out_dir / f"{number + 1}.png")
+                bitmap = page.render(scale=scale, grayscale=options.get("grayscale", False))
+                bitmap.to_pil().save(out_dir / f"{number + 1}.png")
                 textpage = page.get_textpage()
                 texts.append(textpage.get_text_range())
                 textpage.close()

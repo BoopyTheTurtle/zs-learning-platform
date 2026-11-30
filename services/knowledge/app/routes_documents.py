@@ -29,6 +29,8 @@ from app.gateway import Gateway, get_gateway
 from app.identity import Principal, get_principal
 from app.ingestion import classified, render
 from app.ingestion.blobstore import BlobError, BlobStore, build_blob_store
+from app.ingestion.ocr import OcrEngine
+from app.ingestion.ocr.engines import build_ocr
 from app.ingestion.pipeline import IngestConfig, Ingested, IngestError, ingest
 from app.ingestion.scanner import Scanner, build_scanner
 from app.ingestion.text import inline
@@ -110,6 +112,8 @@ class VersionOut(BaseModel):
     page_count: int | None
     chunk_count: int
     scanner: str
+    text_source: str  # `ocr`: an engine read the page images, so a person should check the text
+    ocr_engine: str | None = None
     created_at: datetime
     created_by: str
     published_at: datetime | None = None
@@ -160,6 +164,10 @@ def get_scanner(settings: Annotated[Settings, Depends(get_settings)]) -> Scanner
 
 def get_blob_store(settings: Annotated[Settings, Depends(get_settings)]) -> BlobStore:
     return build_blob_store(settings)
+
+
+def get_ocr_engine(settings: Annotated[Settings, Depends(get_settings)]) -> OcrEngine | None:
+    return build_ocr(settings)
 
 
 def _read_limited(file: UploadFile, limit: int) -> bytes:
@@ -222,7 +230,11 @@ def _check_language(value: str | None) -> str | None:
 
 
 def _run_pipeline(
-    file: UploadFile | None, language: str | None, scanner: Scanner, settings: Settings
+    file: UploadFile | None,
+    language: str | None,
+    scanner: Scanner,
+    ocr_engine: OcrEngine | None,
+    settings: Settings,
 ):
     if file is None or not file.filename:
         raise error(422, "file_required", "Choose a file to upload.")
@@ -234,6 +246,7 @@ def _run_pipeline(
             scanner=scanner,
             config=IngestConfig.from_settings(settings),
             language=language,
+            ocr_engine=ocr_engine,
         )
     except IngestError as exc:
         raise error(exc.status, exc.code, exc.message) from exc
@@ -345,6 +358,7 @@ def _publish(
         chunks=len(ingested.chunks),
         model=model,
         superseded=superseded,
+        ocr_engine=ingested.ocr_engine,
     )
     return UploadResult(
         document=_document_out(doc, doc_versions),
@@ -381,6 +395,7 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
         principal: Manager,
         engine: Annotated[Engine, Depends(get_engine)],
         scanner: Annotated[Scanner, Depends(get_scanner)],
+        ocr_engine: Annotated[OcrEngine | None, Depends(get_ocr_engine)],
         blobs: Annotated[BlobStore, Depends(get_blob_store)],
         gateway: Annotated[Gateway, Depends(get_gateway)],
         sink: Annotated[AuditSink, Depends(get_audit_sink)],
@@ -397,7 +412,7 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
                 422, "title_required", f"Give the document a title of up to {MAX_TITLE} characters."
             )
         declared = _check_language(language)
-        data, ingested = _run_pipeline(file, declared, scanner, settings)
+        data, ingested = _run_pipeline(file, declared, scanner, ocr_engine, settings)
         return _publish(
             engine,
             blobs,
@@ -430,6 +445,7 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
         principal: Manager,
         engine: Annotated[Engine, Depends(get_engine)],
         scanner: Annotated[Scanner, Depends(get_scanner)],
+        ocr_engine: Annotated[OcrEngine | None, Depends(get_ocr_engine)],
         blobs: Annotated[BlobStore, Depends(get_blob_store)],
         gateway: Annotated[Gateway, Depends(get_gateway)],
         sink: Annotated[AuditSink, Depends(get_audit_sink)],
@@ -447,7 +463,7 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
         # A new version keeps the document's classification; one given in the form must match.
         level = _check_classification(classification, principal, default=doc.classification)
         _check_same_classification(doc, level)
-        data, ingested = _run_pipeline(file, declared, scanner, settings)
+        data, ingested = _run_pipeline(file, declared, scanner, ocr_engine, settings)
         return _publish(
             engine,
             blobs,

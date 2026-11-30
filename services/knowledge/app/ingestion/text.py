@@ -23,6 +23,17 @@ def normalize(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
+# What a broken text layer leaves behind: control codes other than tab, line breaks, and the
+# form feed, and the replacement character. Real text holds none.
+_CONTROLS = re.compile("[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f\ufffd]")
+
+
+def count_controls(text: str) -> int:
+    """Control codes in raw text. A scanner whose font map lost the Latvian letters writes one
+    for each lost letter, and `normalize` then drops them without a trace."""
+    return len(_CONTROLS.findall(text))
+
+
 def inline(text: str) -> str:
     """Normalize and flatten to one line."""
     return " ".join(normalize(text).split())
