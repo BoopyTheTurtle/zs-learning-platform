@@ -291,7 +291,6 @@ def submit_attempt(
         _check_shape(questions[question_id], answer)
         given[question_id] = answer
 
-    correct = pending = 0
     for q in questions.values():
         answer = given.get(q.question_id, {})
         free = q.snapshot["type"] == "free_text"
@@ -323,9 +322,7 @@ def submit_attempt(
             )
         )
         if waits:
-            pending += 1
             continue
-        correct += right
         if ai_grade is not None:
             _store_ai_grade(conn, learner_id, answer_id, q, ai_grade)
             continue
@@ -337,19 +334,37 @@ def submit_attempt(
                 evaluated_by="rule",
             )
         )
-    total = len(questions)
-    score = None if pending else percent(correct, total)
+    conn.execute(
+        update(learning_test_attempts)
+        .where(learning_test_attempts.c.id == attempt.id)
+        .values(state="submitted", submitted_at=func.now())
+    )
+    rescore(conn, attempt)
+
+
+def rescore(conn: Connection, attempt: Row) -> None:
+    """The one step that scores a submitted attempt (#177): count its answers, set the score,
+    the pass state, and the status, then recompute the module's progress (LRN-09). While an
+    answer is pending the attempt is `awaiting_review` and has no score. Submit and every
+    later grade run it, so an attempt has one way to become final."""
+    a = learning_answers
+    counts = conn.execute(
+        select(
+            func.count().label("total"),
+            func.count().filter(a.c.correct.is_(True)).label("correct"),
+            func.count().filter(a.c.grade_state == "pending").label("pending"),
+        ).where(a.c.attempt_id == attempt.id)
+    ).one()
+    score = None if counts.pending else percent(counts.correct, counts.total)
     conn.execute(
         update(learning_test_attempts)
         .where(learning_test_attempts.c.id == attempt.id)
         .values(
-            state="submitted",
-            submitted_at=func.now(),
-            status="awaiting_review" if pending else "final",
-            total=total,
-            correct=correct,
+            status="awaiting_review" if counts.pending else "final",
+            total=counts.total,
+            correct=counts.correct,
             score_percent=score,
-            passed=None if pending else score >= attempt.pass_mark_percent,
+            passed=None if counts.pending else score >= attempt.pass_mark_percent,
         )
     )
     record_result(conn, attempt)
