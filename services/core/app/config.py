@@ -16,7 +16,11 @@ class Settings(BaseSettings):
     # `prod` unless CORE_ENV says `dev`: a forgotten variable fails safe.
     env: Literal["dev", "prod"] = "prod"
 
+    # The serving connection, as `core_app`.
     database_url: str = ""
+    # The migration connection, as `core_owner`, which owns the schema. Only `alembic` reads it;
+    # the serving process never opens it (SEC-25).
+    migration_database_url: str = ""
     knowledge_url: str = "http://knowledge:8002"
     gateway_url: str = "http://ai-gateway:8003"
     knowledge_timeout_s: float = Field(default=5.0, gt=0)

@@ -1,4 +1,4 @@
-"""NFR-07, ADR-0002: core owns its schema, its role, and its migration history."""
+"""NFR-07, ADR-0002: core owns its schema, its roles, and its migration history."""
 
 from pathlib import Path
 
@@ -29,9 +29,9 @@ def test_to_sqlalchemy_url_selects_the_psycopg_driver():
 
 
 def test_upgrade_records_the_head_revision_in_the_core_schema(pg):
-    config = alembic_config(pg.url_for("core_app"))
+    config = alembic_config(pg.url_for("core_owner"))
     command.upgrade(config, "head")
-    with psycopg.connect(pg.url_for("core_app")) as conn:
+    with psycopg.connect(pg.url_for("core_owner")) as conn:
         rows = conn.execute("SELECT version_num FROM core.alembic_version").fetchall()
     assert rows == [(ScriptDirectory.from_config(config).get_current_head(),)]
 
@@ -43,13 +43,13 @@ def test_migration_history_has_a_single_head():
 
 
 def test_upgrade_can_run_twice(pg):
-    config = alembic_config(pg.url_for("core_app"))
+    config = alembic_config(pg.url_for("core_owner"))
     command.upgrade(config, "head")
     command.upgrade(config, "head")
 
 
 def test_engine_scopes_queries_to_the_core_schema(pg):
-    engine = db.make_engine(pg.url_for("core_app"))
+    engine = db.make_engine(pg.url_for("core_owner"))
     with engine.begin() as conn:
         assert conn.execute(text("SHOW search_path")).scalar() == "core"
         conn.execute(text("CREATE TABLE probe_scope (id int)"))
