@@ -511,6 +511,14 @@ paths:
         a readable document with no related passage (200, `refused`, `off_topic`), so the
         response does not reveal that the document exists. A `page` outside the version's
         pages is not an error; it ranks nothing first.
+        Tutor context (ticket #229, core spec #211). `subject` is the text the question is
+        about, for example the test question a learner asks about after a test; the service
+        uses it for retrieval and shows it to the model as untrusted data. `previous` is the
+        turn before a follow-up: its question, and the ids of the chunks its answer cited.
+        The service reads those chunks again under the caller's clearance and the published
+        filter and adds the ones that pass to the passages; it never takes passage text from
+        the caller, so neither field widens access. Both count toward the classification of
+        the request as the question does.
         The service refuses, with 200 and status `refused`, a medic-level question when a
         retrieved passage belongs to a safety-critical document (in material that is not
         safety-critical the same words are ordinary words), a question no passage supports,
@@ -902,6 +910,34 @@ components:
             Optional. Absent, the service retrieves from every published document the caller
             may read. Present, it narrows retrieval to one document; see the operation.
             Ticket #228 serves it.
+        subject:
+          x-added-by: "#224"
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: >
+            Optional. The text the question is about; see the operation. It never holds the
+            options of a test question or which one is correct. Ticket #229 serves it.
+        previous:
+          x-added-by: "#224"
+          allOf:
+            - $ref: "#/components/schemas/AnswerPreviousTurn"
+          description: Optional. The previous turn of a conversation. Ticket #229 serves it.
+    AnswerPreviousTurn:
+      x-added-by: "#224"
+      type: object
+      required: [question]
+      additionalProperties: false
+      properties:
+        question: {type: string, minLength: 1, maxLength: 1000, description: The question of the previous turn}
+        chunk_ids:
+          type: array
+          maxItems: 10
+          default: []
+          items: {type: string, format: uuid}
+          description: >
+            `chunk_id` of the citations of the previous answer. A chunk that is no longer
+            published, or that the caller may not read, is ignored without an error.
     AnswerScope:
       x-added-by: "#219"
       type: object
