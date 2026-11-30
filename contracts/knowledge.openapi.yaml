@@ -467,6 +467,9 @@ paths:
         unreachable or the gateway refuses the query's classification, the service falls back
         to keyword search and says so in `mode`. Any authenticated principal may search,
         including the AI service principal (`knowledge:read`).
+        From ticket #247 the service records each search in its own store as `search.query`:
+        the result count, the mode, and the normalized terms, with no user ID and no raw
+        query. `GET /v1/gaps/empty-searches` counts the ones that found nothing.
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -532,6 +535,12 @@ paths:
         the switch and fails closed: when core cannot be reached, the AI counts as off. Each
         answer, refusal included, reports an `ai.answer` event to core's audit log with coded
         values only, the `mode` among them; the question never leaves this service.
+        Outcome (ticket #247). The service also keeps one outcome per answer in its own
+        store: the question's stems, the status, the refusal reason, the mode, the scope, and
+        the asker's role, with no user ID. It keeps the question's text only in a closed
+        deployment or when the asker is a demo account; otherwise only the stems. How long it
+        keeps outcomes is configuration. The response's `answer_id` lets the asker rate the
+        answer once (`POST /v1/answers/{answer_id}/rating`).
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -547,6 +556,165 @@ paths:
         "401": {description: Missing or invalid bearer token}
         "422": {description: "The question is empty or too long, or `scope` is malformed (no `document_id`, a `page` below 1, another key)"}
         "503": {$ref: "#/components/responses/Error"}
+  /v1/answers/{answer_id}/rating:
+    post:
+      x-status: planned
+      x-planned-by: "#247"
+      summary: Rate an answer helpful or not helpful (its asker, once)
+      description: >
+        One rating per answer, stored with the answer's outcome (ANA-03). An answer and a
+        refusal can both be rated. The service stores no user ID with an outcome, so it
+        cannot look the asker up: `answer_id` is a random ID that only the asker's own
+        `AnswerResponse` carries, and holding it is what lets a caller rate. Any authenticated
+        human principal may call; service principals get 403. A second rating of the same
+        answer answers 409 `already_rated`; the first stays. An unknown `answer_id`, and one
+        whose outcome is older than the rating window (configuration, 7 days by default) or
+        was deleted by retention, answers 404 `answer_not_found`. The rating reaches no model
+        and changes no answer.
+      security: [{bearer: []}]
+      parameters:
+        - {name: answer_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AnswerRating"}
+      responses:
+        "201":
+          description: The stored rating
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnswerRating"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "422": {description: "`rating` is missing or not one of the two values"}
+  /v1/gaps/refusals:
+    get:
+      x-status: planned
+      x-planned-by: "#247"
+      summary: What the assistant could not answer, as counts by topic and reason (content owners, administrators, and core)
+      description: >
+        The gaps in the material (ANA-03). The service records one outcome per answer and
+        groups the refused ones by topic. A topic is the set of the question's stems, with
+        stop words dropped, sorted and joined by a space, so questions that use the same
+        words fall together. The response holds counts only: no user ID, no question text,
+        and no quote. Topics with fewer than `min_count` refusals are left out.
+
+
+        Who reads it. A human with the content_owner or admin role, and core's service
+        principal (`service:core`, with a short-lived token whose `aud` is `knowledge.gaps`),
+        which raises `unanswered_topic` suggestions from it. Instructors, learners, and the
+        AI service principal get 403. A topic's `documents` lists only documents classified
+        at or below the caller's clearance; core's principal reads at `internal`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: "Count outcomes from this moment. Default: 30 days before the request. Never earlier than retention allows."}
+        - name: reason
+          in: query
+          required: false
+          description: Count only these refusal reasons; repeat the parameter for several. Absent, every reason.
+          schema:
+            type: array
+            items: {type: string, enum: [medic_level, off_topic, no_source, invalid_answer, answer_incomplete, ai_unavailable]}
+        - {name: document_id, in: query, required: false, schema: {type: string, format: uuid}, description: Only outcomes whose scope named this document}
+        - {name: min_count, in: query, required: false, schema: {type: integer, minimum: 1, default: 2}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200":
+          description: Topics, most refusals first, then by topic
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RefusalGaps"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {description: A parameter is out of range or not a known reason}
+  /v1/gaps/empty-searches:
+    get:
+      x-status: planned
+      x-planned-by: "#247"
+      summary: Searches that found nothing, as counts of normalized terms (content owners and administrators)
+      description: >
+        What people look for and do not find (ANA-03). The service records each search with
+        its result count and its normalized terms (lower-cased, diacritics folded, stop
+        words dropped, sorted), with no user ID and no raw query. This route counts the
+        searches with zero results by their term set. Content owners and administrators only;
+        everyone else, service principals included, gets 403.
+      security: [{bearer: []}]
+      parameters:
+        - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: "Default: 30 days before the request"}
+        - {name: min_count, in: query, required: false, schema: {type: integer, minimum: 1, default: 2}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200":
+          description: Term sets, most searches first, then by terms
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/EmptySearches"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {description: A parameter is out of range}
+  /v1/answer-outcomes:
+    get:
+      x-status: planned
+      x-planned-by: "#249"
+      summary: Refused and unhelpful answers one by one, for review as eval cases (content owners only)
+      description: >
+        The outcomes behind the gap counts, so a content owner can pick eval cases (RAG-06).
+        It lists outcomes that were refused or rated `not_helpful`. An outcome holds no user
+        ID. It holds the question's text only when the service stored it: in a closed
+        deployment, or when the asker was a demo account (SEC-23); otherwise `question` is
+        null and only the stems show. Outcomes whose scope names a document above the
+        caller's clearance are left out. Content owners only; everyone else, service
+        principals included, gets 403.
+      security: [{bearer: []}]
+      parameters:
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [refused, not_helpful]}, description: Absent, both}
+        - {name: eval_case, in: query, required: false, schema: {type: boolean}, description: Only outcomes marked, or not marked, as eval cases}
+        - {name: topic, in: query, required: false, schema: {type: string, maxLength: 300}, description: "Only outcomes of this topic, as `RefusalTopic.topic`"}
+        - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: "Default: 30 days before the request"}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200":
+          description: Outcomes, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/AnswerOutcome"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {description: A parameter is out of range}
+  /v1/answer-outcomes/{outcome_id}/eval-case:
+    put:
+      x-status: planned
+      x-planned-by: "#249"
+      summary: Mark or unmark an outcome as an eval case (content owners only)
+      description: >
+        A marked outcome is exempt from retention and is what the export command writes in
+        the eval set's format; the export holds no user ID. Only an outcome with a stored
+        question text can be marked; one without answers 409 `question_not_stored`. Marking
+        is idempotent. It changes no answer and reaches no model.
+      security: [{bearer: []}]
+      parameters:
+        - {name: outcome_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EvalCaseMark"}
+      responses:
+        "200":
+          description: The outcome with its mark
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnswerOutcome"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "422": {description: "`eval_case` is missing or not a boolean"}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -576,7 +744,8 @@ components:
         role_not_permitted, classification_above_clearance; 404 version_not_found; 409
         version_not_published; 422 classification_invalid. Safety-critical flag - 403
         role_not_permitted; 404 document_not_found (also for a document above the caller's
-        clearance). Pages, page image, PDF - 403 role_not_permitted (service principals);
+        clearance). Rating - 404 answer_not_found; 409 already_rated. Eval case - 404
+        outcome_not_found; 409 question_not_stored. Pages, page image, PDF - 403 role_not_permitted (service principals);
         404 version_not_found (also for a version that is not published and a document above
         the caller's clearance), page_not_found; 503 storage_unavailable. Deprecated approve
         and reject - 409 version_not_in_review; reject also 422 reject_reason_invalid.
@@ -806,6 +975,107 @@ components:
       additionalProperties: false
       properties:
         safety_critical: {type: boolean}
+    AnswerRating:
+      x-added-by: "#245"
+      type: object
+      required: [rating]
+      additionalProperties: false
+      properties:
+        rating: {type: string, enum: [helpful, not_helpful]}
+    RefusalTopic:
+      x-added-by: "#245"
+      type: object
+      required: [topic, stems, refusals, by_reason, not_helpful, documents]
+      properties:
+        topic: {type: string, description: "The stems of the question, stop words dropped, sorted and joined by a space; the key that groups outcomes"}
+        stems: {type: array, items: {type: string}}
+        refusals: {type: integer, minimum: 1}
+        by_reason:
+          type: array
+          description: Most frequent first
+          items:
+            type: object
+            required: [reason, count]
+            properties:
+              reason: {type: string, enum: [medic_level, off_topic, no_source, invalid_answer, answer_incomplete, ai_unavailable]}
+              count: {type: integer, minimum: 1}
+        not_helpful: {type: integer, minimum: 0, description: "Outcomes of the topic rated `not_helpful`, answered ones included"}
+        documents:
+          type: array
+          description: "The scopes the refused questions named, most frequent first, at most five; empty when none had a scope"
+          items:
+            type: object
+            required: [document_id, page, count]
+            properties:
+              document_id: {type: string, format: uuid}
+              page: {type: [integer, "null"], minimum: 1}
+              count: {type: integer, minimum: 1}
+    RefusalGaps:
+      x-added-by: "#245"
+      type: object
+      description: Counts only. No user ID, no question text.
+      required: [since, until, total_answers, total_refusals, topics]
+      properties:
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+        total_answers: {type: integer, minimum: 0, description: "Outcomes in the window, answered and refused"}
+        total_refusals: {type: integer, minimum: 0, description: Refused outcomes in the window that match the filters}
+        topics:
+          type: array
+          items: {$ref: "#/components/schemas/RefusalTopic"}
+    EmptySearches:
+      x-added-by: "#245"
+      type: object
+      description: Counts only. No user ID, no raw query.
+      required: [since, until, total_searches, total_empty, terms]
+      properties:
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+        total_searches: {type: integer, minimum: 0}
+        total_empty: {type: integer, minimum: 0}
+        terms:
+          type: array
+          items:
+            type: object
+            required: [terms, searches]
+            properties:
+              terms: {type: array, items: {type: string}, description: The normalized terms of the query, sorted}
+              searches: {type: integer, minimum: 1}
+    AnswerOutcome:
+      x-added-by: "#245"
+      type: object
+      description: What the service keeps of one answer. It never holds a user ID, a quote, or the answer text.
+      required: [id, at, status, reason, mode, topic, stems, question, language, asker_role, scope, rating, eval_case]
+      properties:
+        id: {type: string, format: uuid, description: "The outcome's own ID; not the `answer_id` the asker holds"}
+        at: {type: string, format: date-time}
+        status: {type: string, enum: [answered, refused]}
+        reason: {type: [string, "null"], description: "The refusal reason, as `Refusal.reason`; null when answered"}
+        mode: {type: string, enum: [quotes, explanation]}
+        topic: {type: string, description: "As `RefusalTopic.topic`"}
+        stems: {type: array, items: {type: string}}
+        question:
+          type: [string, "null"]
+          description: >
+            The question as asked. Stored only in a closed deployment or for a demo account
+            (SEC-23); null otherwise.
+        language: {type: string, enum: [lv, en]}
+        asker_role: {type: string, enum: [learner, instructor, content_owner, admin], description: "The asker's highest role; never an ID"}
+        scope:
+          oneOf:
+            - {$ref: "#/components/schemas/AnswerScope"}
+            - {type: "null"}
+        rating:
+          type: [string, "null"]
+          enum: [helpful, not_helpful, null]
+        eval_case: {type: boolean, default: false}
+    EvalCaseMark:
+      x-added-by: "#245"
+      type: object
+      required: [eval_case]
+      additionalProperties: false
+      properties:
+        eval_case: {type: boolean}
     UploadResult:
       type: object
       required: [document, version]
@@ -1034,6 +1304,14 @@ components:
       type: object
       required: [status, mode, answer, explanation, citations, refusal, ai]
       properties:
+        answer_id:
+          x-added-by: "#245"
+          type: [string, "null"]
+          format: uuid
+          description: >
+            A random ID for this answer, given to the asker only. It lets them rate the
+            answer; the service links it to no user. Null when no outcome was recorded.
+            Ticket #247 serves it.
         status: {type: string, enum: [answered, refused]}
         mode:
           x-added-by: "#219"

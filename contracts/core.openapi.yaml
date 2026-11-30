@@ -39,7 +39,8 @@ info:
     decision stored as a confirmed example) and `grade.example_delete`, and `grade.ai` then
     names the ids of the examples the grader saw (`example_ids`). Ticket #243 adds
     `summary.draft`, `summary.approve`, and `summary.withdraw`; ticket #244 adds
-    `question.medical_approve`. Ticket #226 adds `level.set`, `level.clear`, and
+    `question.medical_approve`. Ticket #248 adds `suggestion.accept` and `suggestion.dismiss`.
+    Ticket #226 adds `level.set`, `level.clear`, and
     `level.floor` for an instructor's change of a practice level; a learner's own change writes
     none.
 
@@ -1938,11 +1939,15 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/Unprocessable"}
     get:
-      summary: The owner's queue of problem reports (content owners only)
+      summary: The owner's queue of problem reports (content owners; instructors for courses they created)
       description: >
         Reports for any course, with the question or page attached. They name the reporter's
-        role and never the reporter, so the owner reads no learner identity (SEC-19). Everyone
-        else, the AI service principal included, gets 403.
+        role and never the reporter, so the owner reads no learner identity (SEC-19).
+        From ticket #246 an instructor may call it too and receives the reports on questions
+        and pages of the courses they created (`Course.created_by`), and nothing else; a
+        `course_id` or `module_id` of another course yields an empty list. The instructor
+        reads and does not close: closing stays with the content owner. Everyone else, the AI
+        service principal included, gets 403.
       security: [{bearer: []}]
       parameters:
         - {name: status, in: query, required: false, schema: {type: string, enum: [open, closed], default: open}}
@@ -1978,6 +1983,182 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/ProblemReport"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/courses/{course_id}/question-stats:
+    get:
+      x-status: planned
+      x-planned-by: "#246"
+      summary: The numbers of a course's questions (content owners, and the instructor who created the course)
+      description: >
+        How each question performs (ANA-02, ANA-03): answers, misses, the share of each
+        option, AI grades, human overrides of AI grades, and open problem reports, per
+        question and per version. The numbers are sums over every learner who answered, in
+        every group. No response holds a learner ID, a group, an answer text, or a note
+        (SEC-19).
+
+
+        Who reads them. A content owner, for any course. An instructor, for a course they
+        created (`Course.created_by`); for any other course an instructor gets 404, the same
+        as for a course that does not exist. Administrators, learners, medical reviewers, and
+        the AI service principal get 403 (PRN-09).
+
+
+        Counting. An answer counts once its attempt is submitted, by its current grade, at
+        the question version the learner answered: answers of module tests and final tests,
+        and practice answers from ticket #225 on. A question left unanswered in a submitted
+        module test or final test counts as an answer and a miss; in practice it counts
+        nowhere. An answer that waits for a human grade counts under `awaiting_grade` only. A
+        miss is an answer whose `correct` is false, a partly right answer included. An
+        override is a human grade that replaced an AI grade and changed its score; a human
+        grade that confirms the AI is none.
+
+
+        The list holds every question of the course that has at least `min_answers` answers
+        over all versions, drafts included when they have a history. Read-only: the route
+        changes nothing and raises no suggestion.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+        - {name: module_id, in: query, required: false, schema: {type: string, format: uuid}, description: Only questions of this module of the course}
+        - name: sort
+          in: query
+          required: false
+          description: "Highest first, by the totals; ties go to more answers, then to the question ID. Questions without the number (no answers, no AI grades) come last."
+          schema: {type: string, enum: [miss_rate, answers, open_reports, override_rate], default: miss_rate}
+        - {name: min_answers, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      responses:
+        "200":
+          description: The questions with their numbers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/QuestionStats"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/questions/{question_id}/stats:
+    get:
+      x-status: planned
+      x-planned-by: "#246"
+      summary: The numbers of one question, per version (content owners, and the instructor who created the course)
+      description: >
+        The same numbers, roles, and counting as
+        `GET /v1/courses/{course_id}/question-stats`, for one question. A question of a
+        course the instructor did not create is 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/QuestionId"}
+      responses:
+        "200":
+          description: The question's numbers
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/QuestionStats"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /v1/suggestions:
+    get:
+      x-status: planned
+      x-planned-by: "#248"
+      summary: Suggestions of what to fix, raised from use (content owners only)
+      description: >
+        A suggestion points a content owner at something the numbers single out (ANA-03).
+        A job in core raises it by rule; no model takes part. Kinds: `high_miss_rate` (most
+        learners miss a question), `ai_overridden` (instructors often override the AI's grade
+        of a question), `dead_distractor` (an option of a choice question that almost nobody
+        picks), `unanswered_topic` (learners ask the assistant about something and no source
+        answers; core reads these from knowledge's `GET /v1/gaps/refusals`). Each carries its
+        evidence, the numbers that raised it.
+
+
+        A suggestion never edits content and never changes a test, a grade, or access
+        (PRN-07). It is `open` until a content owner accepts or dismisses it. One suggestion
+        is open per kind and target; for a question the target is the question at one
+        version, so an edited question can be suggested again. A dismissed suggestion is not
+        raised again for the same target.
+
+
+        Thresholds are configuration, with these defaults. high_miss_rate: at least 20
+        answers of the version and a miss rate of at least 60%. ai_overridden: at least 10 AI
+        grades of the version and overrides on at least 30% of them. dead_distractor: at
+        least 50 answers of the version and a wrong option chosen in under 2% of them.
+        unanswered_topic: at least 5 refusals on one topic with the reason `off_topic` or
+        `no_source` in 30 days. Below the minimum sample nothing is raised.
+
+
+        Content owners only; everyone else, the AI service principal included, gets 403.
+      security: [{bearer: []}]
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [open, accepted, dismissed], default: open}}
+        - {name: kind, in: query, required: false, schema: {$ref: "#/components/schemas/SuggestionKind"}}
+        - {name: course_id, in: query, required: false, schema: {type: string, format: uuid}, description: "Only suggestions about questions of this course; it leaves out `unanswered_topic`"}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200":
+          description: Suggestions, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Suggestion"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/suggestions/{suggestion_id}/accept:
+    post:
+      x-status: planned
+      x-planned-by: "#248"
+      summary: Accept a suggestion; the content owner then edits the item (content owners only)
+      description: >
+        Records that a content owner took the suggestion up. It changes no content: the
+        response names the target, and the web opens the question's editor or the document.
+        Any change still goes through the usual edit and approval. Writes a
+        `suggestion.accept` audit event with the suggestion, its kind, and its target. A
+        suggestion that is not `open` answers 409 with code `not_open`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: suggestion_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The suggestion, now accepted
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Suggestion"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/suggestions/{suggestion_id}/dismiss:
+    post:
+      x-status: planned
+      x-planned-by: "#248"
+      summary: Dismiss a suggestion with a reason (content owners only)
+      description: >
+        Closes the suggestion and changes no content. Writes a `suggestion.dismiss` audit
+        event with the suggestion, its kind, its target, and the coded `reason`, never the
+        note. A suggestion that is not `open` answers 409 with code `not_open`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: suggestion_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SuggestionDismiss"}
+      responses:
+        "200":
+          description: The suggestion, now dismissed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Suggestion"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -2963,7 +3144,7 @@ components:
             levels, and the tutor add not_practice, already_answered, already_submitted,
             level_locked, below_floor, graded_attempt_open. Drafting, summaries, and the
             medical review add drafting_in_progress, not_approved, medical_review_not_required,
-            same_approver, already_approved. The LTI routes add the `lti_` codes their
+            same_approver, already_approved. Suggestions add not_open. The LTI routes add the `lti_` codes their
             operations list.
     BilingualText:
       type: object
@@ -4324,6 +4505,118 @@ components:
       required: [owner_note]
       properties:
         owner_note: {type: string, minLength: 1, maxLength: 1000}
+    QuestionVersionStats:
+      x-added-by: "#245"
+      type: object
+      description: The numbers of one question at one version, or summed over its versions. No learner ID.
+      required: [version, answers, misses, miss_rate_percent, awaiting_grade, options, ai_grades, ai_overrides, override_rate_percent, open_reports]
+      properties:
+        version: {type: [integer, "null"], minimum: 1, description: Null in `totals`}
+        answers: {type: integer, minimum: 0, description: Graded answers}
+        misses: {type: integer, minimum: 0, description: "Of those, not at full score"}
+        miss_rate_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "Whole percent, halves rounded up; null when `answers` is 0"}
+        awaiting_grade: {type: integer, minimum: 0, description: Answers that wait for a human grade; in no other number}
+        options:
+          type: array
+          description: >
+            Choice questions: one entry per option of this version, in the question's order.
+            Empty for a free-text question, and empty in `totals`, because options differ
+            between versions.
+          items:
+            type: object
+            required: [option_id, correct, chosen, share_percent]
+            properties:
+              option_id: {type: string}
+              correct: {type: boolean}
+              chosen: {type: integer, minimum: 0, description: Answers that chose the option}
+              share_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "`chosen` over `answers`; null when `answers` is 0"}
+        ai_grades: {type: integer, minimum: 0, description: Answers the AI graded}
+        ai_overrides: {type: integer, minimum: 0, description: "Of those, AI grades a human grade replaced with a different score"}
+        override_rate_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "Null when `ai_grades` is 0"}
+        open_reports: {type: integer, minimum: 0, description: Open problem reports on the question that name this version}
+    QuestionStats:
+      x-added-by: "#245"
+      type: object
+      required: [question_id, module_id, course_id, type, status, current_version, totals, versions]
+      properties:
+        question_id: {type: string, format: uuid}
+        module_id: {type: string, format: uuid}
+        course_id: {type: string, format: uuid}
+        type: {type: string, enum: [single, multi, free_text]}
+        status: {type: string, enum: [draft, approved]}
+        current_version: {type: integer, minimum: 1}
+        totals:
+          allOf: [{$ref: "#/components/schemas/QuestionVersionStats"}]
+          description: Summed over every version
+        versions:
+          type: array
+          description: Versions with at least one answer or report, newest first
+          items: {$ref: "#/components/schemas/QuestionVersionStats"}
+    SuggestionKind:
+      x-added-by: "#245"
+      type: string
+      enum: [high_miss_rate, ai_overridden, dead_distractor, unanswered_topic]
+    Suggestion:
+      x-added-by: "#245"
+      type: object
+      description: >
+        Something the numbers single out for a content owner. It decides nothing and edits
+        nothing; a person accepts or dismisses it. It holds no learner ID.
+      required: [id, kind, status, target, evidence, raised_at, decided_by, decided_at, dismiss_reason, note]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: "#/components/schemas/SuggestionKind"}
+        status: {type: string, enum: [open, accepted, dismissed]}
+        target:
+          type: object
+          description: >
+            What to open. Kinds about a question name the question, its version, module, and
+            course. `unanswered_topic` names the topic, and the document when the refusals
+            had one in scope.
+          required: [type]
+          properties:
+            type: {type: string, enum: [question, topic]}
+            question_id: {type: string, format: uuid}
+            question_version: {type: integer, minimum: 1}
+            module_id: {type: string, format: uuid}
+            course_id: {type: string, format: uuid}
+            topic: {type: string, description: "As `RefusalTopic.topic` in the knowledge contract"}
+            document_id: {type: [string, "null"], format: uuid}
+        evidence:
+          type: object
+          description: >
+            The numbers that raised the suggestion, as they stood then, with the thresholds
+            that applied. high_miss_rate - answers, misses, miss_rate_percent,
+            threshold_percent, min_answers. ai_overridden - ai_grades, ai_overrides,
+            override_rate_percent, threshold_percent, min_ai_grades. dead_distractor -
+            option_id, chosen, answers, share_percent, threshold_percent, min_answers.
+            unanswered_topic - refusals, not_helpful, by_reason (a count per refusal reason),
+            window_days, min_refusals. Every value is a number, except option_id and
+            by_reason.
+        raised_at: {type: string, format: date-time}
+        decided_by: {type: [string, "null"], description: Pseudonymous ID of the content owner}
+        decided_at: {type: [string, "null"], format: date-time}
+        dismiss_reason:
+          oneOf:
+            - {$ref: "#/components/schemas/SuggestionDismissReason"}
+            - {type: "null"}
+        note: {type: [string, "null"], description: "The content owner's note on a dismissal"}
+    SuggestionDismissReason:
+      x-added-by: "#245"
+      type: string
+      enum: [not_a_problem, already_fixed, intended, too_few_answers, other]
+      description: >
+        not_a_problem - the item is fine as it is; already_fixed - it was changed meanwhile;
+        intended - the difficulty or the option is meant to be so; too_few_answers - the
+        sample does not convince; other - none of these.
+    SuggestionDismiss:
+      x-added-by: "#245"
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {$ref: "#/components/schemas/SuggestionDismissReason"}
+        note: {type: string, maxLength: 500, description: "Optional. Kept with the suggestion; it reaches no audit entry."}
     ModuleProgress:
       type: object
       required: [module_id, position, title, status, slides_viewed, slide_count, slides_complete, test, completed_at]
