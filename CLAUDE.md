@@ -48,6 +48,7 @@ cd services/<core|knowledge> && uv run alembic upgrade head                  # n
 cd services/<core|knowledge> && uv run alembic revision -m "what changed"   # new migration; never edit a merged one
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:55432/postgres uv run pytest   # database tests on your own Postgres; unset uses an embedded one
 cd web && npm ci && npm run dev
+cd web && npm run lint && npm test         # type check and the web tests, as CI runs them
 ```
 
 Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postgres 5432, ollama 11434. Closed mode publishes only web.
