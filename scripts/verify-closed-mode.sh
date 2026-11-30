@@ -100,6 +100,56 @@ closed_checks() {
   [ -n "$uid" ] && [ "$uid" != "0" ] && ok "SEC-21 web process runs as a non-root user (uid $uid)" || bad "SEC-21 web process uid: ${uid:-unknown}"
   found=$(docker compose exec -T web find / -xdev -type d -name node_modules 2>/dev/null | tr -d '\r' | grep -c .)
   [ "$found" = "0" ] && ok "SEC-21 web image holds no node_modules" || bad "SEC-21 web image holds $found node_modules directories"
+
+  echo "== the edge refuses what it should and never cuts what the services allow (SEC-21)"
+  code=$(curl -s -o /dev/null -w '%{http_code}' localhost:5173/api/gateway/v1/models)
+  [ "$code" = "404" ] && ok "SEC-21 /api/gateway/v1/models -> 404" || bad "SEC-21 /api/gateway/v1/models -> $code"
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' localhost:5173/api/gateway/v1/chat/completions)
+  [ "$code" = "404" ] && ok "SEC-21 /api/gateway/v1/chat/completions -> 404" || bad "SEC-21 /api/gateway/v1/chat/completions -> $code"
+
+  headers=$(curl -s -D - -o /dev/null localhost:5173/ | tr -d '\r' | tr '[:upper:]' '[:lower:]')
+  for header in "x-content-type-options: nosniff" "x-frame-options: deny" "referrer-policy: no-referrer"; do
+    echo "$headers" | grep -qx "$header" && ok "SEC-21 index page sends $header" || bad "SEC-21 index page lacks $header"
+  done
+  cache=$(echo "$headers" | grep '^cache-control:')
+  case "$cache" in
+    *no-cache*|*no-store*) ok "SEC-21 index page carries no cache lifetime ($cache)";;
+    *) bad "SEC-21 index page cache header: ${cache:-none}";;
+  esac
+  asset=$(echo "$index" | grep -o '/assets/[^"]*' | head -1)
+  cache=$(curl -s -D - -o /dev/null "localhost:5173$asset" | tr -d '\r' | tr '[:upper:]' '[:lower:]' | grep '^cache-control:')
+  case "$cache" in
+    *max-age=31536000*) ok "SEC-21 hashed asset $asset caches for a year";;
+    *) bad "SEC-21 hashed asset $asset cache header: ${cache:-none}";;
+  esac
+
+  # The edge waits longer than either service waits for the gateway. Both numbers come from
+  # the running containers: the edge's effective setting and each service's own.
+  edge_wait=$(docker compose exec -T web nginx -T 2>/dev/null | tr -d '\r' | awk '$1 == "proxy_read_timeout" {print $2 + 0; exit}')
+  for svc in core knowledge; do
+    wait_s=$(docker compose exec -T "$svc" uv run --no-dev python -c "from app.config import get_settings; print(int(get_settings().gateway_timeout_s))" 2>/dev/null | tr -d '\r' | tail -1)
+    [ -n "$edge_wait" ] && [ -n "$wait_s" ] && [ "$edge_wait" -gt "$wait_s" ] \
+      && ok "SEC-21 edge read timeout (${edge_wait} s) exceeds $svc's gateway timeout (${wait_s} s)" \
+      || bad "SEC-21 edge read timeout ${edge_wait:-unknown} s, $svc's gateway timeout ${wait_s:-unknown} s"
+  done
+
+  # An upload at knowledge's ceiling passes the edge: knowledge reads the whole file and then
+  # refuses its type (422). One megabyte past what knowledge accepts, the edge answers 413 itself.
+  ceiling=$(docker compose exec -T knowledge uv run --no-dev python -c "from app.config import get_settings; print(get_settings().upload_ceiling())" 2>/dev/null | tr -d '\r' | tail -1)
+  password=$(docker compose exec -T core printenv DEV_USER_PASSWORD 2>/dev/null | tr -d '\r')
+  token=$(curl -s -H 'Content-Type: application/json' -d "{\"username\": \"owner1\", \"password\": \"$password\"}" localhost:5173/api/core/v1/auth/login | grep -o '"access_token": *"[^"]*"' | cut -d'"' -f4)
+  upload() {  # bytes: post a file of that size as the content owner; print the status and type
+    head -c "$1" /dev/zero | curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Expect:' -H "Authorization: Bearer $token" \
+      -F 'title=edge check' -F 'classification=internal' -F 'file=@-;filename=edge-check.bin' localhost:5173/api/knowledge/v1/documents
+  }
+  if [ -z "$ceiling" ] || [ -z "$token" ]; then
+    bad "SEC-21 upload check could not run (ceiling: ${ceiling:-unknown}, sign-in: ${token:+ok})"
+  else
+    code=$(upload "$ceiling")
+    [ "$code" = "422 application/json" ] && ok "SEC-21 an upload at knowledge's ceiling ($ceiling bytes) passes the edge" || bad "SEC-21 upload at the ceiling ($ceiling bytes) -> $code, not knowledge's 422"
+    code=$(upload $((ceiling + 2 * 1024 * 1024)))
+    [ "$code" = "413 text/html" ] && ok "SEC-21 the edge refuses a body past knowledge's limit" || bad "SEC-21 upload past the limit -> $code, not the edge's 413"
+  fi
 }
 
 echo "== control: a container on the default network CAN reach the internet"
