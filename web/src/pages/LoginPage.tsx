@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import { DEMO_GROUPS, DEMO_PASSWORD, DEMO_PROFILES_ENABLED } from "../auth/demoProfiles";
 import LanguageSwitch from "../components/LanguageSwitch";
+import { landing } from "../routes";
 import ThemeToggle from "../components/ThemeToggle";
 import Icon from "../ui/Icon";
 import { ArrowBox, SimBadge } from "../ui/marks";
@@ -13,23 +14,22 @@ import Topo from "../ui/Topo";
 
 export default function LoginPage() {
   const { t } = useTranslation();
-  const { status, login } = useAuth();
-  const navigate = useNavigate();
-  const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
+  const { status, user, sessionEnded, login } = useAuth();
+  const from = (useLocation().state as { from?: unknown } | null)?.from;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
 
-  if (status === "authenticated") return <Navigate to={from} replace />;
+  // Back to the page the person was on, when the role that signed in may open it; otherwise home.
+  if (status === "authenticated") return <Navigate to={landing(from, user?.roles ?? [])} replace />;
 
   async function signIn(name: string, secret: string) {
     setBusy(true);
     setError(null);
     try {
       await login(name, secret);
-      navigate(from, { replace: true });
     } catch (e) {
       setError(e instanceof ApiError && e.status === 401 ? t("auth.badCredentials") : t("errors.generic"));
     } finally {
@@ -63,6 +63,11 @@ export default function LoginPage() {
         <h1>{t("app.title")}</h1>
         <form onSubmit={submit}>
           <h2>{t("auth.loginTitle")}</h2>
+          {sessionEnded && (
+            <p role="status" className="notice">
+              {t("auth.sessionEnded")}
+            </p>
+          )}
           <label>
             {t("auth.username")}
             <input
