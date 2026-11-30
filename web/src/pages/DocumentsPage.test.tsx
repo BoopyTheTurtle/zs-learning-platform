@@ -1,0 +1,186 @@
+// The documents page (#238): every version with its status (DOC-05), and withdrawal of a published
+// version through the current route, by its uploader or a content owner (DOC-08). The review path
+// is gone: a version is published on upload (ADR-0016). The document service is faked.
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "../i18n";
+import { ApiError } from "../auth/api";
+import type { Role } from "../auth/types";
+import { routes } from "../routes";
+import DocumentsPage from "./DocumentsPage";
+
+const auth = vi.hoisted(() => ({
+  knowledge: vi.fn(),
+  hasRole: vi.fn(),
+  user: { sub: "instructor1", roles: ["instructor"], clearance: "internal" },
+}));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
+
+function version(id: string, documentId: string, n: number, status: string, by: string) {
+  return { id, document_id: documentId, version_number: n, status, filename: `v${n}.pptx`, format: "pptx", size_bytes: 2_000_000, sha256: "0", language: "lv", page_count: 12, chunk_count: status === "published" ? 9 : 0, scanner: "mock", created_at: "2026-12-01T09:00:00Z", created_by: by };
+}
+
+let state: { versions: Record<string, ReturnType<typeof version>[]> };
+
+function docs() {
+  return [
+    { id: "d-1", title: "Sardzes pamati", classification: "public", language: "lv", created_at: "", created_by: "instructor1", version_count: 2, latest_version: state.versions["d-1"][0] },
+    { id: "d-2", title: "Cits dokuments", classification: "internal", language: "lv", created_at: "", created_by: "instructor2", version_count: 1, latest_version: state.versions["d-2"][0] },
+  ];
+}
+
+function setUser(sub: string, ...roles: Role[]) {
+  auth.user = { sub, roles, clearance: "internal" };
+  auth.hasRole.mockImplementation((...wanted: Role[]) => wanted.some((r) => roles.includes(r)));
+}
+
+beforeEach(() => {
+  setUser("instructor1", "instructor");
+  state = {
+    versions: {
+      "d-1": [version("v-2", "d-1", 2, "published", "instructor1"), version("v-1", "d-1", 1, "superseded", "instructor1")],
+      "d-2": [version("v-9", "d-2", 1, "published", "instructor2")],
+    },
+  };
+  auth.knowledge.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/v1/documents") return docs();
+    const listed = path.match(/^\/v1\/documents\/([^/]+)\/versions$/);
+    if (listed) return [...state.versions[listed[1]]];
+    const withdrawn = path.match(/^\/v1\/versions\/([^/]+)\/withdraw$/);
+    if (withdrawn && init?.method === "POST") {
+      for (const key of Object.keys(state.versions)) {
+        state.versions[key] = state.versions[key].map((v) => (v.id === withdrawn[1] ? { ...v, status: "withdrawn", chunk_count: 0 } : v));
+      }
+      return Object.values(state.versions).flat().find((v) => v.id === withdrawn[1]);
+    }
+    throw new ApiError(404, "not found");
+  });
+});
+
+afterEach(async () => {
+  cleanup();
+  vi.clearAllMocks();
+  await i18n.changeLanguage("lv");
+});
+
+function open() {
+  render(
+    <MemoryRouter>
+      <DocumentsPage />
+    </MemoryRouter>,
+  );
+}
+
+async function versionsOf(user: ReturnType<typeof userEvent.setup>, title: string) {
+  const card = (await screen.findByText(title)).closest("li")!;
+  await user.click(within(card).getByRole("button", { name: "Rādīt versijas" }));
+  await within(card).findByRole("table");
+  return card;
+}
+
+function row(card: HTMLElement, versionNumber: number) {
+  return within(card)
+    .getAllByRole("row")
+    .find((r) => within(r).queryAllByRole("cell")[0]?.textContent === String(versionNumber))!;
+}
+
+describe("documents and their versions (DOC-05)", () => {
+  it("DOC-05 lists every version with its status, the current one published", async () => {
+    const user = userEvent.setup();
+    open();
+    const card = await versionsOf(user, "Sardzes pamati");
+    expect(within(row(card, 2)).getByText("Publicēts")).toBeTruthy();
+    expect(within(row(card, 1)).getByText("Aizstāts")).toBeTruthy();
+  });
+
+  it("DOC-05 says a document publishes on upload and knows no review step", async () => {
+    open();
+    await screen.findByText("Sardzes pamati");
+    expect(screen.getByText(/meklējams, tiklīdz tas ir augšupielādēts un pārbaudīts/)).toBeTruthy();
+    expect(screen.queryByText(/pārskatīšan/i)).toBeNull();
+    expect(routes.some((r) => r.path.startsWith("/documents/review"))).toBe(false);
+    expect(i18n.exists("review.back")).toBe(false);
+    expect(i18n.exists("nav.review")).toBe(false);
+  });
+
+  it("DOC-05 offers another try when the documents fail to load", async () => {
+    const user = userEvent.setup();
+    auth.knowledge.mockRejectedValueOnce(new ApiError(503, "down"));
+    open();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Dokumentus neizdevās ielādēt/);
+    await user.click(screen.getByRole("button", { name: "Mēģināt vēlreiz" }));
+    expect(await screen.findByText("Sardzes pamati")).toBeTruthy();
+  });
+});
+
+describe("withdrawing a published version (DOC-08)", () => {
+  it("DOC-05 DOC-08 lets the uploader withdraw a published version through the current route", async () => {
+    const user = userEvent.setup();
+    open();
+    const card = await versionsOf(user, "Sardzes pamati");
+    // Only a published version can be withdrawn.
+    expect(within(row(card, 1)).queryByRole("button", { name: "Atsaukt versiju" })).toBeNull();
+    await user.click(within(row(card, 2)).getByRole("button", { name: "Atsaukt versiju" }));
+    expect(within(card).getByText(/moduļi, kas to izmanto, zaudēs slaidus/)).toBeTruthy();
+    expect(auth.knowledge).not.toHaveBeenCalledWith(expect.stringContaining("withdraw"), expect.anything());
+    await user.click(within(card).getByRole("button", { name: "Jā, atsaukt" }));
+
+    await waitFor(() => expect(auth.knowledge).toHaveBeenCalledWith("/v1/versions/v-2/withdraw", { method: "POST" }));
+    expect(auth.knowledge.mock.calls.some(([path]) => String(path).includes("/revoke"))).toBe(false);
+    expect(await within(card).findByText("2. versija ir atsaukta.")).toBeTruthy();
+    await waitFor(() => expect(within(row(card, 2)).getByText("Atsaukts")).toBeTruthy());
+    expect(within(row(card, 2)).queryByRole("button", { name: "Atsaukt versiju" })).toBeNull();
+  });
+
+  it("DOC-08 gives an instructor no withdraw button on a version someone else uploaded", async () => {
+    const user = userEvent.setup();
+    open();
+    const card = await versionsOf(user, "Cits dokuments");
+    expect(within(row(card, 1)).getByText("Publicēts")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Atsaukt versiju" })).toBeNull();
+  });
+
+  it("DOC-08 lets a content owner withdraw any published version", async () => {
+    const user = userEvent.setup();
+    setUser("owner1", "content_owner");
+    open();
+    const card = await versionsOf(user, "Cits dokuments");
+    await user.click(within(row(card, 1)).getByRole("button", { name: "Atsaukt versiju" }));
+    await user.click(within(card).getByRole("button", { name: "Jā, atsaukt" }));
+    await waitFor(() => expect(auth.knowledge).toHaveBeenCalledWith("/v1/versions/v-9/withdraw", { method: "POST" }));
+  });
+
+  it("DOC-08 backs out of a withdrawal without calling the service", async () => {
+    const user = userEvent.setup();
+    open();
+    const card = await versionsOf(user, "Sardzes pamati");
+    await user.click(within(row(card, 2)).getByRole("button", { name: "Atsaukt versiju" }));
+    await user.click(within(card).getByRole("button", { name: "Atcelt" }));
+    expect(within(row(card, 2)).getByRole("button", { name: "Atsaukt versiju" })).toBeTruthy();
+    expect(auth.knowledge.mock.calls.some(([path]) => String(path).includes("/withdraw"))).toBe(false);
+  });
+
+  it("DOC-08 names the reason when the service refuses, and leaves the version as it was", async () => {
+    const user = userEvent.setup();
+    open();
+    const card = await versionsOf(user, "Sardzes pamati");
+    const real = auth.knowledge.getMockImplementation()!;
+    auth.knowledge.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/withdraw")) throw new ApiError(403, "Forbidden", { code: "role_not_permitted", detail: "Only the uploader or a curator may withdraw." });
+      return real(path, init);
+    });
+    await user.click(within(row(card, 2)).getByRole("button", { name: "Atsaukt versiju" }));
+    await user.click(within(card).getByRole("button", { name: "Jā, atsaukt" }));
+    expect((await within(card).findByRole("alert")).textContent).toMatch(/augšupielādētājs vai satura atbildīgā persona/);
+    expect(within(row(card, 2)).getByText("Publicēts")).toBeTruthy();
+
+    auth.knowledge.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/withdraw")) throw new ApiError(409, "Conflict", { code: "version_not_published", detail: "Only a published version can be withdrawn." });
+      return real(path, init);
+    });
+    await user.click(within(card).getByRole("button", { name: "Jā, atsaukt" }));
+    await waitFor(() => expect(within(card).getByRole("alert").textContent).toMatch(/Atsaukt var tikai publicētu versiju/));
+  });
+});

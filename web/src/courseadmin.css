@@ -98,3 +98,8 @@
 .ca-add {
   margin-top: 1rem;
 }
+
+/* The final test composer under the modules (LRN-09). */
+.ca-final-form fieldset label {
+  margin-bottom: 0.4rem;
+}

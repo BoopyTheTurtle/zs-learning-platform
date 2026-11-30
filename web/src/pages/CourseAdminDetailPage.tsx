@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Group } from "../auth/types";
 import AddModulePanel from "../courseadmin/AddModulePanel";
+import FinalTestComposer from "../courseadmin/FinalTestComposer";
 import GroupsPanel from "../courseadmin/GroupsPanel";
 import { countQuestions } from "../courseadmin/logic";
 import ModuleCard from "../courseadmin/ModuleCard";
@@ -184,6 +185,16 @@ export default function CourseAdminDetailPage() {
           <AddModulePanel key={course.id} courseId={course.id} documentId={offered} onAdded={added} />
         </div>
       )}
+
+      <div className="ca-add">
+        <FinalTestComposer
+          key={course.id}
+          course={course}
+          questions={questions}
+          canCompose={isInstructor}
+          onChanged={() => void loadCourse().catch(() => undefined)}
+        />
+      </div>
     </>
   );
 }

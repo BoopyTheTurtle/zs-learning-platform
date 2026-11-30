@@ -19,7 +19,6 @@ import QuestionQueuePage from "./pages/QuestionQueuePage";
 import ScenariosPage from "./pages/ScenariosPage";
 import ReportsPage from "./pages/ReportsPage";
 import ReviewQueuePage from "./pages/ReviewQueuePage";
-import ReviewPage from "./pages/ReviewPage";
 import SearchPage from "./pages/SearchPage";
 import StatusPage from "./pages/StatusPage";
 import UploadPage from "./pages/UploadPage";
@@ -55,7 +54,6 @@ export const routes: AppRoute[] = [
   { path: "/documents", labelKey: "nav.documents", icon: "inbox", roles: ["instructor", "content_owner"], element: <DocumentsPage />, desk: true },
   { path: "/search", labelKey: "nav.search", icon: "search", roles: ["learner", "instructor", "content_owner"], element: <SearchPage />, tab: true, desk: true },
   { path: "/assistant", labelKey: "nav.assistant", icon: "chat", roles: ["learner", "instructor", "content_owner"], element: <AssistantPage />, tab: true, desk: true },
-  { path: "/documents/review/:versionId", labelKey: "nav.review", icon: "inbox", roles: ["content_owner"], element: <ReviewPage /> },
   { path: "/documents/upload", labelKey: "nav.upload", icon: "inbox", roles: ["instructor", "content_owner"], element: <UploadPage /> },
   { path: "/admin/courses", labelKey: "nav.courseAdmin", icon: "layers", roles: ["instructor", "content_owner"], element: <CourseAdminPage />, desk: true },
   { path: "/admin/courses/:courseId", labelKey: "nav.courseAdmin", icon: "layers", roles: ["instructor", "content_owner"], element: <CourseAdminDetailPage /> },
