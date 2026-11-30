@@ -15,6 +15,11 @@ info:
     deprecated and leave the contract once the service and the web drop them.
     Every document renders to a PDF and to page images (DOC-11). Pages count from 1; for a
     PPTX a page is a slide.
+    Markers. An operation with `x-status: planned` is agreed and not served yet; `x-planned-by`
+    names the ticket that implements it and removes both lines. The contract test skips a
+    planned operation. A field with `x-added-by` entered the contract in that ticket; the
+    service may not return or accept it until the implementing ticket merges, so a caller
+    treats it as absent until then.
 servers:
   - url: http://localhost:8002
 paths:
@@ -114,6 +119,44 @@ paths:
         "413": {$ref: "#/components/responses/Error"}
         "422": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
+  /v1/documents/{document_id}/safety-critical:
+    put:
+      x-status: planned
+      x-planned-by: "#222"
+      summary: Mark a document safety-critical or not (the document's uploader or a curator)
+      description: >
+        Sets the document's `safety_critical` flag (ADR-0011, AST-03). A new document is
+        safety-critical; this route is the only way to change that. The flag belongs to the
+        document, so it holds for every version, every search, and every course that uses the
+        document. It decides the answer mode: `/v1/answer` writes an explanation only when
+        every retrieved passage belongs to a document with the flag off, and applies the
+        medic-level refusal only when a retrieved passage belongs to a document with the flag
+        on. The change takes effect on the next answer; no re-index is needed. The caller must
+        hold the content_owner or admin role, or be the instructor who created the document
+        (`created_by`); any other instructor, a learner, and every service principal,
+        including the AI principal, get 403 `role_not_permitted` (ADR-0003). A document that
+        does not exist or is classified above the caller's clearance is a 404
+        `document_not_found`. The document may be in any state, with or without a published
+        version. Setting the value the document already has changes nothing and writes no
+        event. A change writes the audit event `document.safety_critical` with the actor, the
+        document as target, and the old and the new value (`from`, `to`).
+      security: [{bearer: []}]
+      parameters:
+        - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SafetyCriticalChange"}
+      responses:
+        "200":
+          description: The document with its flag
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Document"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {description: "`safety_critical` is missing or not a boolean, or the body has another key"}
   /v1/versions/{version_id}/approve:
     post:
       deprecated: true
@@ -443,14 +486,35 @@ paths:
     post:
       summary: Grounded answer built from quoted published passages, or a refusal
       description: >
-        The answer is a list of verbatim quotes from published passages the caller may read,
+        The answer is built from verbatim quotes of published passages the caller may read,
         each with its document, version, and page (AST-01, AST-02, AST-07, ADR-0011). Its
-        behavior is otherwise unchanged by ADR-0016. The model chooses the
-        quotes; the service rejects the whole answer when any quote is missing from the passage
-        it cites, when no quote is valid, or when a quote cites a passage the model did not
-        receive. Text outside the validated quotes never reaches the caller. The service
-        refuses, with 200 and status `refused`, a medic-level question, a question no passage
-        supports, and an answer that fails validation (AST-06, SCN-05). Passages are treated
+        behavior is otherwise unchanged by ADR-0016. The model chooses the quotes. The service
+        drops a quote that is missing from the passage it cites, that cites a passage the
+        model did not receive, or that is shorter than 8 characters; the answer stands when at
+        least one valid quote remains, and is refused as `invalid_answer` when none does. A
+        quote may be a list item and may span the lines of one list. Text outside the
+        validated quotes and the validated explanation sentences never reaches the caller.
+        Mode (ticket #222). `mode` says what the model was allowed to write. It is
+        `explanation` only when every retrieved passage belongs to a document whose
+        `safety_critical` is false; one passage of a safety-critical document makes the
+        answer `quotes` (ADR-0011). The caller cannot ask for a mode. In `explanation` mode
+        the model also writes at most five sentences in the language of the question; each
+        sentence names at least one validated quote by its marker. A sentence without a valid
+        marker makes the whole answer fall back to `quotes` with an empty `explanation`; the
+        quotes stay. The explanation is built only from passages the caller may read. The UI
+        shows it above its sources and labels it AI-written.
+        Scope (ticket #228). With `scope` set, the service retrieves from the published,
+        current version of that document only and, when `page` is given, ranks the passages
+        that cover that page first. A scope narrows retrieval and never widens access: the
+        clearance filter applies unchanged, and a document that does not exist, has no
+        published version, or is classified above the caller's clearance answers exactly as
+        a readable document with no related passage (200, `refused`, `off_topic`), so the
+        response does not reveal that the document exists. A `page` outside the version's
+        pages is not an error; it ranks nothing first.
+        The service refuses, with 200 and status `refused`, a medic-level question when a
+        retrieved passage belongs to a safety-critical document (in material that is not
+        safety-critical the same words are ordinary words), a question no passage supports,
+        and an answer with no valid quote (AST-06, SCN-05). Passages are treated
         as untrusted data (RAG-05). With `context` set (the "explain this concept" action from
         a lesson test result) a refusal also carries a pointer back to the lesson, and the
         answer never reveals which option of a test question is correct. The response names
@@ -459,7 +523,7 @@ paths:
         `ai_switched_off` for every caller, before it retrieves or calls a model. It asks core for
         the switch and fails closed: when core cannot be reached, the AI counts as off. Each
         answer, refusal included, reports an `ai.answer` event to core's audit log with coded
-        values only; the question never leaves this service.
+        values only, the `mode` among them; the question never leaves this service.
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -473,7 +537,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/AnswerResponse"}
         "401": {description: Missing or invalid bearer token}
-        "422": {description: The question is empty or too long}
+        "422": {description: "The question is empty or too long, or `scope` is malformed (no `document_id`, a `page` below 1, another key)"}
         "503": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
@@ -502,7 +566,9 @@ components:
         stored or published). Withdraw and revoke - 403 role_not_permitted; 404
         version_not_found; 409 version_not_published. Classification - 403
         role_not_permitted, classification_above_clearance; 404 version_not_found; 409
-        version_not_published; 422 classification_invalid. Pages, page image, PDF - 403 role_not_permitted (service principals);
+        version_not_published; 422 classification_invalid. Safety-critical flag - 403
+        role_not_permitted; 404 document_not_found (also for a document above the caller's
+        clearance). Pages, page image, PDF - 403 role_not_permitted (service principals);
         404 version_not_found (also for a version that is not published and a document above
         the caller's clearance), page_not_found; 503 storage_unavailable. Deprecated approve
         and reject - 409 version_not_in_review; reject also 422 reject_reason_invalid.
@@ -705,17 +771,33 @@ components:
           items: {$ref: "#/components/schemas/PageRef"}
     Document:
       type: object
-      required: [id, title, classification, language, created_at, created_by, version_count,
-                 latest_version]
+      required: [id, title, classification, safety_critical, language, created_at, created_by,
+                 version_count, latest_version]
       properties:
         id: {type: string, format: uuid}
         title: {type: string}
         classification: {$ref: "#/components/schemas/Classification"}
+        safety_critical:
+          x-added-by: "#219"
+          type: boolean
+          default: true
+          description: >
+            True when answers from this document are quotes only and the medic-level refusal
+            applies (ADR-0011). Every new document starts true, and a document stored before
+            the flag existed counts as true. The upload form has no field for it; change it
+            with `PUT /v1/documents/{document_id}/safety-critical`. Ticket #222 serves it.
         language: {type: string}
         created_at: {type: string, format: date-time}
         created_by: {type: string}
         version_count: {type: integer}
         latest_version: {$ref: "#/components/schemas/Version"}
+    SafetyCriticalChange:
+      x-added-by: "#219"
+      type: object
+      required: [safety_critical]
+      additionalProperties: false
+      properties:
+        safety_critical: {type: boolean}
     UploadResult:
       type: object
       required: [document, version]
@@ -812,6 +894,33 @@ components:
         question: {type: string, minLength: 1, maxLength: 1000}
         language: {type: string, enum: [lv, en], default: lv, description: Language of the refusal text}
         context: {$ref: "#/components/schemas/LessonContext"}
+        scope:
+          x-added-by: "#219"
+          allOf:
+            - $ref: "#/components/schemas/AnswerScope"
+          description: >
+            Optional. Absent, the service retrieves from every published document the caller
+            may read. Present, it narrows retrieval to one document; see the operation.
+            Ticket #228 serves it.
+    AnswerScope:
+      x-added-by: "#219"
+      type: object
+      description: >
+        The document, and optionally the page, the asker has in front of them. It narrows
+        retrieval and never widens access: clearance applies as without a scope.
+      required: [document_id]
+      additionalProperties: false
+      properties:
+        document_id:
+          type: string
+          format: uuid
+          description: Retrieve from the published, current version of this document only.
+        page:
+          type: integer
+          minimum: 1
+          description: >
+            Optional. Passages that cover this page or slide rank first; other passages of the
+            document follow. No default: absent, the usual ranking applies.
     Citation:
       type: object
       description: One validated quote, with the document, version, and page it came from.
@@ -828,7 +937,10 @@ components:
         page:
           type: integer
           minimum: 1
-          description: The page or slide that holds the quote, between `page_start` and `page_end`.
+          description: >
+            The page or slide the quote starts on, between `page_start` and `page_end`; never
+            null. The UI opens this page in the page viewer (`/v1/versions/{version_id}/pages`),
+            which checks clearance again. Ticket #220 serves `page` and `page_image_url`.
         page_image_url:
           type: string
           description: Path of the image of `page`; the same rule as in a search result.
@@ -843,9 +955,10 @@ components:
           type: string
           enum: [medic_level, off_topic, no_source, invalid_answer, answer_incomplete, ai_unavailable]
           description: >
-            medic_level - beyond Combat Lifesaver scope; off_topic - no published passage is
-            even related; no_source - passages exist but none supports an answer;
-            invalid_answer - the model's answer failed the validator; answer_incomplete - the
+            medic_level - beyond Combat Lifesaver scope, and a retrieved passage belongs to a
+            safety-critical document; off_topic - no published passage is
+            even related (also the answer for a `scope` the caller cannot use); no_source - passages exist but none supports an answer;
+            invalid_answer - the model's answer held no valid quote; answer_incomplete - the
             model ran out of tokens; ai_unavailable - the gateway or model failed.
         message: {type: string, description: Plain text for the learner, in the requested language}
         pointer:
@@ -861,14 +974,54 @@ components:
       properties:
         locality: {type: string, enum: [local, private_cloud, public_cloud]}
         showcase: {type: boolean}
+    ExplanationSentence:
+      x-added-by: "#219"
+      type: object
+      description: One model-written sentence and the validated quotes it relies on.
+      required: [text, markers]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: >
+            The sentence as plain text, in the language of the question, without its markers.
+            Model-written; the UI labels it so.
+        markers:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: integer, minimum: 1}
+          description: >
+            The citations the sentence relies on, in the order the model named them. Each
+            value equals the `marker` of an entry in `citations`.
     AnswerResponse:
       type: object
-      required: [status, answer, citations, refusal, ai]
+      required: [status, mode, answer, explanation, citations, refusal, ai]
       properties:
         status: {type: string, enum: [answered, refused]}
+        mode:
+          x-added-by: "#219"
+          type: string
+          enum: [quotes, explanation]
+          default: quotes
+          description: >
+            quotes - the response holds validated quotes only; explanation - it also holds
+            model-written sentences, each tied to quotes. A refusal carries `quotes`. A caller
+            that gets no `mode` (a service before ticket #222) treats the answer as `quotes`.
         answer:
           type: [string, "null"]
-          description: The quotes in order, each followed by its marker, for example «…» [1]
+          description: >
+            The quotes in order, each followed by its marker, for example «…» [1]. The same in
+            both modes; the explanation is never part of this string.
+        explanation:
+          x-added-by: "#219"
+          type: array
+          maxItems: 5
+          default: []
+          items: {$ref: "#/components/schemas/ExplanationSentence"}
+          description: >
+            The sentences in order, one to five in `explanation` mode; empty in `quotes` mode
+            and on a refusal.
         citations:
           type: array
           items: {$ref: "#/components/schemas/Citation"}
