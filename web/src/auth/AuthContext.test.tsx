@@ -1,12 +1,16 @@
-// Session renewal (#187, spec #173; SEC-03) at the web's HTTP boundary: the real auth provider with
-// a small child, fetch faked, and time driven by fake timers. The tests assert what a person sees
-// and which calls leave the browser. Core's own renewal tests cover the maximum session length.
+// Session renewal and session end (#187, #188, spec #173; SEC-03) at the web's HTTP boundary: the
+// real auth provider with a small child, fetch faked, and time driven by fake timers. The tests
+// assert what a person sees and which calls leave the browser. Core's own renewal tests cover the
+// maximum session length.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RequireAuth, RequireRole } from "../components/RequireAuth";
 import Shell from "../components/Shell";
 import i18n from "../i18n";
 import { installKnowledgeMock } from "../mock/knowledge";
+import LoginPage from "../pages/LoginPage";
+import { routes } from "../routes";
 import { AuthProvider, useAuth } from "./AuthContext";
 import type { Role } from "./types";
 
@@ -15,6 +19,7 @@ vi.mock("../ui/Topo", () => ({ default: () => null })); // a canvas, which jsdom
 const TOKEN_KEY = "zs.token";
 const REFRESH = "/api/core/v1/auth/refresh";
 const ME = "/api/core/v1/me";
+const COURSES = "/api/core/v1/courses";
 
 interface Call {
   path: string;
@@ -31,6 +36,11 @@ const core = {
   renewals: [] as ("ok" | "down" | "offline" | "refused")[],
   /** When set, a renewal waits here until the test lets it go. */
   hold: null as Promise<void> | null,
+  /** The maximum session length in seconds, counted from sign-in; null means core reports none. */
+  sessionMax: null as number | null,
+  sessionEnd: null as number | null,
+  /** When true, core refuses every other call with a 401. */
+  dead: false,
 };
 
 function json(body: unknown, status = 200): Response {
@@ -39,22 +49,31 @@ function json(body: unknown, status = 200): Response {
 
 function issue(): Response {
   core.issued += 1;
-  return json({ access_token: `t${core.issued}`, token_type: "bearer", expires_in: core.expiresIn });
+  const token = { access_token: `t${core.issued}`, token_type: "bearer", expires_in: core.expiresIn };
+  if (core.sessionEnd === null) return json(token);
+  // As core does: a token never outlives the session, and the response says how long the session has left.
+  const left = Math.round((core.sessionEnd - Date.now()) / 1000);
+  return json({ ...token, expires_in: Math.min(core.expiresIn, left), session_expires_in: left });
 }
 
 async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const path = String(input);
   const bearer = new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "") ?? null;
   core.calls.push({ path, bearer });
-  if (path === "/api/core/v1/auth/login") return issue();
+  if (path === "/api/core/v1/auth/login") {
+    core.sessionEnd = core.sessionMax === null ? null : Date.now() + core.sessionMax * 1000;
+    return issue();
+  }
   if (path === REFRESH) {
     if (core.hold) await core.hold;
     const answer = core.renewals.shift() ?? "ok";
     if (answer === "offline") throw new TypeError("Failed to fetch");
     if (answer === "down") return json({ detail: "unavailable" }, 503);
     if (answer === "refused" || !bearer) return json({ detail: "invalid token" }, 401);
+    if (core.sessionEnd !== null && Date.now() >= core.sessionEnd) return json({ detail: "session ended" }, 401);
     return issue();
   }
+  if (path === COURSES) return core.dead ? json({ detail: "invalid token" }, 401) : json([]);
   if (path === ME) return json({ sub: "zs-user-ab12", roles: core.roles, clearance: "internal" });
   return json({ detail: "not found" }, 404);
 }
@@ -113,6 +132,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
   sessionStorage.clear();
   Object.assign(core, { calls: [], issued: 0, expiresIn: 900, roles: ["instructor"], renewals: [], hold: null });
+  Object.assign(core, { sessionMax: null, sessionEnd: null, dead: false });
   await i18n.changeLanguage("lv");
 });
 
@@ -285,6 +305,227 @@ describe("session renewal (SEC-03)", () => {
     expect(screen.getByTestId("roles").textContent).toBe("content_owner");
     expect(screen.getByRole("link", { name: "Jautājumu rinda" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Grupas panelis" })).toBeNull();
+  });
+});
+
+const NOTICE_LV = "Sesija ir beigusies. Piesakieties vēlreiz, lai turpinātu.";
+const NOTICE_EN = "Your session has ended. Sign in again to continue.";
+
+/** A page of the app: it shows where the person is and makes one call to core on request. */
+function Page() {
+  const { get } = useAuth();
+  const location = useLocation();
+  return (
+    <div>
+      <p data-testid="page">{location.pathname + location.search}</p>
+      <Probe />
+      <button type="button" onClick={() => void get("/v1/courses").catch(() => {})}>
+        load
+      </button>
+    </div>
+  );
+}
+
+/** The app's own routes, roles, guards, and sign-in page, with the small page above in every place. */
+async function open(entry: string | { pathname: string; state: unknown }) {
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            {routes.map((route) => (
+              <Route
+                key={route.path}
+                path={route.path}
+                element={
+                  <RequireRole roles={route.roles}>
+                    <Page />
+                  </RequireRole>
+                }
+              />
+            ))}
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+  await pass(0);
+}
+
+const page = () => screen.queryByTestId("page")?.textContent ?? null;
+const onSignInPage = () => screen.queryByRole("heading", { name: "Pieteikšanās" }) !== null;
+const notice = () => screen.queryByRole("status")?.textContent ?? null;
+
+async function typeSignIn(username: string) {
+  fireEvent.change(screen.getByLabelText("Lietotājvārds"), { target: { value: username } });
+  fireEvent.change(screen.getByLabelText("Parole"), { target: { value: "secret" } });
+  fireEvent.submit(screen.getByLabelText("Parole").closest("form")!);
+  await pass(0);
+}
+
+/** Open the app at a path while signed out, and sign in on the sign-in page it shows. */
+async function signInAt(path: string, username = "instructor1") {
+  await open(path);
+  expect(onSignInPage()).toBe(true);
+  await typeSignIn(username);
+  expect(page()).toBe(path);
+}
+
+describe("session end (SEC-03)", () => {
+  it("SEC-03: a 401 on renewal ends the session and shows the notice on the sign-in page", async () => {
+    await signInAt("/dashboard");
+    core.renewals = ["refused"];
+    await pass(675);
+
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBe(NOTICE_LV);
+    expect(stored()).toBeNull();
+  });
+
+  it("SEC-03: a 401 on any call ends the session and shows the notice", async () => {
+    await signInAt("/dashboard");
+    core.dead = true;
+    fireEvent.click(screen.getByText("load"));
+    await pass(0);
+
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBe(NOTICE_LV);
+    expect(stored()).toBeNull();
+  });
+
+  it("shows the notice when the token expires after two failed renewals", async () => {
+    await signInAt("/dashboard");
+    core.renewals = ["down", "down"];
+    await pass(900);
+
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBe(NOTICE_LV);
+  });
+
+  it("shows the notice on start when core refuses the stored token, and returns to the page", async () => {
+    sessionStorage.setItem(TOKEN_KEY, "dead");
+    core.renewals = ["refused"];
+    await open("/dashboard");
+
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBe(NOTICE_LV);
+
+    await typeSignIn("instructor1");
+    expect(page()).toBe("/dashboard");
+  });
+
+  it("SEC-03: the session ends at the maximum length core reports, with the notice and no failed call", async () => {
+    core.sessionMax = 1000;
+    await signInAt("/dashboard");
+
+    await pass(675); // the renewed token lives 325 s, to the end of the session
+    expect(renewals()).toHaveLength(1);
+    expect(stored()).toBe("t2");
+
+    await pass(324);
+    expect(page()).toBe("/dashboard");
+
+    await pass(1); // 1000 s: the maximum session length
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBe(NOTICE_LV);
+    expect(stored()).toBeNull();
+    // No renewal could extend the session, so none left the browser and core refused nothing.
+    expect(renewals()).toHaveLength(1);
+  });
+
+  it("ends the session without a call when the tab shows again after the maximum length", async () => {
+    core.sessionMax = 1000;
+    await signInAt("/dashboard");
+    await pass(675);
+    show("hidden");
+    // The laptop sleeps past the end of the session: the clock moves on and no timer fires.
+    vi.setSystemTime(Date.now() + 400_000);
+
+    show("visible");
+    await pass(0);
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBe(NOTICE_LV);
+    expect(renewals()).toHaveLength(1);
+  });
+
+  it("a learner whose test was open returns to the test after signing in again", async () => {
+    core.roles = ["learner"];
+    await signInAt("/lessons/tccc-1/test", "learner1");
+    core.renewals = ["refused"];
+    await pass(675);
+    expect(notice()).toBe(NOTICE_LV);
+
+    await typeSignIn("learner1");
+    expect(page()).toBe("/lessons/tccc-1/test");
+    expect(notice()).toBeNull();
+  });
+
+  it("returns to the page with its query after signing in again", async () => {
+    await signInAt("/search?q=turnikets");
+    core.dead = true;
+    fireEvent.click(screen.getByText("load"));
+    await pass(0);
+    expect(onSignInPage()).toBe(true);
+
+    core.dead = false;
+    await typeSignIn("instructor1");
+    expect(page()).toBe("/search?q=turnikets");
+  });
+
+  it("SEC-03: sign-in as a role that may not open the recorded page opens home", async () => {
+    await signInAt("/dashboard");
+    core.renewals = ["refused"];
+    await pass(675);
+    expect(onSignInPage()).toBe(true);
+
+    core.roles = ["learner"];
+    await typeSignIn("learner1");
+    expect(page()).toBe("/");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each(["//evil.example/dashboard", "https://evil.example/", "/nowhere"])(
+    "opens home when the recorded path is no page of this app (%s)",
+    async (from) => {
+      await open({ pathname: "/login", state: { from } });
+      await typeSignIn("instructor1");
+      expect(page()).toBe("/");
+    },
+  );
+
+  it("a plain sign-out shows no notice", async () => {
+    await signInAt("/dashboard");
+    fireEvent.click(screen.getByText("sign out"));
+    await pass(0);
+
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBeNull();
+  });
+
+  it("a sign-out after an ended session and a new sign-in shows no notice", async () => {
+    await signInAt("/dashboard");
+    core.renewals = ["refused"];
+    await pass(675);
+    await typeSignIn("instructor1");
+
+    fireEvent.click(screen.getByText("sign out"));
+    await pass(0);
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBeNull();
+  });
+
+  it("the notice follows the language: Latvian first, English second", async () => {
+    await signInAt("/dashboard");
+    core.renewals = ["refused"];
+    await pass(675);
+    expect(notice()).toBe(NOTICE_LV);
+
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+    expect(notice()).toBe(NOTICE_EN);
   });
 });
 
