@@ -33,7 +33,8 @@
     "module": "Module",
     "questions": "Question queue",
     "courseAdmin": "Course admin",
-    "reviews": "Review queue"
+    "reviews": "Review queue",
+    "finalTest": "Final test"
   },
   "roles": {
     "learner": "Learner",
@@ -819,6 +820,50 @@
         "ai_off": "AI off or unavailable",
         "ai_unverified": "AI quote did not check out"
       }
+    }
+  },
+  "finalTest": {
+    "title": "Final test",
+    "back": "Back to the course",
+    "locked": "The final test opens when every module is complete.",
+    "lockedCount": "Modules complete: {{done}} of {{total}}.",
+    "continueModule": "Go on with module {{n}}",
+    "ready": "Every module is complete. You can take the final test.",
+    "passMark": "The pass mark is {{mark}}%.",
+    "attemptsLeft": "Attempts left: {{left}} of {{max}}.",
+    "attemptsLeftAfter": "Attempts left: {{left}}.",
+    "unlimited": "The number of attempts is not limited.",
+    "bestSoFar": "Best result so far: {{score}}%.",
+    "best": "Best result: {{score}}%.",
+    "lastOpen": "You have started your last attempt. Continue it and submit your answers.",
+    "take": "Take the final test",
+    "open": "Open the final test",
+    "start": "Start the test",
+    "starting": "Preparing the test…",
+    "resume": "Continue the test",
+    "startNote": "Starting the test uses one attempt. You can continue a started attempt later.",
+    "passed": "Final test passed. Your result: {{score}}%.",
+    "passedNoScore": "Final test passed.",
+    "instructorConfirms": "By the rules, the course requirements are met. An instructor confirms competence.",
+    "exhausted": "Every attempt is used, and the test is not passed.",
+    "askInstructor": "Ask your instructor: the instructor sets the number of attempts.",
+    "stateError": "The state of the final test failed to load. Open the test page or try later.",
+    "intro": "Answer every question and check your answers. The pass mark is {{mark}}%.",
+    "attempt": "Attempt {{n}}.",
+    "retry": "Try again",
+    "completeTitle": "Final test passed",
+    "notYetTitle": "Not passed yet",
+    "notYetNote": "Passing takes {{mark}}%. Read the source pages of the wrong answers.",
+    "waitingNote": "Free-text answers waiting for evaluation: {{count}}. The result becomes final after that.",
+    "awaitingNote": "This answer waits for evaluation. It counts in the test result after that.",
+    "waitingBack": "The result shows on the course page once the answers are evaluated.",
+    "problem": {
+      "none": "This course has no final test.",
+      "missing": "No such course or test, or the test has no approved questions yet.",
+      "forbidden": "Only learners take the final test.",
+      "locked": "The final test opens when every module is complete. Go back to the course and finish the modules.",
+      "exhausted": "Every attempt is used. Ask your instructor.",
+      "error": "The test failed to load. Try again."
     }
   }
 }

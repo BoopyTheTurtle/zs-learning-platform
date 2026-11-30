@@ -8,6 +8,10 @@
  * medical content. Module 1 has five choice questions (get four right to complete it). Module 2
  * ends with a free-text question, which waits for evaluation (grading is a later ticket). State
  * lives in memory: a reload forgets attempts.
+ *
+ * The course also has a final test (`FINAL_TEST_ID`): two choice questions drawn from each module,
+ * pass mark 80, two attempts. It follows core's rules: 409 `modules_incomplete` until every module
+ * is complete, 409 `attempts_exhausted` after the second attempt.
  */
 type Lang = "lv" | "en";
 type Text = Record<Lang, string>;
@@ -222,11 +226,43 @@ export interface TestModule {
 
 interface Attempt {
   id: string;
+  /** The module of a module test; for the final test, the first module (each question names its own). */
   module: TestModule;
+  /** Set on an attempt at the final test: the module each question came from, and who takes it. */
+  final?: { sources: Map<string, TestModule>; learner: string; passed: boolean | null; score: number | null };
   questions: Sample[];
   number: number;
   submitted: boolean;
   answers: { question_id: string; option_ids?: string[]; text?: string }[];
+}
+
+export const FINAL_TEST_ID = "f1000000-0000-4000-8000-000000000001";
+const FINAL_MAX_ATTEMPTS = 2;
+const FINAL_PER_MODULE = 2;
+
+function finalAttemptsOf(learner: string): Attempt[] {
+  return [...attempts.values()].filter((a) => a.final?.learner === learner);
+}
+
+/** The learner's state at the final test, as `FinalTestProgress` of the contract. */
+export function finalProgress(learner: string, unlocked: boolean) {
+  const mine = finalAttemptsOf(learner);
+  const open = mine.some((a) => !a.submitted);
+  const scores = mine.map((a) => a.final!.score).filter((s): s is number => s !== null);
+  const state = mine.some((a) => a.final!.passed)
+    ? "passed"
+    : !unlocked && !open
+      ? "locked"
+      : !open && mine.length >= FINAL_MAX_ATTEMPTS
+        ? "exhausted"
+        : "open";
+  return {
+    test_id: FINAL_TEST_ID,
+    state,
+    attempts_used: mine.length,
+    max_attempts: FINAL_MAX_ATTEMPTS,
+    best_score_percent: scores.length ? Math.max(...scores) : null,
+  };
 }
 
 const attempts = new Map<string, Attempt>();
@@ -242,14 +278,14 @@ const notFound = () => json({ detail: "not found" }, 404);
 function view(attempt: Attempt, lang: Lang) {
   return {
     id: attempt.id,
-    test_id: attempt.module.test_id,
-    kind: "module",
-    module_id: attempt.module.id,
+    test_id: attempt.final ? FINAL_TEST_ID : attempt.module.test_id,
+    kind: attempt.final ? "final" : "module",
+    module_id: attempt.final ? null : attempt.module.id,
     number: attempt.number,
     state: attempt.submitted ? "submitted" : "open",
     started_at: "2026-10-30T09:00:00Z",
     submitted_at: attempt.submitted ? "2026-10-30T09:05:00Z" : null,
-    attempts_left: null,
+    attempts_left: attempt.final ? Math.max(0, FINAL_MAX_ATTEMPTS - finalAttemptsOf(attempt.final.learner).length) : null,
     // The learner sees no correct answer and no explanation before submitting.
     questions: attempt.questions.map((q) => ({
       id: q.id,
@@ -279,7 +315,11 @@ function result(attempt: Attempt, lang: Lang) {
       correct,
       ...(free ? {} : { correct_option_ids: right }),
       explanation: q.explanation[lang],
-      source: { document_id: attempt.module.document_id, version_id: attempt.module.version_id, page: q.page },
+      source: {
+        document_id: (attempt.final?.sources.get(q.id) ?? attempt.module).document_id,
+        version_id: (attempt.final?.sources.get(q.id) ?? attempt.module).version_id,
+        page: q.page,
+      },
       grade: correct === null ? null : { evaluated_by: "rule" },
       grade_history: [],
       review: { state: free ? "awaiting_human" : "none", reason: free ? "ai_off" : null },
@@ -291,6 +331,24 @@ function result(attempt: Attempt, lang: Lang) {
   const waiting = pending > 0;
   const score = waiting ? null : Math.floor((correct * 100) / total + 0.5);
   const passed = waiting ? null : score! >= PASS_MARK;
+  if (attempt.final) {
+    Object.assign(attempt.final, { passed, score });
+    return {
+      attempt_id: attempt.id,
+      test_id: FINAL_TEST_ID,
+      kind: "final",
+      number: attempt.number,
+      status: waiting ? "awaiting_review" : "final",
+      total,
+      correct,
+      score_percent: score,
+      pass_mark_percent: PASS_MARK,
+      passed,
+      pending_answers: pending,
+      critical_missed: 0,
+      answers,
+    };
+  }
   if (score !== null) bestScore.set(attempt.module.id, Math.max(score, bestScore.get(attempt.module.id) ?? 0));
   // Module 1 starts passed in core.ts, so it stays complete after a poor attempt.
   const done = (bestScore.get(attempt.module.id) ?? (attempt.module.position === 1 ? 90 : 0)) >= PASS_MARK;
@@ -319,7 +377,52 @@ export function testRoute(
   lang: Lang,
   init: RequestInit | undefined,
   modules: TestModule[],
+  /** The caller, and whether every module is complete for them (the final test's lock). */
+  caller: { learner: string; unlocked: boolean } = { learner: "learner1", unlocked: false },
 ): Response | null {
+  if (rest === `/v1/tests/${FINAL_TEST_ID}` && method === "GET") {
+    const drawable = modules.flatMap((m) => (BANKS[m.position] ?? []).filter((q) => q.type !== "free_text"));
+    return json({
+      id: FINAL_TEST_ID,
+      course_id: modules[0]?.course_id,
+      kind: "final",
+      module_id: null,
+      pass_mark_percent: PASS_MARK,
+      max_attempts: FINAL_MAX_ATTEMPTS,
+      composition: { mode: "random_per_module", per_module: modules.map((m) => ({ module_id: m.id, count: FINAL_PER_MODULE })) },
+      question_count: drawable.length,
+    });
+  }
+  if (rest === `/v1/tests/${FINAL_TEST_ID}/attempts` && method === "POST") {
+    const mine = finalAttemptsOf(caller.learner);
+    const open = mine.find((a) => !a.submitted);
+    if (open) return json(view(open, lang));
+    if (!caller.unlocked) return json({ detail: "the final test opens when every module is complete", code: "modules_incomplete" }, 409);
+    if (mine.length >= FINAL_MAX_ATTEMPTS) return json({ detail: "no attempt is left at this test", code: "attempts_exhausted" }, 409);
+    const sources = new Map<string, TestModule>();
+    const drawn: Sample[] = [];
+    for (const module of modules) {
+      // A second attempt draws from the other end of the bank, as a random draw would differ.
+      const bank = (BANKS[module.position] ?? []).filter((q) => q.type !== "free_text");
+      for (const q of (mine.length % 2 === 0 ? bank : [...bank].reverse()).slice(0, FINAL_PER_MODULE)) {
+        drawn.push(q);
+        sources.set(q.id, module);
+      }
+    }
+    const number = mine.length + 1;
+    const id = `b3000000-0000-4000-8000-${String(attempts.size + 1).padStart(12, "0")}`;
+    const attempt: Attempt = {
+      id,
+      module: modules[0],
+      final: { sources, learner: caller.learner, passed: null, score: null },
+      questions: drawn,
+      number,
+      submitted: false,
+      answers: [],
+    };
+    attempts.set(id, attempt);
+    return json(view(attempt, lang), 201);
+  }
   const test = rest.match(/^\/v1\/modules\/([^/]+)\/test$/);
   if (test && method === "GET") {
     const module = modules.find((m) => m.id === test[1]);
