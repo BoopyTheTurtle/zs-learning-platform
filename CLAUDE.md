@@ -40,11 +40,12 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # de
 docker compose up --build       # closed mode: only web is reachable; local LLM: --profile local-llm
 bash scripts/check.sh           # lint and test everything, as CI does
 bash scripts/verify-closed-mode.sh   # prove no service can reach the internet in closed mode
+bash infra/postgres/move-to-owner-role.sh <compose project>   # once per database built before #189: dry run; --apply commits (docs/WORKFLOW.md)
 bash scripts/pull-models.sh          # once, online: pull the local models named in .env
 bash scripts/gateway-smoke.sh        # chat and embeddings through the gateway on the local model
 cd services/<name> && uv run pytest        # one service
 cd services/<name> && uv run uvicorn app.main:app --reload --port <port>
-cd services/<core|knowledge> && uv run alembic upgrade head                  # needs CORE_DATABASE_URL / KNOWLEDGE_DATABASE_URL_RW
+cd services/<core|knowledge> && uv run alembic upgrade head                  # needs CORE_MIGRATION_DATABASE_URL (role core_owner) / KNOWLEDGE_DATABASE_URL_RW
 cd services/<core|knowledge> && uv run alembic revision -m "what changed"   # new migration; never edit a merged one
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:55432/postgres uv run pytest   # database tests on your own Postgres; unset uses an embedded one
 cd web && npm ci && npm run dev
