@@ -7,6 +7,8 @@ import PageViewer from "../knowledge/PageViewer";
 import type { Question } from "../questions/types";
 import { localized } from "../ui/code";
 import { coreDetail, countQuestions, errorKey } from "./logic";
+import ModuleEditor from "./ModuleEditor";
+import type { ModuleManage } from "./ModuleEditor";
 import type { QuestionDraftResult } from "./types";
 
 function excerpt(text: string): string {
@@ -21,6 +23,8 @@ interface Props {
   showQueueLink: boolean;
   /** Called after a drafting run, so the page reloads this module's questions. */
   onDrafted: (moduleId: string) => void;
+  /** Set for an instructor on an unpublished course: edit, reorder, and remove (CNT-01). */
+  manage?: ModuleManage;
 }
 
 /**
@@ -28,7 +32,7 @@ interface Props {
  * human-triggered AI drafting (POST /v1/modules/{id}/question-drafts), and its questions. The AI
  * only files drafts; nothing here approves one.
  */
-export default function ModuleCard({ module, questions, showQueueLink, onDrafted }: Props) {
+export default function ModuleCard({ module, questions, showQueueLink, onDrafted, manage }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
   const { post } = useAuth();
@@ -70,6 +74,12 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
         </button>
       </p>
       {slides && <PageViewer versionId={module.version_id} page={page} onPageChange={setPage} />}
+
+      <div>
+        <p className="muted small">{t("courseAdmin.modules.outcomes")}</p>
+        {module.outcomes ? <p className="ca-outcomes">{module.outcomes}</p> : <p className="muted small">{t("courseAdmin.modules.noOutcomes")}</p>}
+      </div>
+      {manage && <ModuleEditor module={module} {...manage} />}
 
       <p className="ca-meta" aria-live="polite">
         {counts ? (

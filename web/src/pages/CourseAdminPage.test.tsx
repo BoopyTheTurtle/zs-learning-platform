@@ -6,7 +6,8 @@ import "../i18n";
 import { ApiError } from "../auth/api";
 import CourseAdminPage from "./CourseAdminPage";
 
-const auth = vi.hoisted(() => ({ get: vi.fn() }));
+// `hasRole` answers nothing here: the list is read as a content owner, who gets no create button.
+const auth = vi.hoisted(() => ({ get: vi.fn(), hasRole: vi.fn() }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
 
 const COURSES = [

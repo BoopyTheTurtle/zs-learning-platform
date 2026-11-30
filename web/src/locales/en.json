@@ -266,7 +266,11 @@
       "role_not_permitted": "Your role may not upload documents.",
       "scanner_unavailable": "The malware scanner is unavailable. Try again later.",
       "storage_unavailable": "The file store is unavailable. Try again later."
-    }
+    },
+    "donePublished": "Document “{{title}}”, version {{version}}, is uploaded and published.",
+    "next": "What next?",
+    "makeCourse": "Make a course from this document",
+    "makeModule": "Add it as a module to an existing course"
   },
   "common": {
     "loading": "Loading…",
@@ -707,7 +711,28 @@
         "draft": "draft",
         "approved": "approved"
       },
-      "countsError": "The question counts could not be loaded."
+      "countsError": "The question counts could not be loaded.",
+      "outcomes": "Learning outcomes",
+      "noOutcomes": "No learning outcomes yet.",
+      "outcomesField": "Learning outcomes (up to 600 characters)",
+      "outcomesHelp": "What the learner will know or be able to do after the module. Tests and question drafts aim at these outcomes.",
+      "outcomesCount": "{{count}} of 600 characters",
+      "titleLv": "Module title in Latvian",
+      "titleEn": "Module title in English (optional)",
+      "titleRequired": "Give the module a Latvian title.",
+      "edit": "Edit module",
+      "save": "Save module",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "Module saved.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove module",
+      "removeAsk": "Remove this module from the course? Its questions and test are deleted. The document stays.",
+      "removeYes": "Yes, remove",
+      "removed": "Module removed.",
+      "lockedInstructor": "The modules of a published course cannot change. Ask the content owner to unpublish it, then add, edit, or reorder modules.",
+      "noneInstructor": "The course has no modules yet. Add the first one from a published document."
     },
     "error": {
       "generic": "The action failed. Try again.",
@@ -722,7 +747,43 @@
       "incomplete": "Cannot publish: not every module has an approved question.",
       "noModules": "Cannot publish: the course has no modules.",
       "badGroup": "The group is unknown, or you do not instruct it.",
-      "invalid": "The request cannot be carried out."
+      "invalid": "The request cannot be carried out.",
+      "hasAttempts": "It cannot be removed: a learner has already taken this module's test.",
+      "unknownDocument": "The document has no current published version. Choose another document or upload a new version.",
+      "knowledgeUnavailable": "The document service does not answer. Try again in a moment."
+    },
+    "new": "New course",
+    "pickCourse": "Choose the course that gets a module from the uploaded document, or create a new course.",
+    "create": {
+      "heading": "New course",
+      "intro": "A course starts as a draft. After creating it, add modules from published documents.",
+      "titleLv": "Course title in Latvian",
+      "titleEn": "Course title in English (optional)",
+      "description": "Short description (optional)",
+      "safetyCritical": "Safety-critical course",
+      "safetyCriticalHelp": "Tick it when a mistake in the content could endanger health or life. In such a course the approved content decides, not the AI.",
+      "submit": "Create course",
+      "creating": "Creating…",
+      "cancel": "Cancel",
+      "titleRequired": "Give the course a Latvian title."
+    },
+    "addModule": {
+      "open": "Add a module",
+      "heading": "Add a module",
+      "intro": "One module is one published document and its test. The module goes to the end of the course.",
+      "document": "Document",
+      "choose": "Choose a document",
+      "option": "{{title}} (version {{version}})",
+      "submit": "Add module",
+      "adding": "Adding…",
+      "cancel": "Cancel",
+      "added": "Module added. Now prepare its questions.",
+      "documentRequired": "Choose a document.",
+      "noDocuments": "No published document is visible to you. Upload a document first.",
+      "uploadLink": "Upload a document",
+      "loadError": "The document list failed to load.",
+      "retry": "Try again",
+      "missing": "The named document is not among the published ones. Choose another."
     }
   },
   "reviews": {

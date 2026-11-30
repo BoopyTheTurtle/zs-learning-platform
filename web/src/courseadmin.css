@@ -63,3 +63,24 @@
 .ca-questions summary {
   cursor: pointer;
 }
+
+/* Forms of course building: new course, add module, edit module. */
+.ca-form input[type="checkbox"] {
+  width: 1.15rem;
+  min-height: 0;
+  height: 1.15rem;
+  padding: 0;
+}
+
+.ca-form .ca-count {
+  justify-self: end;
+}
+
+.ca-outcomes {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.ca-add {
+  margin-top: 1rem;
+}
