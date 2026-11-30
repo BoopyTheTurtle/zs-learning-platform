@@ -24,6 +24,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # de
 docker compose up --build                                                    # closed mode: only web is reachable
 ```
 
+The `web` container is a static web server (nginx or equivalent, replaceable) that serves the built bundle and proxies `/api/core` and `/api/knowledge`. To work on the web app, run the dev server on the host: `cd web && npm ci && npm run dev`. It takes the next free port (5174) while the stack holds 5173.
+
 Add `--profile local-llm` for the Ollama model runtime. Pull model weights once while online: add `-f docker-compose.online.yml`. Never use the dev or online overlays for a demo.
 
 | URL (dev overlay) | Service |

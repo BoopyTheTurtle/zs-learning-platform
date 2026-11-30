@@ -5,8 +5,9 @@ import { useAuth } from "../auth/AuthContext";
 import type { Group } from "../auth/types";
 import { useCoreGet } from "../auth/useCoreGet";
 import { useCorePoll } from "../auth/useCorePoll";
-import type { DashboardLearner, GroupDashboard, InstructorRecommendation } from "../dashboard/types";
-import { displayCode } from "../ui/code";
+import type { CourseProgress } from "../courses/types";
+import type { DashboardCourse, DashboardLearner, GroupDashboard, InstructorRecommendation, ModuleRef } from "../dashboard/types";
+import { displayCode, localized } from "../ui/code";
 import { Meter } from "../ui/marks";
 
 /** NFR-12: a new answer shows within 10 seconds. Polling every 5 seconds leaves room for a slow call. */
@@ -14,6 +15,11 @@ export const DASHBOARD_POLL_MS = 5000;
 
 function time(iso: string | null, language: string): string {
   return iso ? new Date(iso).toLocaleTimeString(language) : "";
+}
+
+/** A module leads to its course in the course administration, the page of it an instructor may open. */
+function moduleLink(module: ModuleRef): string {
+  return `/admin/courses/${encodeURIComponent(module.course_id)}`;
 }
 
 /**
@@ -60,7 +66,7 @@ function InstructorRecommendations({ learners, lang }: { learners: DashboardLear
               {rec.flags.length === 0 && <span className="muted">{t("dashboard.noFlags")}</span>}
               {rec.flags.map((flag) => (
                 <span key={flag.topic}>
-                  {flag.topic}{" "}
+                  {flag.title}{" "}
                   <span className="muted">{t("dashboard.flagLine", { misses: flag.misses, answers: flag.answers })}</span>
                   {flag.critical_misses > 0 && (
                     <>
@@ -69,7 +75,7 @@ function InstructorRecommendations({ learners, lang }: { learners: DashboardLear
                     </>
                   )}
                   <span className="small muted block">
-                    {t("dashboard.lessons")}: {flag.lessons.map((lesson) => `${lesson.id} ${lesson.title}`).join(", ")}
+                    {t("dashboard.modules", { list: flag.modules.map((module) => module.title).join(", ") })}
                   </span>
                 </span>
               ))}
@@ -79,6 +85,18 @@ function InstructorRecommendations({ learners, lang }: { learners: DashboardLear
       )}
     </section>
   );
+}
+
+/** One learner's progress in one course of the group: modules completed and, where the course has one, the final test. */
+function CourseLine({ course, progress, lang }: { course: DashboardCourse; progress: CourseProgress | undefined; lang: "lv" | "en" }) {
+  const { t } = useTranslation();
+  const line = t("dashboard.courseLine", {
+    title: localized(course.title, lang),
+    completed: progress?.modules_completed ?? 0,
+    total: progress?.modules_total ?? course.modules_total,
+  });
+  const finalTest = course.has_final_test && progress?.final_test ? ` · ${t(`dashboard.finalTest.${progress.final_test.state}`)}` : "";
+  return <span className="small block">{line + finalTest}</span>;
 }
 
 function Board({ groupId }: { groupId: string }) {
@@ -130,7 +148,7 @@ function Board({ groupId }: { groupId: string }) {
                   <Meter value={q.miss_rate_percent} crit={q.miss_rate_percent >= 50} label={t("dashboard.missRate", { percent: q.miss_rate_percent })} />
                   <span className="small muted">
                     {t("dashboard.missedOf", { misses: q.misses, answers: q.answers })} ·{" "}
-                    <Link to={`/lessons/${encodeURIComponent(q.lesson_id)}`}>{t("dashboard.lesson", { id: q.lesson_id })}</Link>
+                    <Link to={moduleLink(q.module)}>{t("dashboard.module", { title: q.module.title })}</Link>
                     {q.critical && (
                       <>
                         {" "}
@@ -147,6 +165,25 @@ function Board({ groupId }: { groupId: string }) {
         <InstructorRecommendations learners={board.learners} lang={lang} />
       </div>
 
+      <section className="panel" aria-labelledby="weak-topics-title">
+        <h2 id="weak-topics-title">{t("dashboard.weakTopics")}</h2>
+        {board.weak_topics.length === 0 ? (
+          <p className="muted">{t("dashboard.noWeakTopics")}</p>
+        ) : (
+          <ul className="plain-list">
+            {board.weak_topics.map((topic) => (
+              <li key={topic.topic}>
+                <strong>{topic.title}</strong>
+                <span className="small muted">
+                  {t("dashboard.weakLearners", { count: topic.learners })} ·{" "}
+                  {t("dashboard.flagLine", { misses: topic.misses, answers: topic.answers })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="stack" aria-labelledby="learners-title">
         <h2 id="learners-title">{t("dashboard.learners")}</h2>
         {board.learners.length === 0 ? (
@@ -157,7 +194,8 @@ function Board({ groupId }: { groupId: string }) {
               <thead>
                 <tr>
                   <th>{t("dashboard.colLearner")}</th>
-                  <th>{t("dashboard.colLessons")}</th>
+                  <th>{t("dashboard.colModules")}</th>
+                  <th>{t("dashboard.colCourses")}</th>
                   <th>{t("dashboard.colAnswers")}</th>
                   <th>{t("dashboard.colWeak")}</th>
                   <th>{t("dashboard.colLast")}</th>
@@ -168,7 +206,12 @@ function Board({ groupId }: { groupId: string }) {
                   <tr key={learner.id} className={learner.weak_topics.length > 0 ? "row-flag" : undefined}>
                     <td className="mono nowrap">{displayCode(learner.id)}</td>
                     <td className="nowrap">
-                      {t("dashboard.lessonsOf", { passed: learner.lessons_passed, total: learner.lessons_total })}
+                      {t("dashboard.modulesOf", { completed: learner.modules_completed, total: learner.modules_total })}
+                    </td>
+                    <td>
+                      {board.courses.map((course) => (
+                        <CourseLine key={course.id} course={course} progress={learner.courses.find((p) => p.course_id === course.id)} lang={lang} />
+                      ))}
                     </td>
                     <td className="nowrap">{t("dashboard.answersOf", { misses: learner.misses, answers: learner.answers })}</td>
                     <td>{learner.weak_topics.length > 0 ? learner.weak_topics.join(", ") : "–"}</td>
