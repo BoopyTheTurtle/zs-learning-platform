@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from app import seed
 from app.config import Settings, get_settings
 from app.db import make_engine
-from app.deps import get_conn
+from app.deps import get_conn, get_db
 from app.main import app
 from tests import pg as pg_helper
 
@@ -59,14 +59,17 @@ def client_as():
 
 @pytest.fixture(scope="session")
 def core_engine(pg):
-    """The real schema (migrations at head) with the demo seed, on the `core_app` role."""
-    url = pg.url_for("core_app")
+    """The real schema with the demo seed, on the `core_app` role.
+
+    `core_owner` runs the migrations, as the container start does; the seed and every request
+    run as `core_app`.
+    """
     root = Path(__file__).resolve().parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
-    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    config.set_main_option("sqlalchemy.url", pg.url_for("core_owner").replace("%", "%%"))
     command.upgrade(config, "head")
-    engine = make_engine(url)
+    engine = make_engine(pg.url_for("core_app"))
     with engine.begin() as conn:
         seed.seed(conn, PASSWORD)
     yield engine
@@ -82,6 +85,7 @@ def db_app(core_engine):
             yield conn
 
     app.dependency_overrides[get_conn] = connection
+    app.dependency_overrides[get_db] = lambda: core_engine
     yield app
 
 

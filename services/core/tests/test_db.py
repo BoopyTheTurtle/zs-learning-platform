@@ -1,4 +1,4 @@
-"""NFR-07, ADR-0002: core owns its schema, its role, and its migration history.
+"""NFR-07, ADR-0002: core owns its schema, its roles, and its migration history.
 
 ADR-0015, #171: the tables of the retired lesson model are gone at head."""
 
@@ -31,9 +31,9 @@ def test_to_sqlalchemy_url_selects_the_psycopg_driver():
 
 
 def test_upgrade_records_the_head_revision_in_the_core_schema(pg):
-    config = alembic_config(pg.url_for("core_app"))
+    config = alembic_config(pg.url_for("core_owner"))
     command.upgrade(config, "head")
-    with psycopg.connect(pg.url_for("core_app")) as conn:
+    with psycopg.connect(pg.url_for("core_owner")) as conn:
         rows = conn.execute("SELECT version_num FROM core.alembic_version").fetchall()
     assert rows == [(ScriptDirectory.from_config(config).get_current_head(),)]
 
@@ -45,7 +45,7 @@ def test_migration_history_has_a_single_head():
 
 
 def test_upgrade_can_run_twice(pg):
-    config = alembic_config(pg.url_for("core_app"))
+    config = alembic_config(pg.url_for("core_owner"))
     command.upgrade(config, "head")
     command.upgrade(config, "head")
 
@@ -70,7 +70,7 @@ def core_tables(url: str) -> set[str]:
 
 
 def test_nfr07_the_retired_lesson_tables_are_gone_at_head(pg):
-    url = pg.url_for("core_app")
+    url = pg.url_for("core_owner")
     command.upgrade(alembic_config(url), "head")
     tables = core_tables(url)
     assert not RETIRED_TABLES & tables
@@ -95,16 +95,18 @@ VALUES ('zs-k4m7q2x9', '9.1', 'in_progress');
 """
 
 
-def test_nfr07_the_downgrade_recreates_the_retired_tables_and_the_upgrade_drops_them(core_engine):
+def test_nfr07_the_downgrade_recreates_the_retired_tables_and_the_upgrade_drops_them(
+    pg, core_engine
+):
     """The upgrade drops the tables with rows in them, as an existing database holds them. The
     round trip touches only the retired tables, so the shared database stays usable."""
-    url = core_engine.url.render_as_string(hide_password=False).replace("+psycopg", "")
+    url = pg.url_for("core_owner")  # migrations run as the owner role (#189)
     config = alembic_config(url)
     kept = core_tables(url)
     with core_engine.connect() as conn:
         users = conn.execute(text("SELECT count(*) FROM core.users")).scalar()
     try:
-        command.downgrade(config, "module_outcomes")
+        command.downgrade(config, "core_app_grants")
         assert core_tables(url) == kept | RETIRED_TABLES
         with psycopg.connect(url, autocommit=True) as conn:
             conn.execute(LEGACY_ROWS)
@@ -116,7 +118,7 @@ def test_nfr07_the_downgrade_recreates_the_retired_tables_and_the_upgrade_drops_
 
 
 def test_engine_scopes_queries_to_the_core_schema(pg):
-    engine = db.make_engine(pg.url_for("core_app"))
+    engine = db.make_engine(pg.url_for("core_owner"))
     with engine.begin() as conn:
         assert conn.execute(text("SHOW search_path")).scalar() == "core"
         conn.execute(text("CREATE TABLE probe_scope (id int)"))

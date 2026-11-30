@@ -96,7 +96,8 @@ def test_sec25_a_removed_entry_breaks_the_chain(core_engine, pg):
 def test_sec25_the_application_role_cannot_change_or_remove_entries(core_engine, statement):
     with core_engine.begin() as conn:
         audit.append(conn, "zs-a", "test.row", "t")
-    with pytest.raises(DBAPIError, match="append-only"):
+    # `core_app` holds SELECT and INSERT only (#189); test_role_split.py proves the trigger.
+    with pytest.raises(DBAPIError, match="permission denied"):
         with core_engine.begin() as other:
             other.execute(text(statement))
 

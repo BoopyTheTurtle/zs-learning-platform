@@ -24,7 +24,7 @@ A learning platform for the Latvian National Guard (Zemessardze). Prototype due 
 | `services/core/` | FastAPI: identity, courses, quizzes, progress, recommendations, proposals, audit | A, Em |
 | `services/knowledge/` | FastAPI: ingestion, versions, index, search, answers | A, Ed |
 | `services/ai-gateway/` | FastAPI: OpenAI-compatible model gateway | Ed |
-| `web/` | Vite, React, TypeScript; Latvian first | S |
+| `web/` | Vite, React, TypeScript; Latvian first. The image serves the built bundle from a static server (nginx or equivalent, replaceable) | S |
 | `contracts/` | OpenAPI files, the source of truth for service interfaces | all |
 | `infra/` | Postgres init (schemas and roles), compose helpers | Ed |
 | `eval/` | Latvian eval set and harness | Ed |
@@ -40,17 +40,19 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # de
 docker compose up --build       # closed mode: only web is reachable; local LLM: --profile local-llm
 bash scripts/check.sh           # lint and test everything, as CI does
 bash scripts/verify-closed-mode.sh   # prove no service can reach the internet in closed mode
+bash infra/postgres/move-to-owner-role.sh <compose project>   # once per database built before #189: dry run; --apply commits (docs/WORKFLOW.md)
 bash scripts/pull-models.sh          # once, online: pull the local models named in .env
 bash scripts/gateway-smoke.sh        # chat and embeddings through the gateway on the local model
 cd services/<name> && uv run pytest        # one service
 cd services/<name> && uv run uvicorn app.main:app --reload --port <port>
-cd services/<core|knowledge> && uv run alembic upgrade head                  # needs CORE_DATABASE_URL / KNOWLEDGE_DATABASE_URL_RW
+cd services/<core|knowledge> && uv run alembic upgrade head                  # needs CORE_MIGRATION_DATABASE_URL (role core_owner) / KNOWLEDGE_DATABASE_URL_RW
 cd services/<core|knowledge> && uv run alembic revision -m "what changed"   # new migration; never edit a merged one
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:55432/postgres uv run pytest   # database tests on your own Postgres; unset uses an embedded one
-cd web && npm ci && npm run dev
+cd web && npm ci && npm run dev            # dev server on the host; no compose file runs it
+cd web && npm run lint && npm test         # type check and the web tests, as CI runs them
 ```
 
-Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postgres 5432, ollama 11434. Closed mode publishes only web.
+Ports (dev overlay): web 5173, core 8001, knowledge 8002, ai-gateway 8003, postgres 5432, ollama 11434. Closed mode publishes only web. The host dev server takes 5173, or 5174 while the stack's web holds 5173.
 
 ## Working rules
 

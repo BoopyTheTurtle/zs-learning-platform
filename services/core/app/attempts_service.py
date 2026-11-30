@@ -11,9 +11,10 @@ Scoring is by rule and happens at submit:
 - single choice: right when the chosen option is the one correct option;
 - multi select: all or nothing. Right only when the chosen set equals the correct set. A missing
   correct option or an extra wrong one makes the answer wrong; there is no partial credit;
-- free text: with grader `ai` and the AI switched on, the gateway grades it and core stores the
-  grade only if the quote checks out (`ai_grading`, #105); otherwise, and with grader `human`,
-  the answer is stored and left `pending` for a human. An empty answer is wrong at once.
+- free text: with grader `ai` and the AI switched on, the gateway grades it after the answers
+  are stored and core keeps the grade only if the quote checks out (`ai_grading`, #105, #178);
+  otherwise, and with grader `human`, the answer stays `pending` for a human. An empty answer
+  is wrong at once.
 A question left out counts as wrong. The score is the share of right answers, in whole percent
 with halves rounded up. While any answer is pending the attempt is `awaiting_review` and has no
 score. A test passes at its pass mark (default 80). Retries are unlimited unless the test has
@@ -21,10 +22,11 @@ score. A test passes at its pass mark (default 80). Retries are unlimited unless
 """
 
 import uuid
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection, Row, func, insert, select, text, update
+from sqlalchemy import Connection, Engine, Row, func, insert, select, text, update
 
 from app import audit, course_progress, tests_service
 from app.ai_grading import AiGrade, FreeTextGrader, NoGrade
@@ -220,64 +222,31 @@ def _is_demo(conn: Connection, learner_id: str) -> bool:
     return bool(conn.execute(select(users.c.demo).where(users.c.id == learner_id)).scalar())
 
 
-def _ai_grade_or_reason(
-    conn: Connection,
-    grader: FreeTextGrader,
-    learner_id: str,
-    snapshot: dict[str, Any],
-    words: str,
-) -> tuple[AiGrade | None, str | None]:
-    """The AI's grade of a non-empty free-text answer, or why it waits for a human."""
+@dataclass(frozen=True)
+class _Waiting:
+    """A stored free-text answer the AI is about to grade."""
+
+    answer_id: UUID
+    question: Row
+    words: str
+
+
+def _review_reason(conn: Connection, snapshot: dict[str, Any]) -> tuple[str, bool]:
+    """Why a non-empty free-text answer waits, and whether the AI is to grade it. One the AI
+    will grade waits as `ai_off` until its grade is stored: if the model never answers, that
+    is the truth."""
     if snapshot["grader"] != "ai":
-        return None, "grader_human"
-    if not ai_enabled(conn):
-        return None, "ai_off"
-    outcome = grader.grade(snapshot, words, _is_demo(conn, learner_id))
-    if isinstance(outcome, NoGrade):
-        return None, outcome.reason
-    return outcome, None
+        return "grader_human", False
+    return "ai_off", ai_enabled(conn)
 
 
-def _store_ai_grade(
-    conn: Connection, learner_id: str, answer_id: UUID, q: Row, grade: AiGrade
-) -> None:
-    conn.execute(
-        insert(learning_grades).values(
-            id=uuid.uuid4(),
-            answer_id=answer_id,
-            verdict=grade.verdict,
-            evaluated_by="ai",
-            reason=grade.reason,
-            quote=grade.quote,
-            source_page=grade.page,
-            points=grade.points,
-            generation=grade.generation,
-        )
-    )
-    audit.append(
-        conn,
-        "service:core",
-        "grade.ai",
-        f"answer/{answer_id}",
-        {
-            **grade.generation,
-            "verdict": grade.verdict,
-            "question_id": str(q.question_id),
-            "question_version": q.question_version,
-            "learner_id": learner_id,
-        },
-    )
-
-
-def submit_attempt(
-    conn: Connection,
-    learner_id: str,
-    attempt: Row,
-    submitted: list[dict[str, Any]],
-    grader: FreeTextGrader,
-) -> None:
-    """Check, score, and store the answers; update the module's progress (module tests).
-    Nothing is stored when an answer is refused."""
+def _store_answers(
+    conn: Connection, learner_id: str, attempt_id: str, submitted: list[dict[str, Any]]
+) -> tuple[Row, list[_Waiting], bool]:
+    """Phase one of submit: check and store every answer, grade by rule, score the attempt.
+    Returns the attempt, the answers the AI is to grade, and whether the learner is a demo
+    account. Nothing is stored when an answer is refused."""
+    attempt = own_attempt(conn, learner_id, attempt_id, lock=True)
     if attempt.state != "open":
         raise DomainError(409, "already_submitted", "the attempt was already submitted")
     questions = {q.question_id: q for q in _attempt_questions(conn, attempt.id)}
@@ -291,23 +260,14 @@ def submit_attempt(
         _check_shape(questions[question_id], answer)
         given[question_id] = answer
 
-    correct = pending = 0
+    waiting: list[_Waiting] = []
     for q in questions.values():
         answer = given.get(q.question_id, {})
         free = q.snapshot["type"] == "free_text"
         words = (answer.get("text") or "").strip()
-        ai_grade, review_reason = (
-            _ai_grade_or_reason(conn, grader, learner_id, q.snapshot, words)
-            if free and words
-            else (None, None)
-        )
-        waits = free and bool(words) and ai_grade is None  # waits for a human grade
-        if ai_grade is not None:
-            right = ai_grade.verdict == "correct"
-        elif waits:
-            right = None
-        else:
-            right = not free and is_right(q.snapshot, answer.get("option_ids", []))
+        waits = free and bool(words)  # waits for the AI's grade or a human's
+        right = None if waits else not free and is_right(q.snapshot, answer.get("option_ids", []))
+        review_reason, for_ai = _review_reason(conn, q.snapshot) if waits else (None, False)
         answer_id = uuid.uuid4()
         conn.execute(
             insert(learning_answers).values(
@@ -319,15 +279,12 @@ def submit_attempt(
                 answer_text=words if free else None,
                 correct=right,
                 grade_state="pending" if waits else "graded",
-                review_reason=review_reason if waits else None,
+                review_reason=review_reason,
             )
         )
+        if for_ai:
+            waiting.append(_Waiting(answer_id, q, words))
         if waits:
-            pending += 1
-            continue
-        correct += right
-        if ai_grade is not None:
-            _store_ai_grade(conn, learner_id, answer_id, q, ai_grade)
             continue
         conn.execute(
             insert(learning_grades).values(
@@ -337,19 +294,116 @@ def submit_attempt(
                 evaluated_by="rule",
             )
         )
-    total = len(questions)
-    score = None if pending else percent(correct, total)
+    conn.execute(
+        update(learning_test_attempts)
+        .where(learning_test_attempts.c.id == attempt.id)
+        .values(state="submitted", submitted_at=func.now())
+    )
+    rescore(conn, attempt)
+    return attempt, waiting, _is_demo(conn, learner_id)
+
+
+def _store_outcome(
+    conn: Connection, attempt: Row, waiting: _Waiting, outcome: AiGrade | NoGrade
+) -> None:
+    """Phase three of submit, once per AI-gradable answer: store the AI's grade with its audit
+    event and rescore the attempt, or note why the answer goes to a human. A human grade
+    stored while the model worked stands, and so does the AI switch turned off meanwhile: the
+    AI's late result is discarded."""
+    answer = conn.execute(
+        select(learning_answers).where(learning_answers.c.id == waiting.answer_id).with_for_update()
+    ).first()
+    if answer is None or answer.grade_state != "pending":
+        return
+    if isinstance(outcome, AiGrade) and not ai_enabled(conn):
+        outcome = NoGrade("ai_off")
+    if isinstance(outcome, NoGrade):
+        conn.execute(
+            update(learning_answers)
+            .where(learning_answers.c.id == answer.id)
+            .values(review_reason=outcome.reason)
+        )
+        return
+    q = waiting.question
+    conn.execute(
+        insert(learning_grades).values(
+            id=uuid.uuid4(),
+            answer_id=answer.id,
+            verdict=outcome.verdict,
+            evaluated_by="ai",
+            reason=outcome.reason,
+            quote=outcome.quote,
+            source_page=outcome.page,
+            points=outcome.points,
+            generation=outcome.generation,
+        )
+    )
+    conn.execute(
+        update(learning_answers)
+        .where(learning_answers.c.id == answer.id)
+        .values(correct=outcome.verdict == "correct", grade_state="graded", review_reason=None)
+    )
+    # The attempt before the audit log, as a human grade takes them: one lock order for both.
+    rescore(conn, attempt)
+    audit.append(
+        conn,
+        "service:core",
+        "grade.ai",
+        f"answer/{answer.id}",
+        {
+            **outcome.generation,
+            "verdict": outcome.verdict,
+            "question_id": str(q.question_id),
+            "question_version": q.question_version,
+            "learner_id": attempt.learner_id,
+        },
+    )
+
+
+def submit_attempt(
+    engine: Engine,
+    learner_id: str,
+    attempt_id: str,
+    submitted: list[dict[str, Any]],
+    grader: FreeTextGrader,
+) -> None:
+    """Submit in three phases, so a slow model holds no transaction and no lock (#178).
+
+    One short transaction stores every answer, grades by rule, and scores the attempt. The
+    model then grades the free-text answers with no connection held. One short transaction per
+    AI grade stores it with its audit event and rescores the attempt. If the grader fails in
+    between, the attempt stays submitted and the answer waits for a human."""
+    with engine.begin() as conn:
+        attempt, waiting, demo = _store_answers(conn, learner_id, attempt_id, submitted)
+    for one in waiting:
+        outcome = grader.grade(one.question.snapshot, one.words, demo)
+        with engine.begin() as conn:
+            _store_outcome(conn, attempt, one, outcome)
+
+
+def rescore(conn: Connection, attempt: Row) -> None:
+    """The one step that scores a submitted attempt (#177): count its answers, set the score,
+    the pass state, and the status, then recompute the module's progress (LRN-09). While an
+    answer is pending the attempt is `awaiting_review` and has no score. Submit and every
+    later grade run it, so an attempt has one way to become final."""
+    a = learning_answers
+    counts = conn.execute(
+        select(
+            func.count().label("total"),
+            func.count().filter(a.c.correct.is_(True)).label("correct"),
+            func.count().filter(a.c.grade_state == "pending").label("pending"),
+        ).where(a.c.attempt_id == attempt.id)
+    ).one()
+    score = None if counts.pending else percent(counts.correct, counts.total)
     conn.execute(
         update(learning_test_attempts)
         .where(learning_test_attempts.c.id == attempt.id)
         .values(
-            state="submitted",
-            submitted_at=func.now(),
-            status="awaiting_review" if pending else "final",
-            total=total,
-            correct=correct,
+            status="awaiting_review" if counts.pending else "final",
+            total=counts.total,
+            correct=counts.correct,
             score_percent=score,
-            passed=None if pending else score >= attempt.pass_mark_percent,
+            passed=None if counts.pending else score >= attempt.pass_mark_percent,
         )
     )
     record_result(conn, attempt)

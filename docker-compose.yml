@@ -18,6 +18,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-zs}
+      CORE_OWNER_DB_PASSWORD: ${CORE_OWNER_DB_PASSWORD:?set CORE_OWNER_DB_PASSWORD}
       CORE_DB_PASSWORD: ${CORE_DB_PASSWORD}
       KNOWLEDGE_RW_DB_PASSWORD: ${KNOWLEDGE_RW_DB_PASSWORD}
       KNOWLEDGE_AI_RO_DB_PASSWORD: ${KNOWLEDGE_AI_RO_DB_PASSWORD}
@@ -52,6 +53,7 @@ services:
       GATEWAY_REASONING_EFFORT: ${GATEWAY_REASONING_EFFORT:-}
       GATEWAY_MAX_TOKENS_PER_REQUEST: ${GATEWAY_MAX_TOKENS_PER_REQUEST:-16000}
       GATEWAY_STREAM_UPSTREAM: ${GATEWAY_STREAM_UPSTREAM:-true}
+      GATEWAY_ALLOWED_CALLERS: ${GATEWAY_ALLOWED_CALLERS:-service:core,service:knowledge}
       GATEWAY_EXTERNAL_HOSTS: ${GATEWAY_EXTERNAL_HOSTS:-}
     networks:
       app: {}
@@ -86,7 +88,10 @@ services:
       CORE_ENV: ${CORE_ENV:?set CORE_ENV to dev or prod}
       # Demo users exist only where this is 1. Production sets CORE_SEED_DEMO=0.
       CORE_SEED_DEMO: ${CORE_SEED_DEMO:-1}
+      # core_app serves. core_owner owns the schema and runs the migrations at start; the start
+      # command drops the owner's connection before the server runs (SEC-25).
       CORE_DATABASE_URL: postgresql://core_app:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
+      CORE_MIGRATION_DATABASE_URL: postgresql://core_owner:${CORE_OWNER_DB_PASSWORD:?set CORE_OWNER_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-zs}
       CORE_KNOWLEDGE_URL: http://knowledge:8002
       CORE_GATEWAY_URL: http://ai-gateway:8003
       CORE_QUESTION_DRAFT_MAX_TOKENS: ${CORE_QUESTION_DRAFT_MAX_TOKENS:-12000}
@@ -97,7 +102,8 @@ services:
       app: {}
       data: {}
 
-  # The only service the browser reaches. It proxies /api/* to core and knowledge over `app`.
+  # The only service the browser reaches: a static server with the built bundle. It proxies
+  # /api/core and /api/knowledge over `app`, and the gateway's health check alone.
   web:
     build: ./web
     environment:

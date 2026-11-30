@@ -6,10 +6,11 @@ upgrade keeps none. The audit log is untouched: old `content.approve` entries st
 chain still verifies.
 
 The downgrade recreates the tables empty, in the shape revisions 0003 and 0004 gave them. It
-brings back no row.
+brings back no row. It runs after `core_app_grants`, which grants on these tables while they
+still exist.
 
 Revision ID: drop_lesson_model
-Revises: module_outcomes
+Revises: core_app_grants
 Create Date: 2026-11-30 10:00
 """
 
@@ -18,7 +19,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 revision = "drop_lesson_model"
-down_revision = "module_outcomes"
+down_revision = "core_app_grants"
 branch_labels = None
 depends_on = None
 
@@ -231,3 +232,6 @@ def _create_lesson_test_tables() -> None:
 def downgrade() -> None:
     _create_content_tables()
     _create_lesson_test_tables()
+    # The owner role creates them, so `core_app` gets its row rights again (#189).
+    for table in RETIRED:
+        op.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON {SCHEMA}.{table} TO core_app")

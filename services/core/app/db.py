@@ -1,4 +1,7 @@
-"""Database access for core: one engine on the `core_app` role, scoped to the `core` schema."""
+"""Database access for core: one engine on the `core_app` role, scoped to the `core` schema.
+
+`core_app` serves and owns nothing. `core_owner` owns the schema and runs the migrations.
+"""
 
 from functools import lru_cache
 

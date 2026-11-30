@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { matchPath } from "react-router-dom";
 import type { Role } from "./auth/types";
 import AccessPage from "./pages/AccessPage";
 import AdminPage from "./pages/AdminPage";
@@ -67,4 +68,15 @@ export const routes: AppRoute[] = [
 
 export function visibleTo(route: AppRoute, roles: Role[]): boolean {
   return route.roles === "any" || route.roles.some((role) => roles.includes(role));
+}
+
+/**
+ * Where a sign-in lands (#188): the recorded path when it is a page of this app that the roles may
+ * open, otherwise home. Only a path that matches a route above passes, so nothing leaves the app.
+ */
+export function landing(from: unknown, roles: Role[]): string {
+  if (typeof from !== "string") return "/";
+  const pathname = from.split("?")[0];
+  const route = routes.find((candidate) => matchPath(candidate.path, pathname));
+  return route && visibleTo(route, roles) ? from : "/";
 }

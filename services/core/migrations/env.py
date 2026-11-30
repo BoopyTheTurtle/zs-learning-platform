@@ -10,9 +10,14 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Tests and tooling may set sqlalchemy.url on the config; otherwise use the service setting.
-url = config.get_main_option("sqlalchemy.url") or get_settings().database_url
+# Migrations run as the role that owns the schema. CORE_DATABASE_URL never stands in: it is the
+# serving role, which owns nothing (SEC-25).
+url = config.get_main_option("sqlalchemy.url") or get_settings().migration_database_url
 if not url:
-    raise RuntimeError("CORE_DATABASE_URL is not set")
+    raise RuntimeError(
+        "CORE_MIGRATION_DATABASE_URL is not set. Migrations run as core_owner, the role that "
+        "owns the core schema; CORE_DATABASE_URL (core_app) serves and cannot migrate."
+    )
 
 # The version table lives in the service's own schema, so each service tracks its own history.
 OPTIONS = {

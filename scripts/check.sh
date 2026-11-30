@@ -14,4 +14,4 @@ echo "== eval"
 (cd eval && uv sync -q && uv run ruff check . && uv run ruff format --check . && uv run pytest -q)
 
 echo "== web"
-(cd web && npm ci --silent && npm run lint && npm run build)
+(cd web && npm ci --silent && npm run lint && npm test && npm run build)
