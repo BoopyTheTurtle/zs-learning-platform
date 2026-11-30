@@ -15,6 +15,31 @@ info:
     deprecated and leave the contract once the service and the web drop them.
     Every document renders to a PDF and to page images (DOC-11). Pages count from 1; for a
     PPTX a page is a slide.
+    Access (spec #215; ticket #252 serves the audience, ticket #251 the claims). A caller
+    reaches a document's content only when two things hold. Clearance: the document's
+    classification is at or below the caller's `clearance`. Audience: the document's
+    `audience` is empty, or it holds one of the group IDs in the caller's `groups` claim.
+    The audience does not bind the document's creator (`created_by`) or a caller with the
+    content_owner or admin role, who manage documents. A service principal has no groups and
+    reaches only documents with an empty audience. Every route that returns document content
+    applies both checks in the statement that reads it: search, answers, the page list, page
+    images, page text, the PDF, version detail, chunks, the original, and the document and
+    version lists. Outside the audience a document answers exactly as a missing one: the
+    same 404 with the same code, and no entry in a list, a search, or an answer. A hosted
+    provider still receives public text only (ADR-0014).
+
+
+    Token. The bearer token is core's (`TokenResponse` in the core contract). This service
+    reads `sub`, `roles`, `clearance`, `groups`, and `iat`, and trusts `groups` as it trusts
+    `clearance`. A service that calls for a user passes that user's token. Freshness: the
+    service reads the user's access-changed stamp from core
+    (`GET /v1/users/{user_id}/access-stamp`) and answers 401 with code `token_stale` to a
+    token issued before it, so a removed member or a lowered clearance loses access at the
+    next request, not at the token's expiry. It may cache a stamp for a configured time,
+    2 seconds by default. When core cannot be asked it fails closed: 503 with code
+    `access_check_unavailable`.
+
+
     Markers. An operation with `x-status: planned` is agreed and not served yet; `x-planned-by`
     names the ticket that implements it and removes both lines. The contract test skips a
     planned operation. A field with `x-added-by` entered the contract in that ticket; the
@@ -58,6 +83,22 @@ paths:
         supported, or the document is marked as state-secret material. Success writes the
         audit event `version.upload` with the actor, the document, the version, and the
         classification.
+        Audience (ticket #252). The form may name the groups the document is for, by repeating
+        the `audience` field; without it the document is open to everyone with the clearance.
+        The rule of `PUT /v1/documents/{document_id}/audience` about whose groups an
+        instructor may name applies.
+        Background ingestion (ticket #254). From that ticket the call returns before
+        extraction starts: it checks the caller's role, the form, the size, the type, the
+        state-secret mark, and a duplicate, stores the file, and answers 202 with the version
+        in status `uploaded` and its `ingestion`. A worker in this service then runs the
+        stages `scan`, `extract`, `render`, and `index` (chunking and embedding) in order,
+        each with its own status and error. The version is published, and the audit event
+        written, when the last stage succeeds; until then no search, answer, or page shows
+        it, and only its uploader and the curators see it. Upload is still approval
+        (ADR-0016): nobody approves afterwards. A failed stage publishes nothing and leaves
+        the reason in `ingestion`; `POST /v1/versions/{version_id}/ingestion/retry` resumes
+        there. The page polls `GET /v1/versions/{version_id}`. Until ticket #254 the call
+        answers 201 as described above.
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -67,6 +108,11 @@ paths:
       responses:
         "201":
           description: Document created; version 1 is published
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UploadResult"}
+        "202":
+          description: Document created; version 1 is stored and its ingestion is queued (from ticket #254)
           content:
             application/json:
               schema: {$ref: "#/components/schemas/UploadResult"}
@@ -99,6 +145,10 @@ paths:
         form must equal the document's classification; when absent, the document's applies. A
         file identical to any earlier version of the document returns 409. Success writes the
         audit events `version.upload` and, when a version was replaced, `version.supersede`.
+        From ticket #254 the call answers 202 and the stages run in the background, as for a
+        new document. The current version stays published until the new one's last stage
+        succeeds; supersession happens in that same transaction. A new version keeps the
+        document's audience.
       security: [{bearer: []}]
       parameters:
         - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -113,12 +163,53 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/UploadResult"}
+        "202":
+          description: Version stored; its ingestion is queued (from ticket #254)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UploadResult"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
         "413": {$ref: "#/components/responses/Error"}
         "422": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
+  /v1/documents/{document_id}/audience:
+    put:
+      x-status: planned
+      x-planned-by: "#252"
+      summary: Set the groups a document is for (the document's uploader or a curator)
+      description: >
+        Replaces the document's audience with `group_ids` (DOC-06, SEC-03). An empty list
+        opens the document to everyone with the clearance. The change applies to every
+        version and at the next request: a search, an answer, a page, or a download that
+        starts after it already uses the new audience. Nothing is re-indexed. The caller must
+        hold the content_owner or admin role, or be the instructor who created the document
+        (`created_by`); anyone else gets 403 `role_not_permitted`. An instructor may name
+        only groups from their own `groups` claim, else 422 `audience_group_not_allowed`; a
+        content owner or an administrator may name any group ID. The service cannot check
+        that a group exists; an ID that no token carries admits nobody. A document that does
+        not exist, or that the caller may not reach, is 404 `document_not_found`. Setting the
+        audience it already has changes nothing and writes no event. A change writes the
+        audit event `document.audience` with the actor, the document as target, and the
+        group IDs `added` and `removed`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: document_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AudienceChange"}
+      responses:
+        "200":
+          description: The document with its audience
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Document"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
   /v1/documents/{document_id}/safety-critical:
     put:
       x-status: planned
@@ -180,6 +271,30 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
         "503": {$ref: "#/components/responses/Error"}
+  /v1/versions/{version_id}/ingestion/retry:
+    post:
+      x-status: planned
+      x-planned-by: "#254"
+      summary: Retry the failed stage of a version's ingestion (curators and the uploader)
+      description: >
+        Resumes ingestion at the stage that failed; the stages already done are kept, and the
+        file is not uploaded again. The version's `ingestion.state` returns to `queued`. A
+        version whose ingestion did not fail answers 409 `ingestion_not_failed`; one that
+        failed for a reason a retry cannot cure (`ingestion.retryable` false, for example
+        `malware_detected` or `unsupported_type`) answers 409 `ingestion_not_retryable`. Same
+        access rule as `GET /v1/versions/{version_id}`. The page then polls that route.
+      security: [{bearer: []}]
+      parameters:
+        - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "202":
+          description: The version, queued again
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Version"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/withdraw:
     post:
       summary: Withdraw a published version; removes its chunks and embeddings at once (content owner, admin, or the uploader)
@@ -193,6 +308,9 @@ paths:
         principal including the AI principal, gets 403 (ADR-0003). Success writes the audit
         event `version.withdraw` with the actor, who may be the uploader. After withdrawal the page images and the PDF
         answer 404 to every caller except a content_owner or admin.
+        From ticket #254 the operation also takes a version whose ingestion has not finished
+        or has failed: the worker stops, the version becomes `withdrawn` without ever being
+        published, and `ingestion.state` reads `stopped`.
       security: [{bearer: []}]
       parameters:
         - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -467,9 +585,15 @@ paths:
         unreachable or the gateway refuses the query's classification, the service falls back
         to keyword search and says so in `mode`. Any authenticated principal may search,
         including the AI service principal (`knowledge:read`).
-        From ticket #247 the service records each search in its own store as `search.query`:
-        the result count, the mode, and the normalized terms, with no user ID and no raw
-        query. `GET /v1/gaps/empty-searches` counts the ones that found nothing.
+        From ticket #247 the service records each search in its own store: the result
+        count, the mode, and the normalized terms, with no user ID and no raw query.
+        `GET /v1/gaps/empty-searches` counts the ones that found nothing.
+        Audit (ticket #255, SEC-09). Each search also reports a `search.query` event to core's
+        audit log: the searcher as actor, the result count, and the mode. The event holds no
+        query text and no terms, and the stored terms hold no user, so neither record gives
+        both.
+        Limit (ticket #255, NFR-10). Over the per-user limit the route answers 429 with
+        `Retry-After`; see the `RateLimited` response.
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -484,6 +608,7 @@ paths:
               schema: {$ref: "#/components/schemas/SearchResponse"}
         "401": {description: Missing or invalid bearer token}
         "422": {description: The query is empty or too long}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "503": {$ref: "#/components/responses/Error"}
   /v1/answer:
     post:
@@ -541,6 +666,8 @@ paths:
         deployment or when the asker is a demo account; otherwise only the stems. How long it
         keeps outcomes is configuration. The response's `answer_id` lets the asker rate the
         answer once (`POST /v1/answers/{answer_id}/rating`).
+        Limit (ticket #255). Over the per-user limit of answers per minute the route answers
+        429 with `Retry-After`, before it retrieves or calls a model.
       security: [{bearer: []}]
       requestBody:
         required: true
@@ -555,6 +682,7 @@ paths:
               schema: {$ref: "#/components/schemas/AnswerResponse"}
         "401": {description: Missing or invalid bearer token}
         "422": {description: "The question is empty or too long, or `scope` is malformed (no `document_id`, a `page` below 1, another key)"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "503": {$ref: "#/components/responses/Error"}
   /v1/answers/{answer_id}/rating:
     post:
@@ -717,8 +845,28 @@ paths:
         "422": {description: "`eval_case` is missing or not a boolean"}
 components:
   securitySchemes:
-    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Core's token. Claims this service reads: `sub` (pseudonymous ID), `roles`,
+        `clearance`, `groups` (the IDs of the user's groups; absent reads as none), `iat`.
+        A token issued before the user's access-changed stamp answers 401 `token_stale`.
   responses:
+    RateLimited:
+      description: >
+        The caller passed the limit of searches or answers per minute. The limit counts per
+        user (`sub`) and is configuration: 30 searches and 10 answers per minute by default.
+        A call that core makes for a user counts for that user. Nothing was retrieved and
+        no model was called. Retry after the stated time.
+      headers:
+        Retry-After:
+          description: Whole seconds until the caller may ask again, at least 1
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
     Forbidden:
       description: >
         The caller lacks an uploading role, is a service principal, or lacks the clearance
@@ -744,7 +892,12 @@ components:
         role_not_permitted, classification_above_clearance; 404 version_not_found; 409
         version_not_published; 422 classification_invalid. Safety-critical flag - 403
         role_not_permitted; 404 document_not_found (also for a document above the caller's
-        clearance). Rating - 404 answer_not_found; 409 already_rated. Eval case - 404
+        clearance). Rating - 404 answer_not_found; 409 already_rated. Audience - 403
+        role_not_permitted; 404 document_not_found; 422 audience_group_not_allowed,
+        audience_invalid. Ingestion retry - 404 version_not_found; 409 ingestion_not_failed,
+        ingestion_not_retryable. Every route - 401 token_stale (the token is older than the
+        user's access-changed stamp); 503 access_check_unavailable. Search and answer - 429
+        rate_limited. Eval case - 404
         outcome_not_found; 409 question_not_stored. Pages, page image, PDF - 403 role_not_permitted (service principals);
         404 version_not_found (also for a version that is not published and a document above
         the caller's clearance), page_not_found; 503 storage_unavailable. Deprecated approve
@@ -781,6 +934,10 @@ components:
         `published`; a version that fails a check is never stored. The older values
         `extracted`, `in_review`, `approved`, `revoked`, and `rejected` are gone; the service
         migrates `approved` to `published` and `revoked` to `withdrawn` in ticket #93.
+        From ticket #254 a version is stored at upload and moves through the values as its
+        stages succeed: `uploaded`, then `scanned` after the scan, `processed` after
+        extraction and rendering, `published` after indexing. A version whose stage failed
+        keeps the status it reached, with the failure in `ingestion`.
     UploadForm:
       type: object
       required: [file, title]
@@ -803,6 +960,16 @@ components:
           type: string
           description: Optional two- or three-letter language code. The service detects it when absent.
           pattern: "^[a-z]{2,3}$"
+        audience:
+          x-added-by: "#250"
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          default: []
+          items: {type: string, minLength: 1, maxLength: 64}
+          description: >
+            Optional. The group IDs the document is for; repeat the form field once per
+            group. Absent or empty, everyone with the clearance. Ticket #252 serves it.
     VersionUploadForm:
       type: object
       required: [file]
@@ -838,6 +1005,14 @@ components:
         published_by: {type: [string, "null"], description: Pseudonymous ID of the uploader whose upload published it}
         withdrawn_at: {type: [string, "null"], format: date-time}
         withdrawn_by: {type: [string, "null"], description: Pseudonymous ID of the person who withdrew it}
+        ingestion:
+          x-added-by: "#250"
+          oneOf:
+            - {$ref: "#/components/schemas/Ingestion"}
+            - {type: "null"}
+          description: >
+            The background processing of the version. Null or absent for a version stored
+            before ticket #254, which was processed inside its upload request.
     RejectReason:
       type: string
       enum: [content_wrong, extraction_poor, outdated, duplicate, out_of_scope, other]
@@ -948,8 +1123,8 @@ components:
           items: {$ref: "#/components/schemas/PageRef"}
     Document:
       type: object
-      required: [id, title, classification, safety_critical, language, created_at, created_by,
-                 version_count, latest_version]
+      required: [id, title, classification, safety_critical, audience, language, created_at,
+                 created_by, version_count, latest_version]
       properties:
         id: {type: string, format: uuid}
         title: {type: string}
@@ -963,6 +1138,19 @@ components:
             applies (ADR-0011). Every new document starts true, and a document stored before
             the flag existed counts as true. The upload form has no field for it; change it
             with `PUT /v1/documents/{document_id}/safety-critical`. Ticket #222 serves it.
+        audience:
+          x-added-by: "#250"
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          default: []
+          items: {type: string}
+          description: >
+            The group IDs the document is for, as core issues them. Empty, the default,
+            means everyone with the clearance. Otherwise a caller also needs one of these
+            groups in their token; outside the audience the document answers as missing.
+            The creator and the curators always reach it. Change it with
+            `PUT /v1/documents/{document_id}/audience`. Ticket #252 serves it.
         language: {type: string}
         created_at: {type: string, format: date-time}
         created_by: {type: string}
@@ -1076,6 +1264,69 @@ components:
       additionalProperties: false
       properties:
         eval_case: {type: boolean}
+    AudienceChange:
+      x-added-by: "#250"
+      type: object
+      required: [group_ids]
+      additionalProperties: false
+      properties:
+        group_ids:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 64}
+          description: "Group IDs as core issues them (`Group.id`). Empty opens the document to everyone with the clearance."
+    IngestionStage:
+      x-added-by: "#250"
+      type: object
+      required: [stage, status, started_at, finished_at, error]
+      properties:
+        stage:
+          type: string
+          enum: [scan, extract, render, index]
+          description: "scan - the malware scan; extract - text extraction; render - the PDF and page images; index - chunking and embedding"
+        status: {type: string, enum: [pending, running, done, failed]}
+        started_at: {type: [string, "null"], format: date-time}
+        finished_at: {type: [string, "null"], format: date-time}
+        error:
+          type: [object, "null"]
+          description: Set when status is failed
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: >
+                The code the synchronous upload answered for the same failure: scan -
+                malware_detected, scanner_unavailable; extract - extraction_failed,
+                extraction_timeout, archive_rejected, invalid_content, no_text; render -
+                render_failed, render_timeout; index - embedding_policy_refused,
+                embedding_unavailable; any stage - storage_unavailable.
+            message: {type: string, description: For people}
+    Ingestion:
+      x-added-by: "#250"
+      type: object
+      description: How far the background processing of a version has come.
+      required: [state, stages, retryable]
+      properties:
+        state:
+          type: string
+          enum: [queued, running, done, failed, stopped]
+          description: >
+            queued - waits for the worker; running - a stage runs; done - every stage
+            succeeded and the version is published; failed - a stage failed; stopped - the
+            version was withdrawn before it was published.
+        stages:
+          type: array
+          minItems: 4
+          maxItems: 4
+          description: The four stages in order
+          items: {$ref: "#/components/schemas/IngestionStage"}
+        retryable:
+          type: boolean
+          description: >
+            True when state is failed and a retry can cure it. False after
+            `malware_detected` (the stored file is deleted at once), `archive_rejected`,
+            `invalid_content`, and `no_text`, which need another file.
     UploadResult:
       type: object
       required: [document, version]
