@@ -33,7 +33,9 @@ info:
     `course.publish`, `course.unpublish`, `question.draft`, `question.approve`,
     `question.withdraw`, `proposal.reject`, `grade.ai`, `grade.human`, `review.request`,
     `report.file`, `report.close`. `question.draft` and `grade.ai` carry the model, provider, and
-    prompt version from configuration (#73).
+    prompt version from configuration (#73). Ticket #226 adds `level.set`, `level.clear`, and
+    `level.floor` for an instructor's change of a practice level; a learner's own change writes
+    none.
 
 
     Markers. An operation with `x-status: planned` is agreed and not served yet; `x-planned-by`
@@ -239,7 +241,8 @@ paths:
 
 
         Source. The answers come from the learner's submitted module test and final test
-        attempts in the published courses assigned to one of their groups. A topic is one entry
+        attempts, and from ticket #225 on their practice answers, in the published courses
+        assigned to one of their groups. A topic is one entry
         of `topics` on the question version the learner answered; two questions share a topic
         when the strings are equal. An answer counts by its current grade. A question left
         unanswered counts as wrong. An answer that waits for a human grade counts as neither
@@ -905,7 +908,9 @@ paths:
       description: >
         An open attempt shows its questions; a submitted one also shows its result with grades
         and their history. An attempt of another learner answers 404, the same as one that does
-        not exist. Instructors read answers through the review queue, not here.
+        not exist. Instructors read answers through the review queue, not here. A practice
+        attempt (ticket #225) is read here too: each question carries its `reason`, and
+        `practice_answers` holds the feedback of the questions answered so far.
       security: [{bearer: []}]
       parameters:
         - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -942,6 +947,12 @@ paths:
         of demo accounts only, labeled as showcase (SEC-23, ADR-0014). A question left out counts
         as wrong. An answer for a question outside the attempt, or with the wrong shape for its
         type, answers 422 and nothing is stored. A second submit answers 409.
+        A practice attempt (ticket #225) is closed here as well, by choice and before its last
+        question: `answers` may hold answers to questions not answered yet, graded as
+        `POST /v1/test-attempts/{attempt_id}/answers` grades them, and may be empty. A
+        practice question left without an answer counts nowhere, not as wrong. The result of
+        a practice attempt has `passed: null` and `pass_mark_percent: null`, and changes no
+        score, progress, or pass state.
       security: [{bearer: []}]
       parameters:
         - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -957,6 +968,185 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/TestAttemptResult"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/modules/{module_id}/practice-attempts:
+    post:
+      x-status: planned
+      x-planned-by: "#225"
+      summary: Start a practice attempt on one module, or resume the open one (learners only)
+      description: >
+        Practice is an attempt of kind `practice` (LRN-01, LRN-04). It changes no score, no pass
+        state, no module progress, and no attempt limit: it is absent from
+        `ModuleProgress.test`, `FinalTestProgress`, `CourseProgress`, `attempts_left`, and from
+        the dashboard's `answers`, `misses`, and `most_missed`. Its answers are stored and
+        graded as any attempt's are, and they count in two places only: the weak-topic rule R7
+        (`/v1/me/recommendations` and every list that follows it) and question statistics.
+
+
+        Selection is a rule and uses no model, so practice works while the AI switch is off
+        (SCN-06). Core draws `count` approved questions of the module, without repeats, in
+        this order: questions with a topic on the learner's weak list (`reason: weak_topic`),
+        then questions at the learner's level in the course (`your_level`), then questions
+        one level above it (`stretch`; none at level 3). When these three steps yield fewer
+        than `count`, the remaining approved questions fill the draw, lowest level first, with
+        the reason `your_level`. A question with no level counts as level 1. A question the
+        learner answered right in their previous practice attempt of the same module or
+        course is left out while enough others remain. A draft question never appears
+        (CNT-03). The draw is fixed for the attempt, as in a test.
+
+
+        Returns 201 for a new attempt and 200 when it resumes the caller's open practice
+        attempt on the same module; the body is ignored on a resume. A module without an
+        approved question answers 404. Same visibility as the module: a learner of the
+        course's groups, on a published course. Instructors, content owners, administrators,
+        and the AI service principal get 403 (PRN-07).
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+        - {$ref: "#/components/parameters/Lang"}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PracticeStart"}
+      responses:
+        "200":
+          description: The open practice attempt, resumed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttempt"}
+        "201":
+          description: A new practice attempt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttempt"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/courses/{course_id}/practice-attempts:
+    post:
+      x-status: planned
+      x-planned-by: "#225"
+      summary: Start a practice attempt across one course, or resume the open one (learners only)
+      description: >
+        As `POST /v1/modules/{module_id}/practice-attempts`, drawing from the approved
+        questions of every module of the course. The attempt has `module_id: null`. Resumes
+        the caller's open course-wide practice attempt of this course; an open module practice
+        attempt is a different attempt and stays open. A course without an approved question
+        answers 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+        - {$ref: "#/components/parameters/Lang"}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PracticeStart"}
+      responses:
+        "200":
+          description: The open practice attempt, resumed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttempt"}
+        "201":
+          description: A new practice attempt
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttempt"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/test-attempts/{attempt_id}/answers:
+    post:
+      x-status: planned
+      x-planned-by: "#225"
+      summary: Answer one question of an open practice attempt and get its feedback at once (learners only)
+      description: >
+        Practice attempts only; an attempt of kind `module` or `final` answers 409 with code
+        `not_practice`, because a graded test gives feedback only after submit. Core stores
+        the answer and grades it as submit does: a choice question by rule, a free-text
+        question by its `grader`, with the same AI rules, labels, and review queue (PRN-08).
+        The response is the feedback: the grade, the correct options, the approved
+        explanation, and the source page. A second answer to the same question answers 409
+        with code `already_answered`; a submitted attempt answers 409 with code
+        `already_submitted`. A question outside the attempt, or an answer with the wrong shape
+        for its type, answers 422 and nothing is stored. The answer moves the learner's level
+        by the rule of `GET /v1/courses/{course_id}/level`. When the last question is
+        answered, core closes the attempt (`state: submitted`). Another learner's attempt is
+        404.
+      security: [{bearer: []}]
+      parameters:
+        - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: "#/components/parameters/Lang"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TestAnswerInput"}
+      responses:
+        "201":
+          description: The stored answer with its feedback
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PracticeFeedback"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/test-attempts/{attempt_id}/questions/{question_id}/hints:
+    post:
+      x-status: planned
+      x-planned-by: "#227"
+      summary: Ask for a hint on a question of an open practice attempt, in three steps (learners only)
+      description: >
+        Hints exist in practice only (AST-04, PRN-07). An attempt of kind `module` or `final`
+        answers 409 with code `not_practice`, open or submitted. A submitted practice attempt
+        answers 409 with code `already_submitted`, and a question that already has an answer
+        answers 409 with code `already_answered`. Another learner's attempt, and a question
+        outside the attempt, are 404.
+
+
+        `step` names what the learner asks for; the steps need not come in order, and a
+        repeated step returns the same hint. Step 1, the nudge: the question's `topics` and the
+        line of the module's `outcomes` that matches the question, both approved content
+        (`origin: approved_content`). In a course that is not safety-critical and with the AI
+        switched on, core may instead return one model-written sentence (`origin: ai`,
+        labeled, with `generation`). A validator rejects a sentence that contains the text of
+        an option or of an expected point; core then returns the approved-content nudge. In a
+        safety-critical course step 1 is always approved content (ADR-0011). Step 2, the
+        slide: the question's `source`, for the page viewer; no text. Step 3, the explanation:
+        the question's approved `explanation`; it marks the answer the learner then gives as
+        `assisted`. No step returns a correct option or an expected point.
+
+
+        Every step works while the AI switch is off (SCN-06): step 1 is then approved
+        content, and the route never answers 503. A real learner's attempt sends nothing of
+        the learner's to a model: the model-written nudge is built from the question only.
+        The steps a learner took are stored with the answer (`GradedAnswer.hints_used`).
+      security: [{bearer: []}]
+      parameters:
+        - {name: attempt_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: "#/components/parameters/QuestionId"}
+        - {$ref: "#/components/parameters/Lang"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HintRequest"}
+      responses:
+        "200":
+          description: The hint
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Hint"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -1155,6 +1345,235 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {description: "No such learner or course, or the caller may not see them"}
+  /v1/courses/{course_id}/level:
+    get:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: The caller's practice level in one course (learners only)
+      description: >
+        One level, 1 to 3, per learner and course; 1 until something sets it (LRN-01, LRN-05).
+        The level steers practice only: which questions a practice attempt draws. It never
+        changes a graded test, a sequence, access, or an assessment (PRN-07).
+
+
+        Rule (configuration; the defaults are three and three). Over the learner's practice
+        answers in the course, on questions at their current level: three right answers in a
+        row raise the level by one, three wrong answers in a row lower it by one, never above
+        3 or below 1. An answer that awaits a human grade, and an `assisted` answer, belong to
+        neither run and break none.
+
+
+        Who sets it. The learner sets their own level. An instructor of one of the learner's
+        groups may set a value for the learner; while it stands, it is the level, the rule
+        does not move it, and the learner cannot change it, until an instructor clears it. An
+        instructor may also set a floor for a group in a course; the level of a learner of
+        that group is never below the highest floor of their groups. Order: the instructor's
+        value, else the higher of the learner's own level and the floor.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "200":
+          description: The level
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LearnerLevel"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: Set the caller's own practice level in one course (learners only)
+      description: >
+        Sets `own_level`; the rule moves it from there. While an instructor's value stands
+        the call answers 409 with code `level_locked`. A value below the group floor answers
+        409 with code `below_floor`. It writes no audit event: the learner changes only their
+        own practice. A course the learner may not see is 404.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LevelWrite"}
+      responses:
+        "200":
+          description: The level after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LearnerLevel"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/learners/{learner_id}/courses/{course_id}/level:
+    get:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: One learner's practice level in one course (instructors of the learner's group only)
+      description: >
+        Same shape as the learner's own. Same visibility as the learner's course progress:
+        the course is assigned to a group the caller instructs and the learner belongs to;
+        anything else is 404. A learner gets 403 here, also for their own ID, and so does an
+        administrator (SEC-19, PRN-09).
+      security: [{bearer: []}]
+      parameters:
+        - {name: learner_id, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "200":
+          description: The level
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LearnerLevel"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {description: "No such learner or course, or the caller may not see them"}
+    put:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: Set a learner's practice level as an instructor; it wins until cleared (instructors of the learner's group only)
+      description: >
+        Stores `instructor_level`. From then on it is the learner's level: the rule does not
+        move it and the learner cannot change it. Setting it again replaces it. Writes the
+        audit event `level.set` with the learner as target and `course_id`, `from`, and `to`
+        (the instructor's value before and after; `from` is null the first time). Same
+        visibility as the read. It changes practice only (PRN-07).
+      security: [{bearer: []}]
+      parameters:
+        - {name: learner_id, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LevelWrite"}
+      responses:
+        "200":
+          description: The level after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LearnerLevel"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {description: "No such learner or course, or the caller may not see them"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    delete:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: Clear the instructor's value; the learner's own level and the rule apply again (instructors of the learner's group only)
+      description: >
+        Removes `instructor_level`; `own_level` stands as it was. Any instructor of one of
+        the learner's groups in the course may clear it, not only the one who set it. Writes
+        the audit event `level.clear` with `course_id` and `from`. With no value to clear it
+        answers 204 and writes no event.
+      security: [{bearer: []}]
+      parameters:
+        - {name: learner_id, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "204": {description: Cleared}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {description: "No such learner or course, or the caller may not see them"}
+  /v1/groups/{group_id}/courses/{course_id}/level-floor:
+    get:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: The practice level floor of one group in one course (instructors of that group only)
+      description: >
+        `level` is null when no floor is set. A group the caller does not instruct, and a
+        course not assigned to the group, are 404. Administrators get 403 (PRN-09).
+      security: [{bearer: []}]
+      parameters:
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "200":
+          description: The floor
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GroupLevelFloor"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: Set the practice level floor of a group in a course; it holds until cleared (instructors of that group only)
+      description: >
+        No learner of the group practises below the floor in this course: the rule does not
+        lower a level under it, and a learner cannot set one under it. A learner's
+        `instructor_level` still wins over the floor. Writes the audit event `level.floor`
+        with the group as target and `course_id`, `from`, and `to`. Same visibility as the
+        read.
+      security: [{bearer: []}]
+      parameters:
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LevelWrite"}
+      responses:
+        "200":
+          description: The floor after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GroupLevelFloor"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    delete:
+      x-status: planned
+      x-planned-by: "#226"
+      summary: Clear the practice level floor of a group in a course (instructors of that group only)
+      description: >
+        Writes the audit event `level.floor` with `from` and `to: null`. With no floor to
+        clear it answers 204 and writes no event.
+      security: [{bearer: []}]
+      parameters:
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/CourseId"}
+      responses:
+        "204": {description: Cleared}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /v1/groups/{group_id}/tutor-questions:
+    get:
+      x-status: planned
+      x-planned-by: "#229"
+      summary: How many questions the group's learners asked the tutor, per module (instructors of that group only)
+      description: >
+        Counts only (AST-03, SEC-19). The response holds no question, no answer, no quote, and
+        no learner ID: a tutor conversation belongs to its learner. A turn counts when an
+        active learner member of the group asked it and its context names a module of a
+        published course assigned to the group; a turn asked about an answer counts for the
+        module of that answer's question. Refused turns count too. Turns without a module
+        count under `without_module`. Instructors of the group only; a group the caller does
+        not instruct is 404; administrators, content owners, learners, and the AI service
+        principal get 403 (PRN-09).
+      security: [{bearer: []}]
+      parameters:
+        - {name: group_id, in: path, required: true, schema: {type: string}}
+        - {name: course_id, in: query, required: false, schema: {type: string, format: uuid}, description: Count one course only}
+        - {$ref: "#/components/parameters/Lang"}
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TutorQuestionCounts"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/learners/{learner_id}/recommendations:
     get:
       summary: >
@@ -1187,6 +1606,138 @@ paths:
         "403": {description: Caller holds no instructor role (an administrator gets 403, PRN-09)}
         "404": {description: No such learner, or the caller may not see them}
         "422": {description: Unsupported language}
+  /v1/tutor/conversations:
+    get:
+      x-status: planned
+      x-planned-by: "#229"
+      summary: The caller's own tutor conversations, newest first (learners only)
+      description: >
+        Only the learner reads a conversation (AST-03, SEC-19). No instructor, content owner,
+        administrator, or service principal has a route to one; they get 403 here.
+        Instructors get counts per module at `GET /v1/groups/{group_id}/tutor-questions`,
+        with no text. How long core keeps a conversation is configuration.
+      security: [{bearer: []}]
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        "200":
+          description: Conversations by `updated_at`, newest first, without their turns
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/TutorConversationSummary"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    post:
+      x-status: planned
+      x-planned-by: "#229"
+      summary: Ask the tutor a first question; core answers through knowledge and keeps the conversation (learners only)
+      description: >
+        Opens a conversation with its first turn. The rules of
+        `POST /v1/tutor/conversations/{conversation_id}/turns` apply.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/Lang"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TutorTurnWrite"}
+      responses:
+        "201":
+          description: The conversation with its first turn
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TutorConversation"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+        "503": {$ref: "#/components/responses/DomainError"}
+  /v1/tutor/conversations/{conversation_id}:
+    get:
+      x-status: planned
+      x-planned-by: "#229"
+      summary: One of the caller's own tutor conversations with its turns (learners only)
+      description: >
+        Another learner's conversation answers 404, the same as one that does not exist
+        (SEC-19). Turns come oldest first, as stored. A citation's page opens through
+        knowledge, which checks the caller's clearance again at that moment.
+      security: [{bearer: []}]
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TutorConversation"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /v1/tutor/conversations/{conversation_id}/turns:
+    post:
+      x-status: planned
+      x-planned-by: "#229"
+      summary: Ask a follow-up in one of the caller's own conversations (learners only)
+      description: >
+        Core checks the request, asks knowledge (`POST /v1/answer`) with the caller's own
+        bearer token, so knowledge applies the caller's clearance, and stores the turn: the
+        question, the context, and knowledge's response with its mode, quotes, and citations.
+        A refusal is stored as a turn too. Core calls no model itself.
+
+
+        Context. `answer_id` asks about one of the caller's own answers ("ask about an
+        answer"): core sends knowledge the text of that answer's question as `subject` and
+        its source document and page as `scope`. An answer of a module test or a final test
+        exists only after submit, so the tutor cannot be asked about an open graded attempt;
+        an answer that is not the caller's is 404. `module_id` with `page` asks about a slide
+        ("ask about this slide"): core sends the module's document and that page as `scope`;
+        the module must be one the caller may open and the page at most its `page_count`,
+        else 404 or 422. No context asks across everything the caller may read. In a
+        follow-up core also sends the previous turn of the conversation (its question and the
+        chunk ids its answer cited) as `previous`.
+
+
+        Silence during a graded test (PRN-07, AST-04). While the caller has an open attempt
+        of kind `module` or `final`, in any course, every tutor question answers 409 with
+        code `graded_attempt_open`. An open practice attempt does not silence the tutor.
+
+
+        The AI switch (SCN-06). While it is off the call answers 503 with code `ai_disabled`
+        and stores nothing; practice and its approved-content hints keep working. When
+        knowledge cannot be reached or fails, it answers 503 with code `ai_unavailable` and
+        stores nothing.
+
+
+        A real learner's question is restricted text: knowledge sends it only to a local
+        model, and in the hosted showcase only demo accounts reach the tutor (SEC-23,
+        ADR-0014). Core writes no audit event of its own; knowledge reports `ai.answer` for
+        the turn, with coded values only. Another learner's conversation is 404.
+      security: [{bearer: []}]
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: "#/components/parameters/Lang"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TutorTurnWrite"}
+      responses:
+        "201":
+          description: The stored turn
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TutorTurn"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+        "503": {$ref: "#/components/responses/DomainError"}
   /v1/audit:
     get:
       summary: Read the audit log, oldest first (administrators only)
@@ -1577,7 +2128,9 @@ components:
           description: >
             A stable code the client can switch on, for example course_published, has_attempts,
             modules_incomplete, attempts_exhausted, not_ai_graded, already_requested,
-            already_closed, unknown_document, ai_disabled, ai_unavailable.
+            already_closed, unknown_document, ai_disabled, ai_unavailable. Practice, hints,
+            levels, and the tutor add not_practice, already_answered, already_submitted,
+            level_locked, below_floor, graded_attempt_open.
     BilingualText:
       type: object
       description: Latvian first. Approval needs `lv`; `en` may follow.
@@ -1959,22 +2512,54 @@ components:
           type: array
           description: Empty for free_text
           items: {$ref: "#/components/schemas/TestQuestionOption"}
+        reason:
+          x-added-by: "#224"
+          oneOf:
+            - {$ref: "#/components/schemas/PracticeReason"}
+            - {type: "null"}
+          description: Practice attempts only; absent or null in a module test and a final test.
+        level:
+          x-added-by: "#224"
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 3
+          description: >
+            Practice attempts only: the level the draw counted the question at (a question
+            with no level counts as 1). Absent or null in a module test and a final test.
     TestAttempt:
       type: object
       required: [id, test_id, kind, module_id, number, state, started_at, attempts_left, questions]
       properties:
         id: {type: string, format: uuid}
-        test_id: {type: string, format: uuid}
-        kind: {type: string, enum: [module, final]}
-        module_id: {type: [string, "null"], format: uuid}
-        number: {type: integer, minimum: 1, description: Counts the learner's attempts at this test}
+        test_id: {type: [string, "null"], format: uuid, description: "Null for a practice attempt, which belongs to no test"}
+        kind:
+          type: string
+          enum: [module, final, practice]
+          description: >
+            `practice` (added by #224) is an attempt outside graded tests: it changes no
+            score, pass state, module progress, or attempt limit.
+        module_id: {type: [string, "null"], format: uuid, description: "Set for a module test and a module practice attempt; null for a final test and a course-wide practice attempt"}
+        course_id:
+          x-added-by: "#224"
+          type: string
+          format: uuid
+          description: The course of the test, module, or practice attempt
+        number: {type: integer, minimum: 1, description: "Counts the learner's attempts at this test; for practice, the learner's practice attempts in the course. It limits nothing in practice."}
         state: {type: string, enum: [open, submitted]}
         started_at: {type: string, format: date-time}
         submitted_at: {type: [string, "null"], format: date-time}
-        attempts_left: {type: [integer, "null"], minimum: 0, description: Null when the test has no limit}
+        attempts_left: {type: [integer, "null"], minimum: 0, description: "Null when the test has no limit, and always null for practice"}
         questions:
           type: array
           items: {$ref: "#/components/schemas/TestQuestion"}
+        practice_answers:
+          x-added-by: "#224"
+          type: array
+          description: >
+            Practice attempts only: the feedback of the questions answered so far, in the
+            order answered. Absent for a module test and a final test, whose feedback comes
+            with `result` after submit.
+          items: {$ref: "#/components/schemas/GradedAnswer"}
         result:
           allOf: [{$ref: "#/components/schemas/TestAttemptResult"}]
           description: Present when state is submitted
@@ -2068,6 +2653,221 @@ components:
           type: [string, "null"]
           enum: [grader_human, ai_off, ai_unverified, learner_request, null]
           description: Why the answer is in the queue
+    PracticeStart:
+      x-added-by: "#224"
+      type: object
+      additionalProperties: false
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+          description: >
+            How many questions to draw. The default is configuration (5). A module or course
+            with fewer approved questions yields all of them.
+    PracticeReason:
+      x-added-by: "#224"
+      type: string
+      enum: [weak_topic, your_level, stretch]
+      description: >
+        Why practice drew the question: weak_topic - one of its topics is on the learner's
+        weak list (rule R7); your_level - it is at the learner's level, or it filled the draw;
+        stretch - it is one level above the learner's level.
+    PracticeFeedback:
+      x-added-by: "#224"
+      type: object
+      required: [answer, state, remaining, level]
+      properties:
+        answer:
+          allOf: [{$ref: "#/components/schemas/GradedAnswer"}]
+          description: The stored answer with its grade, correct options, explanation, and source
+        state: {type: string, enum: [open, submitted], description: "`submitted` when this was the last question of the attempt"}
+        remaining: {type: integer, minimum: 0, description: Questions of the attempt without an answer}
+        level: {type: integer, minimum: 1, maximum: 3, description: "The learner's level in the course after this answer (`LearnerLevel.level`)"}
+    HintRequest:
+      x-added-by: "#224"
+      type: object
+      required: [step]
+      additionalProperties: false
+      properties:
+        step:
+          type: integer
+          enum: [1, 2, 3]
+          description: 1 the nudge, 2 the slide, 3 the approved explanation
+    Hint:
+      x-added-by: "#224"
+      type: object
+      description: >
+        One hint. `step` decides which fields hold a value; the others are null. No field
+        ever holds a correct option or an expected point.
+      required: [step, origin, topics, outcome, text, source, explanation, assisted]
+      properties:
+        step: {type: integer, enum: [1, 2, 3]}
+        origin:
+          type: string
+          enum: [approved_content, ai]
+          description: >
+            `ai` only for a model-written nudge at step 1, in a course that is not
+            safety-critical, with the AI on; the UI labels it AI-written.
+        topics:
+          type: array
+          items: {type: string}
+          description: "Step 1, approved content: the question's `topics`. Empty otherwise."
+        outcome:
+          type: [string, "null"]
+          description: >
+            Step 1, approved content: the line of the module's `outcomes` that matches the
+            question; null when the module states none or none matches.
+        text:
+          type: [string, "null"]
+          maxLength: 300
+          description: "Step 1, origin ai: one model-written sentence in the requested language. Null otherwise."
+        source:
+          oneOf:
+            - {$ref: "#/components/schemas/SourceRef"}
+            - {type: "null"}
+          description: "Step 2: the slide or page to read. Null otherwise."
+        explanation:
+          type: [string, "null"]
+          description: "Step 3: the approved explanation in the requested language. Null otherwise."
+        assisted: {type: boolean, description: "True once step 3 was returned for this question in this attempt"}
+        generation:
+          allOf: [{$ref: "#/components/schemas/GenerationInfo"}]
+          description: Present when origin is ai
+    LevelWrite:
+      x-added-by: "#224"
+      type: object
+      required: [level]
+      additionalProperties: false
+      properties:
+        level: {type: integer, minimum: 1, maximum: 3}
+    LearnerLevel:
+      x-added-by: "#224"
+      type: object
+      description: A learner's practice level in one course and where it comes from.
+      required: [course_id, learner_id, level, source, own_level, instructor_level, instructor_set_by, group_floor, locked, updated_at]
+      properties:
+        course_id: {type: string, format: uuid}
+        learner_id: {type: string, description: Pseudonymous ID}
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: >
+            The level practice uses: `instructor_level` when set, else the higher of
+            `own_level` and `group_floor`.
+        source:
+          type: string
+          enum: [default, rule, learner, instructor, group_floor]
+          description: >
+            What decided `level`: default - nothing set it, it is 1; rule - the rule moved it
+            last; learner - the learner set it last; instructor - an instructor's value
+            stands; group_floor - the floor lifts it above `own_level`.
+        own_level: {type: integer, minimum: 1, maximum: 3, default: 1, description: The level the learner and the rule move}
+        instructor_level: {type: [integer, "null"], minimum: 1, maximum: 3, description: Null when no instructor's value stands}
+        instructor_set_by: {type: [string, "null"], description: Pseudonymous ID of the instructor whose value stands}
+        group_floor: {type: [integer, "null"], minimum: 1, maximum: 3, description: "The highest floor among the learner's groups in the course; null when none is set"}
+        locked: {type: boolean, description: "True while `instructor_level` stands: the learner cannot change the level"}
+        updated_at: {type: [string, "null"], format: date-time, description: When `level` last changed; null while it is the default}
+    GroupLevelFloor:
+      x-added-by: "#224"
+      type: object
+      required: [group_id, course_id, level, set_by, set_at]
+      properties:
+        group_id: {type: string}
+        course_id: {type: string, format: uuid}
+        level: {type: [integer, "null"], minimum: 1, maximum: 3, description: Null when no floor is set}
+        set_by: {type: [string, "null"], description: Pseudonymous ID of the instructor}
+        set_at: {type: [string, "null"], format: date-time}
+    TutorContext:
+      x-added-by: "#224"
+      type: object
+      description: >
+        What the learner is looking at when they ask. Either `answer_id`, or `module_id` with
+        an optional `page`; both together answer 422.
+      additionalProperties: false
+      properties:
+        answer_id: {type: string, format: uuid, description: "One of the caller's own answers"}
+        module_id: {type: string, format: uuid, description: A module the caller may open}
+        page: {type: integer, minimum: 1, description: "With `module_id`: the slide or page in front of the learner"}
+    TutorTurnWrite:
+      x-added-by: "#224"
+      type: object
+      required: [question]
+      additionalProperties: false
+      properties:
+        question: {type: string, minLength: 1, maxLength: 1000}
+        context:
+          allOf: [{$ref: "#/components/schemas/TutorContext"}]
+          description: Optional. Absent in a follow-up, the context of the previous turn applies.
+    TutorTurn:
+      x-added-by: "#224"
+      type: object
+      required: [id, conversation_id, created_at, question, context, module_id, answer]
+      properties:
+        id: {type: string, format: uuid}
+        conversation_id: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        question: {type: string, description: "The learner's question, as asked"}
+        context:
+          oneOf:
+            - {$ref: "#/components/schemas/TutorContext"}
+            - {type: "null"}
+          description: The context the turn was asked with
+        module_id: {type: [string, "null"], format: uuid, description: "The module the turn counts for: the context's module, or the module of the context's answer"}
+        answer:
+          type: object
+          description: >
+            The `AnswerResponse` of the knowledge contract for this turn, stored as knowledge
+            returned it: `status`, `mode`, `answer`, `explanation`, `citations`, `refusal`,
+            `ai`. It holds validated quotes and validated sentences only.
+    TutorConversationSummary:
+      x-added-by: "#224"
+      type: object
+      required: [id, created_at, updated_at, turn_count, module_id]
+      properties:
+        id: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time, description: When the last turn was stored}
+        turn_count: {type: integer, minimum: 1}
+        module_id: {type: [string, "null"], format: uuid, description: "`module_id` of the last turn"}
+    TutorConversation:
+      x-added-by: "#224"
+      allOf:
+        - {$ref: "#/components/schemas/TutorConversationSummary"}
+        - type: object
+          required: [learner_id, turns]
+          properties:
+            learner_id: {type: string, description: "Pseudonymous ID; always the caller's"}
+            turns:
+              type: array
+              description: Oldest first
+              items: {$ref: "#/components/schemas/TutorTurn"}
+    TutorQuestionCounts:
+      x-added-by: "#224"
+      type: object
+      description: Counts of tutor questions for one group. No text and no learner ID.
+      required: [group, generated_at, total, without_module, modules]
+      properties:
+        group:
+          type: object
+          required: [id, label]
+          properties:
+            id: {type: string}
+            label: {type: string}
+        generated_at: {type: string, format: date-time}
+        total: {type: integer, minimum: 0, description: "Every counted turn, `without_module` included"}
+        without_module: {type: integer, minimum: 0, description: Turns asked with no context}
+        modules:
+          type: array
+          description: Modules with at least one question, most questions first, then by module ID
+          items:
+            type: object
+            required: [module, questions]
+            properties:
+              module: {$ref: "#/components/schemas/ModuleRef"}
+              questions: {type: integer, minimum: 1}
     GradedAnswer:
       type: object
       required: [answer_id, question_id, question_version, type, answer, correct, grade, grade_history, review, source]
@@ -2082,6 +2882,21 @@ components:
             option_ids: {type: array, items: {type: string}}
             text: {type: string}
         correct: {type: [boolean, "null"], description: Null while the answer awaits a human}
+        hints_used:
+          x-added-by: "#224"
+          type: array
+          default: []
+          uniqueItems: true
+          items: {type: integer, enum: [1, 2, 3]}
+          description: "The hint steps the learner took before answering, ascending. Always empty outside practice."
+        assisted:
+          x-added-by: "#224"
+          type: boolean
+          default: false
+          description: >
+            True when the learner saw hint step 3, the approved explanation, before
+            answering. An assisted answer keeps its grade and counts in no run of the level
+            rule. Always false outside practice.
         correct_option_ids:
           type: array
           description: Choice questions only; shown with the result
@@ -2102,17 +2917,17 @@ components:
       properties:
         attempt_id: {type: string, format: uuid}
         test_id: {type: string, format: uuid}
-        kind: {type: string, enum: [module, final]}
+        kind: {type: string, enum: [module, final, practice]}
         number: {type: integer, minimum: 1}
         status:
           type: string
           enum: [final, awaiting_review]
           description: awaiting_review while any answer waits for a human grade
-        total: {type: integer, minimum: 1}
+        total: {type: integer, minimum: 0, description: "Questions that count: every drawn question of a test; in practice only the answered ones, so 0 is possible there"}
         correct: {type: integer, minimum: 0}
-        score_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "Whole percent, halves rounded up; null while awaiting_review"}
-        pass_mark_percent: {type: integer, minimum: 1, maximum: 100}
-        passed: {type: [boolean, "null"], description: Null while awaiting_review}
+        score_percent: {type: [integer, "null"], minimum: 0, maximum: 100, description: "Whole percent, halves rounded up; null while awaiting_review, and null for a practice attempt with no answer. In practice it informs the learner and is stored nowhere else."}
+        pass_mark_percent: {type: [integer, "null"], minimum: 1, maximum: 100, description: Null for practice}
+        passed: {type: [boolean, "null"], description: "Null while awaiting_review, and always null for practice"}
         pending_answers: {type: integer, minimum: 0}
         critical_missed: {type: integer, minimum: 0, description: Informational. Completion depends on the pass mark only (LRN-09).}
         answers:
