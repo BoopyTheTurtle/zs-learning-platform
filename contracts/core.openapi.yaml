@@ -18,7 +18,9 @@ info:
     withdraws, and owns the problem-report queue. Administrators manage users and the AI switch,
     read course structure, write final tests alongside instructors, and read no learner data
     (PRN-09). Learners take tests and report
-    problems. Visibility of learner data stays group-scoped (SEC-19).
+    problems. Visibility of learner data stays group-scoped (SEC-19). A medical reviewer (role
+    `medical_reviewer`, ticket #244) gives the second approval of an AI-drafted question in a
+    safety-critical course and does nothing else (ADR-0011).
 
 
     Human control. The AI reads and drafts; it never writes final content. No operation lets
@@ -35,7 +37,9 @@ info:
     `report.file`, `report.close`. `question.draft` and `grade.ai` carry the model, provider, and
     prompt version from configuration (#73). Ticket #235 adds `grade.example` (an instructor's
     decision stored as a confirmed example) and `grade.example_delete`, and `grade.ai` then
-    names the ids of the examples the grader saw (`example_ids`). Ticket #226 adds `level.set`, `level.clear`, and
+    names the ids of the examples the grader saw (`example_ids`). Ticket #243 adds
+    `summary.draft`, `summary.approve`, and `summary.withdraw`; ticket #244 adds
+    `question.medical_approve`. Ticket #226 adds `level.set`, `level.clear`, and
     `level.floor` for an instructor's change of a practice level; a learner's own change writes
     none.
 
@@ -272,11 +276,15 @@ paths:
       description: >
         Proposals are how drafts wait for a human (ADR-0003, ADR-0015). A `question` proposal
         carries a draft question, written by a person or drafted by the AI; a `course_publication`
-        proposal asks to publish a draft course. Newest first. Learners, administrators, and the
-        AI service principal get 403.
+        proposal asks to publish a draft course. A `module_summary` proposal (ticket #243)
+        carries a draft summary and key terms of a module. Newest first. Learners,
+        administrators, and the AI service principal get 403. A medical reviewer (ticket #244)
+        may call it and receives only the proposals whose `medical_review.required` is true;
+        `medical_review` narrows the list for every caller.
       security: [{bearer: []}]
       parameters:
-        - {name: kind, in: query, required: false, schema: {type: string, enum: [question, course_publication]}}
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [question, course_publication, module_summary]}}
+        - {name: medical_review, in: query, required: false, schema: {type: string, enum: [pending, approved]}, description: "Only proposals whose `medical_review.state` has this value (ticket #244)"}
         - {name: status, in: query, required: false, schema: {type: string, enum: [draft, approved, rejected], default: draft}}
         - {name: course_id, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: module_id, in: query, required: false, schema: {type: string, format: uuid}}
@@ -333,6 +341,18 @@ paths:
         draft answers 409 with code `not_draft`. Instructors, learners, administrators, and the
         AI service principal get 403: no AI path approves a question or publishes a course
         (PRN-07, ADR-0003).
+        Kind `module_summary` (ticket #243) sets the summary to `approved` at its current
+        version, shows it on the module page, and writes a `summary.approve` audit event; a
+        quote that is no longer on its page answers 422.
+        Medical review (ticket #244). When the proposal's `medical_review.required` is true,
+        the content owner's approval is recorded (`decided_by`, `decided_at`) and writes
+        `question.approve` as always, but the proposal stays `draft` and the question stays
+        `draft` until a medical reviewer has approved the same version
+        (`POST /v1/proposals/{proposal_id}/medical-approval`). When that approval is already
+        there, this call makes the question `approved`. The response's `medical_review.state`
+        says which. A second approval by a content owner while the first stands answers 409
+        with code `already_approved`. A user who gave the medical approval gets 409 with code
+        `same_approver`.
       security: [{bearer: []}]
       parameters:
         - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -356,8 +376,10 @@ paths:
     post:
       summary: Reject a proposal (content owners only)
       description: >
-        The draft question or course stays a draft. Writes a `proposal.reject` audit event.
-        Same roles and `not_draft` conflict as approve.
+        The draft question, summary, or course stays a draft. Writes a `proposal.reject` audit
+        event. Same roles and `not_draft` conflict as approve. A medical reviewer may also
+        reject a proposal whose `medical_review.required` is true (ticket #244); a rejection
+        clears the approvals given so far.
       security: [{bearer: []}]
       parameters:
         - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -374,6 +396,59 @@ paths:
               schema: {$ref: "#/components/schemas/Proposal"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Caller is not a content owner}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+  /v1/proposals/{proposal_id}/medical-approval:
+    post:
+      x-status: planned
+      x-planned-by: "#244"
+      summary: Give the medical reviewer's approval of an AI-drafted question (medical reviewers only)
+      description: >
+        The second approval ADR-0011 asks for. It applies to a `question` proposal whose
+        question has `origin: ai` and belongs to a course with `safety_critical: true`
+        (`Proposal.medical_review.required`). Such a question reaches learners only when two
+        different people have approved the same version: a content owner
+        (`POST /v1/proposals/{proposal_id}/approve`) and a medical reviewer (this operation),
+        in either order. A hand-written question, and any question of a course that is not
+        safety-critical, follows the one-approval rule and answers 409 with code
+        `medical_review_not_required` here.
+
+
+        Who holds the mark. The medical reviewer is a user with the role `medical_reviewer`.
+        An administrator grants and removes it through
+        `PUT /v1/admin/users/{user_id}/access`, which writes `user.access`. The role grants
+        three things only: reading the proposals that need a medical review
+        (`GET /v1/proposals`), this approval, and rejecting such a proposal. It grants no
+        learner data and no other approval.
+
+
+        How it is recorded. The approval is stored on the proposal
+        (`medical_review.approved_by`, `approved_at`, `question_version`) and writes a
+        `question.medical_approve` audit event with the question, its version, and the
+        reviewer. A user who gave the content owner's approval of this proposal gets 409 with
+        code `same_approver`, also when they hold both roles. A second medical approval of the
+        same version answers 409 with code `already_approved`. An edit of the question after
+        either approval clears both, so no changed text passes on an old approval. A rejected
+        proposal answers 409 with code `not_draft`. The operation also works on a proposal the
+        content owner approved alone before this rule existed; the question stays as it is,
+        and the approval is recorded for the course's `medical_review`. The AI service
+        principal and every other role get 403 (PRN-07).
+      security: [{bearer: []}]
+      parameters:
+        - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProposalDecision"}
+      responses:
+        "200":
+          description: The proposal with the medical approval recorded
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Proposal"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: Caller is not a medical reviewer}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/DomainError"}
   /v1/catalog/courses:
@@ -490,6 +565,10 @@ paths:
         `position` is given. Core creates the module's test with it (`GET
         /v1/modules/{module_id}/test`). A published course answers 409 with code
         `course_published`.
+        Page range (ticket #241). `first_page` and `last_page` make the module cover a part of
+        the document, so one long document becomes several modules; both or neither, with
+        `first_page` at most `last_page` and `last_page` at most the version's page count,
+        else 422. Without them the module covers the whole document. Modules may overlap.
       security: [{bearer: []}]
       parameters:
         - {$ref: "#/components/parameters/CourseId"}
@@ -558,6 +637,10 @@ paths:
         /v1/courses/{course_id}/modules`. Questions whose source no longer matches the module's
         document stay as they are but cannot be approved again until their source is fixed. A
         published course answers 409 with code `course_published`.
+        The page range changes here too (ticket #241): send both pages to set it, both as null
+        to clear it. A question whose source page falls outside the new range stays as it is
+        and cannot be approved again until its source is fixed; slides a learner viewed
+        outside the range no longer count.
       security: [{bearer: []}]
       parameters:
         - {$ref: "#/components/parameters/ModuleId"}
@@ -596,7 +679,9 @@ paths:
     put:
       summary: Record that the caller has viewed one slide or page of the module (learners only)
       description: >
-        Idempotent. `page` counts from 1 and may not exceed the module's `page_count`. The slides
+        Idempotent. `page` counts from 1, as the document counts it, and must be one of the
+        module's pages: at most `page_count`, and inside `first_page` to `last_page` when the
+        module has a range (ticket #241); else 422. The slides
         themselves come from `knowledge`; this call only feeds the module's progress (LRN-09).
         Learners of the course's groups only; anyone else gets 403 or 404.
       security: [{bearer: []}]
@@ -640,7 +725,8 @@ paths:
         The question gets status `draft`, version 1, and an open `question` proposal that the
         content owner approves, edits, or discards (CNT-02, CNT-03). Nothing in the request sets
         the status. The source must name the module's document and a page that exists in the
-        linked version. The AI service principal does not use this operation: AI drafts reach the
+        linked version and, when the module has a page range, lies inside it (ticket #241).
+        The AI service principal does not use this operation: AI drafts reach the
         queue through `POST /v1/modules/{module_id}/question-drafts`.
       security: [{bearer: []}]
       parameters:
@@ -682,20 +768,225 @@ paths:
         It answers 503 with code `ai_disabled` while the AI switch is off (`GET /v1/ai/status`),
         and 503 with code `ai_unavailable` when the gateway fails. A learner never triggers it
         and no learner-facing path generates a question on the fly.
+
+
+        Steering (ticket #240). The optional body, `QuestionDraftRequest`, sets the count, the
+        free-text count, the levels, a page range, and a seed question with a direction; no
+        body keeps the behaviour above. The default prompt version is the newest one. Each
+        draft carries one to three topics, in Latvian, readable. The prompt lists the texts of
+        the module's existing questions, drafts and approved, and asks for different ones; a
+        draft whose Latvian text equals an existing question's is dropped with the code
+        `duplicate`. A module with a page range is drafted from its pages only (ticket #241).
+        When the pages exceed the prompt's budget, core drafts range by range and sends every
+        page; no page is cut. The response names the ranges sent (`pages_sent`), the pages not
+        sent because they hold no text (`pages_not_sent`), and each dropped draft with its
+        code (`rejected_drafts`).
+
+
+        Job (ticket #242). Until that ticket the call runs to the end and answers 201 with the
+        result. From that ticket on it answers 202 with a `DraftingJob` at once, and the
+        result arrives through `GET /v1/drafting-jobs/{job_id}`; the `question.draft` event is
+        written when the job ends. One job per module runs at a time: a request while a job
+        of the module is `queued` or `running` answers 409 with code `drafting_in_progress`.
+        The checks that need no model (roles, the body, the AI switch) still answer at once.
       security: [{bearer: []}]
       parameters:
         - {$ref: "#/components/parameters/ModuleId"}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/QuestionDraftRequest"}
       responses:
         "201":
-          description: The drafts that passed the validator, as proposals
+          description: The drafts that passed the validator, as proposals (until ticket #242)
           content:
             application/json:
               schema: {$ref: "#/components/schemas/QuestionDraftResult"}
+        "202":
+          description: The drafting job, queued (from ticket #242)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DraftingJob"}
+        "409": {$ref: "#/components/responses/DomainError"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/Unprocessable"}
         "503": {$ref: "#/components/responses/DomainError"}
+  /v1/modules/{module_id}/drafting-job:
+    get:
+      x-status: planned
+      x-planned-by: "#242"
+      summary: The module's latest drafting job (instructors and content owners)
+      description: >
+        Lets a page find the job again after a reload. Answers the job most recently created
+        for the module, whatever its status, or 404 when the module never had one. Same roles
+        as `POST /v1/modules/{module_id}/question-drafts`.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DraftingJob"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /v1/drafting-jobs/{job_id}:
+    get:
+      x-status: planned
+      x-planned-by: "#242"
+      summary: The status of one drafting job, with its result when done (instructors and content owners)
+      description: >
+        The page polls this route. `status` moves from `queued` to `running` to `done` or
+        `failed` and never back. A `done` job carries the `result`, the same
+        `QuestionDraftResult` the synchronous call returned; a `failed` job carries an
+        `error` code. The model call holds no database transaction. A job that was `queued`
+        or `running` when core restarted is marked `failed` with the error code
+        `interrupted`; nothing resumes on its own. Jobs are kept for the audit trail and are
+        not deleted through the API. Learners, administrators, and the AI service principal
+        get 403.
+      security: [{bearer: []}]
+      parameters:
+        - {name: job_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DraftingJob"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /v1/modules/{module_id}/summary-drafts:
+    post:
+      x-status: planned
+      x-planned-by: "#243"
+      summary: Ask the AI to draft the module's summary and key terms (instructors and content owners)
+      description: >
+        Study material beyond the slides (AUT-03). Core reads the page text of the module's
+        pages through the knowledge contract and asks the gateway for at most eight sentences
+        and at most twelve key terms with definitions, each tied to a verbatim quote and its
+        page. A validator drops a sentence or a term whose page lies outside the module's
+        pages or whose quote does not appear on that page; each drop is listed under
+        `rejected`. What survives is stored as one `ModuleSummary` with status `draft` and
+        `origin: ai`, and enters the content owner's queue as a `module_summary` proposal.
+        Nothing of it reaches a learner before a content owner approves it (CNT-03, PRN-07).
+
+
+        Safety-critical course (ADR-0011). The summary is the quotes themselves: every
+        sentence has `text: null` and every term has `definition: null`, so no model sentence
+        reaches a learner; the model only chooses the quotes and names the terms, and a term
+        must itself appear in its quote.
+
+
+        A module has one summary. A new draft while an open `module_summary` proposal exists
+        rejects that proposal with the note `replaced`; an approved summary stays shown until
+        the new draft is approved. When nothing passes the validator, nothing is stored and
+        the call answers 200 with `proposal: null`. The call runs to the end; it is no job.
+        It answers 409 with code `drafting_in_progress` while a drafting job runs for the
+        module, 503 with code `ai_disabled` while the AI switch is off, and 503 with code
+        `ai_unavailable` when the gateway fails. It writes a `summary.draft` audit event with
+        the module, the counts, and the model, provider, and prompt version. Learners,
+        administrators, and the AI service principal get 403.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+      responses:
+        "200":
+          description: Nothing passed the validator; no proposal was stored
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SummaryDraftResult"}
+        "201":
+          description: The draft summary, as a proposal
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SummaryDraftResult"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
+        "503": {$ref: "#/components/responses/DomainError"}
+  /v1/modules/{module_id}/summary:
+    get:
+      x-status: planned
+      x-planned-by: "#243"
+      summary: The module's approved summary and key terms, in the requested language
+      description: >
+        The study material a learner sees on the module page. It holds the approved summary
+        only: a draft, a rejected draft, and a withdrawn summary never appear here, for any
+        role (CNT-03). A module without an approved summary answers 404. Same visibility as
+        the module. Staff read a draft through its proposal.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/ModuleId"}
+        - {$ref: "#/components/parameters/Lang"}
+      responses:
+        "200":
+          description: The approved summary
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ModuleSummaryView"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/module-summaries/{summary_id}:
+    patch:
+      x-status: planned
+      x-planned-by: "#243"
+      summary: Edit a module summary (instructors and content owners)
+      description: >
+        Replaces the sentences, the terms, or both. The validator of the draft route applies
+        to every sentence and term in the request: a quote that is not on its page, or a page
+        outside the module's pages, answers 422. In a safety-critical course a `text` or a
+        `definition` that is not null answers 422. Editing an approved summary returns it to
+        `draft`, raises `version` by one, and opens a new `module_summary` proposal; learners
+        keep seeing nothing of the edit until it is approved, and the module shows no summary
+        meanwhile. Editing a draft keeps its open proposal. The status is not a field here.
+      security: [{bearer: []}]
+      parameters:
+        - {name: summary_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ModuleSummaryWrite"}
+      responses:
+        "200":
+          description: The summary after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ModuleSummary"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+  /v1/module-summaries/{summary_id}/withdraw:
+    post:
+      x-status: planned
+      x-planned-by: "#243"
+      summary: Pull an approved summary back to draft without changing it (content owners only)
+      description: >
+        The summary leaves the module page at once and returns only through a new approval.
+        Writes a `summary.withdraw` audit event. A summary that is already a draft answers 409
+        with code `not_approved`. Everyone else gets 403.
+      security: [{bearer: []}]
+      parameters:
+        - {name: summary_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The summary, now a draft with an open proposal
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ModuleSummary"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/DomainError"}
   /v1/questions/{question_id}:
     get:
       summary: One question, staff view (instructors and content owners)
@@ -2003,7 +2294,8 @@ components:
         sub: {type: string, description: Pseudonymous ID}
         roles:
           type: array
-          items: {type: string, enum: [learner, instructor, content_owner, admin]}
+          description: "`medical_reviewer` entered with #239 (ADR-0011); ticket #244 serves it"
+          items: {type: string, enum: [learner, instructor, content_owner, admin, medical_reviewer]}
         clearance: {type: string, enum: [public, internal, restricted]}
     Group:
       type: object
@@ -2226,7 +2518,9 @@ components:
             modules_incomplete, attempts_exhausted, not_ai_graded, already_requested,
             already_closed, unknown_document, ai_disabled, ai_unavailable. Practice, hints,
             levels, and the tutor add not_practice, already_answered, already_submitted,
-            level_locked, below_floor, graded_attempt_open.
+            level_locked, below_floor, graded_attempt_open. Drafting, summaries, and the
+            medical review add drafting_in_progress, not_approved, medical_review_not_required,
+            same_approver, already_approved.
     BilingualText:
       type: object
       description: Latvian first. Approval needs `lv`; `en` may follow.
@@ -2330,7 +2624,11 @@ components:
           enum: [not_performed, approved]
           description: >
             Read-only. `not_performed` until a medical reviewer approves (ADR-0011 update
-            2026-10-29); the course page says so while it holds.
+            2026-10-29); the course page says so while it holds. From ticket #244 core derives
+            it: `approved` when the course has at least one approved AI-drafted question and
+            every approved AI-drafted question of the course holds a medical approval of its
+            current version; `not_performed` otherwise. A course that is not safety-critical
+            always reads `not_performed`.
         status:
           type: string
           enum: [draft, published]
@@ -2363,6 +2661,19 @@ components:
         document_id: {type: string, format: uuid, description: "A document in `knowledge`; validated through the knowledge contract"}
         version_id: {type: string, format: uuid, description: "A version of that document; defaults to its current approved version"}
         position: {type: integer, minimum: 1}
+        first_page:
+          x-added-by: "#239"
+          type: [integer, "null"]
+          minimum: 1
+          description: >
+            The first page or slide of the document the module covers, counted from 1. No
+            default: absent or null with `last_page`, the module covers the whole document.
+            Ticket #241 serves it.
+        last_page:
+          x-added-by: "#239"
+          type: [integer, "null"]
+          minimum: 1
+          description: "The last page the module covers, at least `first_page` and at most the version's page count. Given and cleared together with `first_page`."
     ModuleWrite:
       allOf:
         - {$ref: "#/components/schemas/ModuleFields"}
@@ -2391,7 +2702,19 @@ components:
         outcomes: {$ref: "#/components/schemas/ModuleOutcomes"}
         document_id: {type: string, format: uuid}
         version_id: {type: string, format: uuid}
-        page_count: {type: [integer, "null"], description: "Pages or slides of the linked version, as knowledge counted them"}
+        page_count: {type: [integer, "null"], description: "Pages or slides of the linked version, as knowledge counted them; the whole document, also when the module has a page range"}
+        first_page:
+          x-added-by: "#239"
+          type: [integer, "null"]
+          minimum: 1
+          description: >
+            Null when the module covers the whole document. With `last_page`, the pages the
+            slide viewer shows, slide progress counts (`ModuleProgress.slide_count` is their
+            number), drafting reads, and a question's source may cite.
+        last_page:
+          x-added-by: "#239"
+          type: [integer, "null"]
+          minimum: 1
         test_id: {type: string, format: uuid}
     ChoiceOptionWrite:
       type: object
@@ -2501,25 +2824,36 @@ components:
       description: >
         Something that waits for a human decision (ADR-0003). A proposal changes nothing until a
         content owner approves it. Kind `question` approves a draft question; kind
-        `course_publication` publishes a draft course.
+        `course_publication` publishes a draft course; kind `module_summary` (ticket #243)
+        approves a module's draft summary and key terms.
       required: [id, kind, status, origin, proposed_by, target_id, course_id, created_at]
       properties:
         id: {type: string, format: uuid}
-        kind: {type: string, enum: [question, course_publication]}
+        kind: {type: string, enum: [question, course_publication, module_summary]}
         status: {type: string, enum: [draft, approved, rejected]}
         origin: {type: string, enum: [human, ai]}
         proposed_by: {type: string, description: "Pseudonymous ID, or service:<name>"}
-        target_id: {type: string, format: uuid, description: The question or course the proposal is about}
+        target_id: {type: string, format: uuid, description: "The question, course, or module summary the proposal is about"}
         course_id: {type: string, format: uuid}
         module_id: {type: [string, "null"], format: uuid}
         question:
           allOf: [{$ref: "#/components/schemas/Question"}]
           description: Present for kind question, as it stands now
+        summary:
+          x-added-by: "#239"
+          allOf: [{$ref: "#/components/schemas/ModuleSummary"}]
+          description: Present for kind module_summary, as it stands now
+        medical_review:
+          x-added-by: "#239"
+          allOf: [{$ref: "#/components/schemas/MedicalReview"}]
+          description: >
+            The medical reviewer's part. Absent before ticket #244; a caller then reads it as
+            not required.
         generation:
           allOf: [{$ref: "#/components/schemas/GenerationInfo"}]
           description: Present when origin is ai
         created_at: {type: string, format: date-time}
-        decided_by: {type: [string, "null"]}
+        decided_by: {type: [string, "null"], description: "Pseudonymous ID of the content owner who approved or of whoever rejected. With a medical review pending it is set while `status` is still `draft`."}
         decided_at: {type: [string, "null"], format: date-time}
         decision_note: {type: [string, "null"]}
     CourseProposalCreate:
@@ -2563,9 +2897,293 @@ components:
             type: object
             required: [code, count]
             properties:
-              code: {type: string, enum: [source_page_missing, quote_not_found, expected_points_missing, malformed]}
+              code: {type: string, enum: [source_page_missing, quote_not_found, expected_points_missing, malformed, duplicate, page_out_of_range]}
               count: {type: integer, minimum: 1}
+        rejected_drafts:
+          x-added-by: "#239"
+          type: array
+          description: >
+            Each dropped draft, in the order the model gave them; the counts in `rejected`
+            sum to its length. Ticket #240 serves it.
+          items:
+            type: object
+            required: [code, page, text]
+            properties:
+              code: {type: string, enum: [source_page_missing, quote_not_found, expected_points_missing, malformed, duplicate, page_out_of_range]}
+              page: {type: [integer, "null"], description: "The source page the draft cited; null when it cited none"}
+              text: {type: [string, "null"], maxLength: 300, description: "The start of the draft's Latvian question text, for the instructor; null when the draft had none. A dropped draft is stored nowhere else."}
+        pages_sent:
+          x-added-by: "#239"
+          type: array
+          description: >
+            The page ranges whose text went to the model, in order, one entry per model
+            call. Together with `pages_not_sent` they cover the requested pages exactly.
+          items: {$ref: "#/components/schemas/PageRange"}
+        pages_not_sent:
+          x-added-by: "#239"
+          type: array
+          description: Pages of the requested range that were not sent because they hold no extracted text. Never a page cut for length.
+          items: {type: integer, minimum: 1}
         generation: {$ref: "#/components/schemas/GenerationInfo"}
+    PageRange:
+      x-added-by: "#239"
+      type: object
+      description: Pages or slides of a document version, both ends included, counted from 1.
+      required: [first, last]
+      additionalProperties: false
+      properties:
+        first: {type: integer, minimum: 1}
+        last: {type: integer, minimum: 1, description: "At least `first`"}
+    QuestionDraftRequest:
+      x-added-by: "#239"
+      type: object
+      description: >
+        How to steer one drafting run. Every field is optional, and no body at all keeps the
+        behaviour before this schema existed: the configured count and free-text count, all
+        three levels, the module's whole page range, no seed.
+      additionalProperties: false
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: >
+            How many questions to ask for. Default: the configured count (8), or 1 when
+            `seed` is given. The validator may leave fewer.
+        free_text_count:
+          type: integer
+          minimum: 0
+          maximum: 20
+          description: >
+            How many of them are free-text; the rest are choice questions. Default: the
+            configured number (2), lowered to `count` when `count` is smaller. A value above
+            `count` answers 422. Not allowed with `seed`.
+        levels:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items: {type: integer, enum: [1, 2, 3]}
+          description: >
+            The cognitive levels wanted (`QuestionLevel`). The drafts are spread evenly over
+            the listed levels, lowest first when `count` does not divide. Default: all three.
+            Not allowed with `seed`.
+        pages:
+          allOf: [{$ref: "#/components/schemas/PageRange"}]
+          description: >
+            Draft from these pages only. The range must lie inside the module's pages, else
+            422. Default: the module's pages. A draft that cites a page outside the range is
+            dropped with the code `page_out_of_range`.
+        seed:
+          type: object
+          description: >
+            "One more like this", "harder", or "easier". The drafts take the seed's type,
+            test the same topics, and differ from it in text.
+          required: [question_id, direction]
+          additionalProperties: false
+          properties:
+            question_id: {type: string, format: uuid, description: "A question of this module, draft or approved; any other answers 422"}
+            direction:
+              type: string
+              enum: [similar, harder, easier]
+              description: >
+                similar - the seed's level; harder - one level above it, at most 3; easier -
+                one level below it, at least 1. A seed without a level counts as level 1.
+    DraftingJob:
+      x-added-by: "#239"
+      type: object
+      description: One run of question drafting for a module. One job per module runs at a time.
+      required: [id, module_id, kind, status, request, requested_by, created_at, started_at, finished_at, progress, result, error]
+      properties:
+        id: {type: string, format: uuid}
+        module_id: {type: string, format: uuid}
+        kind: {type: string, enum: [questions]}
+        status:
+          type: string
+          enum: [queued, running, done, failed]
+          description: "queued - waits for a worker; running - the model is being asked; done - `result` is set; failed - `error` is set"
+        request:
+          oneOf:
+            - {$ref: "#/components/schemas/QuestionDraftRequest"}
+            - {type: "null"}
+          description: The body the job was created with; null when there was none
+        requested_by: {type: string, description: Pseudonymous ID}
+        created_at: {type: string, format: date-time}
+        started_at: {type: [string, "null"], format: date-time}
+        finished_at: {type: [string, "null"], format: date-time}
+        progress:
+          type: [object, "null"]
+          description: Null while queued. A long deck is drafted range by range.
+          required: [ranges_total, ranges_done]
+          properties:
+            ranges_total: {type: integer, minimum: 1}
+            ranges_done: {type: integer, minimum: 0}
+        result:
+          oneOf:
+            - {$ref: "#/components/schemas/QuestionDraftResult"}
+            - {type: "null"}
+          description: Set when status is done
+        error:
+          type: [object, "null"]
+          description: Set when status is failed
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum: [ai_disabled, ai_unavailable, interrupted, unknown_document]
+              description: "interrupted - core restarted while the job was queued or running"
+    SummarySentence:
+      x-added-by: "#239"
+      type: object
+      description: One sentence of a module summary and the quote that carries it.
+      required: [text, quote, page]
+      additionalProperties: false
+      properties:
+        text:
+          oneOf:
+            - {$ref: "#/components/schemas/BilingualText"}
+            - {type: "null"}
+          description: >
+            The sentence, at most 400 characters per language. Null in a safety-critical
+            course, where the quote is the sentence (ADR-0011).
+        quote: {type: string, minLength: 1, maxLength: 600, description: Verbatim from `page` of the module's linked version}
+        page: {type: integer, minimum: 1, description: "A page of the module, counted as the document counts it"}
+    KeyTerm:
+      x-added-by: "#239"
+      type: object
+      description: One key term of a module with its definition and the quote that carries it.
+      required: [term, definition, quote, page]
+      additionalProperties: false
+      properties:
+        term:
+          allOf: [{$ref: "#/components/schemas/BilingualText"}]
+          description: "At most 80 characters per language. In a safety-critical course the Latvian term must appear in `quote`."
+        definition:
+          oneOf:
+            - {$ref: "#/components/schemas/BilingualText"}
+            - {type: "null"}
+          description: >
+            At most 400 characters per language. Null in a safety-critical course, where the
+            quote defines the term.
+        quote: {type: string, minLength: 1, maxLength: 600}
+        page: {type: integer, minimum: 1}
+    ModuleSummaryWrite:
+      x-added-by: "#239"
+      type: object
+      description: At least one of the two lists. A list given replaces the stored one whole.
+      additionalProperties: false
+      properties:
+        sentences:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: {$ref: "#/components/schemas/SummarySentence"}
+        terms:
+          type: array
+          maxItems: 12
+          items: {$ref: "#/components/schemas/KeyTerm"}
+    ModuleSummary:
+      x-added-by: "#239"
+      type: object
+      description: >
+        The staff view of a module's summary and key terms. A module has at most one. Only an
+        `approved` summary reaches learners, as `ModuleSummaryView`.
+      required: [id, module_id, version, status, origin, sentences, terms, created_by, created_at, updated_at, approved_by, approved_at]
+      properties:
+        id: {type: string, format: uuid}
+        module_id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1, description: Raised by every edit of an approved summary}
+        status: {type: string, enum: [draft, approved]}
+        origin: {type: string, enum: [ai, human], description: "`ai` for a summary the AI drafted, also after a person edits it"}
+        proposal_id: {type: [string, "null"], format: uuid, description: The open proposal; null while approved}
+        sentences:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: {$ref: "#/components/schemas/SummarySentence"}
+        terms:
+          type: array
+          maxItems: 12
+          items: {$ref: "#/components/schemas/KeyTerm"}
+        generation:
+          allOf: [{$ref: "#/components/schemas/GenerationInfo"}]
+          description: Present when origin is ai
+        created_by: {type: string, description: "Pseudonymous ID, or service:<name> for an AI draft"}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        approved_by: {type: [string, "null"], description: Pseudonymous ID of the content owner}
+        approved_at: {type: [string, "null"], format: date-time}
+    ModuleSummaryView:
+      x-added-by: "#239"
+      type: object
+      description: The approved summary as a learner reads it, in the requested language.
+      required: [module_id, version, approved_at, sentences, terms]
+      properties:
+        module_id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        approved_at: {type: string, format: date-time}
+        sentences:
+          type: array
+          items:
+            type: object
+            required: [text, quote, source]
+            properties:
+              text: {type: [string, "null"], description: "The sentence in the requested language, or in Latvian where it has none; null when the quote is the sentence"}
+              quote: {type: string}
+              source: {$ref: "#/components/schemas/SourceRef"}
+        terms:
+          type: array
+          items:
+            type: object
+            required: [term, definition, quote, source]
+            properties:
+              term: {type: string}
+              definition: {type: [string, "null"], description: Null when the quote defines the term}
+              quote: {type: string}
+              source: {$ref: "#/components/schemas/SourceRef"}
+    SummaryDraftResult:
+      x-added-by: "#239"
+      type: object
+      required: [proposal, rejected, pages_sent, generation]
+      properties:
+        proposal:
+          oneOf:
+            - {$ref: "#/components/schemas/Proposal"}
+            - {type: "null"}
+          description: The `module_summary` proposal; null when nothing passed the validator
+        rejected:
+          type: array
+          description: Each sentence or term the validator dropped
+          items:
+            type: object
+            required: [item, code, page, text]
+            properties:
+              item: {type: string, enum: [sentence, term]}
+              code: {type: string, enum: [source_page_missing, quote_not_found, page_out_of_range, model_text_not_allowed, malformed]}
+              page: {type: [integer, "null"]}
+              text: {type: [string, "null"], maxLength: 300, description: "The start of the dropped sentence or term, for the instructor"}
+        pages_sent:
+          type: array
+          items: {$ref: "#/components/schemas/PageRange"}
+        generation: {$ref: "#/components/schemas/GenerationInfo"}
+    MedicalReview:
+      x-added-by: "#239"
+      type: object
+      description: The medical reviewer's part in a proposal (ADR-0011).
+      required: [required, state, approved_by, approved_at, question_version]
+      properties:
+        required:
+          type: boolean
+          description: >
+            True for a `question` proposal whose question has `origin: ai` in a course with
+            `safety_critical: true`. False for everything else.
+        state:
+          type: string
+          enum: [not_required, pending, approved]
+          description: "pending - required and not given for the question's current version"
+        approved_by: {type: [string, "null"], description: Pseudonymous ID of the medical reviewer}
+        approved_at: {type: [string, "null"], format: date-time}
+        question_version: {type: [integer, "null"], minimum: 1, description: The version the reviewer approved}
     FinalComposition:
       type: object
       description: >
@@ -3387,5 +4005,9 @@ components:
       properties:
         roles:
           type: array
-          items: {type: string, enum: [learner, instructor, content_owner, admin]}
+          description: >
+            `medical_reviewer` is the mark of ADR-0011: its holder gives the second approval of
+            an AI-drafted question in a safety-critical course. An administrator grants it
+            here, and the change writes `user.access` (ticket #244).
+          items: {type: string, enum: [learner, instructor, content_owner, admin, medical_reviewer]}
         clearance: {type: string, enum: [public, internal, restricted]}
