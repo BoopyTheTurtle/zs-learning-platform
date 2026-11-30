@@ -162,6 +162,8 @@ export default function CourseAdminDetailPage() {
               questions={questions[module.id]}
               showQueueLink={isOwner}
               onDrafted={(id) => void loadQuestions(id)}
+              canAuthor={isInstructor || isOwner}
+              canSetTest={isInstructor}
               manage={
                 canShape
                   ? {

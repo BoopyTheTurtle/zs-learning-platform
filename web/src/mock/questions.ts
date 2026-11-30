@@ -1,8 +1,8 @@
 /**
  * Sample draft questions for the owner's question queue, answered inside the browser
  * (VITE_MOCK_CORE=1, or `npm run dev:mock`). It stands in for `GET /v1/proposals`,
- * `POST /v1/proposals/{id}/approve`, and `PATCH` and `DELETE /v1/questions/{id}` of
- * contracts/core.openapi.yaml. Install it after the course mock (core.ts), whose sample course and
+ * `POST /v1/proposals/{id}/approve`, `POST /v1/modules/{id}/questions` (a hand-written draft),
+ * and `PATCH` and `DELETE /v1/questions/{id}` of contracts/core.openapi.yaml. Install it after the course mock (core.ts), whose sample course and
  * documents the drafts cite; the knowledge mock answers the page images.
  *
  * The questions are invented samples about ordinary duty matters, not course content, and carry no
@@ -179,6 +179,58 @@ function build(seed: Seed): { question: Question; proposal: Proposal } {
 
 const store = SEEDS.map(build);
 
+/** The course of a module made in the browser (courseAdmin.ts tells), for the proposal of a new question. */
+const courseOfModule = new Map<string, string>(MODULES.map((m) => [m.id, COURSE_ID]));
+export function registerModule(moduleId: string, courseId: string): void {
+  courseOfModule.set(moduleId, courseId);
+}
+
+let written = 0;
+/** File a hand-written draft with its open proposal, as `POST /v1/modules/{id}/questions` does. */
+function write(moduleId: string, body: Partial<Question>, author: string): { question: Question; proposal: Proposal } {
+  written += 1;
+  const at = new Date().toISOString();
+  const question: Question = {
+    id: id(900 + written, "f1"),
+    module_id: moduleId,
+    version: 1,
+    status: "draft",
+    origin: "human",
+    proposal_id: id(900 + written, "f2"),
+    type: body.type ?? "single",
+    critical: false,
+    tier: "CLS",
+    level: body.level ?? null,
+    text: body.text ?? { lv: "" },
+    explanation: body.explanation ?? { lv: "" },
+    ...(body.options ? { options: body.options.map((o, i) => ({ ...o, id: o.id || `o${i + 1}` })) } : {}),
+    ...(body.expected_points ? { expected_points: body.expected_points, grader: body.grader ?? "human" } : {}),
+    source: body.source!,
+    topics: [],
+    created_by: author,
+    created_at: at,
+    updated_at: at,
+    approved_by: null,
+    approved_at: null,
+  };
+  const proposal: Proposal = {
+    id: question.proposal_id!,
+    kind: "question",
+    status: "draft",
+    origin: "human",
+    proposed_by: author,
+    target_id: question.id,
+    course_id: courseOfModule.get(moduleId) ?? COURSE_ID,
+    module_id: moduleId,
+    question,
+    created_at: at,
+    decided_by: null,
+    decided_at: null,
+    decision_note: null,
+  };
+  return { question, proposal };
+}
+
 /** The questions of one module, both statuses, for the course admin mock (courseAdmin.ts). */
 export function questionsOfModule(moduleId: string): Question[] {
   return store.map((s) => s.question).filter((q) => q.module_id === moduleId);
@@ -245,6 +297,18 @@ function route(path: string, query: URLSearchParams, init: RequestInit | undefin
     return json(entry.proposal);
   }
 
+  const fresh = rest.match(/^\/modules\/([^/]+)\/questions$/);
+  if (fresh && method === "POST") {
+    if (!staff) return json({ detail: "role not permitted" }, 403);
+    const body = JSON.parse(String(init?.body ?? "{}")) as Partial<Question>;
+    if (!body.source || !courseOfModule.has(fresh[1])) return json({ detail: "not found" }, 404);
+    const entry = write(fresh[1], body, `mock-${role}`);
+    const wrong = problem(entry.question);
+    if (wrong) return json({ detail: wrong }, 422);
+    store.push(entry);
+    return json(entry.question, 201);
+  }
+
   const one = rest.match(/^\/questions\/([^/]+)$/);
   if (one && (method === "PATCH" || method === "DELETE")) {
     if (!staff) return json({ detail: "role not permitted" }, 403);
@@ -280,5 +344,5 @@ export function installQuestionsMock(): void {
     await new Promise((resolve) => setTimeout(resolve, 200));
     return response;
   };
-  console.info("[mock] sample draft questions are on: the owner's queue, edits, discards, and approvals are answered in the browser");
+  console.info("[mock] sample draft questions are on: the owner's queue, hand-written drafts, edits, discards, and approvals are answered in the browser");
 }

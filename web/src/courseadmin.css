@@ -64,6 +64,20 @@
   cursor: pointer;
 }
 
+.ca-questions .qq-detail {
+  margin-top: 1rem;
+}
+
+.ca-qlist li.selected {
+  border-left: 3px solid var(--primary);
+  padding-left: 0.6rem;
+}
+
+.ca-module h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 /* Forms of course building: new course, add module, edit module. */
 .ca-form input[type="checkbox"] {
   width: 1.15rem;
