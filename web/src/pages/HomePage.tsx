@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useCoreGet } from "../auth/useCoreGet";
+import { courseFraction } from "../courses/progress";
+import type { CourseProgress, CourseSummary } from "../courses/types";
 import type { LearnerRecommendation } from "../dashboard/types";
-import type { CourseList } from "../learn/types";
-import type { LessonProgress, Progress } from "../quiz/types";
 import { localized } from "../ui/code";
 import Icon from "../ui/Icon";
 import { ArrowBox, Meter } from "../ui/marks";
@@ -21,56 +21,34 @@ export default function HomePage() {
 }
 
 /**
- * One status block (what to repeat, with direct links, and the button to go on), then progress
- * by module. The status comes from the learner's own recommendation (LRN-04) and progress.
+ * One status block (what to repeat, with a link to the recommended module, and the button to the
+ * courses), then the learner's courses with their progress. The status comes from the learner's own
+ * recommendation (LRN-04); the courses are the published courses of the learner's groups (ADR-0015).
  */
 function LearnerHome() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
-  const progress = useCoreGet<Progress>(`/v1/me/progress?lang=${lang}`);
   const rec = useCoreGet<LearnerRecommendation>(`/v1/me/recommendations?lang=${lang}`);
-  const courses = useCoreGet<CourseList>("/v1/courses");
-  const catalog = useCoreGet<{ id: string }[]>("/v1/catalog/courses");
+  const catalog = useCoreGet<CourseSummary[]>("/v1/catalog/courses");
 
-  if (progress.state === "loading") return <p className="muted">{t("common.loading")}</p>;
-  if (progress.state === "error") return <p role="alert">{t("errors.generic")}</p>;
+  if (catalog.state === "loading") return <p className="muted">{t("common.loading")}</p>;
+  if (catalog.state === "error") return <p role="alert">{t("errors.generic")}</p>;
 
-  const lessons = progress.data.lessons;
-  if (lessons.length === 0) {
-    // The lesson flow is empty, but a published course (ADR-0015) is the learner's content.
-    const hasCourses = catalog.state === "ready" && catalog.data.length > 0;
+  const courses = catalog.data;
+  if (courses.length === 0) {
     return (
       <>
         <Topo seed={3} label={t("home.mapLabel")} />
         <section className="status">
           <span className="eyebrow">{t("home.status")}</span>
-          <h1>{hasCourses ? t("home.coursesTitle") : t("home.noContent")}</h1>
-          <p className="muted small">{hasCourses ? t("home.coursesHint") : t("home.noContentHint")}</p>
-          {hasCourses && (
-            <Link to="/courses" className="btn btn-primary btn-block">
-              <span>{t("home.openCourses")}</span>
-              <ArrowBox />
-            </Link>
-          )}
+          <h1>{t("home.noContent")}</h1>
+          <p className="muted small">{t("courses.emptyHint")}</p>
         </section>
       </>
     );
   }
 
-  const passed = lessons.filter((lesson) => lesson.status === "passed").length;
   const weak = rec.state === "ready" ? rec.data.weak_topics : [];
-  const next = lessons.find((lesson) => lesson.lesson_id === progress.data.next_lesson_id);
-  const headline =
-    weak.length > 0
-      ? t("home.review", { count: weak.length })
-      : passed === lessons.length
-        ? t("home.allDone")
-        : t("home.going");
-  const scored = lessons.filter((lesson) => lesson.last_score_percent !== null);
-  const average = scored.length
-    ? Math.round(scored.reduce((sum, lesson) => sum + (lesson.last_score_percent ?? 0), 0) / scored.length)
-    : null;
-  const modules = courses.state === "ready" ? courses.data.courses.flatMap((course) => course.modules) : [];
 
   return (
     <>
@@ -78,75 +56,57 @@ function LearnerHome() {
 
       <section className={`status${weak.length > 0 ? " warn" : ""}`} aria-label={t("home.status")}>
         <span className="eyebrow">{t("home.status")}</span>
-        <h1>{headline}</h1>
-        <p className="small muted">{t("home.passedOf", { passed, total: lessons.length })}</p>
+        <h1>{weak.length > 0 ? t("home.review", { count: weak.length }) : t("home.coursesTitle")}</h1>
+        {weak.length === 0 && <p className="muted small">{t("home.coursesHint")}</p>}
         {weak.length > 0 && (
           <div className="review-list">
-            {weak.map((topic) => {
-              const target = topic.lessons[0];
-              return (
-                <Link key={topic.topic} to={target ? `/lessons/${encodeURIComponent(target.id)}` : "/learn"}>
-                  <span className="grow">
-                    {topic.topic}
-                    <small>
-                      {t("recommendation.missed", { misses: topic.misses, answers: topic.answers })}
-                      {target ? ` · ${target.id} ${target.title}` : ""}
-                    </small>
-                  </span>
-                  <Icon name="arrow" size={16} />
-                </Link>
-              );
-            })}
+            {weak.map((topic) => (
+              <Link key={topic.topic} to={`/modules/${encodeURIComponent(topic.recommended_module.id)}`}>
+                <span className="grow">
+                  {topic.title}
+                  <small>
+                    {t("recommendation.missed", { misses: topic.misses, answers: topic.answers })}
+                    {` · ${topic.recommended_module.title}`}
+                  </small>
+                </span>
+                <Icon name="arrow" size={16} />
+              </Link>
+            ))}
           </div>
         )}
-        {next && (
-          <Link to={`/lessons/${encodeURIComponent(next.lesson_id)}`} className="btn btn-primary btn-block">
-            <span>{t("home.continue", { title: `${next.lesson_id} ${next.title}` })}</span>
-            <ArrowBox />
-          </Link>
-        )}
+        <Link to="/courses" className="btn btn-primary btn-block">
+          <span>{t("home.openCourses")}</span>
+          <ArrowBox />
+        </Link>
       </section>
 
-      <section className="stack" aria-label={t("home.byModule")}>
-        <h2>{t("home.byModule")}</h2>
-        <div className="stat-row">
-          <div>
-            <span className="eyebrow">{t("home.material")}</span>
-            <span className="figure">
-              {Math.round((passed / lessons.length) * 100)}
-              <small>%</small>
-            </span>
-          </div>
-          <div>
-            <span className="eyebrow">{t("home.testAverage")}</span>
-            <span className="figure">
-              {average ?? "—"}
-              {average !== null && <small>%</small>}
-            </span>
-          </div>
-        </div>
+      <section className="stack" aria-labelledby="home-courses-title">
+        <h2 id="home-courses-title">{t("courses.title")}</h2>
         <div className="list-rows">
-          {groupByModule(lessons).map(([moduleId, items]) => {
-            const module = modules.find((m) => m.id === moduleId);
-            const done = items.filter((lesson) => lesson.status === "passed").length;
-            return (
-              <Link key={moduleId} to="/learn">
-                <span className="grow stack" style={{ gap: "0.35rem" }}>
-                  <span>{module ? localized(module.title, lang) : moduleId}</span>
-                  <Meter value={(done / items.length) * 100} label={t("home.passedOf", { passed: done, total: items.length })} />
-                </span>
-                <span className="tiny faint">{t("home.passedShort", { passed: done, total: items.length })}</span>
-              </Link>
-            );
-          })}
+          {courses.map((course) => (
+            <CourseRow key={course.id} course={course} lang={lang} />
+          ))}
         </div>
       </section>
     </>
   );
 }
 
-function groupByModule(lessons: LessonProgress[]): [string, LessonProgress[]][] {
-  const groups = new Map<string, LessonProgress[]>();
-  for (const lesson of lessons) groups.set(lesson.module_id, [...(groups.get(lesson.module_id) ?? []), lesson]);
-  return [...groups.entries()];
+/** One course of the catalog with the learner's progress in it (LRN-09). The row links to the course. */
+function CourseRow({ course, lang }: { course: CourseSummary; lang: "lv" | "en" }) {
+  const { t } = useTranslation();
+  const progress = useCoreGet<CourseProgress>(`/v1/courses/${encodeURIComponent(course.id)}/progress`);
+  const done = progress.state === "ready" ? progress.data.modules_completed : 0;
+  const total = progress.state === "ready" ? progress.data.modules_total : course.module_count;
+  const summary =
+    progress.state === "ready" ? t("courses.completedOf", { done, total }) : t("courses.moduleCount", { count: course.module_count });
+  return (
+    <Link to={`/courses/${encodeURIComponent(course.id)}`}>
+      <span className="grow stack" style={{ gap: "0.35rem" }}>
+        <span>{localized(course.title, lang)}</span>
+        <Meter value={courseFraction(done, total)} label={summary} />
+      </span>
+      <span className="tiny faint">{summary}</span>
+    </Link>
+  );
 }

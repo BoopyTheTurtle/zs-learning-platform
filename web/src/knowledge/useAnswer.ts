@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import { useCoreGet } from "../auth/useCoreGet";
-import type { AnswerResult, LessonContext } from "./types";
+import type { AnswerResult } from "./types";
 
 /**
  * The cited-answer flow behind the AI helper and the search page's "answer this" button:
@@ -20,14 +20,14 @@ export function useAnswer() {
   const language = i18n.language.startsWith("en") ? "en" : "lv";
 
   const ask = useCallback(
-    async (question: string, context?: LessonContext) => {
+    async (question: string) => {
       setBusy(true);
       setFailed(false);
       try {
         setResult(
           await knowledge<AnswerResult>("/v1/answer", {
             method: "POST",
-            body: JSON.stringify({ question, language, ...(context ? { context } : {}) }),
+            body: JSON.stringify({ question, language }),
           }),
         );
       } catch (error) {

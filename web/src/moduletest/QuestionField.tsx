@@ -13,7 +13,7 @@ interface Props {
 /**
  * One question of the test: native radio buttons for single choice, checkboxes for "select all
  * that apply", a textarea for free text. The server grades; this only collects the answer. The
- * choice rows reuse the `quiz-choice` look of the lesson test.
+ * choice rows use the `quiz-choice` look of quiz.css.
  */
 export default function QuestionField({ question, index, total, entry, onChange, disabled }: Props) {
   const { t } = useTranslation();

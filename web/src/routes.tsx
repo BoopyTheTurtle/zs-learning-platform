@@ -12,9 +12,6 @@ import CoursePage from "./pages/CoursePage";
 import DashboardPage from "./pages/DashboardPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import HomePage from "./pages/HomePage";
-import LearnPage from "./pages/LearnPage";
-import LessonPage from "./pages/LessonPage";
-import LessonTestPage from "./pages/LessonTestPage";
 import ModuleTestPage from "./pages/ModuleTestPage";
 import ModulePage from "./pages/ModulePage";
 import QuestionQueuePage from "./pages/QuestionQueuePage";
@@ -51,11 +48,7 @@ export const routes: AppRoute[] = [
   { path: "/courses/:courseId", labelKey: "nav.course", icon: "book", roles: ["learner"], element: <CoursePage /> },
   { path: "/modules/:moduleId", labelKey: "nav.module", icon: "book", roles: ["learner"], element: <ModulePage /> },
   { path: "/modules/:moduleId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <ModuleTestPage /> },
-  // Legacy lesson pages: routed while the legacy API exists, but no longer in the navigation.
-  { path: "/learn", labelKey: "nav.learn", icon: "book", roles: ["learner"], element: <LearnPage /> },
   { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage /> },
-  { path: "/lessons/:lessonId", labelKey: "nav.lesson", icon: "book", roles: "any", element: <LessonPage /> },
-  { path: "/lessons/:lessonId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <LessonTestPage /> },
   { path: "/dashboard", labelKey: "nav.dashboard", icon: "chart", roles: ["instructor"], element: <DashboardPage />, desk: true },
   { path: "/documents", labelKey: "nav.documents", icon: "inbox", roles: ["instructor", "content_owner"], element: <DocumentsPage />, desk: true },
   { path: "/search", labelKey: "nav.search", icon: "search", roles: ["learner", "instructor", "content_owner"], element: <SearchPage />, tab: true, desk: true },

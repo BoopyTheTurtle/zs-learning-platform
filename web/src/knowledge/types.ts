@@ -98,17 +98,11 @@ export interface AnswerResult {
   refusal: {
     reason: RefusalReason;
     message: string;
+    /** The contract sets it only for a request with a lesson context; the web sends none and does not read it. */
     pointer: { lesson_id: string; blocks: string[] } | null;
   } | null;
   /** Where the model ran; show a label when `showcase` is true (ADR-0014). */
   ai: { locality: "local" | "private_cloud" | "public_cloud"; showcase: boolean } | null;
-}
-
-/** What a lesson test result hands to "explain this concept" (core Feedback fields). */
-export interface LessonContext {
-  lesson_id: string;
-  blocks: string[];
-  source: { doc: string; date: string; section: string };
 }
 
 /** Shapes of POST /v1/search in contracts/knowledge.openapi.yaml. */
