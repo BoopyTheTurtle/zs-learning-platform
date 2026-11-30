@@ -100,7 +100,8 @@ services:
       app: {}
       data: {}
 
-  # The only service the browser reaches. It proxies /api/* to core and knowledge over `app`.
+  # The only service the browser reaches: a static server with the built bundle. It proxies
+  # /api/core and /api/knowledge over `app`, and the gateway's health check alone.
   web:
     build: ./web
     environment:
