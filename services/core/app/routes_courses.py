@@ -44,7 +44,7 @@ from app.question_schemas import (
     TestPatch,
 )
 from app.routes_dashboard import instructor_scope
-from app.visibility import LearnerScope, acting_learner, instructed_group
+from app.visibility import LearnerScope, acting_learner, acting_scope, instructed_group
 
 router = APIRouter(prefix="/v1")
 
@@ -304,17 +304,20 @@ def get_test_attempts(
 def post_test_attempts_submit(
     attempt_id: str,
     body: AttemptSubmit,
-    scope: Acting,
-    conn: Conn,
+    principal: Anyone,
+    engine: Annotated[Engine, Depends(get_db)],
     settings: Config,
     grader: Grader,
     lang: Lang = "lv",
 ):
-    attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id, lock=True)
+    # No request transaction here: the model may grade for minutes (#178).
+    with engine.begin() as conn:
+        learner_id = acting_scope(conn, principal).learner_id
     answers = [a.model_dump(mode="json") for a in body.answers]
-    attempts_service.submit_attempt(conn, scope.learner_id, attempt, answers, grader)
-    attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id)
-    return attempts_service.result_json(conn, attempt, lang, settings.module_pass_mark_percent)
+    attempts_service.submit_attempt(engine, learner_id, attempt_id, answers, grader)
+    with engine.begin() as conn:
+        attempt = attempts_service.own_attempt(conn, learner_id, attempt_id)
+        return attempts_service.result_json(conn, attempt, lang, settings.module_pass_mark_percent)
 
 
 @router.post("/answers/{answer_id}/review-requests", status_code=201)
