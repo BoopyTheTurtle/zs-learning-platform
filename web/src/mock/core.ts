@@ -1,14 +1,16 @@
 /**
  * Sample course data for the course pages, answered inside the browser (VITE_MOCK_CORE=1, or
  * `npm run dev:mock`). It stands in for `GET /v1/catalog/courses`, `/v1/courses/{id}`,
- * `/v1/modules/{id}`, `PUT /v1/modules/{id}/viewed-slides/{page}`, `/v1/courses/{id}/progress`, and
- * the module test operations (coreTest.ts) of contracts/core.openapi.yaml. Everything else goes on to the next layer. Off by default and
+ * `/v1/modules/{id}`, `PUT /v1/modules/{id}/viewed-slides/{page}`, `/v1/courses/{id}/progress`,
+ * the module test operations (coreTest.ts), and the group dashboard and recommendations
+ * (coreDashboard.ts) of contracts/core.openapi.yaml. Everything else goes on to the next layer. Off by default and
  * never part of a normal build. Install it before the knowledge mock so that one answers the
  * sign-in and the slide images for the same sample documents.
  *
  * The course is invented: three modules over public sample documents, with module 3 missing, so the
  * missing-module note shows. Viewed slides last for the browser session (sessionStorage).
  */
+import { dashboardRoute } from "./coreDashboard";
 import { bestScore, testRoute } from "./coreTest";
 import { DOCS } from "./knowledge";
 
@@ -142,6 +144,8 @@ function route(path: string, lang: "lv" | "en", init: RequestInit | undefined): 
   }
   const tested = testRoute(rest, method, lang, init, MODULES);
   if (tested) return tested;
+  const board = dashboardRoute(rest, method, lang, { id: COURSE_ID, title: TITLE, modules: MODULES });
+  if (board) return board;
   const found = rest.match(/^\/v1\/modules\/([^/]+)(?:\/viewed-slides\/(\d+))?$/);
   if (found) {
     const module = MODULES.find((m) => m.id === found[1]);
@@ -168,5 +172,5 @@ export function installCoreMock(): void {
     await new Promise((resolve) => setTimeout(resolve, 200));
     return response;
   };
-  console.info("[mock] sample course data is on: catalog, course, module, progress, and module tests are answered in the browser");
+  console.info("[mock] sample course data is on: catalog, course, module, progress, module tests, the group dashboard, and recommendations are answered in the browser");
 }

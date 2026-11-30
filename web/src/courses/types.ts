@@ -63,10 +63,20 @@ export interface ModuleProgress {
   completed_at: string | null;
 }
 
+export interface FinalTestProgress {
+  test_id: string;
+  state: "locked" | "open" | "passed" | "exhausted";
+  attempts_used: number;
+  max_attempts: number | null;
+  best_score_percent: number | null;
+}
+
 export interface CourseProgress {
   course_id: string;
   learner_id: string;
   modules: ModuleProgress[];
+  /** Null when the course has no final test. */
+  final_test: FinalTestProgress | null;
   modules_completed: number;
   modules_total: number;
   rule_complete: boolean;

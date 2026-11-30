@@ -1,19 +1,6 @@
-/* Learning screens: lesson list, lesson text, test, result, assistant. Phone first (390 px). */
+/* Learning screens: course and module headers, test, result, assistant. Phone first (390 px). */
 
-/* ---------- Mācības: modules and lessons ---------- */
-
-.module {
-  display: grid;
-  gap: 0.9rem;
-  padding: 1.1rem 1.15rem;
-  background: var(--panel);
-  border: 1px solid var(--panel-line);
-}
-
-.module header {
-  display: grid;
-  gap: 0.45rem;
-}
+/* ---------- course and module headers ---------- */
 
 .readbar {
   display: grid;
@@ -21,54 +8,6 @@
   align-items: center;
   gap: 0.75rem;
 }
-
-.lessons {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-}
-
-.lessons > li > a,
-.lessons > li > div {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--line);
-  text-decoration: none;
-  line-height: 1.4;
-}
-
-.lessons > li > a:hover {
-  color: var(--accent);
-}
-
-.lessons .mono {
-  min-width: 2.2rem;
-  color: var(--faint);
-}
-
-.lessons .is-locked {
-  color: var(--faint);
-}
-
-.lessons .state {
-  font: 400 0.72rem var(--f-mono);
-  letter-spacing: 0.03em;
-  color: var(--muted);
-  text-align: right;
-}
-
-.lessons .state.passed {
-  color: var(--accent);
-}
-
-.topic-title {
-  padding-top: 0.5rem;
-}
-
-/* ---------- lesson text ---------- */
 
 .back {
   display: inline-flex;
@@ -81,78 +20,6 @@
 
 .back:hover {
   color: var(--text);
-}
-
-.keypoint {
-  padding: 0.9rem 1rem;
-  background: var(--panel);
-  border: 1px solid var(--panel-line);
-  border-left: 3px solid var(--accent);
-  font-size: 1.2rem;
-  line-height: 1.45;
-  letter-spacing: -0.015em;
-}
-
-.lesson-sec {
-  display: grid;
-  gap: 0.55rem;
-  padding: 1rem 1.15rem;
-  background: var(--panel);
-  border: 1px solid var(--panel-line);
-}
-
-.lesson-sec h2 {
-  display: flex;
-  gap: 0.6rem;
-  align-items: baseline;
-  font-size: 1.12rem;
-}
-
-.lesson-sec h2 .mono {
-  font-size: 0.8rem;
-  color: var(--faint);
-}
-
-.lesson-sec ol,
-.lesson-sec ul {
-  display: grid;
-  gap: 0.45rem;
-  padding-left: 1.2rem;
-}
-
-.lesson-sec li::marker {
-  color: var(--accent);
-}
-
-.lesson-sec figure {
-  margin: 0;
-  display: grid;
-  gap: 0.4rem;
-}
-
-.src-line {
-  font: 400 0.72rem var(--f-mono);
-  letter-spacing: 0.03em;
-  color: var(--faint);
-  overflow-wrap: anywhere;
-}
-
-.quiz-picture,
-.quiz-tap-image {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.quiz-picture {
-  max-width: 480px;
-}
-
-.quiz-image-missing {
-  display: block;
-  width: 100%;
-  min-height: 120px;
-  background: var(--surface-2);
 }
 
 /* ---------- the test ---------- */
@@ -238,69 +105,11 @@
   background: var(--answer-hover);
 }
 
-.quiz-choice:focus-within,
-.quiz-zone:focus-visible {
+.quiz-choice:focus-within {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.quiz-order {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0;
-  padding-left: 1.5rem;
-}
-
-.quiz-order li {
-  display: list-item;
-  padding-left: 0.25rem;
-}
-
-.quiz-order li::marker {
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.quiz-order-text {
-  display: inline-block;
-  min-width: 8rem;
-  margin-right: 0.75rem;
-}
-
-.quiz-order-buttons {
-  display: inline-flex;
-  gap: 0.5rem;
-}
-
-button.quiz-secondary {
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--line-strong);
-  background: var(--answer);
-}
-
-.quiz-tap {
-  position: relative;
-  max-width: 480px;
-  border: 1px solid var(--line-strong);
-  line-height: 0;
-}
-
-.quiz-zone {
-  position: absolute;
-  min-height: 0;
-  padding: 0;
-  background: rgba(255, 255, 255, 0.12);
-  border: 2px dashed var(--accent);
-  border-radius: var(--radius);
-}
-
-.quiz-zone.selected {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
-  border-style: solid;
-}
-
-.quiz-notice,
 .quiz-banner {
   display: grid;
   gap: 0.5rem;
@@ -320,16 +129,6 @@ button.quiz-secondary {
 
 .quiz-banner h2:focus {
   outline: none;
-}
-
-.quiz-missed {
-  display: grid;
-  gap: 0.9rem;
-}
-
-.quiz-missed section {
-  display: grid;
-  gap: 0.3rem;
 }
 
 .quiz-feedback {

@@ -38,7 +38,14 @@ def group_dashboard(
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ):
     response.headers["Cache-Control"] = "no-store"
-    return dashboard.build(conn, group_id, lang, limit, settings.weak_topic_misses)
+    return dashboard.build(
+        conn,
+        group_id,
+        lang,
+        limit,
+        settings.weak_topic_misses,
+        settings.module_pass_mark_percent,
+    )
 
 
 @router.get("/me/recommendations")
@@ -50,7 +57,7 @@ def my_recommendations(
     lang: Lang = "lv",
 ):
     response.headers["Cache-Control"] = "no-store"
-    return recommendations.for_learner(conn, scope.learner_id, settings.weak_topic_misses, lang)
+    return recommendations.for_learner(conn, scope, settings.weak_topic_misses, lang)
 
 
 def instructor_scope(
@@ -72,4 +79,4 @@ def learner_recommendations(
     lang: Lang = "lv",
 ):
     response.headers["Cache-Control"] = "no-store"
-    return recommendations.for_instructor(conn, scope.learner_id, settings.weak_topic_misses, lang)
+    return recommendations.for_instructor(conn, scope, settings.weak_topic_misses, lang)

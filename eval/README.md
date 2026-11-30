@@ -20,7 +20,7 @@ The harness picks the passages for each question (the gold passage, forced conte
 
 ## Run it
 
-Needs `uv`, and a gateway. Every call goes through the gateway; the harness holds no provider URL, key, or model name. It signs a service token with the gateway's `JWT_SECRET` (environment, or the git-ignored `.env`).
+Needs `uv`, and a gateway. Every call goes through the gateway; the harness holds no provider URL, key, or model name. It signs a service token with the gateway's `JWT_SECRET` (environment, or the git-ignored `.env`). The gateway answers listed services only: for a run, add the harness's subject to its caller list (`GATEWAY_ALLOWED_CALLERS=service:core,service:knowledge,service:eval`) and restart it.
 
 ```bash
 cd eval
@@ -44,7 +44,7 @@ The model is the gateway's setting, not the harness's. Change one line in `.env`
 GATEWAY_CHAT_MODEL=gemma4:e2b
 ```
 
-The results file records the model, the gateway locality and config version, and the dataset and prompt hashes. `--model <id>` sends a model id per request instead; it is for quick comparisons on one gateway.
+The results file records the model, the gateway locality and config version, and the dataset and prompt hashes. `--model <id>` sends a model id per request; the gateway answers 400 unless the id is its configured model.
 
 ### Which models may run
 

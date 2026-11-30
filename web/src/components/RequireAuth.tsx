@@ -4,13 +4,13 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Role } from "../auth/types";
 
-/** Layout route: sends anonymous visitors to the login page. */
+/** Layout route: sends anonymous visitors to the login page, which returns them to the page they were on. */
 export function RequireAuth() {
   const { status } = useAuth();
   const location = useLocation();
   const { t } = useTranslation();
   if (status === "loading") return <p className="muted">{t("common.loading")}</p>;
-  if (status === "anonymous") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (status === "anonymous") return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return <Outlet />;
 }
 

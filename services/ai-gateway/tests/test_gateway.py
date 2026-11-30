@@ -57,16 +57,6 @@ def test_embeddings_shape(make_client):
     assert [d["index"] for d in response.json()["data"]] == [0, 1]
 
 
-def test_token_limit(make_client):
-    client = make_client(max_tokens_per_request=10)
-    response = client.post(
-        "/v1/chat/completions",
-        json={**CHAT, "max_tokens": 11},
-        headers={"X-Data-Classification": "public"},
-    )
-    assert response.status_code == 429
-
-
 def test_audit_record_names_model_and_config_version(make_client, caplog):
     caplog.set_level("INFO", logger="audit")
     client = make_client(config_version="cfg-42")

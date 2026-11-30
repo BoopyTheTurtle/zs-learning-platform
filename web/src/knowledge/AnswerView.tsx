@@ -50,11 +50,6 @@ export default function AnswerView({ result }: { result: AnswerResult }) {
         <section className="refusal" role="status" data-reason={result.refusal.reason}>
           <h2>{t("assistant.refusedTitle")}</h2>
           <p>{result.refusal.message}</p>
-          {result.refusal.pointer && (
-            <Link className="link-button" to={`/lessons/${result.refusal.pointer.lesson_id}`}>
-              {t("assistant.toLesson", { lesson: result.refusal.pointer.lesson_id })}
-            </Link>
-          )}
         </section>
       )}
     </>

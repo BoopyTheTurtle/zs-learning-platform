@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from app import seed
 from app.config import Settings, get_settings
 from app.db import make_engine
-from app.deps import get_conn
+from app.deps import get_conn, get_db
 from app.main import app
 from tests import pg as pg_helper
 
@@ -98,6 +98,7 @@ def db_app(core_engine):
             yield conn
 
     app.dependency_overrides[get_conn] = connection
+    app.dependency_overrides[get_db] = lambda: core_engine
     yield app
 
 

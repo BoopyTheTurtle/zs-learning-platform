@@ -10,8 +10,3 @@ export function displayCode(sub: string): string {
 export function localized(title: { lv: string; en: string }, lang: "lv" | "en"): string {
   return title[lang] || title.lv || title.en;
 }
-
-/** URL of a lesson or missed-part picture; core stores its path as `<module>/images/<file>`. */
-export function pictureUrl(path: string): string {
-  return `/v1/content/images/${path.replace("/images/", "/")}`;
-}

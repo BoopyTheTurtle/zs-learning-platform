@@ -1,6 +1,6 @@
 /**
  * Sample data for the search page, answered inside the browser (`npm run dev:mock`, or
- * VITE_MOCK_KNOWLEDGE=1). It stands in for the sign-in, `POST /v1/search`, the page list, the page
+ * VITE_MOCK_KNOWLEDGE=1). It stands in for the sign-in and the session renewal, `POST /v1/search`, the page list, the page
  * images, and `POST /v1/answer` of contracts/knowledge.openapi.yaml until the services have them.
  * Everything else goes to the real services. Off by default and never part of a normal build.
  *
@@ -236,6 +236,12 @@ function route(path: string, init: RequestInit | undefined): Response | null {
   if (path === "/api/core/v1/auth/login") {
     const { username } = JSON.parse(String(init?.body ?? "{}")) as { username: string };
     return json({ access_token: username || "learner1", expires_in: 3600 });
+  }
+  // Session renewal: the sample token is the sign-in name, so the same token comes back. Like core,
+  // the mock refuses a renewal without a token.
+  if (path === "/api/core/v1/auth/refresh") {
+    if (!new Headers(init?.headers).has("Authorization")) return json({ detail: "invalid token" }, 401);
+    return json({ access_token: bearer(init), expires_in: 3600 });
   }
   if (path === "/api/core/v1/me") return json({ sub: who.sub, roles: who.roles, clearance: who.clearance });
   if (path === "/api/core/v1/ai/status") return json({ enabled: true });
