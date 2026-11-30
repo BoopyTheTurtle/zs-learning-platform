@@ -50,6 +50,15 @@ On an NVIDIA GPU add `-f docker-compose.gpu.yml` to the compose commands. Changi
 
 Hosted showcase (public content only, labeled, off by default): see [ADR-0014](docs/adr/0014-hosted-showcase-exception.md) and `docker-compose.showcase.yml`.
 
+Search reads each passage with its document title and heading path, and ignores missing diacritics. Documents uploaded before that change (#221), or before a change of the embedding model, gain it when a command indexes and embeds the published versions again. It changes no text, status, or classification, and a second run writes the same index:
+
+```bash
+docker compose exec knowledge uv run --no-dev python -m app.tools.reindex --dry-run   # count the versions
+docker compose exec knowledge uv run --no-dev python -m app.tools.reindex             # index and embed them again
+```
+
+Add the stack's `-p <project> --env-file <file>` and overlays as you start it. The command needs the gateway and its embedding model, and exits 1 when a version could not be embedded; that version stays as it was.
+
 Run lint and tests for everything with `bash scripts/check.sh`. Prove closed mode with `bash scripts/verify-closed-mode.sh` (add `--overlays` to check the dev and online overlays). For a Wi-Fi-off demo, build while online, then start with `docker compose up --no-build`.
 
 ## Layout

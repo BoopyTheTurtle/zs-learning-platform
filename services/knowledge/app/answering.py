@@ -30,7 +30,7 @@ from app.config import Settings
 from app.gateway import Completion, Gateway, GatewayError
 from app.identity import CLEARANCES, Principal
 from app.routes_index import run_search
-from app.scope import is_medic_level, looks_like_injection
+from app.scope import fold, is_medic_level, looks_like_injection
 from app.search import Passage, content_stems, short_tokens
 from app.validator import InvalidAnswer, Quote, is_no_answer, validate
 
@@ -264,14 +264,15 @@ def grounded(
     """At least one quote is about the question: a content word of the question appears, as a
     prefix, in the quote, in the passage it comes from, or in that passage's heading path or
     document title. A slide titled with the question's word grounds the list items under it. A
-    question of short words only is grounded by its abbreviations, as whole words. A quote from a
-    passage that shares nothing with the question does not answer it."""
-    stems = content_stems(question, settings.stem_length)
+    question of short words only is grounded by its abbreviations, as whole words. Both sides
+    are compared without diacritics, as search compares them. A quote from a passage that shares
+    nothing with the question does not answer it."""
+    stems = content_stems(fold(question), settings.stem_length)
     if stems:
         words = "|".join(re.escape(s) for s in stems)
         pattern = re.compile(rf"(?<![^\W_])(?:{words})", re.IGNORECASE)
     else:
-        tokens = short_tokens(question)
+        tokens = [fold(token) for token in short_tokens(question)]
         if not tokens:
             return False
         words = "|".join(re.escape(t) for t in tokens)
@@ -279,7 +280,7 @@ def grounded(
     for quote in quotes:
         passage = passages[quote.passage_index]
         context = (quote.text, passage.text, passage.document_title, *passage.heading_path)
-        if any(pattern.search(part) for part in context):
+        if any(pattern.search(fold(part)) for part in context):
             return True
     return False
 

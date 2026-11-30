@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, Row
 from sqlalchemy.exc import DataError, IntegrityError
 
-from app import repo
+from app import indexing, repo
 from app.audit import AuditSink, get_audit_sink
 from app.config import Settings, get_settings
 from app.db import get_rw_engine
@@ -263,12 +263,17 @@ def _publish(
        inside it, and is deleted again if the transaction fails.
     3. After the commit, the audit events `version.upload` and `version.supersede`.
     """
-    model, vectors = embed_texts(
-        gateway,
-        [draft.text for draft in ingested.chunks],
-        classification,
-        settings.embed_batch_size,
-    )
+    if document_id is not None:  # a new version takes the document's title, which never changes
+        with engine.connect() as conn:
+            doc = repo.get_document(conn, document_id, principal.clearance)
+        if doc is None:
+            raise error(404, "document_not_found", "No such document.")
+        title = doc.title
+    # The embedding reads what search reads: the title, the heading path, then the text.
+    index_texts = [
+        indexing.index_text(title, draft.heading_path, draft.text) for draft in ingested.chunks
+    ]
+    model, vectors = embed_texts(gateway, index_texts, classification, settings.embed_batch_size)
     version_id = uuid.uuid4()
     key = ""
     written = False
@@ -304,6 +309,7 @@ def _publish(
                 classification=classification,
                 ingested=ingested,
                 created_by=principal.sub,
+                title=title,
             )
             repo.store_embeddings(conn, chunk_rows, vectors, model)
             try:

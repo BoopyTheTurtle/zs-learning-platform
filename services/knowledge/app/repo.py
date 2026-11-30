@@ -5,6 +5,7 @@ import uuid
 
 from sqlalchemy import Connection, Row, func, insert, select, text, update
 
+from app import indexing
 from app.identity import CLEARANCES
 from app.ingestion.pipeline import Ingested
 from app.tables import chunks, documents, versions
@@ -61,9 +62,11 @@ def insert_version(
     classification: str,
     ingested: Ingested,
     created_by: str,
+    title: str,
 ) -> list[tuple[uuid.UUID, str]]:
-    """Add version n+1 in status published, with its chunks, and return (chunk id, text) in
-    ordinal order for the embeddings. The caller holds the document's row lock, so two uploads
+    """Add version n+1 in status published, with its chunks and their index, and return
+    (chunk id, index text) in ordinal order for the embeddings. `title` is the document's title,
+    which the index text starts with. The caller holds the document's row lock, so two uploads
     cannot take the same number, and supersedes the previous published version first."""
     number = conn.execute(
         select(func.coalesce(func.max(versions.c.version_number), 0) + 1).where(
@@ -110,7 +113,9 @@ def insert_version(
         for draft in ingested.chunks
     ]
     conn.execute(insert(chunks), rows)
-    return [(row["id"], row["text"]) for row in rows]
+    entries = [indexing.entry(row["id"], title, row["heading_path"], row["text"]) for row in rows]
+    write_index(conn, entries)
+    return [(item.chunk_id, item.index_text) for item in entries]
 
 
 _VERSION_COLUMNS = [
@@ -267,12 +272,70 @@ def lock_document(conn: Connection, document_id: uuid.UUID) -> None:
 
 
 def chunk_texts(conn: Connection, version_id: uuid.UUID) -> list[tuple[uuid.UUID, str]]:
+    """(chunk id, the text to embed) in ordinal order: the index text."""
     rows = conn.execute(
-        select(chunks.c.id, chunks.c.text)
+        select(chunks.c.id, func.coalesce(chunks.c.index_text, chunks.c.text).label("text"))
         .where(chunks.c.version_id == version_id)
         .order_by(chunks.c.ordinal)
     )
     return [(row.id, row.text) for row in rows]
+
+
+# --- the index text and the re-index command (#221) ---
+
+
+def write_index(conn: Connection, entries: list[indexing.IndexEntry]) -> None:
+    """Write the index text and both keyword vectors of each chunk."""
+    if entries:
+        conn.execute(text(indexing.WRITE_SQL), [indexing.parameters(item) for item in entries])
+
+
+def published_versions(conn: Connection) -> list[Row]:
+    """Every published version with its document's title and classification, oldest first."""
+    return list(
+        conn.execute(
+            select(
+                versions.c.id,
+                versions.c.document_id,
+                versions.c.version_number,
+                documents.c.title,
+                documents.c.classification,
+            )
+            .join(documents, documents.c.id == versions.c.document_id)
+            .where(versions.c.status == "published")
+            .order_by(versions.c.created_at, versions.c.id)
+        )
+    )
+
+
+def index_entries(conn: Connection, version_id: uuid.UUID, title: str) -> list[indexing.IndexEntry]:
+    """What the index of a version's chunks should hold, in ordinal order."""
+    rows = conn.execute(
+        select(chunks.c.id, chunks.c.heading_path, chunks.c.text)
+        .where(chunks.c.version_id == version_id)
+        .order_by(chunks.c.ordinal)
+    )
+    return [indexing.entry(row.id, title, row.heading_path, row.text) for row in rows]
+
+
+def lock_published_version(conn: Connection, version_id: uuid.UUID) -> bool:
+    """Lock the version's row; False when it is no longer published."""
+    status = conn.execute(
+        select(versions.c.status).where(versions.c.id == version_id).with_for_update()
+    ).scalar_one_or_none()
+    return status == "published"
+
+
+def replace_embeddings(
+    conn: Connection, rows: list[tuple[uuid.UUID, str]], vectors: list[list[float]], model: str
+) -> None:
+    """Swap the embeddings of these chunks for new ones, in the caller's transaction."""
+    conn.execute(
+        text("DELETE FROM chunk_embeddings WHERE chunk_id = ANY(:ids)"),
+        {"ids": [chunk_id for chunk_id, _ in rows]},
+    )
+    if rows:
+        store_embeddings(conn, rows, vectors, model)
 
 
 def published_version_of(conn: Connection, document_id: uuid.UUID) -> Row | None:
