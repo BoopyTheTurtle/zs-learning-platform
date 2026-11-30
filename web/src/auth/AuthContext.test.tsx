@@ -452,13 +452,13 @@ describe("session end (SEC-03)", () => {
 
   it("a learner whose test was open returns to the test after signing in again", async () => {
     core.roles = ["learner"];
-    await signInAt("/lessons/tccc-1/test", "learner1");
+    await signInAt("/modules/tccc-1/test", "learner1");
     core.renewals = ["refused"];
     await pass(675);
     expect(notice()).toBe(NOTICE_LV);
 
     await typeSignIn("learner1");
-    expect(page()).toBe("/lessons/tccc-1/test");
+    expect(page()).toBe("/modules/tccc-1/test");
     expect(notice()).toBeNull();
   });
 
