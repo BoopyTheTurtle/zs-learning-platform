@@ -17,7 +17,7 @@ from uuid import UUID
 from sqlalchemy import Connection, Row, and_, exists, func, insert, or_, select, update
 
 from app import audit
-from app.attempts_service import graded_answer_json, record_result
+from app.attempts_service import graded_answer_json, rescore
 from app.course_tables import learning_courses, learning_modules
 from app.courses_service import not_found, parse_uuid
 from app.errors import DomainError
@@ -31,7 +31,6 @@ from app.question_tables import (
     learning_test_attempts,
 )
 from app.questions_service import question_json
-from app.quiz_rules import percent
 from app.visibility import shared_group_ids
 
 
@@ -195,30 +194,6 @@ def _item(conn: Connection, instructor: Principal, answer_id: UUID) -> dict[str,
 # --- the instructor decides ----------------------------------------------------------------
 
 
-def _rescore(conn: Connection, attempt: Row) -> None:
-    """Recount the attempt from its answers, then recompute the module's progress (LRN-09).
-    A final test's state follows from the attempt itself."""
-    a = learning_answers
-    counts = conn.execute(
-        select(
-            func.count().filter(a.c.correct.is_(True)).label("correct"),
-            func.count().filter(a.c.grade_state == "pending").label("pending"),
-        ).where(a.c.attempt_id == attempt.id)
-    ).one()
-    score = None if counts.pending else percent(counts.correct, attempt.total)
-    conn.execute(
-        update(learning_test_attempts)
-        .where(learning_test_attempts.c.id == attempt.id)
-        .values(
-            status="awaiting_review" if counts.pending else "final",
-            correct=counts.correct,
-            score_percent=score,
-            passed=None if counts.pending else score >= attempt.pass_mark_percent,
-        )
-    )
-    record_result(conn, attempt)
-
-
 def grade_as_human(
     conn: Connection,
     instructor: Principal,
@@ -256,7 +231,7 @@ def grade_as_human(
     conn.execute(
         update(learning_answers).where(learning_answers.c.id == answer.id).values(**values)
     )
-    _rescore(conn, attempt)
+    rescore(conn, attempt)
     audit.append(
         conn,
         instructor.sub,

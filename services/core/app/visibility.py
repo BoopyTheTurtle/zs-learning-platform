@@ -99,11 +99,8 @@ def visible_learner(
     return scope
 
 
-def acting_learner(
-    principal: Annotated[Principal, Depends(get_principal)],
-    conn: Annotated[Connection, Depends(get_conn)],
-) -> LearnerScope:
-    """Dependency for routes where a learner acts on their own data, such as taking a test.
+def acting_scope(conn: Connection, principal: Principal) -> LearnerScope:
+    """The caller as a learner acting on their own data, or 403.
 
     The learner is always the token's subject; no ID comes from the URL, so none can be
     tampered with. The token must carry the learner role and the user table must agree, so
@@ -116,6 +113,14 @@ def acting_learner(
     if scope is None:
         raise _forbidden()
     return scope
+
+
+def acting_learner(
+    principal: Annotated[Principal, Depends(get_principal)],
+    conn: Annotated[Connection, Depends(get_conn)],
+) -> LearnerScope:
+    """Dependency for routes where a learner acts on their own data, such as taking a test."""
+    return acting_scope(conn, principal)
 
 
 def instructed_group(

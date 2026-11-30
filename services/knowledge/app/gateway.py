@@ -24,6 +24,19 @@ class GatewayPolicyError(GatewayError):
     """The gateway refused the payload's classification for its provider (HTTP 403)."""
 
 
+class GatewayCallerError(GatewayError):
+    """The gateway refused knowledge as a caller: its role or the caller list (HTTP 403)."""
+
+
+def _detail(response: httpx.Response) -> str:
+    """The gateway's own reason for a refusal (its `detail`), or nothing when it gives none."""
+    try:
+        detail = response.json().get("detail")
+    except (ValueError, AttributeError):
+        return ""
+    return detail[:300] if isinstance(detail, str) else ""
+
+
 @dataclass(frozen=True)
 class Embeddings:
     model: str
@@ -78,6 +91,11 @@ class HttpGateway:
         except httpx.HTTPError as exc:
             raise GatewayError(f"gateway unreachable: {type(exc).__name__}") from exc
         if response.status_code == 403:
+            # The gateway's two kinds of 403: a caller reason starts with `caller`, a policy
+            # reason with `classification` (contracts/ai-gateway.openapi.yaml).
+            detail = _detail(response)
+            if detail.startswith("caller"):
+                raise GatewayCallerError(f"the gateway refused this caller: {detail}")
             raise GatewayPolicyError("the gateway refused this classification")
         if response.status_code >= 400:
             raise GatewayError(f"gateway error: HTTP {response.status_code}")

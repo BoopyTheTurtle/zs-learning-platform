@@ -6,7 +6,12 @@ import pytest
 
 from app.config import Settings
 from app.deck_client import DeckForbidden, HttpDeckSource
-from app.gateway_client import GatewayError, GatewayPolicyError, HttpGateway
+from app.gateway_client import (
+    GatewayCallerError,
+    GatewayError,
+    GatewayPolicyError,
+    HttpGateway,
+)
 from app.knowledge_client import KnowledgeUnavailable, UnknownDocument
 from tests.conftest import SECRET
 from tests.courses_helpers import CURRENT_VERSION
@@ -131,6 +136,34 @@ def test_adr0004_a_failed_or_odd_chat_is_a_gateway_error(monkeypatch, status, pa
     serving(monkeypatch, {"/v1/chat/completions": (status, payload)})
     with pytest.raises(error):
         gateway().chat([], "public", max_tokens=9)
+
+
+CLASSIFICATION_REFUSED = "classification 'restricted' may not reach a 'public_cloud' provider"
+
+
+@pytest.mark.parametrize(
+    "detail", ["caller lacks the service role", "caller is not in GATEWAY_ALLOWED_CALLERS"]
+)
+def test_sec08_a_refused_caller_is_told_from_a_refused_classification(monkeypatch, detail):
+    routes = {
+        "/v1/chat/completions": (403, {"detail": detail}),
+        "/v1/models": (403, {"detail": detail}),
+    }
+    serving(monkeypatch, routes)
+    for use in (lambda: gateway().chat([], "public", max_tokens=9), lambda: gateway().info()):
+        with pytest.raises(GatewayCallerError) as caught:
+            use()
+        assert not isinstance(caught.value, GatewayPolicyError)
+        assert str(caught.value) == f"the gateway refused this caller: {detail}"
+
+
+@pytest.mark.parametrize(
+    "payload", [{"detail": CLASSIFICATION_REFUSED}, {}, {"detail": ["caller"]}]
+)
+def test_sec08_any_other_403_stays_a_refused_classification(monkeypatch, payload):
+    serving(monkeypatch, {"/v1/chat/completions": (403, payload)})
+    with pytest.raises(GatewayPolicyError):
+        gateway().chat([], "restricted", max_tokens=9)
 
 
 def test_adr0004_the_gateways_reason_is_in_the_error_text(monkeypatch):

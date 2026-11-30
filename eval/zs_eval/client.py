@@ -56,7 +56,7 @@ class Gateway:
     def _headers(self) -> dict[str, str]:
         now = int(time.time())
         token = jwt.encode(
-            {"sub": self._caller, "roles": ["ai_service"], "iat": now, "exp": now + 3600},
+            {"sub": self._caller, "roles": ["service"], "iat": now, "exp": now + 3600},
             self._secret,
             algorithm="HS256",
         )

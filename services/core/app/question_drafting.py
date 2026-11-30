@@ -14,9 +14,9 @@ from collections import Counter
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection, Row, select
+from sqlalchemy import Connection, Engine, Row, select
 
-from app import audit, questions_service
+from app import audit, courses_service, questions_service
 from app.config import Settings
 from app.course_tables import proposals
 from app.deck_client import Deck, DeckForbidden, DeckSource
@@ -104,25 +104,57 @@ def _ask(
         raise _unavailable("the AI gateway's answer was not a list of questions") from None
 
 
+def _allowed_module(conn: Connection, principal: Principal, module_id: str) -> Row:
+    """The module the caller may draft for, while the AI switch is on."""
+    module, _ = courses_service.require_module(conn, principal, module_id)
+    if not ai_enabled(conn):
+        raise DomainError(503, "ai_disabled", "the AI switch is off")
+    return module
+
+
 def draft_questions(
-    conn: Connection,
+    engine: Engine,
     principal: Principal,
     token: str,
-    module: Row,
+    module_id: str,
     settings: Settings,
     deck_source: DeckSource,
     gateway: Gateway,
 ) -> dict[str, Any]:
-    """Draft, validate, and store the questions of one module. Returns the contract's result."""
-    if not ai_enabled(conn):
-        raise DomainError(503, "ai_disabled", "the AI switch is off")
+    """Draft, validate, and store the questions of one module. Returns the contract's result.
+
+    Two short transactions, and none while the deck is read and the model works (#176): a slow
+    model holds no database connection and no lock. The second transaction checks again what
+    the first one checked, because minutes may have passed.
+    """
+    with engine.begin() as conn:
+        module = _allowed_module(conn, principal, module_id)
     if not known_version(settings.question_prompt_version):
         raise _unavailable("CORE_QUESTION_PROMPT_VERSION names no prompt")
     deck = _read_deck(deck_source, token, module)
     raw_questions, info, pages_sent = _ask(gateway, settings, deck, module.outcomes)
-    outcomes_sent = bool(module.outcomes) and takes_outcomes(settings.question_prompt_version)
     generation = generation_info(info, settings)
+    with engine.begin() as conn:
+        current = _allowed_module(conn, principal, module_id)
+        if current.version_id != module.version_id:
+            raise _unavailable("the module's document changed while the AI worked; ask again")
+        return _store(
+            conn, principal, current, settings, deck, raw_questions, pages_sent, generation
+        )
 
+
+def _store(
+    conn: Connection,
+    principal: Principal,
+    module: Row,
+    settings: Settings,
+    deck: Deck,
+    raw_questions: list,
+    pages_sent: int,
+    generation: dict[str, Any],
+) -> dict[str, Any]:
+    """Store the drafts that pass the validator, their proposals, and one audit event."""
+    outcomes_sent = bool(module.outcomes) and takes_outcomes(settings.question_prompt_version)
     choice_left = settings.question_draft_count - settings.question_draft_free_text
     free_left = settings.question_draft_free_text
     rejected: Counter[str] = Counter()

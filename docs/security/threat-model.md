@@ -34,6 +34,8 @@ flowchart LR
 
 Only `ai-gateway` may open connections to external hosts. Documents cross the first boundary on upload; model output crosses the second on its way back.
 
+The gateway answers only the services named in `GATEWAY_ALLOWED_CALLERS`, by default core and knowledge, and only for its configured chat and embedding models (SEC-08). A person's token gets 403. The gateway logs each refused caller with its subject and never the token.
+
 ## Threats and mitigations
 
 | # | Threat | Mitigation | Status |
