@@ -34,6 +34,13 @@ info:
     `question.withdraw`, `proposal.reject`, `grade.ai`, `grade.human`, `review.request`,
     `report.file`, `report.close`. `question.draft` and `grade.ai` carry the model, provider, and
     prompt version from configuration (#73).
+
+
+    Markers. An operation with `x-status: planned` is agreed and not served yet; `x-planned-by`
+    names the ticket that implements it and removes both lines. The contract test skips a
+    planned operation. A field with `x-added-by` entered the contract in that ticket; the
+    service may not return or accept it until the implementing ticket merges, so a caller
+    treats it as absent until then.
 servers:
   - url: http://localhost:8001
 paths:
@@ -2254,7 +2261,7 @@ components:
         event_id: {type: string, format: uuid, description: Idempotency key; the sender keeps it across retries}
         action:
           type: string
-          enum: [version.upload, version.withdraw, version.approve, version.supersede, version.revoke, version.classify, version.reject, ai.answer]
+          enum: [version.upload, version.withdraw, version.approve, version.supersede, version.revoke, version.classify, version.reject, document.safety_critical, ai.answer]
           description: >
             The allow-list. Core's own codes (`ai.switch`, `user.access`, `content.approve`) are
             not on it. Upload publishes a version (ADR-0016) and withdraw removes it from the index;
@@ -2267,11 +2274,16 @@ components:
             document_id, version_number, classification, superseded_by; version.revoke -
             document_id, version_number, classification, chunks_removed; version.classify -
             document_id, version_number, from, to; version.reject - document_id,
-            version_number, classification, reason; ai.answer - outcome (answered or refused),
-            reason (the refusal code), model, model_version, locality, showcase, document_ids,
-            version_ids. An `ai.answer` entry never carries the question or the answer text.
+            version_number, classification, reason; document.safety_critical - from, to
+            (booleans; the target is the document ID); ai.answer - outcome (answered or refused),
+            reason (the refusal code), mode (quotes or explanation), prompt_version (a version
+            code, same pattern as model_version), model, model_version, locality, showcase,
+            document_ids, version_ids. An `ai.answer` entry never carries the question or the
+            answer text. The action `document.safety_critical` and the keys `mode` and
+            `prompt_version` entered the contract with ticket #219 (knowledge spec #210); core
+            refuses them until its allow-list holds them.
         actor: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "Pseudonymous ID of the person who acted, or service:<name>"}
-        target: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "ID of the thing acted on (a version ID for version.*; the asker's pseudonymous ID for ai.answer)"}
+        target: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "ID of the thing acted on (a version ID for version.*; a document ID for document.*; the asker's pseudonymous ID for ai.answer)"}
         detail: {type: object, description: "Coded values only; keys as listed under `action`"}
     ServiceAuditReceipt:
       type: object
