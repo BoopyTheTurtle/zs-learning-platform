@@ -41,6 +41,7 @@ docker compose up --build       # closed mode: only web is reachable; local LLM:
 bash scripts/check.sh           # lint and test everything, as CI does
 bash scripts/verify-closed-mode.sh   # prove no service can reach the internet in closed mode
 bash infra/postgres/move-to-owner-role.sh <compose project>   # once per database built before #189: dry run; --apply commits (docs/WORKFLOW.md)
+docker compose exec knowledge uv run --no-dev python -m app.tools.reindex   # once per database built before #221, and after a change to the index text or the embedding model: index and embed published versions again; --dry-run counts; safe to repeat
 bash scripts/pull-models.sh          # once, online: pull the local models named in .env
 bash scripts/gateway-smoke.sh        # chat and embeddings through the gateway on the local model
 cd services/<name> && uv run pytest        # one service

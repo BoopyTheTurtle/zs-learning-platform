@@ -16,21 +16,29 @@ from app.gateway import Gateway, GatewayError, GatewayPolicyError
 log = logging.getLogger("knowledge.publication")
 
 
+def embed_batches(
+    gateway: Gateway, texts: list[str], classification: str, batch: int
+) -> tuple[str, list[list[float]]]:
+    """Embed every text in batches. Returns the model id the gateway reports and the vectors in
+    order. One model must serve all batches. A gateway failure raises GatewayError."""
+    vectors: list[list[float]] = []
+    model = ""
+    for start in range(0, len(texts), batch):
+        result = gateway.embed(texts[start : start + batch], classification)
+        if model and result.model != model:
+            raise GatewayError("the embedding model changed in the middle of one version")
+        model = result.model
+        vectors.extend(result.vectors)
+    return model, vectors
+
+
 def embed_texts(
     gateway: Gateway, texts: list[str], classification: str, batch: int
 ) -> tuple[str, list[list[float]]]:
-    """Embed every chunk text in batches. Returns the model id the gateway reports and the
-    vectors in chunk order. One model must serve all batches. A gateway failure becomes the
-    request's error, so the caller stores and publishes nothing."""
-    vectors: list[list[float]] = []
-    model = ""
+    """`embed_batches` for a request: a gateway failure becomes the request's error, so the
+    caller stores and publishes nothing."""
     try:
-        for start in range(0, len(texts), batch):
-            result = gateway.embed(texts[start : start + batch], classification)
-            if model and result.model != model:
-                raise GatewayError("the embedding model changed in the middle of one version")
-            model = result.model
-            vectors.extend(result.vectors)
+        return embed_batches(gateway, texts, classification, batch)
     except GatewayPolicyError as exc:
         raise error(
             422,
@@ -42,7 +50,6 @@ def embed_texts(
         raise error(
             503, "embedding_unavailable", "The embedding model is unavailable. Try again later."
         ) from exc
-    return model, vectors
 
 
 def supersede_current(conn: Connection, document_id: uuid.UUID) -> Row | None:
