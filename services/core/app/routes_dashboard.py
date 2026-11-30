@@ -57,7 +57,7 @@ def my_recommendations(
     lang: Lang = "lv",
 ):
     response.headers["Cache-Control"] = "no-store"
-    return recommendations.for_learner(conn, scope.learner_id, settings.weak_topic_misses, lang)
+    return recommendations.for_learner(conn, scope, settings.weak_topic_misses, lang)
 
 
 def instructor_scope(
@@ -79,4 +79,4 @@ def learner_recommendations(
     lang: Lang = "lv",
 ):
     response.headers["Cache-Control"] = "no-store"
-    return recommendations.for_instructor(conn, scope.learner_id, settings.weak_topic_misses, lang)
+    return recommendations.for_instructor(conn, scope, settings.weak_topic_misses, lang)
