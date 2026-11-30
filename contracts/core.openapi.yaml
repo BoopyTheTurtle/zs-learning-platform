@@ -106,6 +106,12 @@ info:
     never the token), `lti.deep_link` (the instructor and the targets linked).
 
 
+    Token freshness (spec #215, ticket #251). The token carries the caller's group IDs in
+    `groups`. A change of clearance, roles, or group membership stamps the user, and a token
+    issued before the stamp answers 401 with code `token_stale` on every route except
+    `POST /v1/auth/refresh`; the web app then refreshes and repeats the call.
+
+
     Markers. An operation with `x-status: planned` is agreed and not served yet; `x-planned-by`
     names the ticket that implements it and removes both lines. The contract test skips a
     planned operation. A field with `x-added-by` entered the contract in that ticket; the
@@ -148,6 +154,9 @@ paths:
         `auth_time` claim; a token without it counts from `iat`). A refresh at or after that
         limit, with an expired token, or with a bad token answers 401, and the user signs in
         again with the password. No password and no long-lived refresh token is involved.
+        From ticket #251 this is the one route that accepts a token older than the user's
+        access-changed stamp (`token_stale` elsewhere): the new token carries the groups,
+        roles, and clearance as they stand now.
       security: [{bearer: []}]
       responses:
         "200":
@@ -2512,6 +2521,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/TutorConversation"}
+        "429": {description: "Knowledge's per-user limit of answers is reached; `Retry-After` says when to ask again"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -2572,6 +2582,8 @@ paths:
         and stores nothing; practice and its approved-content hints keep working. When
         knowledge cannot be reached or fails, it answers 503 with code `ai_unavailable` and
         stores nothing.
+        When knowledge answers 429 (its per-user limit, ticket #255), core answers 429
+        with the same `Retry-After` and stores nothing.
 
 
         A real learner's question is restricted text: knowledge sends it only to a local
@@ -2593,6 +2605,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/TutorTurn"}
+        "429": {description: "Knowledge's per-user limit of answers is reached; `Retry-After` says when to ask again"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -2697,6 +2710,40 @@ paths:
               schema: {$ref: "#/components/schemas/AiStatus"}
         "401": {description: Missing or invalid bearer token}
         "403": {description: Caller is not an administrator; the AI service principal never is}
+  /v1/users/{user_id}/access-stamp:
+    get:
+      x-status: planned
+      x-planned-by: "#251"
+      summary: When a user's access last changed, for a service that checks token freshness (service principals only)
+      description: >
+        Core sets a user's stamp to the current time whenever what a token says about them
+        stops being true: a change of clearance or roles
+        (`PUT /v1/admin/users/{user_id}/access`), a group membership added or removed (a
+        roster sync included), and a deactivation. A token whose `iat` is earlier than the
+        stamp is stale. Core itself refuses a stale token on every route with 401 and code
+        `token_stale`, except `POST /v1/auth/refresh`, which exists to replace it. Another
+        service reads the stamp here and refuses the same tokens, so a removed member loses
+        access at the next request (SEC-03, SEC-19).
+
+
+        Only a service principal named in core's configuration (for example
+        `service:knowledge`) may call it, with a short-lived token whose `aud` is
+        `core.access`. Learners, instructors, content owners, administrators, and the AI
+        service principal get 403. The answer holds no role, no clearance, and no group: the
+        caller learns only whether a token is fresh. An unknown user is 404. The response
+        carries `Cache-Control: no-store`.
+      security: [{bearer: []}]
+      parameters:
+        - {name: user_id, in: path, required: true, schema: {type: string}, description: "The user's pseudonymous ID, the token's `sub`"}
+      responses:
+        "200":
+          description: The stamp
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AccessStamp"}
+        "401": {description: Missing or invalid bearer token}
+        "403": {description: Caller is not a configured service principal}
+        "404": {description: No such user}
   /v1/admin/users/{user_id}/access:
     put:
       summary: Change a user's roles and clearance (administrators only)
@@ -2704,6 +2751,8 @@ paths:
         Records a `user.access` audit event with the old and new values. The AI service
         principal gets 403 (PRN-09). An administrator cannot change their own access: a
         request for their own ID gets 403, so a second administrator makes the change (SEC-19).
+        From ticket #251 a change also sets the user's access-changed stamp, so tokens issued
+        before it stop working at once (`GET /v1/users/{user_id}/access-stamp`).
       security: [{bearer: []}]
       parameters:
         - {name: user_id, in: path, required: true, schema: {type: string}}
@@ -2753,7 +2802,7 @@ components:
       type: object
       required: [access_token, token_type, expires_in]
       properties:
-        access_token: {type: string, description: "HS256 JWT with sub, roles, clearance, iat, exp, auth_time. A session from an LTI launch (`POST /v1/lti/session`) carries the same claims: the roles mapped from the launch and the user's own clearance."}
+        access_token: {type: string, description: "HS256 JWT with sub, roles, clearance, groups, iat, exp, auth_time. `groups` (added by #250; ticket #251 serves it) is an array of the IDs of the groups the user is an active member of, as learner or instructor; an administrator, who is no member, has an empty array. A reader that finds no `groups` claim treats it as empty. A session from an LTI launch (`POST /v1/lti/session`) carries the same claims: the roles mapped from the launch and the user's own clearance."}
         token_type: {type: string, enum: [bearer]}
         expires_in: {type: integer, description: Lifetime of this token in seconds}
         session_expires_in:
@@ -2921,6 +2970,26 @@ components:
           description: "`medical_reviewer` entered with #239 (ADR-0011); ticket #244 serves it"
           items: {type: string, enum: [learner, instructor, content_owner, admin, medical_reviewer]}
         clearance: {type: string, enum: [public, internal, restricted]}
+        groups:
+          x-added-by: "#250"
+          type: array
+          default: []
+          items: {type: string}
+          description: "The token's `groups` claim: the IDs of the caller's groups (`Group.id`). Ticket #251 serves it."
+    AccessStamp:
+      x-added-by: "#250"
+      type: object
+      required: [user_id, access_changed_at, active]
+      properties:
+        user_id: {type: string, description: Pseudonymous ID}
+        access_changed_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            When the user's clearance, roles, or group membership last changed. A token with
+            an earlier `iat` is stale. Null when nothing changed since the user was created;
+            every token is then fresh.
+        active: {type: boolean, description: "False for a deactivated user; a caller refuses every token of theirs"}
     Group:
       type: object
       required: [id, label, member_role]
@@ -4688,7 +4757,7 @@ components:
         event_id: {type: string, format: uuid, description: Idempotency key; the sender keeps it across retries}
         action:
           type: string
-          enum: [version.upload, version.withdraw, version.approve, version.supersede, version.revoke, version.classify, version.reject, document.safety_critical, ai.answer]
+          enum: [version.upload, version.withdraw, version.approve, version.supersede, version.revoke, version.classify, version.reject, document.safety_critical, document.audience, search.query, ai.answer]
           description: >
             The allow-list. Core's own codes (`ai.switch`, `user.access`, `content.approve`) are
             not on it. Upload publishes a version (ADR-0016) and withdraw removes it from the index;
@@ -4702,15 +4771,18 @@ components:
             document_id, version_number, classification, chunks_removed; version.classify -
             document_id, version_number, from, to; version.reject - document_id,
             version_number, classification, reason; document.safety_critical - from, to
-            (booleans; the target is the document ID); ai.answer - outcome (answered or refused),
+            (booleans; the target is the document ID); document.audience - added, removed
+            (lists of group IDs, at most 50 each; the target is the document ID); search.query -
+            results (a count), mode (hybrid or keyword), and never the query or its terms; ai.answer - outcome (answered or refused),
             reason (the refusal code), mode (quotes or explanation), prompt_version (a version
             code, same pattern as model_version), model, model_version, locality, showcase,
             document_ids, version_ids. An `ai.answer` entry never carries the question or the
             answer text. The action `document.safety_critical` and the keys `mode` and
-            `prompt_version` entered the contract with ticket #219 (knowledge spec #210); core
-            refuses them until its allow-list holds them.
+            `prompt_version` entered the contract with ticket #219 (knowledge spec #210), and
+            `document.audience` and `search.query` with ticket #250 (spec #215); core refuses
+            them until its allow-list holds them.
         actor: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "Pseudonymous ID of the person who acted, or service:<name>"}
-        target: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "ID of the thing acted on (a version ID for version.*; a document ID for document.*; the asker's pseudonymous ID for ai.answer)"}
+        target: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "ID of the thing acted on (a version ID for version.*; a document ID for document.*; the asker's pseudonymous ID for ai.answer and search.query)"}
         detail: {type: object, description: "Coded values only; keys as listed under `action`"}
     ServiceAuditReceipt:
       type: object
