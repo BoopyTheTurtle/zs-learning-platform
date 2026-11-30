@@ -1,4 +1,5 @@
-"""LRN-06, LRN-09, LRN-11, LRN-12, CNT-03, CNT-05, SEC-19: module tests, attempts, and scoring."""
+"""LRN-06, LRN-09, LRN-11, LRN-12, CNT-03, CNT-05, SEC-19, SCN-06: module tests, attempts, and
+scoring."""
 
 import pytest
 
@@ -469,3 +470,21 @@ def test_cnt03_the_test_of_an_unknown_module_is_not_found(login_as):
     unknown = "6b1f0d9e-0000-4000-8000-000000000000"
     assert login_as("learner1").get(f"/v1/modules/{unknown}/test").status_code == 404
     assert login_as("learner1").post(f"/v1/tests/{unknown}/attempts").status_code == 404
+
+
+# --- the AI off switch (SCN-06) ------------------------------------------------------------
+
+
+def test_scn06_with_ai_off_a_learner_still_completes_a_module_test(five, module, login_as):
+    admin = login_as("admin1")
+    learner = login_as("learner1")
+    before = learner.get("/v1/ai/status").json()["enabled"]
+    assert admin.put("/v1/admin/ai", json={"enabled": False}).json() == {"enabled": False}
+    try:
+        assert learner.get("/v1/ai/status").json() == {"enabled": False}
+        view_all(learner, module)
+        result = submit(learner, attempt := start(learner, module), right(attempt))
+        assert result["passed"] is True
+        assert module_progress(learner, module, module["course_id"])["status"] == "completed"
+    finally:
+        admin.put("/v1/admin/ai", json={"enabled": before})

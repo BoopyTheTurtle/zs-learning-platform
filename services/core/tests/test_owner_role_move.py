@@ -190,17 +190,23 @@ def test_sec25_the_move_gives_the_schema_and_every_object_in_it_to_core_owner(mo
 
 
 def test_sec25_nfr09_the_moved_database_has_the_owners_and_grants_of_a_new_one(move):
-    """The script applies the grants itself; the migrations that follow change none."""
-    assert move.after_first_run.objects == move.new_database
+    """The script applies the grants itself; the migrations that follow change none. Right
+    after the move the database still holds the retired lesson tables (#184), which the
+    upgrade then drops, so the first comparison covers the objects a new database has."""
+    kept = {name for _, name, *_ in move.new_database}
+    assert [o for o in move.after_first_run.objects if o[1] in kept] == move.new_database
     assert move.after_upgrade.objects == move.new_database
 
 
 def test_nfr09_the_move_keeps_every_row_and_the_audit_chain(move):
     assert move.before.rows["users"] > 0
     assert len(move.before.audit_entries) >= 2
+    assert move.after_first_run.rows == move.before.rows
     for after in (move.after_first_run, move.after_second_run):
-        assert after.rows == move.before.rows
+        # The upgrade drops the retired lesson tables (#184); every other table keeps its rows.
+        assert after.rows == {t: n for t, n in move.before.rows.items() if t in after.rows}
         assert after.audit_entries == move.before.audit_entries
+    assert "users" in move.after_second_run.rows
     engine = make_engine(move.app_url)
     with engine.connect() as conn:
         assert audit.verify(conn).valid

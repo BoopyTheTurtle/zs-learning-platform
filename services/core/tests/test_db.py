@@ -1,4 +1,6 @@
-"""NFR-07, ADR-0002: core owns its schema, its roles, and its migration history."""
+"""NFR-07, ADR-0002: core owns its schema, its roles, and its migration history.
+
+ADR-0015, #171: the tables of the retired lesson model are gone at head."""
 
 from pathlib import Path
 
@@ -46,6 +48,73 @@ def test_upgrade_can_run_twice(pg):
     config = alembic_config(pg.url_for("core_owner"))
     command.upgrade(config, "head")
     command.upgrade(config, "head")
+
+
+RETIRED_TABLES = {
+    "glossary_terms",
+    "courses",
+    "modules",
+    "topics",
+    "lessons",
+    "questions",
+    "quiz_attempts",
+    "quiz_answers",
+    "lesson_progress",
+}
+
+
+def core_tables(url: str) -> set[str]:
+    with psycopg.connect(url) as conn:
+        rows = conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'core'")
+        return {row[0] for row in rows.fetchall()}
+
+
+def test_nfr07_the_retired_lesson_tables_are_gone_at_head(pg):
+    url = pg.url_for("core_owner")
+    command.upgrade(alembic_config(url), "head")
+    tables = core_tables(url)
+    assert not RETIRED_TABLES & tables
+    assert {"learning_courses", "learning_questions", "learning_test_attempts"} <= tables
+
+
+LEGACY_ROWS = """
+INSERT INTO core.lessons (id, version, current, status, content_hash, module_id, topic_id, tier,
+                          title, blocks, terms)
+VALUES ('9.1', 1, true, 'draft', 'h', 'module-09', 't', 'CLS', '{}', '{}', '[]');
+INSERT INTO core.questions (id, version, current, status, content_hash, lesson_id, objective, type,
+                            critical, tier, text, options, answer, explanation, topics, terms)
+VALUES ('q-9.1-01', 1, true, 'draft', 'h', '9.1', 'o', 'true_false', false, 'CLS', '{}', '[]',
+        '{}', '{}', '[]', '[]');
+INSERT INTO core.quiz_attempts (id, learner_id, lesson_id, lesson_version, kind, number, rules)
+VALUES ('00000000-0000-0000-0000-000000000001', 'zs-k4m7q2x9', '9.1', 1, 'first', 1, '{}');
+INSERT INTO core.quiz_answers (attempt_id, question_id, position, learner_id, lesson_id,
+                               lesson_version, question_version)
+VALUES ('00000000-0000-0000-0000-000000000001', 'q-9.1-01', 1, 'zs-k4m7q2x9', '9.1', 1, 1);
+INSERT INTO core.lesson_progress (learner_id, lesson_id, status)
+VALUES ('zs-k4m7q2x9', '9.1', 'in_progress');
+"""
+
+
+def test_nfr07_the_downgrade_recreates_the_retired_tables_and_the_upgrade_drops_them(
+    pg, core_engine
+):
+    """The upgrade drops the tables with rows in them, as an existing database holds them. The
+    round trip touches only the retired tables, so the shared database stays usable."""
+    url = pg.url_for("core_owner")  # migrations run as the owner role (#189)
+    config = alembic_config(url)
+    kept = core_tables(url)
+    with core_engine.connect() as conn:
+        users = conn.execute(text("SELECT count(*) FROM core.users")).scalar()
+    try:
+        command.downgrade(config, "core_app_grants")
+        assert core_tables(url) == kept | RETIRED_TABLES
+        with psycopg.connect(url, autocommit=True) as conn:
+            conn.execute(LEGACY_ROWS)
+    finally:
+        command.upgrade(config, "head")
+    assert core_tables(url) == kept
+    with core_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM core.users")).scalar() == users
 
 
 def test_engine_scopes_queries_to_the_core_schema(pg):

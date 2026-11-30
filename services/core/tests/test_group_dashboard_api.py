@@ -432,17 +432,18 @@ def test_sec19_a_learner_and_a_content_owner_are_refused(course, login_as):
     assert dashboard(login_as("owner1")).status_code == 403
 
 
-# --- the transition ----------------------------------------------------------------------------
+# --- the retired lesson model (#171) -----------------------------------------------------------
 
 
-def test_ana07_the_deprecated_lesson_fields_mirror_the_module_fields_until_the_web_moves(
-    instructor, course, login_as
-):
+def test_ana07_the_dashboard_holds_no_lesson_level_field(instructor, course, login_as):
     learner = login_as("learner1")
     view_all(learner, course.modules[1])
     take(learner, course.modules[1]["test_id"])
     take(learner, course.modules[0]["test_id"], wrong=course.questions[0][:1])
     body = dashboard(instructor).json()
     row = learner_row(body, "learner1")
-    assert (row["lessons_passed"], row["lessons_total"]) == (1, 2)
-    assert body["most_missed"][0]["lesson_id"] == course.modules[0]["id"]
+    assert (row["modules_completed"], row["modules_total"]) == (1, 2)
+    assert not {"lessons_passed", "lessons_total"} & set(row)
+    missed = body["most_missed"][0]
+    assert missed["module"]["id"] == course.modules[0]["id"]
+    assert "lesson_id" not in missed

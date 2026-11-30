@@ -1,8 +1,0 @@
-# FIXTURE content for tests. Invented and clearly fake. Not course content.
-terms:
-  - id: fixture-term
-    en: fixture term
-    lv: "testa termins"
-    status: approved
-    approved_by: fixture-owner
-    approved_at: 2026-01-01T00:00:00Z

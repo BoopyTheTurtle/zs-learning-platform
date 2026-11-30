@@ -384,7 +384,7 @@ def test_aut02_nothing_in_a_learner_path_calls_the_gateway(
 ):
     learner = login_as("learner1")
     learner.get("/v1/catalog/courses")
-    learner.get("/v1/me/progress")
+    learner.get("/v1/me/recommendations")
     assert gateway.chats == []
 
 

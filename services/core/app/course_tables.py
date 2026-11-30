@@ -1,7 +1,7 @@
 """Tables for database courses, modules, publication proposals, and module progress (ADR-0015).
 
-Migration `0006` creates these tables; keep the two in step. The prefix `learning_` keeps them
-apart from the file-based `courses` and `modules` in `content_tables`, which retire later.
+Migration `0006` creates these tables; keep the two in step. The prefix `learning_` dates from
+the file-based `courses` and `modules` tables, which the migration `drop_lesson_model` dropped.
 A module names its `knowledge` document and version by id only: core never joins to knowledge.
 """
 

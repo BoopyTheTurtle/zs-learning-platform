@@ -17,10 +17,6 @@ topic first, then by course ID, then by position. The first is the recommended m
 Two outputs come from one list and stay separate (LRN-04): a suggestion for the learner and a flag
 for the instructor. Both are data only. Nothing here writes, and nothing changes a learning
 path: the third output, automatic sequence change, does not ship.
-
-Transition (#171): the web still reads the deprecated `lessons` and `review_lessons`, so they
-stay until the web moves and #183 removes them. They are empty: a database course has no lesson
-of the retired model to name, and the web handles an empty list.
 """
 
 import datetime as dt
@@ -75,7 +71,6 @@ def _topic(w: TopicTally, modules: dict[UUID, Row], lang: str) -> dict[str, Any]
         "answers": w.answers,
         "modules": refs,
         "recommended_module": refs[0],
-        "lessons": [],  # deprecated; see the module docstring
     }
 
 
@@ -103,7 +98,6 @@ def for_learner(conn: Connection, scope: LearnerScope, threshold: int, lang: str
         "threshold": threshold,
         "weak_topics": [_topic(w, modules, lang) for w in weak],
         "review_modules": _module_refs(per_module, modules, lang),
-        "review_lessons": [],  # deprecated; see the module docstring
         "automatic_sequence_change": "off",
     }
 

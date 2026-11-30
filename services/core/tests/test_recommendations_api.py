@@ -346,15 +346,16 @@ def test_lrn04_the_recommendations_are_never_cached(instructor, course, login_as
     assert login_as("learner1").get("/v1/me/recommendations?lang=xx").status_code == 422
 
 
-# --- the transition ----------------------------------------------------------------------------
+# --- the retired lesson model (#171) -----------------------------------------------------------
 
 
-def test_lrn03_the_deprecated_lesson_fields_name_no_lesson_until_the_web_moves(
-    instructor, course, login_as
-):
+def test_lrn03_the_recommendations_hold_no_lesson_level_field(instructor, course, login_as):
     a, b, _ = course.questions[0]
     learner = login_as("learner1")
     take(learner, course.modules[0]["test_id"], wrong=[a, b])
     own = mine(learner)
-    assert own["review_lessons"] == [] and own["weak_topics"][0]["lessons"] == []
-    assert about(instructor, "learner1")["flags"][0]["lessons"] == []
+    assert own["review_modules"] == [module_ref(course, 0)]
+    assert "review_lessons" not in own
+    assert "lessons" not in own["weak_topics"][0]
+    flag = about(instructor, "learner1")["flags"][0]
+    assert flag["modules"] == [module_ref(course, 0)] and "lessons" not in flag

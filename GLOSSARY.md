@@ -41,7 +41,7 @@ term in code and the Latvian term in the UI.
 | Layer 2 | — | AI features: assistant, scenario builder, validator; can be switched off |
 | Scenario | — | Practice situation: AI-written story plus decisions from the approved question bank; never graded |
 | Validator | — | Rule-based check of every AI output; falls back to a pre-written version on failure |
-| Critical question | — | A question about a life-saving action; must be right to pass a lesson |
+| Critical question | — | A question about a life-saving action. A test result reports the flag; it decided a pass only under rule R1 of the lesson model, retired by ADR-0015 |
 | Safety-critical course | — | Course where the AI narrates and approved content decides (ADR-0011) |
 | Medical reviewer | — | Person who approves medical content with the content owner |
 | Content as code | — | Retired by ADR-0015: course content was versioned text files and the merge was the approval |

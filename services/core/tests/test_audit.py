@@ -1,7 +1,5 @@
 """PRN-07..PRN-11, SEC-25, NFR-09, SCN-06: audit chain, human-control proofs, the AI off switch."""
 
-import datetime as dt
-
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -10,9 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app import audit
-from app.content_loader import ApprovalEvent
 from tests.conftest import make_token
-from tests.test_quiz_api import make_world, start, submit, world  # noqa: F401  (fixtures)
 
 LEARNER4 = "zs-p6v5j8f3"
 AI = "service:ai"
@@ -177,8 +173,12 @@ def test_only_admins_read_the_log(login_as, username):
     [
         ("post", "/v1/proposals/p1/approve", None),
         ("post", "/v1/proposals/p1/reject", None),
-        ("post", "/v1/lessons/8.1/attempts", None),
-        ("post", "/v1/attempts/00000000-0000-0000-0000-000000000000/submit", {"answers": {}}),
+        ("post", "/v1/tests/00000000-0000-0000-0000-000000000000/attempts", None),
+        (
+            "post",
+            "/v1/test-attempts/00000000-0000-0000-0000-000000000000/submit",
+            {"answers": []},
+        ),
         ("put", ACCESS, {"roles": ["admin"], "clearance": "restricted"}),
         ("put", "/v1/admin/ai", {"enabled": False}),
         ("get", "/v1/audit", None),
@@ -250,43 +250,7 @@ def test_access_change_validates_input(login_as):
         assert admin.put(ACCESS, json=bad).status_code == 422
 
 
-def test_cnt02_the_loader_sink_records_an_approval(core_engine):
-    audit.approval_sink(core_engine)(
-        ApprovalEvent(
-            kind="lessons",
-            item_id="9.9",
-            version=3,
-            approved_by="zs-c7n2x5k8",
-            approved_at=dt.datetime.now(dt.UTC),
-            content_hash="ab" * 32,
-        )
-    )
-    event = tail(core_engine)[0]
-    assert (event["actor"], event["action"], event["target"]) == (
-        "zs-c7n2x5k8",
-        "content.approve",
-        "lessons/9.9",
-    )
-    assert event["detail"] == {"version": 3, "content_hash": "ab" * 32}
-
-
 # --- the off switch (SCN-06) -----------------------------------------------------------------
-
-
-def test_scn06_with_ai_off_a_learner_still_completes_a_lesson_test(world, login_as):  # noqa: F811
-    admin = login_as("admin1")
-    learner = login_as("learner1")
-    assert learner.get("/v1/ai/status").json() == {"enabled": True}
-    assert admin.put("/v1/admin/ai", json={"enabled": False}).json() == {"enabled": False}
-    try:
-        assert learner.get("/v1/ai/status").json() == {"enabled": False}
-        attempt = start(learner).json()
-        result = submit(learner, attempt)
-        assert result.status_code == 200
-        assert result.json()["passed"] is True
-    finally:
-        admin.put("/v1/admin/ai", json={"enabled": True})
-    assert learner.get("/v1/ai/status").json() == {"enabled": True}
 
 
 def test_scn06_switching_the_ai_is_audited(login_as, core_engine):
