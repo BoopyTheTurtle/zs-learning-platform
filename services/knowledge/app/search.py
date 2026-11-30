@@ -55,6 +55,15 @@ class Passage:
     keyword_match: bool
 
 
+# Short function words. A question typed in capitals must not turn them into search terms.
+SHORT_STOPWORDS = frozenset(
+    "kas ir un kā kad vai ar par no uz pie pa ko to tas tā tie tās šī šis šo es tu mēs jūs "
+    "ja jo bet arī nav var ka lai gan līdz pret bez pēc kur cik "
+    "the is are was a an of to in on at for and or not what how who why can do did it be by "
+    "as".split()
+)
+
+
 def content_stems(query: str, stem_length: int) -> list[str]:
     """The prefix of every content word. Words shorter than four letters (Latvian function words
     such as `un`, `ir`, `kā`, `kad`) and the stop words are dropped unless they hold a digit."""
@@ -68,10 +77,24 @@ def content_stems(query: str, stem_length: int) -> list[str]:
     return stems
 
 
+def short_tokens(query: str) -> list[str]:
+    """Abbreviations: tokens of two or three letters written in capitals (`ZS`, `NBS`, `CLS`),
+    lower-cased. A function word stays out, also when the whole question is in capitals."""
+    tokens: list[str] = []
+    for word in WORD.findall(query):
+        if not (2 <= len(word) <= 3 and word.isalpha() and word.isupper()):
+            continue
+        token = word.lower()
+        if token not in SHORT_STOPWORDS and token not in tokens:
+            tokens.append(token)
+    return tokens
+
+
 def keyword_query(query: str, stem_length: int) -> str:
-    """A tsquery that ORs the stems. Only letters and digits survive, so the string cannot carry
-    tsquery syntax."""
-    return " | ".join(f"{stem}:*" for stem in content_stems(query, stem_length))
+    """A tsquery that ORs the stems, as prefixes, and the abbreviations, as whole words. Only
+    letters and digits survive, so the string cannot carry tsquery syntax."""
+    terms = [f"{stem}:*" for stem in content_stems(query, stem_length)]
+    return " | ".join(terms + short_tokens(query))
 
 
 def excerpt(text: str, stems: list[str], limit: int = SNIPPET_MAX) -> tuple[str, float]:
@@ -194,7 +217,7 @@ def search_passages(
         {"ids": best, "classes": classes, **({"tsq": tsquery} if tsquery else {})},
     )
     by_id = {row.chunk_id: row for row in details}
-    stems = content_stems(query, settings.stem_length)
+    stems = content_stems(query, settings.stem_length) + short_tokens(query)
     passages = []
     for cid in best:
         row = by_id.get(cid)

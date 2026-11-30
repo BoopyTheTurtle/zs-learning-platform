@@ -94,13 +94,18 @@ def test_ast02_an_answer_without_a_valid_citation_is_refused(bleeding):
         assert body["answer"] is None and body["citations"] == []
 
 
-def test_ast02_a_paraphrase_next_to_a_real_quote_fails_the_whole_answer(bleeding):
+def test_ast02_a_paraphrase_next_to_a_real_quote_is_dropped_and_never_shown(bleeding):
     good = quoting("žņaugu")
 
     bleeding.gateway.replies = [
         lambda m: good(m) + "\n[1] «Žņaugu vajag pievilkt tā, lai asinis vairs netek.»"
     ]
-    assert ask("Kā lietot žņaugu?").json()["refusal"]["reason"] == "invalid_answer"
+    body = ask("Kā lietot žņaugu?").json()
+    assert body["status"] == "answered"
+    assert [c["quote"] for c in body["citations"]] == [
+        "Žņaugu uzliek virs brūces un pievelk, līdz asiņošana apstājas."
+    ]
+    assert "netek" not in body["answer"]
 
 
 def test_ast01_the_prompt_holds_numbered_passages_and_the_budget_is_set(bleeding):
@@ -435,11 +440,11 @@ def test_ast02_the_validator_rejects(output, why):
     assert caught.value.why == why
 
 
-def test_ast02_the_validator_accepts_at_most_five_quotes():
+def test_ast02_the_validator_keeps_at_most_five_quotes():
     text = "Spiedošo pārsēju uzliek uz brūces un cieši pārsien."
     lines = "\n".join(f"[2] «{text[: 25 + i]}»" for i in (0, 1, 3, 4, 5, 6))
-    with pytest.raises(InvalidAnswer, match="too_many_quotes"):
-        validate(lines, PASSAGES)
+    kept = [q.text for q in validate(lines, PASSAGES)]
+    assert kept == [text[: 25 + i] for i in (0, 1, 3, 4, 5)]
 
 
 def test_ast06_no_answer_is_recognised():
