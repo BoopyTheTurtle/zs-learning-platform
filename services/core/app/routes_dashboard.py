@@ -38,7 +38,14 @@ def group_dashboard(
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ):
     response.headers["Cache-Control"] = "no-store"
-    return dashboard.build(conn, group_id, lang, limit, settings.weak_topic_misses)
+    return dashboard.build(
+        conn,
+        group_id,
+        lang,
+        limit,
+        settings.weak_topic_misses,
+        settings.module_pass_mark_percent,
+    )
 
 
 @router.get("/me/recommendations")
