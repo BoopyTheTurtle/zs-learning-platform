@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import UploadForm from "../knowledge/UploadForm";
 import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
 import type { Doc, DocVersion } from "../knowledge/types";
+import { displayCode } from "../ui/code";
 
 function formatSize(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -13,35 +14,32 @@ function formatSize(bytes: number): string {
 
 function Status({ status }: { status: DocVersion["status"] }) {
   const { t } = useTranslation();
-  const tone =
-    status === "approved" || status === "published"
-      ? "badge-ok"
-      : status === "in_review"
-        ? "badge-warn"
-        : status === "revoked" || status === "withdrawn"
-          ? "badge-crit"
-          : "";
+  const tone = status === "approved" || status === "published" ? "badge-ok" : status === "revoked" || status === "withdrawn" ? "badge-crit" : "";
   return <span className={`badge ${tone}`}>{t(`documents.status.${status}`)}</span>;
 }
 
-/** Approve a version in review, or revoke an approved one; content owners only (DOC-07, DOC-08). */
-function CurateButtons({ version, onChanged }: { version: DocVersion; onChanged: () => void }) {
+/**
+ * Withdraw a published version (DOC-07, DOC-08): POST /v1/versions/{id}/withdraw, for its uploader
+ * or a content owner. The service removes the version from search in the same step and has the
+ * last word on who may; its refusal shows here. The button asks first: a withdrawal cannot be undone.
+ */
+function WithdrawButton({ version, onWithdrawn }: { version: DocVersion; onWithdrawn: () => void }) {
   const { t } = useTranslation();
   const { knowledge } = useAuth();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function run(action: "revoke") {
+  async function withdraw() {
     setBusy(true);
     setError(null);
     try {
-      await knowledge(`/v1/versions/${version.id}/${action}`, { method: "POST" });
+      await knowledge(`/v1/versions/${version.id}/withdraw`, { method: "POST" });
       setConfirming(false);
-      onChanged();
+      onWithdrawn();
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.body?.code : undefined;
-      setError((code && t(`documents.curateErrors.${code}`, { defaultValue: "" })) || t("errors.generic"));
+      setError((code && t(`documents.curateErrors.${code}`, { defaultValue: "" })) || t("documents.curateErrors.generic"));
     } finally {
       setBusy(false);
     }
@@ -52,93 +50,119 @@ function CurateButtons({ version, onChanged }: { version: DocVersion; onChanged:
       {error}
     </span>
   );
-  if (version.status === "in_review") {
-    // A curator reads the extracted text and the original before approving, so approval lives
-    // on the review page and nowhere else.
-    return <Link to={`/documents/review/${version.id}`}>{t("documents.openReview")}</Link>;
-  }
-  if (version.status === "approved") {
-    return confirming ? (
-      <div className="doc-actions">
-        <span className="small">{t("documents.revokeConfirm")}</span>
-        <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => run("revoke")}>
-          {t("documents.revokeYes")}
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setConfirming(false)}>
-          {t("documents.revokeNo")}
-        </button>
-        {failure}
-      </div>
-    ) : (
-      <div className="doc-actions">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirming(true)}>
-          {t("documents.revoke")}
-        </button>
-        {failure}
-      </div>
-    );
-  }
-  return null;
+  return confirming ? (
+    <div className="doc-actions">
+      <span className="small">{t("documents.withdrawConfirm")}</span>
+      <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => void withdraw()}>
+        {busy ? t("documents.withdrawing") : t("documents.withdrawYes")}
+      </button>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        disabled={busy}
+        onClick={() => {
+          setConfirming(false);
+          setError(null);
+        }}
+      >
+        {t("documents.withdrawNo")}
+      </button>
+      {failure}
+    </div>
+  ) : (
+    <div className="doc-actions">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirming(true)}>
+        {t("documents.withdraw")}
+      </button>
+      {failure}
+    </div>
+  );
 }
 
 /** Every version of one document, newest first, each with its status (DOC-05). */
 function Versions({ documentId, onChanged }: { documentId: string; onChanged: () => void }) {
   const { t, i18n } = useTranslation();
-  const { hasRole } = useAuth();
-  const canCurate = hasRole("content_owner");
+  const { hasRole, user } = useAuth();
+  const [withdrawn, setWithdrawn] = useState<number | null>(null);
   const versions = useKnowledgeGet<DocVersion[]>(`/v1/documents/${documentId}/versions`);
   if (versions.state === "loading") return <p className="muted">{t("common.loading")}</p>;
-  if (versions.state === "error") return <p role="alert">{t("errors.generic")}</p>;
+  if (versions.state === "error") {
+    return (
+      <div className="doc-actions">
+        <p role="alert" className="error">
+          {t("documents.versionsError")}
+        </p>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={versions.reload}>
+          {t("documents.retry")}
+        </button>
+      </div>
+    );
+  }
+  // A content owner curates every document; an instructor withdraws only what they uploaded.
+  const mayWithdraw = (v: DocVersion) => v.status === "published" && (hasRole("content_owner") || v.created_by === user?.sub);
+  const anyAction = versions.data.some(mayWithdraw);
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>{t("documents.version")}</th>
-            <th>{t("documents.statusLabel")}</th>
-            <th>{t("documents.file")}</th>
-            <th>{t("documents.chunks")}</th>
-            <th>{t("documents.uploaded")}</th>
-            {canCurate && <th>{t("documents.actions")}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {versions.data.map((v) => (
-            <tr key={v.id}>
-              <td className="mono">{v.version_number}</td>
-              <td>
-                <Status status={v.status} />
-              </td>
-              <td>
-                {v.filename}{" "}
-                <span className="muted">
-                  ({v.format.toUpperCase()}, {formatSize(v.size_bytes)})
-                </span>
-              </td>
-              <td className="mono">{v.chunk_count}</td>
-              <td className="nowrap">{new Date(v.created_at).toLocaleString(i18n.language)}</td>
-              {canCurate && (
-                <td>
-                  <CurateButtons
-                    version={v}
-                    onChanged={() => {
-                      versions.reload();
-                      onChanged();
-                    }}
-                  />
-                </td>
-              )}
+    <>
+      {withdrawn !== null && (
+        <p role="status" className="notice">
+          {t("documents.withdrawn", { version: withdrawn })}
+        </p>
+      )}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("documents.version")}</th>
+              <th>{t("documents.statusLabel")}</th>
+              <th>{t("documents.file")}</th>
+              <th>{t("documents.chunks")}</th>
+              <th>{t("documents.uploaded")}</th>
+              <th>{t("documents.uploadedBy")}</th>
+              {anyAction && <th>{t("documents.actions")}</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {versions.data.map((v) => (
+              <tr key={v.id}>
+                <td className="mono">{v.version_number}</td>
+                <td>
+                  <Status status={v.status} />
+                </td>
+                <td>
+                  {v.filename}{" "}
+                  <span className="muted">
+                    ({v.format.toUpperCase()}, {formatSize(v.size_bytes)})
+                  </span>
+                </td>
+                <td className="mono">{v.chunk_count}</td>
+                <td className="nowrap">{new Date(v.created_at).toLocaleString(i18n.language)}</td>
+                <td className="nowrap">{v.created_by === user?.sub ? t("documents.you") : <span className="mono">{displayCode(v.created_by)}</span>}</td>
+                {anyAction && (
+                  <td>
+                    {mayWithdraw(v) && (
+                      <WithdrawButton
+                        version={v}
+                        onWithdrawn={() => {
+                          setWithdrawn(v.version_number);
+                          versions.reload();
+                          onChanged();
+                        }}
+                      />
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
-function DocumentCard({ doc, onChanged, open }: { doc: Doc; onChanged: () => void; open: boolean }) {
+function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
   const { t } = useTranslation();
-  const [showVersions, setShowVersions] = useState(open);
+  const [showVersions, setShowVersions] = useState(false);
   const [adding, setAdding] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -183,20 +207,16 @@ function DocumentCard({ doc, onChanged, open }: { doc: Doc; onChanged: () => voi
   );
 }
 
-/** Documents the caller may see (classification at or below clearance); documents waiting for review come first. */
+/**
+ * Documents the caller may see (classification at or below clearance), by title. A version is
+ * published when its upload passes the checks (ADR-0016); no review step stands between. Each
+ * document lists its versions with their status (DOC-05), and a published one can be withdrawn.
+ */
 export default function DocumentsPage() {
   const { t } = useTranslation();
   const { hasRole } = useAuth();
   const docs = useKnowledgeGet<Doc[]>("/v1/documents");
-  const sorted =
-    docs.state === "ready"
-      ? [...docs.data].sort(
-          (a, b) =>
-            Number(b.latest_version.status === "in_review") - Number(a.latest_version.status === "in_review") ||
-            a.title.localeCompare(b.title),
-        )
-      : [];
-  const waiting = sorted.filter((doc) => doc.latest_version.status === "in_review").length;
+  const sorted = docs.state === "ready" ? [...docs.data].sort((a, b) => a.title.localeCompare(b.title)) : [];
   return (
     <>
       <div className="desk-head">
@@ -209,16 +229,22 @@ export default function DocumentsPage() {
       </div>
       <div className="desk-body">
         <p className="muted small">{t("documents.notSearchable")}</p>
-        {docs.state === "ready" && docs.data.length > 0 && (
-          <p className="notice">{t("documents.waiting", { count: waiting })}</p>
-        )}
         {docs.state === "loading" && <p className="muted">{t("common.loading")}</p>}
-        {docs.state === "error" && <p role="alert">{t("errors.generic")}</p>}
+        {docs.state === "error" && (
+          <div className="doc-actions">
+            <p role="alert" className="error">
+              {t("documents.loadError")}
+            </p>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={docs.reload}>
+              {t("documents.retry")}
+            </button>
+          </div>
+        )}
         {docs.state === "ready" && docs.data.length === 0 && <p className="muted">{t("documents.none")}</p>}
         {docs.state === "ready" && (
           <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {sorted.map((doc) => (
-              <DocumentCard key={doc.id} doc={doc} onChanged={docs.reload} open={false} />
+              <DocumentCard key={doc.id} doc={doc} onChanged={docs.reload} />
             ))}
           </ul>
         )}

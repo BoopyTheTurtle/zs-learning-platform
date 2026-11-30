@@ -6,7 +6,9 @@
  * `POST /v1/modules/{id}/question-drafts`, and course building (`POST /v1/courses`,
  * `POST /v1/courses/{id}/modules`, `PUT /v1/courses/{id}/modules/order`, `PATCH` and `DELETE
  * /v1/modules/{id}`), and a module test's settings (`GET /v1/modules/{id}/test`, `PATCH
- * /v1/tests/{id}`; the learner's sample test in coreTest.ts keeps its own fixed pass mark) of
+ * /v1/tests/{id}`; the learner's sample test in coreTest.ts keeps its own fixed pass mark), and
+ * a final test an instructor composes (`POST /v1/courses/{id}/final-test`, `GET`, `PATCH`, and
+ * `DELETE /v1/tests/{id}`; it is separate from the learner's sample final test in coreTest.ts) of
  * contracts/core.openapi.yaml. Learners fall through to
  * the course mock. Install it last, after core.ts and questions.ts: it reads the questions mock, so
  * approving a draft in the owner's queue lets this course publish.
@@ -49,6 +51,46 @@ interface MockCourse {
   group_ids: string[];
   modules: MockModule[];
   published_at: string | null;
+  final?: MockFinal | null;
+}
+
+type MockComposition = { mode: "pick"; question_ids: string[] } | { mode: "random_per_module"; per_module: { module_id: string; count: number }[] };
+
+interface MockFinal {
+  id: string;
+  pass_mark_percent: number;
+  max_attempts: number | null;
+  composition: MockComposition;
+}
+
+/** Core's check of a composition: approved questions of this course, or modules of this course. */
+function compositionProblem(course: MockCourse, composition: MockComposition | undefined): string | null {
+  if (!composition) return "composition is required";
+  const approved = new Set(course.modules.flatMap((m) => questionsOfModule(m.id).filter((q) => q.status === "approved").map((q) => q.id)));
+  if (composition.mode === "pick") {
+    if (!composition.question_ids?.length) return "mode pick lists at least one question in `question_ids`";
+    return composition.question_ids.every((id) => approved.has(id)) ? null : "pick approved questions from this course's modules";
+  }
+  if (!composition.per_module?.length) return "mode random_per_module lists at least one module in `per_module`";
+  return composition.per_module.every((e) => course.modules.some((m) => m.id === e.module_id)) ? null : "list modules of this course";
+}
+
+function finalView(course: MockCourse, final: MockFinal) {
+  const approvedOf = (moduleId: string) => questionsOfModule(moduleId).filter((q) => q.status === "approved");
+  const all = new Set(course.modules.flatMap((m) => approvedOf(m.id).map((q) => q.id)));
+  const picked = final.composition.mode === "pick" ? final.composition.question_ids : [];
+  return {
+    id: final.id,
+    course_id: course.id,
+    kind: "final",
+    module_id: null,
+    pass_mark_percent: final.pass_mark_percent,
+    max_attempts: final.max_attempts,
+    composition: final.composition,
+    ...(final.composition.mode === "pick"
+      ? { question_count: picked.filter((id) => all.has(id)).length, unavailable_question_ids: picked.filter((id) => !all.has(id)) }
+      : { question_count: final.composition.per_module.reduce((sum, e) => sum + approvedOf(e.module_id).length, 0) }),
+  };
 }
 
 let made = 0;
@@ -123,7 +165,7 @@ function detail(course: MockCourse) {
     status: course.status,
     group_ids: course.group_ids,
     modules: course.modules,
-    final_test_id: null,
+    final_test_id: course.final?.id ?? null,
     created_by: "mock-instructor",
     created_at: "2026-10-29T08:00:00Z",
     updated_at: new Date().toISOString(),
@@ -236,6 +278,45 @@ function route(path: string, query: URLSearchParams, init: RequestInit | undefin
       course.modules = ids.map((id) => course.modules.find((m) => m.id === id)!);
       renumber(course);
       return json(course.modules);
+    }
+  }
+
+  const composing = rest.match(/^\/courses\/([^/]+)\/final-test$/);
+  if (composing && method === "POST") {
+    const course = courses.find((c) => c.id === composing[1]);
+    if (!course) return json({ detail: "not found" }, 404);
+    if (role !== "instructor") return forbidden();
+    if (course.final) return json({ detail: "the course already has a final test", code: "final_test_exists" }, 409);
+    const sent = body() as { pass_mark_percent?: number; max_attempts?: number | null; composition?: MockComposition };
+    const wrong = compositionProblem(course, sent.composition);
+    if (wrong) return json({ detail: wrong }, 422);
+    course.final = {
+      id: newId("f"),
+      pass_mark_percent: sent.pass_mark_percent ?? 80,
+      max_attempts: "max_attempts" in sent ? (sent.max_attempts ?? null) : 2,
+      composition: sent.composition!,
+    };
+    return json(finalView(course, course.final), 201);
+  }
+  const finalOf = rest.match(/^\/tests\/([^/]+)$/);
+  const finalCourse = finalOf && courses.find((c) => c.final?.id === finalOf[1]);
+  if (finalCourse && finalCourse.final) {
+    if (method === "GET") return json(finalView(finalCourse, finalCourse.final));
+    if (role !== "instructor") return forbidden();
+    if (method === "DELETE") {
+      finalCourse.final = null;
+      return new Response(null, { status: 204 });
+    }
+    if (method === "PATCH") {
+      const sent = body() as { pass_mark_percent?: number; max_attempts?: number | null; composition?: MockComposition };
+      if (sent.composition) {
+        const wrong = compositionProblem(finalCourse, sent.composition);
+        if (wrong) return json({ detail: wrong }, 422);
+        finalCourse.final.composition = sent.composition;
+      }
+      if (sent.pass_mark_percent !== undefined) finalCourse.final.pass_mark_percent = sent.pass_mark_percent;
+      if ("max_attempts" in sent) finalCourse.final.max_attempts = sent.max_attempts ?? null;
+      return json(finalView(finalCourse, finalCourse.final));
     }
   }
 

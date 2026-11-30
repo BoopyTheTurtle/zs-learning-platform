@@ -1,7 +1,8 @@
 /**
  * Sample data for the search page, answered inside the browser (`npm run dev:mock`, or
  * VITE_MOCK_KNOWLEDGE=1). It stands in for the sign-in and the session renewal, `POST /v1/search`, the page list, the page
- * images, `POST /v1/answer`, the document list, a document's versions, and an upload of
+ * images, `POST /v1/answer`, the document list, a document's versions, an upload, and the
+ * withdrawal of a version (its uploader, a content owner, or an administrator) of
  * contracts/knowledge.openapi.yaml until the services have them.
  * Everything else goes to the real services. Off by default and never part of a normal build.
  *
@@ -156,6 +157,11 @@ function visibleDocs(clearance: Clearance): SampleDoc[] {
   return DOCS.filter((d) => RANK[d.classification] <= RANK[clearance]);
 }
 
+/** A withdrawn version leaves search and answers at once (DOC-07). */
+function searchableDocs(clearance: Clearance): SampleDoc[] {
+  return visibleDocs(clearance).filter((d) => !withdrawn.has(d.version));
+}
+
 /** Who uploaded a sample document made in the browser, and versions withdrawn there. */
 const uploaders = new Map<string, string>();
 export const withdrawn = new Set<string>();
@@ -232,7 +238,7 @@ function uploadSample(form: FormData, sub: string, clearance: Clearance): Respon
 function search(query: string, clearance: Clearance, topK: number): SearchResponse {
   const stems = terms(query);
   const scored: Passage[] = [];
-  for (const doc of visibleDocs(clearance)) {
+  for (const doc of searchableDocs(clearance)) {
     doc.pages.forEach((page, i) => {
       const hay = `${page.heading} ${page.text}`.toLowerCase();
       const hits = stems.filter((s) => hay.includes(s)).length;
@@ -339,6 +345,20 @@ function route(path: string, init: RequestInit | undefined): Response | null {
   if (versions && method === "GET") {
     const doc = staff ? visibleDocs(who.clearance).find((d) => d.id === versions[1]) : undefined;
     return doc ? json([versionOf(doc)]) : notFound();
+  }
+  const withdrawal = path.match(/^\/api\/knowledge\/v1\/versions\/([^/]+)\/withdraw$/);
+  if (withdrawal && method === "POST") {
+    const doc = staff ? visibleDocs(who.clearance).find((d) => d.version === withdrawal[1]) : undefined;
+    if (!doc) return json({ detail: { code: "version_not_found", message: "No such version." } }, 404);
+    const curator = who.roles.includes("content_owner") || who.roles.includes("admin");
+    if (!curator && uploaders.get(doc.id) !== who.sub) {
+      return json({ detail: { code: "role_not_permitted", message: "Only the uploader or a curator may withdraw." } }, 403);
+    }
+    if (withdrawn.has(doc.version)) {
+      return json({ detail: { code: "version_not_published", message: "Only a published version can be withdrawn." } }, 409);
+    }
+    withdrawn.add(doc.version);
+    return json(versionOf(doc));
   }
   const pages = path.match(/^\/api\/knowledge\/v1\/versions\/([^/]+)\/pages(?:\/(\d+)\/image)?$/);
   if (pages) {
