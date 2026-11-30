@@ -5,7 +5,9 @@
  * `GET /v1/modules/{id}/questions`, `POST /v1/proposals` of kind `course_publication` and its approval,
  * `POST /v1/modules/{id}/question-drafts`, and course building (`POST /v1/courses`,
  * `POST /v1/courses/{id}/modules`, `PUT /v1/courses/{id}/modules/order`, `PATCH` and `DELETE
- * /v1/modules/{id}`) of contracts/core.openapi.yaml. Learners fall through to
+ * /v1/modules/{id}`), and a module test's settings (`GET /v1/modules/{id}/test`, `PATCH
+ * /v1/tests/{id}`; the learner's sample test in coreTest.ts keeps its own fixed pass mark) of
+ * contracts/core.openapi.yaml. Learners fall through to
  * the course mock. Install it last, after core.ts and questions.ts: it reads the questions mock, so
  * approving a draft in the owner's queue lets this course publish.
  *
@@ -18,7 +20,7 @@
  */
 import { COURSE_ID, MODULES } from "./core";
 import { DOCS } from "./knowledge";
-import { questionsOfModule } from "./questions";
+import { questionsOfModule, registerModule } from "./questions";
 
 const EMPTY_ID = "c0000000-0000-4000-8000-000000000002";
 const GROUPS = [
@@ -54,6 +56,20 @@ let made = 0;
 function newId(prefix: string): string {
   made += 1;
   return `${prefix}0000000-0000-4000-8000-9${String(made).padStart(11, "0")}`;
+}
+
+/** Pass mark and attempt limit by test id; a test nobody has set has core's defaults. */
+const testSettings = new Map<string, { pass_mark_percent: number; max_attempts: number | null }>();
+
+function testView(module: MockModule) {
+  return {
+    id: module.test_id,
+    course_id: module.course_id,
+    kind: "module",
+    module_id: module.id,
+    ...(testSettings.get(module.test_id) ?? { pass_mark_percent: 80, max_attempts: null }),
+    question_count: questionsOfModule(module.id).filter((q) => q.status === "approved").length,
+  };
 }
 
 function renumber(course: MockCourse): void {
@@ -209,6 +225,7 @@ function route(path: string, query: URLSearchParams, init: RequestInit | undefin
         test_id: newId("e"),
       };
       course.modules = [...course.modules, module];
+      registerModule(module.id, course.id);
       return json(module, 201);
     }
     if (building[2] && method === "PUT") {
@@ -220,6 +237,25 @@ function route(path: string, query: URLSearchParams, init: RequestInit | undefin
       renumber(course);
       return json(course.modules);
     }
+  }
+
+  const tested = rest.match(/^\/modules\/([^/]+)\/test$/);
+  if (tested && method === "GET") {
+    const module = courses.flatMap((c) => c.modules).find((m) => m.id === tested[1]);
+    return module ? json(testView(module)) : json({ detail: "not found" }, 404);
+  }
+  const setting = rest.match(/^\/tests\/([^/]+)$/);
+  if (setting && method === "PATCH") {
+    const module = courses.flatMap((c) => c.modules).find((m) => m.test_id === setting[1]);
+    if (!module) return null; // a final test: not this mock's
+    if (role !== "instructor") return forbidden();
+    const sent = body() as { pass_mark_percent?: number; max_attempts?: number | null };
+    const mark = sent.pass_mark_percent ?? testView(module).pass_mark_percent;
+    if (!Number.isInteger(mark) || mark < 1 || mark > 100) return json({ detail: "pass_mark_percent must be 1 to 100" }, 422);
+    const limit = "max_attempts" in sent ? (sent.max_attempts ?? null) : testView(module).max_attempts;
+    if (limit !== null && (!Number.isInteger(limit) || limit < 1)) return json({ detail: "max_attempts must be at least 1" }, 422);
+    testSettings.set(module.test_id, { pass_mark_percent: mark, max_attempts: limit });
+    return json(testView(module));
   }
 
   const shaped = rest.match(/^\/modules\/([^/]+)$/);

@@ -605,8 +605,10 @@
         "options": "Give at least two options, none of them empty.",
         "correct": "Mark at least one correct option.",
         "single": "This question needs exactly one correct option.",
-        "points": "Enter at least one point a correct answer must contain."
-      }
+        "points": "Enter at least one point a correct answer must contain.",
+        "explanation": "Write the explanation: the learner sees it after answering."
+      },
+      "stillDraftAuthor": "Saving does not approve the question. It stays a draft until the content owner approves it."
     },
     "error": {
       "generic": "The action failed. Try again.",
@@ -614,8 +616,14 @@
       "inUse": "This question was used and cannot be discarded. Withdraw it from the problem-report queue.",
       "gone": "This question no longer exists. Refresh the list.",
       "forbidden": "You may not do that.",
-      "invalid": "The question cannot be approved. Check the text, the answers, and the source page."
-    }
+      "invalid": "The question cannot be approved. Check the text, the answers, and the source page.",
+      "invalidSave": "The question cannot be saved. Check the text, the answers, and the source page."
+    },
+    "statusApproved": "Approved",
+    "statusDraft": "Draft",
+    "editApprovedWarning": "This question is approved. After an edit it returns to the drafts and leaves the tests until the content owner approves it again.",
+    "authorNote": "The content owner approves the question in the queue. You can edit or discard it.",
+    "savedAuthor": "Edit saved. The question is a draft until the content owner approves it."
   },
   "courseAdmin": {
     "title": "Course admin",
@@ -785,6 +793,42 @@
       "loadError": "The document list failed to load.",
       "retry": "Try again",
       "missing": "The named document is not among the published ones. Choose another."
+    },
+    "questions": {
+      "open": "Open",
+      "close": "Close",
+      "write": "Write a question",
+      "writeHeading": "New question",
+      "writeIntro": "The question is saved as a draft. Learners see it only after the content owner approves it.",
+      "type": "Question type",
+      "page": "Source slide (1–{{max}})",
+      "pageUnknown": "Source slide",
+      "pageHelp": "The slide that holds the right answer. Open the slides above to find it.",
+      "pageInvalid": "Give a slide number from 1 to {{max}}.",
+      "pageInvalidUnknown": "Give a slide number, starting at 1.",
+      "create": "Save the draft",
+      "created": "Question saved as a draft. The content owner will see it in the queue.",
+      "discarded": "Draft discarded."
+    },
+    "test": {
+      "open": "Test settings",
+      "heading": "Module test settings",
+      "summary": "Pass mark: {{mark}}%. {{attempts}}",
+      "attemptsLimited_one": "Attempts: {{count}}.",
+      "attemptsLimited_other": "Attempts: {{count}}.",
+      "attemptsUnlimited": "The number of attempts is not limited.",
+      "passMark": "Pass mark (%)",
+      "unlimited": "The number of attempts is not limited",
+      "maxAttempts": "Number of attempts",
+      "help": "A change applies to attempts started after saving.",
+      "save": "Save test settings",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "Test settings saved.",
+      "passMarkInvalid": "The pass mark must be a whole number from 1 to 100.",
+      "attemptsInvalid": "The number of attempts must be a whole number, at least 1.",
+      "loadError": "The test settings failed to load.",
+      "retry": "Try again"
     }
   },
   "reviews": {

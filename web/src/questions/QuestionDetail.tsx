@@ -18,6 +18,11 @@ interface Props {
   actions: Actions;
   /** An error left by a bulk approval on this item. */
   note?: string | null;
+  /**
+   * False for an author on the course page: no approve button, and the wording names the content
+   * owner as the one who approves. The queue leaves it out.
+   */
+  canApprove?: boolean;
 }
 
 /**
@@ -25,8 +30,10 @@ interface Props {
  * or expected points, the explanation, who drafted it, and the owner's three decisions. The page
  * viewer opens on the cited page; the owner may leaf through the document to check the context.
  * Nothing here publishes except "approve", which calls the one approval operation (ADR-0015).
+ * An instructor opens the same detail from the course page without that button: an author edits
+ * and discards, and an edit of an approved question returns it to the drafts.
  */
-export default function QuestionDetail({ proposal, actions, note }: Props) {
+export default function QuestionDetail({ proposal, actions, note, canApprove = true }: Props) {
   const { t } = useTranslation();
   const q = proposal.question;
   const [editing, setEditing] = useState(false);
@@ -40,14 +47,16 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
   const generation = q.generation ?? proposal.generation;
 
   const run = useCallback(
-    async (work: () => Promise<void>, done?: () => void) => {
+    async (work: () => Promise<void>, done?: () => void, saving = false) => {
       setBusy(true);
       setError(null);
       try {
         await work();
         done?.();
       } catch (failure) {
-        setError(t(`questions.error.${errorKey(failure)}`));
+        const key = errorKey(failure);
+        // A refused save is not a refused approval; the message says which.
+        setError(t(`questions.error.${saving && key === "invalid" ? "invalidSave" : key}`));
         setBusy(false);
       }
     },
@@ -62,6 +71,11 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
         <div className="qq-badges">
           {q.origin === "ai" && <span className="badge badge-warn">{t("questions.aiDrafted")}</span>}
           {q.origin === "human" && <span className="badge">{t("questions.humanDrafted")}</span>}
+          {!canApprove && (
+            <span className={q.status === "approved" ? "badge badge-ok" : "badge"}>
+              {t(q.status === "approved" ? "questions.statusApproved" : "questions.statusDraft")}
+            </span>
+          )}
           <span className="badge">{t("questions.version", { n: q.version })}</span>
           <span className="badge">{t(`questions.type.${q.type}`)}</span>
           {q.level != null && <span className="badge">{t(`questions.level.${q.level}`)}</span>}
@@ -76,11 +90,14 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
           </p>
         )}
 
+        {q.status === "approved" && <p className="notice warn">{t("questions.editApprovedWarning")}</p>}
+
         {editing ? (
           <QuestionEditor
             question={q}
             busy={busy}
             error={shownError}
+            note={canApprove ? undefined : t("questions.edit.stillDraftAuthor")}
             onCancel={() => {
               setEditing(false);
               setError(null);
@@ -93,6 +110,7 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
                   setSaved(true);
                   setBusy(false);
                 },
+                true,
               )
             }
           />
@@ -145,7 +163,7 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
 
         {saved && !editing && (
           <p className="notice" role="status">
-            {t("questions.saved")}
+            {t(canApprove ? "questions.saved" : "questions.savedAuthor")}
           </p>
         )}
         {!editing && shownError && (
@@ -156,14 +174,16 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
 
         {!editing && (
           <div className="qq-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy}
-              onClick={() => void run(() => actions.approve(proposal))}
-            >
-              {t("questions.approve")}
-            </button>
+            {canApprove && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => void run(() => actions.approve(proposal))}
+              >
+                {t("questions.approve")}
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-secondary"
@@ -176,7 +196,7 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
             >
               {t("questions.edit.open")}
             </button>
-            {confirming ? (
+            {q.status === "approved" ? null : confirming ? (
               <span className="qq-confirm" role="group" aria-label={t("questions.discardConfirm")}>
                 <span>{t("questions.discardConfirm")}</span>
                 <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => void run(() => actions.discard(proposal))}>
@@ -193,7 +213,7 @@ export default function QuestionDetail({ proposal, actions, note }: Props) {
             )}
           </div>
         )}
-        <p className="faint small">{t("questions.approveNote")}</p>
+        <p className="faint small">{t(canApprove ? "questions.approveNote" : "questions.authorNote")}</p>
       </section>
 
       <div className="qq-page">

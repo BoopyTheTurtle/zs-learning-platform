@@ -9,11 +9,10 @@ import { localized } from "../ui/code";
 import { coreDetail, countQuestions, errorKey } from "./logic";
 import ModuleEditor from "./ModuleEditor";
 import type { ModuleManage } from "./ModuleEditor";
+import ModuleQuestions from "./ModuleQuestions";
+import ModuleTestSettings from "./ModuleTestSettings";
+import NewQuestionForm from "./NewQuestionForm";
 import type { QuestionDraftResult } from "./types";
-
-function excerpt(text: string): string {
-  return text.length > 120 ? `${text.slice(0, 117)}…` : text;
-}
 
 interface Props {
   module: Module;
@@ -21,18 +20,23 @@ interface Props {
   questions: Question[] | null | undefined;
   /** The content owner has the question queue; an instructor does not. */
   showQueueLink: boolean;
-  /** Called after a drafting run, so the page reloads this module's questions. */
+  /** Called after a drafting run or a change to a question, so the page reloads this module's questions. */
   onDrafted: (moduleId: string) => void;
+  /** Instructors and content owners write, edit, and discard questions; core lets both. */
+  canAuthor?: boolean;
+  /** Only an instructor sets a module test's pass mark and attempt limit. */
+  canSetTest?: boolean;
   /** Set for an instructor on an unpublished course: edit, reorder, and remove (CNT-01). */
   manage?: ModuleManage;
 }
 
 /**
  * One module of a course for the content owner or an instructor: its deck, its question counts, the
- * human-triggered AI drafting (POST /v1/modules/{id}/question-drafts), and its questions. The AI
- * only files drafts; nothing here approves one.
+ * human-triggered AI drafting (POST /v1/modules/{id}/question-drafts), its questions, a form for
+ * a hand-written question, and the test's settings. The AI and the author only file drafts;
+ * nothing here approves one.
  */
-export default function ModuleCard({ module, questions, showQueueLink, onDrafted, manage }: Props) {
+export default function ModuleCard({ module, questions, showQueueLink, onDrafted, manage, canAuthor = false, canSetTest = false }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
   const { post } = useAuth();
@@ -41,6 +45,8 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
   const [failure, setFailure] = useState<unknown>(null);
   const [slides, setSlides] = useState(false);
   const [page, setPage] = useState(1);
+  const [writing, setWriting] = useState(false);
+  const [written, setWritten] = useState(false);
 
   const counts = questions ? countQuestions(questions) : null;
   const rejected = result?.rejected.reduce((sum, r) => sum + r.count, 0) ?? 0;
@@ -101,6 +107,18 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
         <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void draft()}>
           {busy ? t("courseAdmin.modules.drafting") : t("courseAdmin.modules.draftQuestions")}
         </button>
+        {canAuthor && !writing && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setWritten(false);
+              setWriting(true);
+            }}
+          >
+            {t("courseAdmin.questions.write")}
+          </button>
+        )}
         {showQueueLink && (
           <Link className="btn btn-secondary btn-sm" to={`/questions?course=${module.course_id}&module=${module.id}`}>
             {t("courseAdmin.modules.queue")}
@@ -108,6 +126,23 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
         )}
       </div>
       {busy && <p className="muted small">{t("courseAdmin.modules.draftingHelp")}</p>}
+      {writing && (
+        <NewQuestionForm
+          module={module}
+          onCancel={() => setWriting(false)}
+          onCreated={() => {
+            setWriting(false);
+            setWritten(true);
+            onDrafted(module.id);
+          }}
+        />
+      )}
+      {written && (
+        <p className="notice" role="status">
+          {t("courseAdmin.questions.created")}
+        </p>
+      )}
+      {canSetTest && <ModuleTestSettings module={module} />}
 
       {result && (
         <div className="notice" role="status">
@@ -136,28 +171,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
         </p>
       )}
 
-      {questions && (
-        <details className="ca-questions">
-          <summary>
-            {t("courseAdmin.modules.questions")} ({questions.length})
-          </summary>
-          {questions.length === 0 ? (
-            <p className="muted small">{t("courseAdmin.modules.noQuestions")}</p>
-          ) : (
-            <ul className="ca-qlist">
-              {questions.map((q) => (
-                <li key={q.id}>
-                  <span>{excerpt(q.text.lv)}</span>
-                  <span className="ca-meta">
-                    <span className={q.status === "approved" ? "badge badge-ok" : "badge"}>{t(`courseAdmin.modules.qStatus.${q.status}`)}</span>
-                    <span className={q.origin === "ai" ? "badge badge-warn" : "badge"}>{t(`courseAdmin.modules.origin.${q.origin}`)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
-      )}
+      {questions && <ModuleQuestions module={module} questions={questions} canAuthor={canAuthor} onChanged={onDrafted} />}
     </section>
   );
 }

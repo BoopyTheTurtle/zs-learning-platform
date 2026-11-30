@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { TEXT_MAX } from "./types";
 import type { Bilingual, Question, QuestionLevel, QuestionPatch } from "./types";
@@ -10,6 +10,13 @@ interface Props {
   error: string | null;
   onSave: (patch: QuestionPatch) => void;
   onCancel: () => void;
+  /** The form's name; the default says "edit". The form for a new question names itself. */
+  label?: string;
+  /** The line above the buttons; the default speaks to the content owner. */
+  note?: string;
+  saveLabel?: string;
+  /** Fields the caller adds at the top of the form (the type and the source slide of a new question). */
+  children?: ReactNode;
 }
 
 interface OptionDraft {
@@ -26,23 +33,30 @@ export function invalidReason(
   text: string,
   options: { text: string; correct: boolean }[],
   points: string[],
-): "text" | "options" | "correct" | "single" | "points" | null {
+  /** Checked when given: core stores no question without a Latvian explanation. */
+  explanation?: string,
+): "text" | "options" | "correct" | "single" | "points" | "explanation" | null {
   if (!text.trim()) return "text";
-  if (type === "free_text") return points.some((p) => p.trim()) ? null : "points";
-  const filled = options.filter((o) => o.text.trim());
-  if (filled.length < 2 || filled.length !== options.length) return "options";
-  const right = filled.filter((o) => o.correct).length;
-  if (right === 0) return "correct";
-  if (type === "single" && right !== 1) return "single";
+  if (type === "free_text") {
+    if (!points.some((p) => p.trim())) return "points";
+  } else {
+    const filled = options.filter((o) => o.text.trim());
+    if (filled.length < 2 || filled.length !== options.length) return "options";
+    const right = filled.filter((o) => o.correct).length;
+    if (right === 0) return "correct";
+    if (type === "single" && right !== 1) return "single";
+  }
+  if (explanation !== undefined && !explanation.trim()) return "explanation";
   return null;
 }
 
 /**
- * The owner's edit form for one draft (CNT-02). It changes the Latvian wording, the answers, and
- * the expected points; the English text, ids, and everything else stay as they are. Saving keeps
- * the question a draft: only the approve button publishes it.
+ * The edit form for one question (CNT-02), for the content owner in the queue and for an author
+ * on the course page; a blank question makes it the form for a new one. It changes the Latvian
+ * wording, the answers, and the expected points; the English text, ids, and everything else stay
+ * as they are. Saving keeps the question a draft: only the owner's approval publishes it.
  */
-export default function QuestionEditor({ question, busy, error, onSave, onCancel }: Props) {
+export default function QuestionEditor({ question, busy, error, onSave, onCancel, label, note, saveLabel, children }: Props) {
   const { t } = useTranslation();
   const [text, setText] = useState(question.text.lv);
   const [explanation, setExplanation] = useState(question.explanation.lv);
@@ -57,7 +71,7 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
   const [shown, setShown] = useState(false);
 
   const free = question.type === "free_text";
-  const reason = invalidReason(question.type, text, options, points.map((p) => p.lv));
+  const reason = invalidReason(question.type, text, options, points.map((p) => p.lv), explanation);
 
   function setCorrect(index: number, correct: boolean) {
     setOptions((list) =>
@@ -89,7 +103,8 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
   }
 
   return (
-    <form className="qq-edit" onSubmit={submit} noValidate aria-label={t("questions.edit.title")}>
+    <form className="qq-edit" onSubmit={submit} noValidate aria-label={label ?? t("questions.edit.title")}>
+      {children}
       <label>
         <span>{t("questions.edit.text")}</span>
         <textarea value={text} maxLength={TEXT_MAX} rows={3} onChange={(e) => setText(e.target.value)} />
@@ -99,7 +114,7 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
         <fieldset className="qq-options">
           <legend>{t(question.type === "single" ? "questions.edit.optionsSingle" : "questions.edit.optionsMulti")}</legend>
           {options.map((option, i) => (
-            <div key={option.id ?? `new-${i}`} className="qq-option-row">
+            <div key={option.id || `new-${i}`} className="qq-option-row">
               <input
                 type={question.type === "single" ? "radio" : "checkbox"}
                 name={`correct-${question.id}`}
@@ -193,7 +208,7 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
         <textarea value={explanation} maxLength={TEXT_MAX} rows={3} onChange={(e) => setExplanation(e.target.value)} />
       </label>
 
-      <p className="notice">{t("questions.edit.stillDraft")}</p>
+      <p className="notice">{note ?? t("questions.edit.stillDraft")}</p>
       {shown && reason && (
         <p role="alert" className="error">
           {t(`questions.edit.invalid.${reason}`)}
@@ -206,7 +221,7 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
       )}
       <div className="row wrap">
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-          {t("questions.edit.save")}
+          {saveLabel ?? t("questions.edit.save")}
         </button>
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onCancel}>
           {t("questions.edit.cancel")}

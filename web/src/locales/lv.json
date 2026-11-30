@@ -611,8 +611,10 @@
         "options": "Vajag vismaz divus atbilžu variantus, un neviens nedrīkst būt tukšs.",
         "correct": "Atzīmējiet vismaz vienu pareizo variantu.",
         "single": "Šim jautājumam jābūt tieši vienam pareizam variantam.",
-        "points": "Ierakstiet vismaz vienu punktu, kam jābūt atbildē."
-      }
+        "points": "Ierakstiet vismaz vienu punktu, kam jābūt atbildē.",
+        "explanation": "Ierakstiet paskaidrojumu: audzēknis to redz pēc atbildes."
+      },
+      "stillDraftAuthor": "Saglabāšana neapstiprina jautājumu. Tas paliek melnraksts, līdz satura atbildīgā persona to apstiprina."
     },
     "error": {
       "generic": "Darbību neizdevās veikt. Mēģiniet vēlreiz.",
@@ -620,8 +622,14 @@
       "inUse": "Šo jautājumu nevar atmest, jo tas ir lietots. Atsauciet to ziņojumu rindā.",
       "gone": "Šī jautājuma vairs nav. Atjaunojiet sarakstu.",
       "forbidden": "Jums nav tiesību to darīt.",
-      "invalid": "Jautājumu nevar apstiprināt. Pārbaudiet tekstu, atbildes un avota lapu."
-    }
+      "invalid": "Jautājumu nevar apstiprināt. Pārbaudiet tekstu, atbildes un avota lapu.",
+      "invalidSave": "Jautājumu nevar saglabāt. Pārbaudiet tekstu, atbildes un avota lapu."
+    },
+    "statusApproved": "Apstiprināts",
+    "statusDraft": "Melnraksts",
+    "editApprovedWarning": "Šis jautājums ir apstiprināts. Pēc labojuma tas atgriežas melnrakstos un pazūd no testiem, līdz satura atbildīgā persona to apstiprina no jauna.",
+    "authorNote": "Jautājumu apstiprina satura atbildīgā persona savā rindā. Jūs varat to labot vai atmest.",
+    "savedAuthor": "Labojums saglabāts. Jautājums ir melnraksts, līdz satura atbildīgā persona to apstiprina."
   },
   "courseAdmin": {
     "title": "Kursu pārvaldība",
@@ -796,6 +804,43 @@
       "loadError": "Dokumentu sarakstu neizdevās ielādēt.",
       "retry": "Mēģināt vēlreiz",
       "missing": "Norādītais dokuments nav atrasts starp publicētajiem. Izvēlieties citu."
+    },
+    "questions": {
+      "open": "Atvērt",
+      "close": "Aizvērt",
+      "write": "Rakstīt jautājumu",
+      "writeHeading": "Jauns jautājums",
+      "writeIntro": "Jautājums tiek saglabāts kā melnraksts. Audzēkņi to redz tikai pēc satura atbildīgās personas apstiprinājuma.",
+      "type": "Jautājuma veids",
+      "page": "Avota slaids (1–{{max}})",
+      "pageUnknown": "Avota slaids",
+      "pageHelp": "Slaids, kurā atrodama pareizā atbilde. Atveriet slaidus augstāk, lai to atrastu.",
+      "pageInvalid": "Norādiet slaida numuru no 1 līdz {{max}}.",
+      "pageInvalidUnknown": "Norādiet slaida numuru, sākot no 1.",
+      "create": "Saglabāt melnrakstu",
+      "created": "Jautājums saglabāts kā melnraksts. Satura atbildīgā persona to redzēs savā rindā.",
+      "discarded": "Melnraksts atmests."
+    },
+    "test": {
+      "open": "Testa iestatījumi",
+      "heading": "Moduļa testa iestatījumi",
+      "summary": "Nokārtošanas slieksnis: {{mark}}%. {{attempts}}",
+      "attemptsLimited_zero": "Mēģinājumi: {{count}}.",
+      "attemptsLimited_one": "Mēģinājumi: {{count}}.",
+      "attemptsLimited_other": "Mēģinājumi: {{count}}.",
+      "attemptsUnlimited": "Mēģinājumu skaits nav ierobežots.",
+      "passMark": "Nokārtošanas slieksnis (%)",
+      "unlimited": "Mēģinājumu skaits nav ierobežots",
+      "maxAttempts": "Mēģinājumu skaits",
+      "help": "Izmaiņas attiecas uz mēģinājumiem, kas sākti pēc saglabāšanas.",
+      "save": "Saglabāt testa iestatījumus",
+      "saving": "Saglabā…",
+      "cancel": "Atcelt",
+      "saved": "Testa iestatījumi saglabāti.",
+      "passMarkInvalid": "Slieksnim jābūt veselam skaitlim no 1 līdz 100.",
+      "attemptsInvalid": "Mēģinājumu skaitam jābūt veselam skaitlim, vismaz 1.",
+      "loadError": "Testa iestatījumus neizdevās ielādēt.",
+      "retry": "Mēģināt vēlreiz"
     }
   },
   "reviews": {
