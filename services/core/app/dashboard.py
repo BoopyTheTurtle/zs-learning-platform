@@ -10,10 +10,6 @@ The page polls well inside the 10 seconds (NFR-12).
 which module. Only active learner members of the group count, and only their attempts in the
 group's courses (SEC-19): the caller passes a group ID that `app.visibility.instructed_group`
 already checked.
-
-Transition (#171): the web still reads the deprecated lesson-level fields, so they stay until
-the web moves and #183 removes them. Each mirrors the field that replaces it: `lessons_passed`
-is `modules_completed`, `lessons_total` is `modules_total`, and `lesson_id` is the module's ID.
 """
 
 import datetime as dt
@@ -114,7 +110,6 @@ def _most_missed(
             {
                 "question_id": str(r.question_id),
                 "module": course_answers.module_ref(module, lang),
-                "lesson_id": str(module.id),  # deprecated; see the module docstring
                 "text": localized(asked.snapshot["text"], lang),
                 "critical": bool(asked.snapshot["critical"]),
                 "answers": r.answers,
@@ -159,8 +154,6 @@ def _learner(
         "modules_completed": completed,
         "modules_total": total,
         "courses": progress,
-        "lessons_passed": completed,  # deprecated; see the module docstring
-        "lessons_total": total,  # deprecated
         "answers": tally.answers if tally else 0,
         "misses": tally.misses if tally else 0,
         "last_answer_at": _iso(last),

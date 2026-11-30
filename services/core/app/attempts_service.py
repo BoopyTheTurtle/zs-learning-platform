@@ -39,8 +39,8 @@ from app.question_tables import (
     learning_test_attempts,
 )
 from app.questions_service import CHOICE, fields_of, unprocessable
-from app.quiz_rules import percent
 from app.routes_audit import ai_enabled
+from app.scoring import percent
 from app.tests_service import CourseTest
 
 

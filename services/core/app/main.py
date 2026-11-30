@@ -7,12 +7,10 @@ from app.config import get_settings
 from app.errors import DomainError, domain_error_handler
 from app.identity import Principal, get_principal
 from app.routes_audit import router as audit_router
-from app.routes_content import router as content_router
 from app.routes_courses import router as courses_router
 from app.routes_dashboard import router as dashboard_router
 from app.routes_identity import router as identity_router
 from app.routes_proposals import router as proposals_router
-from app.routes_quiz import router as quiz_router
 from app.routes_reports import router as reports_router
 
 
@@ -24,9 +22,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="core", version="0.1.0", lifespan=lifespan)
 app.include_router(identity_router)
-app.include_router(content_router)
 app.include_router(courses_router)
-app.include_router(quiz_router)
 app.include_router(reports_router)
 app.include_router(dashboard_router)
 app.include_router(audit_router)

@@ -4,7 +4,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 python -I scripts/repo_checks.py
-uv run --with pyyaml --with pydantic python -I scripts/validate_content.py
 
 for service in core knowledge ai-gateway; do
   echo "== $service"

@@ -110,9 +110,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python -I scripts/repo_checks.py
-      - uses: astral-sh/setup-uv@v5
-      - name: Content check (CNT-01)
-        run: uv run --with pyyaml --with pydantic python scripts/validate_content.py
       - run: docker compose --env-file .env.example config --quiet
       - run: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.dev.yml config --quiet
       - run: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.online.yml config --quiet

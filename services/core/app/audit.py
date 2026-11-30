@@ -18,9 +18,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Connection, Engine, insert, select, text
+from sqlalchemy import Connection, insert, select, text
 
-from app.content_loader import ApprovalEvent
 from app.models import audit_log
 
 GENESIS_HASH = "0" * 64
@@ -162,19 +161,3 @@ def verify(conn: Connection) -> Verification:
             return Verification(False, checked, row.seq)
         prev_hash, expected_seq = row.hash, expected_seq + 1
     return Verification(True, checked, None)
-
-
-def approval_sink(engine: Engine):
-    """A content-loader sink that records each merged approval as `content.approve` (CNT-02)."""
-
-    def sink(event: ApprovalEvent) -> None:
-        with engine.begin() as conn:
-            append(
-                conn,
-                event.approved_by,
-                "content.approve",
-                f"{event.kind}/{event.item_id}",
-                {"version": event.version, "content_hash": event.content_hash},
-            )
-
-    return sink

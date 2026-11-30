@@ -1,5 +1,7 @@
 # Web demo scope
 
+A record of the demo of 2026-10-30. The lesson screens, the `content/` loader, and their endpoints named below left with #171 (ADR-0015): Home, the course and module pages, and the group dashboard now read the database courses.
+
 What the web app does for the Friday 2026-10-30 demo, what it needs, and what stays simulated. The look follows the owner's UI mockup (PR #53), which stays a style guide only: `web/src/demo/` is not merged and the real app copies none of its data or strings.
 
 ## Screens, endpoints, and what must exist

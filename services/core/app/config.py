@@ -36,18 +36,6 @@ class Settings(BaseSettings):
     def audit_service_set(self) -> frozenset[str]:
         return frozenset(s.strip() for s in self.audit_services.split(",") if s.strip())
 
-    # Where the content loader reads course files (ADR-0010). Compose mounts ./content here.
-    content_dir: str = "/content"
-
-    # Lesson test rules R1 and R2 (spec 7, LRN-09). Configuration, not constants.
-    quiz_pass_mark_percent: int = Field(default=80, ge=0, le=100)
-    quiz_critical_must_pass: bool = True  # R1: every critical question right
-    quiz_retry_questions: int = Field(default=3, ge=1)  # R2: new questions after a fail
-    # Pass mark of a retry. Lower than the first attempt's, so three questions need two right.
-    quiz_retry_pass_mark_percent: int = Field(default=67, ge=0, le=100)
-    # Questions in a first attempt. Every critical question is in, even past this number.
-    quiz_test_size: int = Field(default=6, ge=1)
-
     # Default pass mark of a module test (LRN-09). A test with a stored pass mark uses its own
     # (`PATCH /v1/tests/{test_id}`, #109).
     module_pass_mark_percent: int = Field(default=80, ge=0, le=100)

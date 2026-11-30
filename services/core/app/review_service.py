@@ -31,7 +31,7 @@ from app.question_tables import (
     learning_test_attempts,
 )
 from app.questions_service import question_json
-from app.quiz_rules import percent
+from app.scoring import percent
 from app.visibility import shared_group_ids
 
 

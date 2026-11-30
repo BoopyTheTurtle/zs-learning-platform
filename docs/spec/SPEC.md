@@ -30,7 +30,7 @@ The seven customer use cases (UC) split into three groups for Friday.
 
 | Group | Use cases |
 |---|---|
-| Real | UC2 grounded assistant with citations; UC4 document ingestion, publication on upload, versioning, withdrawal; search over all published material; the TCCC course with module tests and AI-graded free text, with live instructor dashboard (today it counts lesson quizzes only; see "Not built" below); closed-mode deployment; UC3 content-creator assistant behind an approval gate |
+| Real | UC2 grounded assistant with citations; UC4 document ingestion, publication on upload, versioning, withdrawal; search over all published material; the TCCC course with module tests and AI-graded free text, with live instructor dashboard; closed-mode deployment; UC3 content-creator assistant behind an approval gate |
 | Thin but working | UC1 remaining rules R3–R8, recommendations, and the AI scenario builder with validator; UC5 Latvian UI and multilingual retrieval; UC6 basic progress view |
 | Stubbed behind an interface | UC7 integration (xAPI emitter only); UC6 export beyond CSV |
 
@@ -56,7 +56,6 @@ The script follows the plan in issue #90: content arrives as uploaded decks, and
 
 **Not built**, so the demo page says so when asked:
 
-- an instructor dashboard of module tests, and the weak-topic recommendations on it (the dashboard still counts lesson quizzes);
 - the AI scenario builder and its validator;
 - rules R3 to R8, and the xAPI emitter;
 - the final test builder (#109) and the admin form for a course and a test (#108);
@@ -198,6 +197,8 @@ A rule-based engine drives UC1, and no AI takes part. It applies rules R1–R8 a
 | R6 Sure but wrong | Marked "very sure" and wrong | Repeat now; flag as a misunderstanding | Instructor |
 | R7 Weak topic | Same topic missed twice or more | Add to the weak list that Layer 2 reads | Learner |
 | R8 Ready | All lessons passed | The module test opens; the instructor confirms completion | Automatic, then instructor |
+
+R1 and R2 were rules of the lesson model, which left with ADR-0015; no code applies them. A module test passes at its pass mark, a result reports the critical flag without letting it decide, and a retry draws the same approved questions.
 
 Pass marks, the 80% threshold, and the review intervals are configuration. Three outputs stay separate:
 

@@ -52,4 +52,4 @@ Run lint and tests for everything with `bash scripts/check.sh`. Prove closed mod
 
 ## Layout
 
-`services/{core,knowledge,ai-gateway}` FastAPI services · `web/` React UI · `contracts/` OpenAPI files · `content/` approved course content · `infra/` database init · `eval/` Latvian eval set · `docs/` spec and decisions.
+`services/{core,knowledge,ai-gateway}` FastAPI services · `web/` React UI · `contracts/` OpenAPI files · `content/` retired course files that nothing reads (ADR-0015) · `infra/` database init · `eval/` Latvian eval set · `docs/` spec and decisions.
