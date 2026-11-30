@@ -9,7 +9,8 @@
     "password": "Parole",
     "submit": "Pieteikties",
     "logout": "Iziet",
-    "badCredentials": "Nepareizs lietotājvārds vai parole."
+    "badCredentials": "Nepareizs lietotājvārds vai parole.",
+    "sessionEnded": "Sesija ir beigusies. Piesakieties vēlreiz, lai turpinātu."
   },
   "nav": {
     "label": "Galvenā navigācija",

@@ -25,6 +25,10 @@ class GatewayPolicyError(GatewayError):
     """The gateway refused the payload's classification for its provider (HTTP 403)."""
 
 
+class GatewayCallerError(GatewayError):
+    """The gateway refused core as a caller: its role or the gateway's caller list (HTTP 403)."""
+
+
 @dataclass(frozen=True)
 class GatewayInfo:
     """What the gateway runs, from its own configuration."""
@@ -55,8 +59,8 @@ class Gateway(Protocol):
     ) -> Completion: ...
 
 
-def _reason(response: httpx.Response) -> str:
-    """The gateway's own account of a failure (its `detail`), for the log line that follows.
+def _detail(response: httpx.Response) -> str:
+    """The gateway's own account of a failure (its `detail`), or nothing when it gives none.
 
     The gateway words it from the provider's status or error field, never from a prompt.
     """
@@ -64,7 +68,13 @@ def _reason(response: httpx.Response) -> str:
         detail = response.json().get("detail")
     except (ValueError, AttributeError):
         return ""
-    return f": {detail[:300]}" if isinstance(detail, str) and detail else ""
+    return detail[:300] if isinstance(detail, str) else ""
+
+
+def _reason(response: httpx.Response) -> str:
+    """The detail as the tail of the log line that follows."""
+    detail = _detail(response)
+    return f": {detail}" if detail else ""
 
 
 class HttpGateway:
@@ -97,6 +107,11 @@ class HttpGateway:
         except httpx.HTTPError as exc:
             raise GatewayError(f"gateway unreachable: {type(exc).__name__}") from exc
         if response.status_code == 403:
+            # The gateway's two kinds of 403: a caller reason starts with `caller`, a policy
+            # reason with `classification` (contracts/ai-gateway.openapi.yaml).
+            detail = _detail(response)
+            if detail.startswith("caller"):
+                raise GatewayCallerError(f"the gateway refused this caller: {detail}")
             raise GatewayPolicyError("the gateway refused this classification")
         if response.status_code >= 400:
             raise GatewayError(f"gateway error: HTTP {response.status_code}{_reason(response)}")
