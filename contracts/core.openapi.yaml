@@ -128,17 +128,45 @@ paths:
   /v1/groups/{group_id}/dashboard:
     get:
       summary: >
-        Live progress of one group: its learners and its most-missed questions (instructors of
-        that group only; administrators get 403, PRN-09, SEC-19)
+        Live progress of one group in its courses: module progress, test results, weak topics,
+        and most-missed questions (instructors of that group only; administrators get 403,
+        PRN-09, SEC-19)
       description: >
-        Derived from submitted answers at request time, so a new answer shows on the next call
-        (ANA-07, NFR-12: within 10 seconds; the web page polls every 5 seconds). The answer
-        carries `Cache-Control: no-store`. Learners appear by pseudonymous ID only. Only
-        members of the group count, so another group's learners and answers never appear
-        (SEC-19). `most_missed` lists questions with at least one wrong answer, most wrong
-        answers first; ties go to the higher miss rate, then to the question ID. A question
-        left unanswered in a submitted attempt counts as wrong. The text is the question
-        version served most recently.
+        Reports on the database courses (ADR-0015). `courses` lists the published courses
+        assigned to the group. Each learner carries their progress in every one of them: module
+        progress, module test results, and the final test result, in the shape of
+        `CourseProgress`.
+
+
+        Derived from stored progress and submitted attempts at request time, so a new answer
+        shows on the next call (ANA-07, NFR-12: within 10 seconds; the web page polls every 5
+        seconds). The answer carries `Cache-Control: no-store`. Learners appear by pseudonymous
+        ID only. Only active learner members of the group count, and only their module test and
+        final test attempts in the group's courses, so another group's learners, courses, and
+        answers never appear (SEC-19).
+
+
+        Counting, for every `answers` and `misses` in this response. An answer counts once its
+        attempt is submitted, and by its current grade, so a human grade that replaces an AI
+        grade moves the count. A question left unanswered in a submitted attempt counts as
+        wrong. An answer that waits for a human grade counts as neither right nor wrong: it
+        joins `answers` and `misses` only when graded.
+
+
+        `most_missed` lists questions with at least one wrong answer, most wrong answers first;
+        ties go to the higher miss rate, then to the question ID. The text is the question
+        version answered most recently, in the requested language, or in Latvian where the
+        question has no text in it. Each question names the module it belongs to, also when the
+        answer came from a final test.
+
+
+        Weak topics follow rule R7 (LRN-03), as `/v1/me/recommendations` describes it, counted
+        over the group's courses only. `weak_topics` lists every topic on the weak list of at
+        least one learner of the group.
+
+
+        Transition. Core serves the deprecated lesson-level fields until #180 moves it to the
+        fields described here; #183 removes the deprecated ones.
       security: [{bearer: []}]
       parameters:
         - {name: group_id, in: path, required: true, schema: {type: string}}
@@ -357,7 +385,7 @@ paths:
         "422": {description: Unsupported language}
   /v1/me/recommendations:
     get:
-      summary: The learner's own recommendation, with weak topics and lessons to read again (learners only)
+      summary: The learner's own recommendation, with weak topics and modules to read again (learners only)
       description: >
         Output 1 of 3 (LRN-04). It is a suggestion for the learner and changes nothing. A topic
         joins the weak list when the learner has answered questions on it wrongly at least
@@ -365,6 +393,23 @@ paths:
         learner is a separate output at `/v1/learners/{learner_id}/recommendations`, and the
         learner never receives it. No output of this API changes a learning path (output 3,
         automatic sequence change, is off and does not ship).
+
+
+        Source. The answers come from the learner's submitted module test and final test
+        attempts in the published courses assigned to one of their groups. A topic is one entry
+        of `topics` on the question version the learner answered; two questions share a topic
+        when the strings are equal. An answer counts by its current grade. A question left
+        unanswered counts as wrong. An answer that waits for a human grade counts as neither
+        right nor wrong.
+
+
+        Modules. Each weak topic names the modules whose questions the learner missed on it, and
+        one of them as `recommended_module`. A final test answer counts for the module its
+        question belongs to. Every module named is one the learner may open.
+
+
+        Transition. Core serves the deprecated lesson-level fields until #181 moves it to the
+        fields described here; #183 removes the deprecated ones.
       security: [{bearer: []}]
       parameters:
         - {name: lang, in: query, required: false, schema: {type: string, enum: [lv, en], default: lv}}
@@ -1307,6 +1352,16 @@ paths:
         visibility as the learner record: an instructor reaches learners of their own groups
         (SEC-19). A learner gets 403 here, also for their own ID, and so does an administrator
         (PRN-09). The answer carries no automatic sequence change.
+
+
+        Source and counting follow `/v1/me/recommendations`, with one limit: only courses
+        assigned to a group that the caller instructs and the learner belongs to count, as for
+        the learner's course progress (SEC-19). Each flag names the modules the learner missed
+        the topic in and a `recommended_module`.
+
+
+        Transition. Core serves the deprecated lesson-level fields until #181 moves it to the
+        fields described here; #183 removes the deprecated ones.
       security: [{bearer: []}]
       parameters:
         - {name: learner_id, in: path, required: true, schema: {type: string}}
@@ -1521,26 +1576,66 @@ components:
             properties:
               id: {type: string}
               label: {type: string}
+    ModuleRef:
+      type: object
+      description: A module of a database course, with its title in the requested language.
+      required: [id, course_id, title]
+      properties:
+        id: {type: string, format: uuid}
+        course_id: {type: string, format: uuid}
+        title: {type: string}
+    DashboardCourse:
+      type: object
+      description: A published course assigned to the group.
+      required: [id, title, modules_total, has_final_test]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: "#/components/schemas/LocalizedText"}
+        modules_total: {type: integer, minimum: 0}
+        has_final_test: {type: boolean}
     DashboardLearner:
       type: object
-      required: [id, lessons_passed, lessons_total, answers, misses, last_answer_at, weak_topics]
+      required: [id, modules_completed, modules_total, courses, answers, misses, last_answer_at, weak_topics]
       properties:
         id: {type: string, description: Pseudonymous ID}
-        lessons_passed: {type: integer, minimum: 0}
-        lessons_total: {type: integer, minimum: 0, description: Approved lessons a learner may take}
-        answers: {type: integer, minimum: 0, description: Answers in submitted attempts}
-        misses: {type: integer, minimum: 0, description: Wrong answers, unanswered included}
-        last_answer_at: {type: [string, "null"], format: date-time}
+        modules_completed: {type: integer, minimum: 0, description: Completed modules over the group's courses (LRN-09)}
+        modules_total: {type: integer, minimum: 0, description: Modules over the group's courses}
+        courses:
+          type: array
+          description: >
+            The learner's progress in each course of the dashboard's `courses`, in the same
+            order: module progress, module test results, and the final test result.
+          items: {$ref: "#/components/schemas/CourseProgress"}
+        lessons_passed: {type: integer, minimum: 0, deprecated: true, x-removed-by: "#183", x-replaced-by: modules_completed}
+        lessons_total: {type: integer, minimum: 0, deprecated: true, x-removed-by: "#183", x-replaced-by: modules_total, description: Approved lessons a learner may take}
+        answers: {type: integer, minimum: 0, description: Graded answers in submitted attempts}
+        misses: {type: integer, minimum: 0, description: "Of those, wrong; unanswered included"}
+        last_answer_at: {type: [string, "null"], format: date-time, description: When the learner last submitted an attempt}
         weak_topics:
           type: array
-          description: Topic tags on the learner's weak list (rule R7)
+          description: >
+            Titles of the topics on the learner's weak list (rule R7), most misses first, then
+            by topic. A title follows the rule of `WeakTopic.title`.
           items: {type: string}
+    GroupWeakTopic:
+      type: object
+      description: A topic on the weak list of at least one learner of the group.
+      required: [topic, title, learners, misses, answers]
+      properties:
+        topic: {type: string, description: The topic as the questions carry it}
+        title: {type: string, minLength: 1, description: As `WeakTopic.title`}
+        learners: {type: integer, minimum: 1, description: Learners of the group with the topic on their weak list}
+        misses: {type: integer, minimum: 1, description: Wrong answers of the group's learners on questions of this topic}
+        answers: {type: integer, minimum: 1, description: Graded answers of the group's learners on questions of this topic}
     MissedQuestion:
       type: object
-      required: [question_id, lesson_id, text, critical, answers, misses, miss_rate_percent]
+      required: [question_id, module, text, critical, answers, misses, miss_rate_percent]
       properties:
         question_id: {type: string}
-        lesson_id: {type: string}
+        module:
+          allOf: [{$ref: "#/components/schemas/ModuleRef"}]
+          description: The module the question belongs to
+        lesson_id: {type: string, deprecated: true, x-removed-by: "#183", x-replaced-by: module}
         text: {type: string, description: The question in the requested language}
         critical: {type: boolean}
         answers: {type: integer, minimum: 1, description: Answers from the group's learners}
@@ -1548,7 +1643,7 @@ components:
         miss_rate_percent: {type: integer, minimum: 0, maximum: 100}
     GroupDashboard:
       type: object
-      required: [group, generated_at, summary, most_missed, learners]
+      required: [group, generated_at, courses, summary, weak_topics, most_missed, learners]
       properties:
         group:
           type: object
@@ -1557,6 +1652,14 @@ components:
             id: {type: string}
             label: {type: string}
         generated_at: {type: string, format: date-time}
+        courses:
+          type: array
+          description: The published courses assigned to the group, ordered by Latvian title, then by ID
+          items: {$ref: "#/components/schemas/DashboardCourse"}
+        weak_topics:
+          type: array
+          description: Most learners first, then most misses, then by topic
+          items: {$ref: "#/components/schemas/GroupWeakTopic"}
         summary:
           type: object
           required: [learners, answers, misses, last_answer_at]
@@ -1575,13 +1678,33 @@ components:
           items: {$ref: "#/components/schemas/DashboardLearner"}
     WeakTopic:
       type: object
-      required: [topic, misses, answers, lessons]
+      required: [topic, title, misses, answers, modules, recommended_module]
       properties:
-        topic: {type: string, description: Topic tag of the questions}
+        topic: {type: string, description: "The topic as the questions carry it in `topics`; the key that groups answers"}
+        title:
+          type: string
+          minLength: 1
+          description: >
+            The topic as a reader sees it: its title in the requested language where core holds
+            one, otherwise the topic as its author wrote it. Clients show the title, never the
+            key (#76).
         misses: {type: integer, minimum: 1, description: Wrong answers on questions of this topic}
-        answers: {type: integer, minimum: 1}
+        answers: {type: integer, minimum: 1, description: Graded answers on questions of this topic}
+        modules:
+          type: array
+          minItems: 1
+          description: >
+            Modules whose questions the learner missed on the topic: most misses on the topic
+            first, then by course ID, then by position in the course.
+          items: {$ref: "#/components/schemas/ModuleRef"}
+        recommended_module:
+          allOf: [{$ref: "#/components/schemas/ModuleRef"}]
+          description: The module to read again for this topic, the first of `modules`. A suggestion only.
         lessons:
           type: array
+          deprecated: true
+          x-removed-by: "#183"
+          x-replaced-by: modules
           description: Lessons where the learner missed a question on the topic, in lesson order
           items:
             type: object
@@ -1592,7 +1715,7 @@ components:
     LearnerRecommendation:
       type: object
       description: Output 1 of 3. A suggestion to the learner; it changes nothing.
-      required: [audience, effect, learner_id, generated_at, threshold, weak_topics, review_lessons, automatic_sequence_change]
+      required: [audience, effect, learner_id, generated_at, threshold, weak_topics, review_modules, automatic_sequence_change]
       properties:
         audience: {type: string, enum: [learner]}
         effect: {type: string, enum: [suggestion_only]}
@@ -1601,9 +1724,19 @@ components:
         threshold: {type: integer, minimum: 1, description: Misses that put a topic on the weak list (configuration)}
         weak_topics:
           type: array
+          description: Most misses first, then by topic
           items: {$ref: "#/components/schemas/WeakTopic"}
+        review_modules:
+          type: array
+          description: >
+            Every module the weak topics name, each once: most misses on weak topics first, then
+            by course ID, then by position in the course.
+          items: {$ref: "#/components/schemas/ModuleRef"}
         review_lessons:
           type: array
+          deprecated: true
+          x-removed-by: "#183"
+          x-replaced-by: review_modules
           description: Lessons to read again, most misses first
           items:
             type: object
@@ -1614,15 +1747,27 @@ components:
         automatic_sequence_change: {type: string, enum: [off], description: "Output 3 of 3 does not ship (LRN-04)"}
     InstructorFlag:
       type: object
-      required: [kind, topic, misses, answers, lessons]
+      required: [kind, topic, title, misses, answers, critical_misses, modules, recommended_module]
       properties:
         kind: {type: string, enum: [weak_topic]}
-        topic: {type: string}
+        topic: {type: string, description: As `WeakTopic.topic`}
+        title: {type: string, minLength: 1, description: As `WeakTopic.title`}
         misses: {type: integer, minimum: 1}
         answers: {type: integer, minimum: 1}
         critical_misses: {type: integer, minimum: 0, description: Wrong answers on critical questions}
+        modules:
+          type: array
+          minItems: 1
+          description: As `WeakTopic.modules`
+          items: {$ref: "#/components/schemas/ModuleRef"}
+        recommended_module:
+          allOf: [{$ref: "#/components/schemas/ModuleRef"}]
+          description: The module the instructor may point the learner to, the first of `modules`. It changes nothing.
         lessons:
           type: array
+          deprecated: true
+          x-removed-by: "#183"
+          x-replaced-by: modules
           items:
             type: object
             required: [id, title]
@@ -1930,7 +2075,13 @@ components:
           default: human
           description: "Free-text questions only. `ai` lets the AI grade, labeled and overridable (PRN-08); `human` sends every answer to an instructor."
         source: {$ref: "#/components/schemas/SourceRef"}
-        topics: {type: array, items: {type: string}}
+        topics:
+          type: array
+          description: >
+            What the question tests, as short names a reader understands, Latvian first (for
+            example "Žņaugs"), never codes. The weak-topic lists group answers by these strings
+            and show them as titles (rule R7).
+          items: {type: string}
     QuestionWrite:
       description: >
         The status, version, origin, and approver are not fields: a question starts as a draft

@@ -8,7 +8,12 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
+from fastapi.exceptions import RequestValidationError
 
 from app.answer import NoAnswerText, normalize_chat, reasoning_tokens
 from app.config import Settings, get_settings
@@ -42,6 +47,44 @@ def get_provider(settings: Annotated[Settings, Depends(get_settings)]) -> Provid
     if _provider is None:
         _provider = build_provider(settings)
     return _provider
+
+
+def _refuse_caller(request: Request, principal: Principal, reason: str) -> HTTPException:
+    """Log who was refused and why (SEC-09). The record holds the subject, never the token."""
+    audit.info(
+        json.dumps(
+            {
+                "event": "ai_refusal",
+                "caller": principal.sub,
+                "reason": reason,
+                "path": request.url.path,
+            },
+            ensure_ascii=False,
+        )
+    )
+    return HTTPException(status_code=403, detail=reason)
+
+
+def get_caller(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> Principal:
+    """The gateway serves listed services only (SEC-08): the token, then the role, then the list."""
+    principal = get_principal(request, settings)
+    if "service" not in principal.roles:
+        raise _refuse_caller(request, principal, "caller lacks the service role")
+    if principal.sub not in settings.caller_list:
+        raise _refuse_caller(request, principal, "caller is not in GATEWAY_ALLOWED_CALLERS")
+    return principal
+
+
+@app.exception_handler(RequestValidationError)
+async def check_the_caller_before_the_body(request: Request, exc: RequestValidationError):
+    """A body that is not JSON fails before the route's dependencies run. The contract's order
+    still holds: a bad token or a refused caller answers first, then the body's shape (422)."""
+    settings = app.dependency_overrides.get(get_settings, get_settings)()
+    try:
+        get_caller(request, settings)
+    except HTTPException as refusal:
+        return await http_exception_handler(request, refusal)
+    return await request_validation_exception_handler(request, exc)
 
 
 def _enforce_policy(settings: Settings, classification: str) -> None:
@@ -151,7 +194,7 @@ def health() -> dict[str, str]:
 @app.get("/v1/models")
 def models(
     settings: Annotated[Settings, Depends(get_settings)],
-    _: Annotated[Principal, Depends(get_principal)],
+    _: Annotated[Principal, Depends(get_caller)],
 ) -> dict[str, Any]:
     return {
         "provider": settings.provider,
@@ -169,13 +212,21 @@ async def chat_completions(
     response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
     provider: Annotated[Provider, Depends(get_provider)],
-    principal: Annotated[Principal, Depends(get_principal)],
+    principal: Annotated[Principal, Depends(get_caller)],
     x_data_classification: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     classification = normalize_classification(x_data_classification)
     _enforce_policy(settings, classification)
+    # Only the configured, registered model runs (ADR-0013). The reason never echoes the name.
+    if body.model is not None and body.model != settings.chat_model:
+        raise HTTPException(
+            status_code=400, detail="model is not the configured chat model (GATEWAY_CHAT_MODEL)"
+        )
     if (body.max_tokens or 0) > settings.max_tokens_per_request:
-        raise HTTPException(status_code=429, detail="max_tokens above the configured limit")
+        raise HTTPException(
+            status_code=400,
+            detail="max_tokens is above the limit (GATEWAY_MAX_TOKENS_PER_REQUEST)",
+        )
     payload = body.model_dump(exclude_none=True)
     payload.setdefault("model", settings.chat_model)
     # No caller may ask for unbounded generation (NFR-10): the configured limit is the default.
@@ -195,11 +246,16 @@ async def embeddings(
     response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
     provider: Annotated[Provider, Depends(get_provider)],
-    principal: Annotated[Principal, Depends(get_principal)],
+    principal: Annotated[Principal, Depends(get_caller)],
     x_data_classification: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     classification = normalize_classification(x_data_classification)
     _enforce_policy(settings, classification)
+    if body.model is not None and body.model != settings.embedding_model:
+        raise HTTPException(
+            status_code=400,
+            detail="model is not the configured embedding model (GATEWAY_EMBEDDING_MODEL)",
+        )
     payload = body.model_dump(exclude_none=True)
     payload.setdefault("model", settings.embedding_model)
     text = body.input if isinstance(body.input, str) else "\n".join(body.input)
