@@ -69,7 +69,9 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 25 * 1024 * 1024
     # DOCX and PPTX carry embedded images (a slide deck of 20 slides runs to 50 MB), so they get
     # a higher limit. The ZIP budget below still bounds what unpacking may cost, and extraction
-    # reads only the XML parts, never the images.
+    # reads only the XML parts, never the images. The edge server in front holds the same
+    # ceiling plus the form overhead (KNOWLEDGE_BODY_LIMIT_BYTES in web/Dockerfile): raise both
+    # together, or the edge rejects a file this service accepts.
     max_upload_bytes_office: int = 100 * 1024 * 1024
     # One budget for every ZIP container: total unpacked size, member count, compression ratio.
     zip_max_uncompressed_bytes: int = 200 * 1024 * 1024

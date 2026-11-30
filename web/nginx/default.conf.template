@@ -1,6 +1,7 @@
 # Edge server for the web image (ADR-0009, SEC-21): serves the built bundle and forwards the
-# three API routes. The entrypoint fills in CORE_URL, KNOWLEDGE_URL, GATEWAY_URL, and the
-# container's own resolver at start; compose passes the same three URLs the dev server reads.
+# three API routes. The entrypoint fills in CORE_URL, KNOWLEDGE_URL, GATEWAY_URL, the two limits
+# (KNOWLEDGE_BODY_LIMIT_BYTES, PROXY_TIMEOUT_S), and the container's own resolver at start;
+# compose passes the same three URLs the dev server reads.
 # Any static server with reverse proxy support can replace this file's server.
 
 # The path after the /api/<service> prefix, as the browser sent it (query string included).
@@ -13,18 +14,35 @@ server {
     server_name _;
     root /usr/share/nginx/html;
 
+    # Every response refuses content sniffing and framing and sends no referrer. A location that
+    # adds a header of its own keeps these three (`merge`). A service's own nosniff is dropped,
+    # so the header arrives once.
+    add_header_inherit merge;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    proxy_hide_header X-Content-Type-Options;
+
     # Upstreams are variables, so the server resolves them per request, not at start: it starts
     # before core and knowledge do, and follows them when a restart changes their address.
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
     proxy_http_version 1.1;
     proxy_set_header Host $http_host;
 
+    # Core and knowledge wait up to 300 s for the model gateway (CORE_GATEWAY_TIMEOUT_S,
+    # KNOWLEDGE_GATEWAY_TIMEOUT_S). The edge waits longer, so the service's own answer arrives.
+    proxy_read_timeout ${PROXY_TIMEOUT_S}s;
+    proxy_send_timeout ${PROXY_TIMEOUT_S}s;
+
     location /api/core/ {
         set $core ${CORE_URL};
         proxy_pass $core$api_path;
     }
 
+    # Uploads: the limit equals what knowledge accepts, its upload ceiling plus the form
+    # overhead (services/knowledge/app/config.py). Every other route keeps the 1 MB default.
     location /api/knowledge/ {
+        client_max_body_size ${KNOWLEDGE_BODY_LIMIT_BYTES};
         set $knowledge ${KNOWLEDGE_URL};
         proxy_pass $knowledge$api_path;
     }
@@ -35,9 +53,28 @@ server {
         proxy_pass $gateway/health;
     }
 
-    # A missing asset is an error, not the app.
+    # Every other API path is an error, not the app. The two exact paths stop the server's
+    # own redirect from /api/core to /api/core/.
+    location /api/ {
+        return 404;
+    }
+    location = /api/core {
+        return 404;
+    }
+    location = /api/knowledge {
+        return 404;
+    }
+
+    # A missing asset is an error, not the app. A built asset carries a content hash in its
+    # name, so a browser may keep it: a new build names a new file.
     location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
+    }
+
+    # The index page names the current assets, so a browser checks it again on every load.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
     }
 
     # The app routes in the browser: every other path serves a file or the index page.
