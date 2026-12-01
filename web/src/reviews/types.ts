@@ -8,7 +8,11 @@ export type ReviewReason = "grader_human" | "ai_off" | "ai_unverified" | "learne
 export interface ReviewState {
   state: "none" | "awaiting_human" | "requested" | "resolved";
   reason?: ReviewReason | null;
+  /** What the learner wrote with the review request; null or absent when nothing. */
+  note?: string | null;
 }
+
+export const REVIEW_NOTE_MAX = 500;
 
 export interface QueueGrade {
   id: string;

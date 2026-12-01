@@ -104,6 +104,16 @@ describe("ReviewQueuePage", () => {
     expect(within(second).getByText(/Vērtējuma vēl nav/)).toBeTruthy();
   });
 
+  it("LRN-14 shows the learner's note beside the answer", async () => {
+    queue = [item(1, { review: { state: "requested", reason: "learner_request", note: "Es rakstīju par ūdeni." } }), queue[1]];
+    render(<ReviewQueuePage />);
+    const first = (await screen.findByText("Mana atbilde 1")).closest("li")!;
+    expect(within(first).getByText("Izglītojamā piezīme")).toBeTruthy();
+    expect(within(first).getByText("Es rakstīju par ūdeni.")).toBeTruthy();
+    const second = screen.getByText("Mana atbilde 2").closest("li")!;
+    expect(within(second).queryByText("Izglītojamā piezīme")).toBeNull();
+  });
+
   it("opens the source page of the question in the page viewer", async () => {
     const user = userEvent.setup();
     render(<ReviewQueuePage />);

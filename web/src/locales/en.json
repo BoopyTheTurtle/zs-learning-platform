@@ -485,6 +485,8 @@
     "requestReview": "Ask an instructor to review this grade",
     "reviewRequested": "Review requested. An instructor will look at your answer; the AI grade stands until then.",
     "reviewError": "The request did not go through. Try again.",
+    "reviewNote": "What do you think is wrong with the correction? (optional, up to {{max}} characters)",
+    "yourNote": "Your note:",
     "gradedByInstructor": "Graded by an instructor",
     "partly": "Partly right ({{percent}}%)"
   },
@@ -873,6 +875,7 @@
       "emptyResolved": "No resolved reviews yet.",
       "learner": "Learner {{id}}",
       "answer": "Answer",
+      "note": "The learner's note",
       "expected": "Expected points",
       "page": "p. {{page}}",
       "noGrade": "No grade yet. Read the answer and the source page, then grade it.",

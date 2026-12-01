@@ -113,6 +113,12 @@ class AttemptSubmit(Strict):
     answers: list[AttemptAnswer]
 
 
+class ReviewRequestWrite(Strict):
+    """The learner's request for a human review of an AI grade; the note is optional."""
+
+    note: str | None = Field(default=None, min_length=1, max_length=500)
+
+
 class HumanGradeWrite(Strict):
     """There is no field for `evaluated_by`: a grade made through the API is always human."""
 
