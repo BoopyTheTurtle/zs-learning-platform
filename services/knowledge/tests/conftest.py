@@ -284,7 +284,9 @@ class ListSink:
         self.events.append(event)
 
     def actions(self) -> list[str]:
-        return [e.action for e in self.events]
+        """The version and answer events. Searches (`search.query`) are read from `events`: the
+        lifecycle tests search to check the index, and their count is not what they assert."""
+        return [e.action for e in self.events if e.action != "search.query"]
 
 
 @pytest.fixture
