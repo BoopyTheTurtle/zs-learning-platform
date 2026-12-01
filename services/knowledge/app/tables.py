@@ -9,6 +9,7 @@ path sees the view `published_chunks`, never these tables (ticket 33).
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     Computed,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.types import UserDefinedType
@@ -69,6 +71,9 @@ documents = Table(
     Column("language", Text, nullable=False),
     Column("created_by", Text, nullable=False),  # pseudonymous ID of the uploader
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # True until the uploader or a curator says otherwise (ADR-0011). It belongs to the document:
+    # every version, every search, and every course that uses the document reads this one value.
+    Column("safety_critical", Boolean, nullable=False, server_default=true()),
     CheckConstraint(_in("classification", CLASSIFICATIONS), name="ck_documents_classification"),
 )
 

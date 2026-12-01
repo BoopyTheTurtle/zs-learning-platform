@@ -1,7 +1,8 @@
 // Launched mode (#258, spec #216; INT-01, LNG-01) at the web's HTTP boundary: the real auth
 // provider, the real shell and guards, fetch faked. A learning platform sends the browser to
 // /lti/launched with a single-use code in the fragment; the page trades it for a session and opens
-// the target page, with no sign-in page and no navigation of our own.
+// the target page, with no sign-in page and no navigation of our own. A deep-linking launch opens
+// the content picker instead (#259, INT-02).
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, matchPath, useLocation } from "react-router-dom";
@@ -24,11 +25,16 @@ vi.mock("../lti/frame", () => ({ framed: () => frame.framed }));
 const SESSION = "/api/core/v1/lti/session";
 const REFRESH = "/api/core/v1/auth/refresh";
 const ME = "/api/core/v1/me";
+const CATALOG = "/api/core/v1/catalog/courses";
+const RESPOND = "/api/core/v1/lti/deep-link-response";
+const RETURN_URL = "https://platform.test/deep-link-return";
 // A launch never repeats a code, and the page trades each code once: every test gets its own.
 let launches = 0;
 let CODE = "";
 const COURSE = "0b0e7c1e-7c58-4f0c-9c50-2b8f3b1f8a11";
 const MODULE = "5d2a9f64-3f3b-4c8e-8a57-6c1d2e9b7f22";
+const DRAFT = "9a4c2b7e-1d3f-4e5a-8b6c-7d8e9f0a1b2c";
+const DEEP_LINK = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 
 interface Call {
   path: string;
@@ -43,6 +49,8 @@ const core = {
   roles: ["learner"] as Role[],
   launch: {} as LaunchContext,
   refuse: false,
+  /** What `POST /v1/lti/deep-link-response` answers: the signed response, or a refusal. */
+  deepLink: { status: 200, code: "" },
 };
 
 function launchContext(over: Partial<LaunchContext> = {}): LaunchContext {
@@ -78,6 +86,28 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   }
   if (path === REFRESH) return bearer ? issue() : json({ detail: "invalid token" }, 401);
   if (path === ME) return json({ sub: "zs-k4m7q2x9", roles: core.roles, clearance: "public" });
+  if (path === CATALOG) {
+    return json([
+      { id: COURSE, title: { lv: "Pirmā palīdzība", en: "First aid" }, status: "published", safety_critical: false, module_count: 1, group_ids: [], updated_at: "2026-12-01T00:00:00Z" },
+      { id: DRAFT, title: { lv: "Melnraksts", en: "Draft" }, status: "draft", safety_critical: false, module_count: 0, group_ids: [], updated_at: "2026-12-01T00:00:00Z" },
+    ]);
+  }
+  if (path === `/api/core/v1/courses/${COURSE}`) {
+    return json({
+      id: COURSE,
+      title: { lv: "Pirmā palīdzība", en: "First aid" },
+      status: "published",
+      safety_critical: false,
+      medical_review: "not_performed",
+      group_ids: [],
+      modules: [{ id: MODULE, course_id: COURSE, position: 1, title: { lv: "Žņaugs", en: "Tourniquet" }, document_id: "d", version_id: "v", page_count: 3, test_id: "t" }],
+      final_test_id: "f",
+    });
+  }
+  if (path === RESPOND) {
+    if (core.deepLink.status !== 200) return json({ detail: "refused", code: core.deepLink.code }, core.deepLink.status);
+    return json({ return_url: RETURN_URL, jwt: "signed.by.core" });
+  }
   return json({ detail: "not found" }, 404);
 }
 
@@ -129,7 +159,7 @@ beforeEach(async () => {
   sessionStorage.clear();
   setLaunch(null);
   frame.framed = false;
-  Object.assign(core, { calls: [], issued: 0, roles: ["learner"], launch: launchContext(), refuse: false });
+  Object.assign(core, { calls: [], issued: 0, roles: ["learner"], launch: launchContext(), refuse: false, deepLink: { status: 200, code: "" } });
   await i18n.changeLanguage("lv");
 });
 
@@ -179,17 +209,6 @@ describe("a launch opens its target page (INT-01)", () => {
     expect(page()).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("Šī lapa vēl nav pieejama");
     expect(stored()).toBe("t1");
-  });
-
-  it("says that the content picker of a deep-linking request has no page yet", async () => {
-    core.launch = launchContext({
-      message_type: "LtiDeepLinkingRequest",
-      target: null,
-      deep_link: { deep_link_id: COURSE, accept_multiple: false },
-    });
-    await launched();
-    expect(page()).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("Satura izvēle vēl nav pieejama");
   });
 
   it("removes the code from the address", async () => {
@@ -361,5 +380,119 @@ describe("a registration that asks for a new tab (INT-01)", () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
     expect(screen.getByRole("alert").textContent).toContain("Atveriet saiti no mācību platformas vēlreiz");
+  });
+});
+
+describe("a deep-linking launch opens the content picker (INT-02)", () => {
+  const submitted = vi.fn();
+
+  async function pick(acceptMultiple: boolean) {
+    core.roles = ["instructor"];
+    core.launch = launchContext({
+      message_type: "LtiDeepLinkingRequest",
+      target: null,
+      deep_link: { deep_link_id: DEEP_LINK, accept_multiple: acceptMultiple },
+    });
+    // jsdom does not send forms: record the submit that hands the answer to the platform.
+    vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(submitted);
+    submitted.mockClear();
+    await launched();
+  }
+
+  const choice = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+  const sent = () => core.calls.filter((call) => call.path === RESPOND);
+
+  async function send() {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Pievienot/ }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  it("lists the published courses with their modules and tests, and the tools", async () => {
+    await pick(true);
+    expect(page()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Izvēlieties saturu" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Pirmā palīdzība" })).toBeTruthy();
+    for (const name of ["Pirmā palīdzība", "Žņaugs", "Žņaugs: tests", "Pirmā palīdzība: noslēguma tests"]) {
+      expect(choice(name).type).toBe("checkbox");
+    }
+    for (const name of ["AI palīgs", "Meklēšana", "Pārskatīšanas rinda", "Grupas panelis", "Kursu pārvaldība"]) {
+      expect(choice(name)).toBeTruthy();
+    }
+    // A draft would open nothing for a learner: it is not offered, and core is not asked for it.
+    expect(screen.queryByText("Melnraksts")).toBeNull();
+    expect(core.calls.some((call) => call.path.endsWith(DRAFT))).toBe(false);
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+
+  it("posts the choice with its titles and hands the signed answer to the platform's return URL", async () => {
+    await pick(true);
+    expect((screen.getByRole("button", { name: "Pievienot" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(choice("Žņaugs: tests"));
+    fireEvent.click(choice("Meklēšana"));
+    await send();
+    expect(sent()).toEqual([
+      {
+        path: RESPOND,
+        bearer: "t1",
+        body: {
+          deep_link_id: DEEP_LINK,
+          items: [
+            { target: { target: "module_test", module_id: MODULE }, title: "Žņaugs: tests" },
+            { target: { target: "search" }, title: "Meklēšana" },
+          ],
+        },
+      },
+    ]);
+    expect(submitted).toHaveBeenCalledTimes(1);
+    const form = document.querySelector("form") as HTMLFormElement;
+    expect(form.method).toBe("post");
+    expect(form.action).toBe(RETURN_URL);
+    const field = form.querySelector('input[name="JWT"]') as HTMLInputElement;
+    expect(field.type).toBe("hidden");
+    expect(field.value).toBe("signed.by.core");
+    expect(form.querySelectorAll("input")).toHaveLength(1);
+    expect(screen.getByRole("status").textContent).toContain("Izvēle tiek nodota mācību platformai");
+  });
+
+  it("offers one choice when the platform takes one item", async () => {
+    await pick(false);
+    expect(choice("Žņaugs").type).toBe("radio");
+    fireEvent.click(choice("Žņaugs"));
+    fireEvent.click(choice("Grupas panelis"));
+    expect(choice("Žņaugs").checked).toBe(false);
+    await send();
+    expect((sent()[0].body as { items: unknown[] }).items).toEqual([{ target: { target: "dashboard" }, title: "Grupas panelis" }]);
+  });
+
+  it("uses the English titles in an English launch", async () => {
+    core.roles = ["instructor"];
+    core.launch = launchContext({ locale: "en", message_type: "LtiDeepLinkingRequest", target: null, deep_link: { deep_link_id: DEEP_LINK, accept_multiple: true } });
+    await launched();
+    expect(choice("Tourniquet: test")).toBeTruthy();
+    expect(choice("Review queue")).toBeTruthy();
+  });
+
+  it.each([
+    [409, "lti_deep_link_used", "Šī izvēle jau ir nodota platformai"],
+    [404, "lti_deep_link_unknown", "Satura izvēles laiks ir beidzies"],
+    [422, "", "Izvēli neizdevās nodot"],
+  ])("says so when core refuses the choice with %i", async (status, code, message) => {
+    await pick(true);
+    core.deepLink = { status, code };
+    fireEvent.click(choice("Meklēšana"));
+    await send();
+    expect(screen.getByRole("alert").textContent).toContain(message);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(document.querySelector('input[name="JWT"]')).toBeNull();
+  });
+
+  it("shows the picker again on a reload of the landing page", async () => {
+    await pick(true);
+    cleanup();
+    await open("/lti/launched");
+    expect(screen.getByRole("heading", { name: "Izvēlieties saturu" })).toBeTruthy();
+    expect(exchanges()).toHaveLength(1);
   });
 });

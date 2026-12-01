@@ -63,6 +63,9 @@ class Passage:
     score: float
     dense_similarity: float | None
     keyword_match: bool
+    # The flag of the passage's document (ADR-0011). The answer route reads it; search results
+    # do not carry it.
+    safety_critical: bool = True
 
 
 # Short function words. A question typed in capitals must not turn them into search terms.
@@ -252,7 +255,7 @@ def search_passages(
     details = conn.execute(
         text(
             "SELECT chunk_id, document_id, document_title, version_id, version_number,"
-            " classification, page_start, page_end, heading_path, text,"
+            " classification, page_start, page_end, heading_path, text, safety_critical,"
             f" {match} AS keyword_match FROM published_chunks"
             " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
         ),
@@ -285,6 +288,7 @@ def search_passages(
                 score=scores[cid],
                 dense_similarity=dense.get(cid),
                 keyword_match=bool(row.keyword_match),
+                safety_critical=bool(row.safety_critical),
             )
         )
     return passages

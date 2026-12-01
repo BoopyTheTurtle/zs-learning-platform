@@ -16,12 +16,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.routing import APIRoute
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import Engine, Row
 from sqlalchemy.exc import DataError, IntegrityError
 
 from app import indexing, repo
-from app.audit import AuditSink, get_audit_sink
+from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
 from app.config import Settings, get_settings
 from app.db import get_rw_engine
 from app.errors import error
@@ -125,11 +125,18 @@ class DocumentOut(BaseModel):
     id: uuid.UUID
     title: str
     classification: str
+    safety_critical: bool
     language: str
     created_at: datetime
     created_by: str
     version_count: int
     latest_version: VersionOut
+
+
+class SafetyCriticalChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    safety_critical: StrictBool
 
 
 class UploadResult(BaseModel):
@@ -142,6 +149,7 @@ def _document_out(doc: Row, doc_versions: list[Row]) -> DocumentOut:
         id=doc.id,
         title=doc.title,
         classification=doc.classification,
+        safety_critical=doc.safety_critical,
         language=doc.language,
         created_at=doc.created_at,
         created_by=doc.created_by,
@@ -367,8 +375,9 @@ def _forget(blobs: BlobStore, key: str, written: bool) -> None:
             log.error("could not remove orphan blob %s", key)
 
 
-def build_router(roles: tuple[str, ...]) -> APIRouter:
-    """The document routes for the given uploading roles (the service's UPLOADERS)."""
+def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter:
+    """The document routes for the given uploading roles (the service's UPLOADERS). `curators`
+    may change any document's safety-critical flag; an instructor only their own document's."""
 
     def manager(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
         return require_manager(principal, roles)
@@ -466,6 +475,46 @@ def build_router(roles: tuple[str, ...]) -> APIRouter:
             classification=level,
             document_id=parsed,
         )
+
+    @router.put("/v1/documents/{document_id}/safety-critical", response_model=DocumentOut)
+    def set_safety_critical(
+        document_id: str,
+        body: SafetyCriticalChange,
+        principal: Manager,
+        engine: Annotated[Engine, Depends(get_engine)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
+    ):
+        """Mark a document safety-critical or not (ADR-0011, AST-03). A curator changes any
+        document; an instructor only one they created. The route class has already turned away
+        learners and service principals. A change writes one audit event; the same value writes
+        none."""
+        parsed = _parse_id(document_id)
+        with engine.begin() as conn:
+            doc = repo.get_document(conn, parsed, principal.clearance, lock=True)
+            doc_versions = repo.list_versions(conn, [parsed]).get(parsed, []) if doc else []
+            if doc is None or not doc_versions:
+                raise error(404, "document_not_found", "No such document.")
+            if not principal.roles.intersection(curators) and doc.created_by != principal.sub:
+                raise error(
+                    403,
+                    "role_not_permitted",
+                    "Only the document's uploader or a curator may change this.",
+                )
+            previous = doc.safety_critical
+            if previous != body.safety_critical:
+                repo.set_safety_critical(conn, parsed, body.safety_critical)
+                doc = repo.get_document(conn, parsed, principal.clearance)
+        if previous != body.safety_critical:
+            emit_safely(
+                sink,
+                AuditEvent(
+                    "document.safety_critical",
+                    principal.sub,
+                    str(parsed),
+                    {"from": previous, "to": body.safety_critical},
+                ),
+            )
+        return _document_out(doc, doc_versions)
 
     return router
 

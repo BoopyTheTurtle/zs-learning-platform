@@ -165,6 +165,8 @@ function searchableDocs(clearance: Clearance): SampleDoc[] {
 /** Who uploaded a sample document made in the browser, and versions withdrawn there. */
 const uploaders = new Map<string, string>();
 export const withdrawn = new Set<string>();
+/** Documents someone marked not safety-critical; every other one is, as in the service (ADR-0011). */
+const notCritical = new Set<string>();
 
 function versionOf(doc: SampleDoc): DocVersion {
   const gone = withdrawn.has(doc.version);
@@ -199,6 +201,7 @@ function docOf(doc: SampleDoc): Doc {
     id: doc.id,
     title: doc.title,
     classification: doc.classification,
+    safety_critical: !notCritical.has(doc.id),
     language: "lv",
     created_at: latest.created_at,
     created_by: latest.created_by,
@@ -270,20 +273,28 @@ function search(query: string, clearance: Clearance, topK: number): SearchRespon
 
 function answer(question: string, clearance: Clearance): AnswerResult {
   const ai = { locality: "local" as const, showcase: false };
-  if (/ārst|medic|brūc|asinos/i.test(question)) {
+  const hits = search(question, clearance, 2).results;
+  // As in the service: the medic-level refusal applies when a passage found is safety-critical,
+  // and the answer is an explanation only when none is. The sample "explanation" repeats the
+  // first sentence of each quote; no model runs here.
+  const critical = hits.some((h) => !notCritical.has(h.document_id));
+  if (critical && /ārst|medic|brūc|asinos/i.test(question)) {
     return {
       status: "refused",
+      mode: "quotes",
       answer: null,
+      explanation: [],
       citations: [],
       refusal: { reason: "medic_level", message: "Uz medicīnas jautājumiem asistents neatbild. Sekojiet apstiprinātajam kursa saturam.", pointer: null },
       ai,
     };
   }
-  const hits = search(question, clearance, 2).results;
   if (hits.length === 0) {
     return {
       status: "refused",
+      mode: "quotes",
       answer: null,
+      explanation: [],
       citations: [],
       refusal: { reason: "no_source", message: "Apstiprinātajos avotos nav atbilstošas informācijas, tāpēc atbilde netiek sniegta.", pointer: null },
       ai,
@@ -291,7 +302,9 @@ function answer(question: string, clearance: Clearance): AnswerResult {
   }
   return {
     status: "answered",
+    mode: critical ? "quotes" : "explanation",
     answer: hits.map((_, i) => `[${i + 1}]`).join(" "),
+    explanation: critical ? [] : hits.map((h, i) => ({ text: h.text.split(/(?<=\.)\s/)[0], markers: [i + 1] })),
     citations: hits.map((h, i) => ({
       marker: i + 1,
       quote: h.text,
@@ -345,6 +358,21 @@ function route(path: string, init: RequestInit | undefined): Response | null {
   if (versions && method === "GET") {
     const doc = staff ? visibleDocs(who.clearance).find((d) => d.id === versions[1]) : undefined;
     return doc ? json([versionOf(doc)]) : notFound();
+  }
+  const flag = path.match(/^\/api\/knowledge\/v1\/documents\/([^/]+)\/safety-critical$/);
+  if (flag && method === "PUT") {
+    const doc = staff ? visibleDocs(who.clearance).find((d) => d.id === flag[1]) : undefined;
+    if (!staff) return json({ detail: { code: "role_not_permitted", message: "role not permitted" } }, 403);
+    if (!doc) return json({ detail: { code: "document_not_found", message: "No such document." } }, 404);
+    const curator = who.roles.includes("content_owner") || who.roles.includes("admin");
+    if (!curator && (uploaders.get(doc.id) ?? "mock-owner1") !== who.sub) {
+      return json({ detail: { code: "role_not_permitted", message: "Only the uploader or a curator may change this." } }, 403);
+    }
+    const { safety_critical } = JSON.parse(String(init?.body ?? "{}")) as { safety_critical?: unknown };
+    if (typeof safety_critical !== "boolean") return json({ detail: "safety_critical must be a boolean" }, 422);
+    if (safety_critical) notCritical.delete(doc.id);
+    else notCritical.add(doc.id);
+    return json(docOf(doc));
   }
   const withdrawal = path.match(/^\/api\/knowledge\/v1\/versions\/([^/]+)\/withdraw$/);
   if (withdrawal && method === "POST") {

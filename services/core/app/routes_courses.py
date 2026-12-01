@@ -45,6 +45,7 @@ from app.question_schemas import (
     PracticeStart,
     QuestionPatch,
     QuestionWrite,
+    ReviewRequestWrite,
     TestPatch,
 )
 from app.routes_dashboard import instructor_scope
@@ -423,8 +424,15 @@ def post_test_attempts_answers(
 
 
 @router.post("/answers/{answer_id}/review-requests", status_code=201)
-def post_answers_review_requests(answer_id: str, scope: Acting, conn: Conn, lang: Lang = "lv"):
-    return review_service.request_review(conn, scope.learner_id, answer_id, lang)
+def post_answers_review_requests(
+    answer_id: str,
+    scope: Acting,
+    conn: Conn,
+    body: ReviewRequestWrite | None = None,
+    lang: Lang = "lv",
+):
+    note = body.note if body else None
+    return review_service.request_review(conn, scope.learner_id, answer_id, note, lang)
 
 
 @router.get("/review-queue")

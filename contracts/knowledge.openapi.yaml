@@ -212,8 +212,6 @@ paths:
         "422": {$ref: "#/components/responses/Error"}
   /v1/documents/{document_id}/safety-critical:
     put:
-      x-status: planned
-      x-planned-by: "#222"
       summary: Mark a document safety-critical or not (the document's uploader or a curator)
       description: >
         Sets the document's `safety_critical` flag (ADR-0011, AST-03). A new document is

@@ -178,7 +178,25 @@
     "withdrawn": "{{version}}. versija ir atsaukta.",
     "loadError": "Dokumentus neizdevās ielādēt.",
     "versionsError": "Versijas neizdevās ielādēt.",
-    "retry": "Mēģināt vēlreiz"
+    "retry": "Mēģināt vēlreiz",
+    "safety": {
+      "switch": "Drošībai kritisks saturs",
+      "on": "Drošībai kritisks",
+      "off": "Nav drošībai kritisks",
+      "onHint": "Atbildes no šī dokumenta ir tikai citāti, un mediķa līmeņa jautājumi tiek noraidīti.",
+      "offHint": "MI drīkst rakstīt īsu skaidrojumu, balstoties uz šī dokumenta citātiem.",
+      "offConfirm": "Atzīmēt, ka šis dokuments nav drošībai kritisks? Tad MI drīkst rakstīt īsu skaidrojumu saviem vārdiem, balstoties uz šī dokumenta citātiem, un jautājumi ar tādiem vārdiem kā “deva” vai “operācija” vairs netiek noraidīti kā mediķa līmeņa jautājumi. Neizslēdziet to medicīniskam saturam un saturam, kurā kļūda var apdraudēt cilvēku.",
+      "offYes": "Jā, nav drošībai kritisks",
+      "offNo": "Atcelt",
+      "saving": "Saglabā…",
+      "changedOff": "Dokuments vairs nav atzīmēts kā drošībai kritisks.",
+      "changedOn": "Dokuments ir atzīmēts kā drošībai kritisks. Atbildes no tā ir tikai citāti.",
+      "errors": {
+        "role_not_permitted": "To var mainīt dokumenta augšupielādētājs vai satura atbildīgā persona.",
+        "document_not_found": "Dokuments nav atrasts. Atjaunojiet sarakstu.",
+        "generic": "Neizdevās saglabāt. Mēģiniet vēlreiz."
+      }
+    }
   },
   "upload": {
     "heading": "Augšupielādēt dokumentu",
@@ -255,7 +273,12 @@
     "page": "{{pages}}. lpp.",
     "refusedTitle": "Atbilde nav sniegta",
     "hosted": "Šo atbildi sagatavoja ārēji mitināts modelis demonstrācijai. Tikai publiski materiāli.",
-    "off": "Administrators ir izslēdzis AI funkcijas. Nodarbības un testi darbojas kā parasti."
+    "off": "Administrators ir izslēdzis AI funkcijas. Nodarbības un testi darbojas kā parasti.",
+    "explanation": "Skaidrojums",
+    "aiWritten": "MI rakstīts",
+    "aiWrittenHint": "Šos teikumus uzrakstīja MI. Katrs balstās uz zemāk redzamajiem citātiem; pārbaudiet tos avotā.",
+    "sources": "Avoti: citāti no apstiprinātajiem dokumentiem",
+    "toSource": "{{marker}}. avots"
   },
   "search": {
     "title": "Meklēšana",
@@ -475,6 +498,8 @@
     "requestReview": "Lūgt instruktoram pārskatīt šo vērtējumu",
     "reviewRequested": "Pārskatīšana pieprasīta. Instruktors apskatīs jūsu atbildi; līdz tam spēkā ir MI vērtējums.",
     "reviewError": "Pieprasījumu neizdevās nosūtīt. Mēģiniet vēlreiz.",
+    "reviewNote": "Kas, jūsuprāt, vērtējumā nav pareizi? (nav obligāti, līdz {{max}} rakstzīmēm)",
+    "yourNote": "Jūsu piezīme:",
     "gradedByInstructor": "Novērtēja instruktors",
     "partly": "Daļēji pareizi ({{percent}}%)"
   },
@@ -873,6 +898,7 @@
       "emptyResolved": "Vēl nav izskatītu pārskatīšanu.",
       "learner": "Izglītojamais {{id}}",
       "answer": "Atbilde",
+      "note": "Izglītojamā piezīme",
       "expected": "Sagaidāmie punkti",
       "page": "{{page}}. lpp.",
       "noGrade": "Vērtējuma vēl nav. Izlasiet atbildi un avota lapu un novērtējiet to.",
@@ -980,9 +1006,35 @@
   "lti": {
     "reopen": "Lapu neizdevās atvērt vai sesija ir beigusies. Atveriet saiti no mācību platformas vēlreiz.",
     "noPage": "Šī lapa vēl nav pieejama. Atgriezieties mācību platformā.",
-    "noPicker": "Satura izvēle vēl nav pieejama. Atgriezieties mācību platformā.",
     "newTabNote": "Šī lapa atveras jaunā cilnē.",
     "openTab": "Atvērt jaunā cilnē",
-    "openedInTab": "Lapa ir atvērta jaunā cilnē. Šo logu var aizvērt."
+    "openedInTab": "Lapa ir atvērta jaunā cilnē. Šo logu var aizvērt.",
+    "picker": {
+      "title": "Izvēlieties saturu",
+      "introOne": "Izvēlieties, ko pievienot mācību platformas kursam. Platforma saglabās saiti uz izvēlēto lapu.",
+      "introMany": "Izvēlieties, ko pievienot mācību platformas kursam. Var izvēlēties vairākas lapas; platforma saglabās saiti uz katru.",
+      "tools": "Rīki",
+      "moduleTest": "{{title}}: tests",
+      "finalTest": "{{title}}: noslēguma tests",
+      "tool": {
+        "assistant": "AI palīgs",
+        "search": "Meklēšana",
+        "review_queue": "Pārskatīšanas rinda",
+        "dashboard": "Grupas panelis",
+        "course_admin": "Kursu pārvaldība"
+      },
+      "noCourses": "Nav neviena publicēta kursa. Var pievienot rīkus.",
+      "loadError": "Kursu sarakstu neizdevās ielādēt. Atveriet satura izvēli no mācību platformas vēlreiz.",
+      "submit_zero": "Pievienot",
+      "submit_one": "Pievienot {{count}} saiti",
+      "submit_other": "Pievienot {{count}} saites",
+      "returning": "Izvēle tiek nodota mācību platformai.",
+      "continue": "Turpināt",
+      "error": {
+        "used": "Šī izvēle jau ir nodota platformai. Atveriet satura izvēli no mācību platformas vēlreiz.",
+        "expired": "Satura izvēles laiks ir beidzies. Atveriet satura izvēli no mācību platformas vēlreiz.",
+        "other": "Izvēli neizdevās nodot. Mēģiniet vēlreiz."
+      }
+    }
   }
 }

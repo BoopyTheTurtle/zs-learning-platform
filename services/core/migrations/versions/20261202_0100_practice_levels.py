@@ -8,7 +8,7 @@
 Both tables are new, so this revision grants `core_app` its row rights on them (SEC-25).
 
 Revision ID: practice_levels
-Revises: practice_attempts
+Revises: review_note
 Create Date: 2026-12-02 01:00
 """
 
@@ -17,7 +17,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "practice_levels"
-down_revision = "practice_attempts"
+down_revision = "review_note"
 branch_labels = None
 depends_on = None
 

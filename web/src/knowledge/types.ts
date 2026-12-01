@@ -44,6 +44,8 @@ export interface Doc {
   id: string;
   title: string;
   classification: Clearance;
+  /** Answers from the document are quotes only while this holds (ADR-0011). A service from before #222 sends none: read that as true. */
+  safety_critical?: boolean;
   language: string;
   created_at: string;
   created_by: string;
@@ -91,9 +93,19 @@ export interface Citation {
   heading_path: string[];
 }
 
+/** One model-written sentence and the markers of the citations it rests on (AST-03). */
+export interface ExplanationSentence {
+  text: string;
+  markers: number[];
+}
+
 export interface AnswerResult {
   status: "answered" | "refused";
+  /** What the model was allowed to write; absent (a service from before #222) means quotes. */
+  mode?: "quotes" | "explanation";
   answer: string | null;
+  /** Sentences in explanation mode; empty otherwise. Model-written: the view labels them. */
+  explanation?: ExplanationSentence[];
   citations: Citation[];
   refusal: {
     reason: RefusalReason;

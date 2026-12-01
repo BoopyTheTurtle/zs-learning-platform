@@ -81,8 +81,9 @@ export function storedLaunchLocale(): "lv" | "en" | null {
 }
 
 /**
- * The page of a launch, or null when the app has no page for it yet: the content picker of a
- * deep-linking request (#259). Practice opens on one module, or on the whole course. The target
+ * The page of a launch, or null when the launch has no page of its own: a deep-linking request,
+ * which opens the content picker on the landing page (#259). Practice opens on one module, or
+ * on the whole course. The target
  * grants nothing: the page and the server check the role as for any session.
  */
 export function targetPath(launch: LaunchContext): string | null {

@@ -79,6 +79,99 @@ function WithdrawButton({ version, onWithdrawn }: { version: DocVersion; onWithd
   );
 }
 
+/**
+ * The document's safety-critical flag (ADR-0011, AST-03): PUT /v1/documents/{id}/safety-critical.
+ * A content owner or an administrator changes any document, an instructor only one they uploaded;
+ * everyone else sees the state. Turning it off asks first and says what that allows. Turning it
+ * on is the safe direction and needs no question. The service has the last word on who may.
+ */
+function SafetySwitch({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
+  const { t } = useTranslation();
+  const { knowledge, hasRole, user } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [changed, setChanged] = useState<boolean | null>(null);
+  const critical = doc.safety_critical !== false;
+  const mayChange = hasRole("content_owner", "admin") || (hasRole("instructor") && doc.created_by === user?.sub);
+  const switchId = `safety-${doc.id}`;
+
+  async function save(value: boolean) {
+    setBusy(true);
+    setError(null);
+    setChanged(null);
+    try {
+      await knowledge(`/v1/documents/${doc.id}/safety-critical`, { method: "PUT", body: JSON.stringify({ safety_critical: value }) });
+      setConfirming(false);
+      setChanged(value);
+      onChanged();
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.body?.code : undefined;
+      setError((code && t(`documents.safety.errors.${code}`, { defaultValue: "" })) || t("documents.safety.errors.generic"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!mayChange) {
+    return (
+      <p className="small">
+        <span className={`badge ${critical ? "badge-ok" : "badge-warn"}`}>{critical ? t("documents.safety.on") : t("documents.safety.off")}</span>
+      </p>
+    );
+  }
+  return (
+    <div className="stack">
+      <div className="doc-actions">
+        <input
+          id={switchId}
+          type="checkbox"
+          role="switch"
+          checked={critical}
+          disabled={busy}
+          onChange={() => {
+            setError(null);
+            setChanged(null);
+            if (critical) setConfirming(true);
+            else void save(true);
+          }}
+        />
+        <label htmlFor={switchId}>{t("documents.safety.switch")}</label>
+        <span className="small muted">{critical ? t("documents.safety.onHint") : t("documents.safety.offHint")}</span>
+      </div>
+      {confirming && (
+        <div className="doc-actions" role="group" aria-label={t("documents.safety.switch")}>
+          <span className="small">{t("documents.safety.offConfirm")}</span>
+          <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => void save(false)}>
+            {busy ? t("documents.safety.saving") : t("documents.safety.offYes")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={busy}
+            onClick={() => {
+              setConfirming(false);
+              setError(null);
+            }}
+          >
+            {t("documents.safety.offNo")}
+          </button>
+        </div>
+      )}
+      {error && (
+        <span role="alert" className="error small">
+          {error}
+        </span>
+      )}
+      {changed !== null && (
+        <p role="status" className="notice">
+          {changed ? t("documents.safety.changedOn") : t("documents.safety.changedOff")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Every version of one document, newest first, each with its status (DOC-05). */
 function Versions({ documentId, onChanged }: { documentId: string; onChanged: () => void }) {
   const { t, i18n } = useTranslation();
@@ -177,6 +270,7 @@ function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
         </span>
       </div>
       <p className="muted small">{t("documents.summary", { count: doc.version_count, latest: doc.latest_version.version_number })}</p>
+      <SafetySwitch doc={doc} onChanged={onChanged} />
       <div className="doc-actions">
         <button type="button" className="btn btn-secondary btn-sm" aria-expanded={showVersions} onClick={() => setShowVersions(!showVersions)}>
           {showVersions ? t("documents.hideVersions") : t("documents.showVersions")}
