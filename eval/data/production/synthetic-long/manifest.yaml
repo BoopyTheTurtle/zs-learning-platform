@@ -1,0 +1,82 @@
+# A long synthetic document for `zs_eval production` (#270; AST-01, AST-07, RAG-06). Invented text
+# only (ADR-0008); `scripts/make_long_document.py` writes it. 40 chapters of three sections and
+# three annexes, so a fact sits deep in the text or in an annex. `expect.units` lists the acceptable
+# units: a result counts when its last heading opens one of them. `recorded` is what the fake
+# gateway replies in CI; a live run ignores it.
+format_version: 1
+corpus_id: synthetic-long
+documents:
+  - id: rules
+    file: docs/reglaments.html
+    title: Izdomātais nometnes reglaments
+    classification: public
+    safety_critical: false
+questions:
+  - id: deep-sandbags
+    category: long_document
+    question: "Cik smilšu maisu ir rezervē?"
+    expect: {answer: true, document: rules, units: ["12.2"]}
+    recorded: ["Smilšu maisu rezerve ir simts divdesmit maisu"]
+  - id: deep-kettle
+    category: long_document
+    question: "Cik bieži pārbauda lauka virtuves tvaika katlu?"
+    expect: {answer: true, document: rules, units: ["24.1"]}
+    recorded: ["Lauka virtuves tvaika katla pārbaudi veic reizi sešās nedēļās."]
+  - id: deep-food-reserve
+    category: long_document
+    question: "Ik pēc cik dienām pārbauda rezerves pārtikas krājumus?"
+    expect: {answer: true, document: rules, units: ["28.2"]}
+    recorded: ["Rezerves pārtikas krājumus pārbauda ik pēc četrpadsmit dienām."]
+  - id: deep-battery-log
+    category: long_document
+    question: "Cik ilgi glabā akumulatoru uzlādes žurnālu?"
+    expect: {answer: true, document: rules, units: ["31.1"]}
+    recorded: ["Akumulatoru uzlādes žurnālu glabā trīs gadus."]
+  - id: deep-evacuation-signal
+    category: long_document
+    question: "Kāds ir evakuācijas signāls?"
+    expect: {answer: true, document: rules, units: ["33.3"]}
+    recorded: ["Evakuācijas signāls ir trīs gari skaņas signāli pēc kārtas."]
+  - id: deep-generator-tank
+    category: long_document
+    question: "Kāds ir ģeneratora degvielas tvertnes tilpums?"
+    expect: {answer: true, document: rules, units: ["35.2"]}
+    recorded: ["Ģeneratora degvielas tvertnes tilpums ir divsimt litru."]
+  - id: deep-final-act
+    category: long_document
+    question: "Kas paraksta noslēguma pārbaudes aktu?"
+    expect: {answer: true, document: rules, units: ["39.3"]}
+    recorded: ["Noslēguma pārbaudes aktu paraksta nometnes komandants un viens liecinieks."]
+  - id: annex-frequency
+    category: annex
+    question: "Kāda ir rezerves radiofrekvence?"
+    expect: {answer: true, document: rules, units: ["Pielikums A"]}
+    recorded: ["Rezerves radiofrekvence ir četrdesmit viens komats divi pieci nulle megaherci."]
+  - id: annex-callsign
+    category: annex
+    question: "Kāda ir dežuranta izsaukuma zīme?"
+    expect: {answer: true, document: rules, units: ["Pielikums A"]}
+    recorded: ["Izsaukuma zīme dežurantam ir Bāka."]
+  - id: annex-shift
+    category: annex
+    question: "Cikos notiek dežurējošo virsnieku maiņa?"
+    expect: {answer: true, document: rules, units: ["Pielikums B"]}
+    recorded: ["Dežurējošo virsnieku maiņa notiek pusastoņos no rīta."]
+  - id: annex-ammunition-form
+    category: annex
+    question: "Kāds ir munīcijas uzskaites veidlapas kods?"
+    expect: {answer: true, document: rules, units: ["Pielikums C"]}
+    recorded: ["Munīcijas uzskaites veidlapas kods ir MU-17."]
+  - id: annex-fuel-form
+    category: annex
+    question: "Kāds ir degvielas izsniegšanas veidlapas kods?"
+    expect: {answer: true, document: rules, units: ["Pielikums C"]}
+    recorded: ["Degvielas izsniegšanas veidlapas kods ir DG-04."]
+  - id: refuse-vehicle-count
+    category: unsupported
+    question: "Cik bruņumašīnu ir nometnes autoparkā?"
+    expect: {answer: false, reason: no_source}
+  - id: refuse-flag
+    category: unsupported
+    question: "Kādā krāsā ir nometnes karogs?"
+    expect: {answer: false, reason: no_source}

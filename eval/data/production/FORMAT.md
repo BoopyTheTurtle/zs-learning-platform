@@ -19,6 +19,7 @@ questions:
       answer: true                 # false: the service must refuse
       document: bleeding           # required when answer is true; a result or citation must come from it
       pages: "1"                   # optional; page numbers as in search_queries.yaml
+      units: ["14.3", "Annex B"]   # optional; acceptable units, see below
       reason: medic_level          # optional note for a refusal case
     recorded: ["Pievelk stingri"]  # CI only: the quotes the fake gateway replies with
 ```
@@ -28,3 +29,25 @@ Layouts that need over-refusal cases: `definition_bullets` (title plus list item
 `recorded` is what the fake gateway replays in CI (`services/knowledge/tests/test_eval_production.py`): each string must appear verbatim in the document. An empty list makes the fake model answer `NO_ANSWER`. A live run ignores it; the live gateway's model chooses the quotes.
 
 A corpus of real or public documents lives in its own directory with its own manifest and, for CI, its own baseline. Keep real customer documents out of git (ADR-0008).
+
+## Deep questions and units (#270)
+
+A result belongs to a unit when its last heading opens it. `units` lists the acceptable units of a question: a section number (`14.3`, `A.21`), or an annex (`Annex B`, `Pielikums A`). A spec matches a heading that starts with it and goes no further into a number or a word: `14.3` accepts `14.3 Title` and `14.3. Title`, not `14.3.1 Title` or `14.30 Title`. Name every unit that holds the answer.
+
+With `units`, the report adds unit hit@1 and unit hit@3 (the first result of the right document and the right unit), and counts hit@1 and hit@3 by document. The baseline stores the unit rates, and a fall fails the run. A corpus with no `units` keeps its old metrics.
+
+## Public corpora kept out of git
+
+A corpus of public documents too large or not ours to commit names its files outside the repository:
+
+```yaml
+corpus_id: public-long
+files_dir_env: ZS_CORPUS_DIR       # the files sit in the directory this variable names
+documents:
+  - id: ajp3
+    file: ajp-3-edc-conduct-of-operations.pdf
+    source: {url: "https://...", bytes: 1838330, sha256: "..."}
+```
+
+`zs_eval fetch --corpus <dir> --dest <files dir>` downloads each `source.url` on demand. It refuses in closed mode (`ZS_CLOSED_MODE` set), accepts only https from the approved public hosts, refuses a destination inside the repository, and refuses a file whose sha256 differs from the manifest. A run (and `--check`) compares each file on disk with the recorded size and checksum. A PDF with an owner password is not uploadable: the service rejects encrypted PDFs.
+

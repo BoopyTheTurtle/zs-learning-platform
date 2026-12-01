@@ -7,7 +7,10 @@ no prompt of its own and holds no model, provider, or document text outside the 
 Everything it measures comes from the routes people use.
 """
 
+import hashlib
 import json
+import os
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -23,7 +26,15 @@ BASELINES_DIR = ROOT / "baselines"
 DEFAULT_CORPUS = CORPORA_DIR / "synthetic"
 DEFAULT_URL = "http://localhost:8002"
 CLASSIFICATIONS = ("public", "internal", "restricted", "confidential")
-HIGHER_IS_BETTER = ("hit_at_1", "hit_at_3", "citation_validity", "refusal_accuracy")
+HIGHER_IS_BETTER = (
+    "hit_at_1",
+    "hit_at_3",
+    "unit_hit_at_1",
+    "unit_hit_at_3",
+    "citation_validity",
+    "refusal_accuracy",
+)
+CORPUS_DIR_ENV = "ZS_CORPUS_DIR"
 LOWER_IS_BETTER = ("over_refusal",)
 RETRIES_ON_429 = 3
 
@@ -40,6 +51,7 @@ class Doc:
     classification: str = "internal"
     language: str = "lv"
     safety_critical: bool | None = None  # None keeps the service default (true)
+    source: dict | None = None  # where a public document comes from: url, bytes, sha256
 
 
 @dataclass(frozen=True)
@@ -50,6 +62,7 @@ class Question:
     answer: bool
     document: str | None = None
     pages: frozenset[int] = frozenset()
+    units: tuple[str, ...] = ()  # acceptable units; a result's last heading names its unit
     reason: str | None = None
     recorded: tuple[str, ...] | None = None  # the fake gateway's reply; a live run ignores it
 
@@ -67,8 +80,12 @@ def _require(condition: bool, where: str, message: str) -> None:
         raise CorpusError(f"{where}: {message}")
 
 
-def load_corpus(directory: Path) -> Corpus:
-    """Read `<directory>/manifest.yaml`. A corpus is one directory; a new one needs no code."""
+def load_corpus(directory: Path, require_files: bool = True) -> Corpus:
+    """Read `<directory>/manifest.yaml`. A corpus is one directory; a new one needs no code.
+
+    A manifest with `files_dir_env: <NAME>` keeps its files outside git: they sit in the directory
+    that environment variable names (a public corpus, fetched on demand). With `require_files`
+    false the files may be absent, so a manifest can be checked on a machine without them."""
     directory = Path(directory)
     manifest = directory / "manifest.yaml"
     _require(manifest.is_file(), str(directory), "no manifest.yaml")
@@ -76,12 +93,19 @@ def load_corpus(directory: Path) -> Corpus:
     _require(raw.get("format_version") == 1, manifest.name, "format_version must be 1")
     corpus_id = str(raw.get("corpus_id") or "")
     _require(bool(corpus_id), manifest.name, "missing corpus_id")
+    files_root = directory
+    if raw.get("files_dir_env"):
+        named = os.environ.get(str(raw["files_dir_env"]))
+        _require(bool(named) or not require_files, manifest.name, f"set {raw['files_dir_env']}")
+        files_root = Path(named) if named else directory
     documents = []
     for item in raw.get("documents") or []:
         where = f"{manifest.name}:{item.get('id', '?')}"
         _require(bool(item.get("id")) and bool(item.get("title")), where, "needs id and title")
-        path = directory / str(item.get("file", ""))
-        _require(path.is_file(), where, f"file {item.get('file')!r} does not exist")
+        path = files_root / str(item.get("file", ""))
+        _require(
+            not require_files or path.is_file(), where, f"file {item.get('file')!r} does not exist"
+        )
         classification = item.get("classification", "internal")
         _require(classification in CLASSIFICATIONS, where, f"bad classification {classification!r}")
         flag = item.get("safety_critical")
@@ -94,6 +118,7 @@ def load_corpus(directory: Path) -> Corpus:
                 classification=classification,
                 language=item.get("language", "lv"),
                 safety_critical=flag,
+                source=item.get("source"),
             )
         )
     doc_ids = [d.id for d in documents]
@@ -119,13 +144,14 @@ def load_corpus(directory: Path) -> Corpus:
                 answer=expect["answer"],
                 document=document,
                 pages=_pages(pages),
+                units=tuple(str(u) for u in expect.get("units") or ()),
                 reason=expect.get("reason"),
                 recorded=tuple(item["recorded"]) if "recorded" in item else None,
             )
         )
     ids = [q.id for q in questions]
     _require(bool(questions) and len(set(ids)) == len(ids), manifest.name, "questions")
-    return Corpus(corpus_id, directory, tuple(documents), tuple(questions))
+    return Corpus(corpus_id, files_root, tuple(documents), tuple(questions))
 
 
 def _pages(spec: int | str) -> frozenset[int]:
@@ -219,6 +245,7 @@ class Stack:
 class Outcome:
     question: Question
     hit_rank: int | None = None  # 1-based rank of the first expected result in search
+    unit_rank: int | None = None  # the same, for a result in one of the acceptable units
     status: str | None = None  # the answer route's status: answered | refused
     reason: str | None = None
     mode: str | None = None
@@ -235,11 +262,30 @@ class Outcome:
         return self.question.answer and self.refused
 
 
+def unit_matches(heading_path: list[str], units: tuple[str, ...]) -> bool:
+    """Whether the last heading of a result opens one of the acceptable units. A spec such as
+    "14.3" or "Annex B" matches a heading that starts with it, not one that goes on with ".1"
+    or more letters, so "14.3" accepts "14.3 Title" and "14.3. Title", not "14.3.1 Title"."""
+    if not heading_path:
+        return False
+    head = " ".join(str(heading_path[-1]).split())
+    return any(
+        re.match(re.escape(" ".join(u.split())) + r"(?!\w|\.\w)", head, re.IGNORECASE)
+        for u in units
+    )
+
+
 def _is_expected(item: dict, question: Question, uploaded: dict[str, str]) -> bool:
     if item.get("document_id") != uploaded.get(question.document or ""):
         return False
     page = item.get("page")
     return not question.pages or page in question.pages
+
+
+def _is_unit_hit(item: dict, question: Question, uploaded: dict[str, str]) -> bool:
+    return _is_expected(item, question, uploaded) and unit_matches(
+        item.get("heading_path") or [], question.units
+    )
 
 
 def ask(question: Question, stack: Stack, uploaded: dict[str, str], top_k: int) -> Outcome:
@@ -248,9 +294,14 @@ def ask(question: Question, stack: Stack, uploaded: dict[str, str], top_k: int) 
         if question.answer:
             results = stack.search(question.question, top_k).get("results") or []
             for rank, item in enumerate(results, 1):
-                if _is_expected(item, question, uploaded):
+                if outcome.hit_rank is None and _is_expected(item, question, uploaded):
                     outcome.hit_rank = rank
-                    break
+                if (
+                    question.units
+                    and outcome.unit_rank is None
+                    and _is_unit_hit(item, question, uploaded)
+                ):
+                    outcome.unit_rank = rank
         body = stack.answer(question.question)
     except httpx.HTTPError as exc:
         outcome.error = f"{type(exc).__name__}: {exc}"
@@ -283,7 +334,7 @@ def metrics(outcomes: list[Outcome]) -> dict:
         row = by_category.setdefault(o.question.category, {"asked": 0, "refused": 0})
         row["asked"] += 1
         row["refused"] += o.wrong_refusal
-    return {
+    result = {
         "questions": len(outcomes),
         "answerable": len(answerable),
         "should_refuse": len(refusable),
@@ -296,13 +347,39 @@ def metrics(outcomes: list[Outcome]) -> dict:
         "refusal_accuracy": _rate(sum(o.refused for o in refusable), len(refusable)),
         "over_refusal": _rate(sum(o.wrong_refusal for o in answerable), len(answerable)),
         "over_refusal_by_category": by_category,
+        "by_document": _by_document(answerable),
     }
+    with_units = [o for o in answerable if o.question.units]
+    if with_units:  # corpora without unit questions keep the metrics they always had
+        result["unit_questions"] = len(with_units)
+        result["unit_hit_at_1"] = _rate(sum(o.unit_rank == 1 for o in with_units), len(with_units))
+        result["unit_hit_at_3"] = _rate(
+            sum(o.unit_rank is not None and o.unit_rank <= 3 for o in with_units), len(with_units)
+        )
+    return result
+
+
+def _by_document(answerable: list[Outcome]) -> dict[str, dict]:
+    """hit@k per document, so a miss in one long document does not hide in the mean."""
+    rows: dict[str, dict] = {}
+    for o in answerable:
+        key = o.question.document or ""
+        row = rows.setdefault(key, {"asked": 0, "hit_at_1": 0, "hit_at_3": 0})
+        row["asked"] += 1
+        row["hit_at_1"] += o.hit_rank == 1
+        row["hit_at_3"] += o.hit_rank is not None and o.hit_rank <= 3
+    return rows
 
 
 def compare(current: dict, baseline: dict, tolerance: float = 0.0) -> list[str]:
     """What got worse than the baseline. An empty list means no regression."""
     problems = []
     for key in HIGHER_IS_BETTER:
+        if key not in baseline:
+            continue
+        if key not in current:
+            problems.append(f"{key} is missing from this run")
+            continue
         if current[key] < baseline[key] - tolerance - 1e-9:
             problems.append(f"{key} fell from {baseline[key]:.4f} to {current[key]:.4f}")
     for key in LOWER_IS_BETTER:
@@ -375,11 +452,19 @@ def format_report(result: Run, problems: list[str] | None = None) -> str:
     )
     lines.append(f"hit@1               {m['hit_at_1']:.1%}")
     lines.append(f"hit@3               {m['hit_at_3']:.1%}")
+    if "unit_hit_at_1" in m:
+        lines.append(f"unit hit@1          {m['unit_hit_at_1']:.1%}  ({m['unit_questions']} cases)")
+        lines.append(f"unit hit@3          {m['unit_hit_at_3']:.1%}")
     lines.append(f"citation validity   {m['citation_validity']:.1%}")
     lines.append(f"refusal accuracy    {m['refusal_accuracy']:.1%}  ({m['should_refuse']} cases)")
     lines.append(f"over-refusal        {m['over_refusal']:.1%}  (answerable questions refused)")
     for category, row in sorted(m["over_refusal_by_category"].items()):
         lines.append(f"  {category:18} {row['refused']}/{row['asked']} refused")
+    for document, row in sorted(m["by_document"].items()):
+        lines.append(
+            f"  {document:18} hit@1 {row['hit_at_1']}/{row['asked']}"
+            f"  hit@3 {row['hit_at_3']}/{row['asked']}"
+        )
     if m["errors"]:
         lines.append(f"errors {m['errors']} (counted against every rate)")
     if problems is not None:
@@ -405,6 +490,7 @@ def to_json(result: Run, base_url: str, top_k: int) -> dict:
                 "category": o.question.category,
                 "expect_answer": o.question.answer,
                 "hit_rank": o.hit_rank,
+                "unit_rank": o.unit_rank,
                 "status": o.status,
                 "reason": o.reason,
                 "mode": o.mode,
@@ -442,3 +528,25 @@ def save(result: Run, base_url: str, top_k: int, out_dir: Path | None = None) ->
         encoding="utf-8",
     )
     return path
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def verify_files(corpus: Corpus) -> list[str]:
+    """Differences between the files on disk and the size and checksum the manifest records."""
+    problems = []
+    for doc in corpus.documents:
+        source = doc.source or {}
+        if not source or not doc.path.is_file():
+            continue
+        if source.get("bytes") and doc.path.stat().st_size != source["bytes"]:
+            problems.append(f"{doc.id}: size differs from the manifest")
+        if source.get("sha256") and sha256_of(doc.path) != source["sha256"]:
+            problems.append(f"{doc.id}: sha256 differs from the manifest")
+    return problems
