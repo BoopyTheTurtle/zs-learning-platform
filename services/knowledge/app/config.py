@@ -41,7 +41,12 @@ class Settings(BaseSettings):
     # Answers. The model only picks quotes, so the answer is short. The budget leaves room for
     # hidden reasoning on a reasoning model: one that spends 900 tokens thinking has used 897 on
     # it before (finish reason `length`, the answer is refused, never shown).
-    answer_top_k: int = 5
+    # How many passages the answer route hands to the model, and how many characters of text
+    # they and their neighbours may hold together (#266). Passages come first, best first; a
+    # neighbour (the previous or next chunk of a passage's section) joins only while the budget
+    # has room. A small local model wants less of both, a large hosted one can read more.
+    answer_top_k: int = 12
+    answer_context_chars: int = 20000
     answer_max_tokens: int = 1536
     # Explanation mode (documents that are not safety-critical): the model writes its quotes and
     # then up to five sentences, so it needs more room. The call gets the larger of the two
