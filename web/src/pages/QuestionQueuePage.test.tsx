@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../i18n";
 import { ApiError } from "../auth/api";
-import type { Proposal, Question } from "../questions/types";
+import type { GradeExample, Proposal, Question } from "../questions/types";
 import { invalidReason } from "../questions/QuestionEditor";
 import { routes, visibleTo } from "../routes";
 import QuestionQueuePage from "./QuestionQueuePage";
@@ -75,8 +75,26 @@ vi.mock("../knowledge/useKnowledgeGet", () => ({
 }));
 
 let drafts: Proposal[];
+let examples: GradeExample[];
+
+function example(n: number): GradeExample {
+  return {
+    id: `ex-${n}`,
+    question_id: "q-2",
+    question_version: 1,
+    answer_text: `Slenga atbilde ${n}`,
+    points: [{ text: "Pirmais punkts", covered: true, weight: 1 }],
+    score: 1,
+    verdict: "correct",
+    classification: n === 1 ? "restricted" : "public",
+    graded_by: "zs-instructor1",
+    grade_id: `g-${n}`,
+    created_at: `2026-12-01T10:0${n}:00Z`,
+  };
+}
 
 beforeEach(() => {
+  examples = [];
   drafts = [
     proposal(question(1)),
     proposal(question(2, { origin: "human", generation: undefined, type: "free_text", options: undefined, expected_points: [{ lv: "Pirmais punkts" }], grader: "ai" })),
@@ -94,6 +112,7 @@ beforeEach(() => {
         ],
       };
     }
+    if (path.startsWith("/v1/questions/q-2/examples")) return examples;
     if (path.startsWith("/v1/proposals?")) {
       const query = new URLSearchParams(path.split("?")[1]);
       return drafts.filter((p) => !query.get("module_id") || p.module_id === query.get("module_id"));
@@ -225,6 +244,40 @@ describe("question queue", () => {
     await userEvent.click(screen.getByRole("button", { name: /Jautājums 2/ }));
     expect(await screen.findByText("svars 3")).toBeTruthy();
     expect(screen.queryByText("svars 1")).toBeNull();
+  });
+
+  it("PRN-08 lists the confirmed examples of a free-text question with the instructor and the class", async () => {
+    examples = [example(2), example(1)];
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: /Jautājums 2/ }));
+    const section = await screen.findByRole("region", { name: "Apstiprinātie piemēri" });
+    expect(auth.get).toHaveBeenCalledWith("/v1/questions/q-2/examples?lang=lv");
+    const rows = within(section).getAllByText(/Slenga atbilde/).map((e) => e.textContent);
+    expect(rows).toEqual(["Slenga atbilde 2", "Slenga atbilde 1"]);
+    expect(within(section).getAllByText(/zs-instructor1/)).toHaveLength(2);
+    expect(within(section).getByText("Īsta izglītojamā atbilde: tikai lokālajam modelim")).toBeTruthy();
+    expect(within(section).getAllByText("Minēts:")).toHaveLength(2);
+  });
+
+  it("PRN-08 removes an example the owner deletes", async () => {
+    examples = [example(2), example(1)];
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: /Jautājums 2/ }));
+    const section = await screen.findByRole("region", { name: "Apstiprinātie piemēri" });
+    const row = within(section).getByText("Slenga atbilde 1").closest("li")!;
+    await userEvent.click(within(row).getByRole("button", { name: "Dzēst piemēru" }));
+    await waitFor(() => expect(auth.del).toHaveBeenCalledWith("/v1/questions/q-2/examples/ex-1"));
+    await waitFor(() => expect(screen.queryByText("Slenga atbilde 1")).toBeNull());
+    expect(screen.getByText("Slenga atbilde 2")).toBeTruthy();
+  });
+
+  it("PRN-08 shows no example section for a question without examples, and asks for none on a choice question", async () => {
+    await open();
+    expect(screen.queryByRole("region", { name: "Apstiprinātie piemēri" })).toBeNull();
+    expect(auth.get.mock.calls.some(([path]) => String(path).includes("/examples"))).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: /Jautājums 2/ }));
+    await waitFor(() => expect(auth.get).toHaveBeenCalledWith("/v1/questions/q-2/examples?lang=lv"));
+    expect(screen.queryByRole("region", { name: "Apstiprinātie piemēri" })).toBeNull();
   });
 
   it("sets the level of a draft through the edit form and sends only what changed", async () => {

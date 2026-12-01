@@ -5,6 +5,7 @@ import type { PageList } from "../knowledge/types";
 import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
 import { errorKey } from "./errors";
 import QuestionEditor from "./QuestionEditor";
+import QuestionExamples from "./QuestionExamples";
 import type { QuestionPatch, QuestionProposal } from "./types";
 
 export interface Actions {
@@ -23,6 +24,11 @@ interface Props {
    * owner as the one who approves. The queue leaves it out.
    */
   canApprove?: boolean;
+  /**
+   * Whether to list the question's confirmed examples, which only a content owner may read
+   * (PRN-08). The default follows `canApprove`: the queue is the owner's.
+   */
+  examples?: boolean;
 }
 
 /**
@@ -33,7 +39,7 @@ interface Props {
  * An instructor opens the same detail from the course page without that button: an author edits
  * and discards, and an edit of an approved question returns it to the drafts.
  */
-export default function QuestionDetail({ proposal, actions, note, canApprove = true }: Props) {
+export default function QuestionDetail({ proposal, actions, note, canApprove = true, examples = canApprove }: Props) {
   const { t } = useTranslation();
   const q = proposal.question;
   const [editing, setEditing] = useState(false);
@@ -134,6 +140,7 @@ export default function QuestionDetail({ proposal, actions, note, canApprove = t
                   ))}
                 </ul>
                 <p className="muted small">{t("questions.graderIs", { grader: t(`questions.grader.${q.grader ?? "human"}`) })}</p>
+                {examples && <QuestionExamples questionId={q.id} />}
               </div>
             ) : (
               <div>

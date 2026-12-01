@@ -27,6 +27,13 @@ function GradeForm({ item, lang, onGraded }: { item: ReviewItem; lang: Lang; onG
   const [covered, setCovered] = useState<boolean[]>(() =>
     expected.map((_, i) => item.grade?.points?.[i]?.covered ?? false),
   );
+  // The decision teaches the grader only where the AI graded the answer or left it pending.
+  const teaches =
+    item.question.type === "free_text" &&
+    (item.grade_history.some((g) => g.evaluated_by === "ai") ||
+      item.review.reason === "ai_off" ||
+      item.review.reason === "ai_unverified");
+  const [reuse, setReuse] = useState(true);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +47,7 @@ function GradeForm({ item, lang, onGraded }: { item: ReviewItem; lang: Lang; onG
     try {
       await post(`/v1/answers/${item.answer_id}/grades`, {
         ...decision,
+        ...(teaches && !reuse ? { reuse: false } : {}),
         ...(comment.trim() ? { comment: comment.trim() } : {}),
       });
       onGraded();
@@ -84,6 +92,12 @@ function GradeForm({ item, lang, onGraded }: { item: ReviewItem; lang: Lang; onG
           onChange={(event) => setComment(event.target.value)}
         />
       </label>
+      {teaches && (
+        <label className="review-point">
+          <input type="checkbox" checked={reuse} disabled={busy} onChange={(event) => setReuse(event.target.checked)} />
+          <span>{t("reviews.queue.reuse")}</span>
+        </label>
+      )}
       {error && (
         <p id={id} role="alert" className="error">
           {error}

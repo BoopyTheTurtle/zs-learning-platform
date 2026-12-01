@@ -177,7 +177,9 @@ describe("ReviewQueuePage", () => {
     // The AI's judgement per point shows in the grade.
     expect(within(first).getByText("Minēts:")).toBeTruthy();
     expect(within(first).getAllByText("Trūkst:")).toHaveLength(2);
-    const boxes = within(first).getAllByRole("checkbox") as HTMLInputElement[];
+    const boxes = within(within(first).getByRole("group", { name: /Vērtēt pa punktiem/ })).getAllByRole(
+      "checkbox",
+    ) as HTMLInputElement[];
     expect(boxes.map((b) => b.checked)).toEqual([true, false, false]);
     await user.click(within(first).getByRole("checkbox", { name: "Pārbauda pelnus" }));
     await user.click(within(first).getByRole("button", { name: "Saglabāt vērtējumu pa punktiem" }));
@@ -189,8 +191,46 @@ describe("ReviewQueuePage", () => {
   it("offers no per-point grade for a question with one expected point", async () => {
     render(<ReviewQueuePage />);
     const first = (await screen.findByText("Mana atbilde 1")).closest("li")!;
-    expect(within(first).queryByRole("checkbox")).toBeNull();
+    expect(within(first).queryByRole("group", { name: /Vērtēt pa punktiem/ })).toBeNull();
     expect(within(first).queryByRole("button", { name: "Saglabāt vērtējumu pa punktiem" })).toBeNull();
+  });
+
+  it("PRN-08 remembers the decision by default and sends no reuse key", async () => {
+    const user = userEvent.setup();
+    render(<ReviewQueuePage />);
+    const first = (await screen.findByText("Mana atbilde 1")).closest("li")!;
+    const reuse = within(first).getByRole("checkbox", { name: /Atcerēties šo lēmumu/ }) as HTMLInputElement;
+    expect(reuse.checked).toBe(true);
+    await user.click(within(first).getByRole("button", { name: "Atzīmēt kā pareizu" }));
+    await waitFor(() => expect(auth.post).toHaveBeenCalledWith("/v1/answers/ans-1/grades", { verdict: "correct" }));
+  });
+
+  it("PRN-08 sends reuse false when the instructor marks the decision as a one-off", async () => {
+    const user = userEvent.setup();
+    render(<ReviewQueuePage />);
+    const first = (await screen.findByText("Mana atbilde 1")).closest("li")!;
+    await user.click(within(first).getByRole("checkbox", { name: /Atcerēties šo lēmumu/ }));
+    await user.click(within(first).getByRole("button", { name: "Atzīmēt kā pareizu" }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith("/v1/answers/ans-1/grades", { verdict: "correct", reuse: false }),
+    );
+  });
+
+  it("PRN-08 offers the choice for an answer the AI left pending, and not for one a human grades", async () => {
+    queue = [
+      queue[1],
+      item(3, {
+        review: { state: "awaiting_human", reason: "grader_human" },
+        question: { ...item(3).question, grader: "human" },
+        grade: null,
+        grade_history: [],
+      }),
+    ];
+    render(<ReviewQueuePage />);
+    const left = (await screen.findByText("Mana atbilde 2")).closest("li")!;
+    expect(within(left).getByRole("checkbox", { name: /Atcerēties šo lēmumu/ })).toBeTruthy();
+    const human = screen.getByText("Mana atbilde 3").closest("li")!;
+    expect(within(human).queryByRole("checkbox", { name: /Atcerēties šo lēmumu/ })).toBeNull();
   });
 
   it("keeps the item and says so when the grade does not save", async () => {

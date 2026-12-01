@@ -513,6 +513,17 @@
       "allModules": "Visi moduļi"
     },
     "pointWeight": "svars {{weight}}",
+    "examples": {
+      "title": "Apstiprinātie piemēri",
+      "intro": "Instruktoru lēmumi par atbildēm uz šo jautājumu. MI vērtētājs redz līdz pieciem jaunākajiem. Piemērs informē vērtētāju un neko neizlemj. Dzēsiet piemēru, kas ir kļūdains.",
+      "by": "Lēma {{who}}, {{when}}.",
+      "delete": "Dzēst piemēru",
+      "deleteError": "Piemēru neizdevās dzēst. Mēģiniet vēlreiz.",
+      "class": {
+        "public": "Demonstrācijas konta atbilde",
+        "restricted": "Īsta izglītojamā atbilde: tikai lokālajam modelim"
+      }
+    },
     "aiDrafted": "MI sagatavots melnraksts",
     "humanDrafted": "Cilvēka rakstīts",
     "version": "{{n}}. versija",
@@ -903,6 +914,7 @@
       "markIncorrect": "Atzīmēt kā nepareizu",
       "perPoint": "Vērtēt pa punktiem: atzīmējiet punktus, kas atbildē ir minēti",
       "savePoints": "Saglabāt vērtējumu pa punktiem",
+      "reuse": "Atcerēties šo lēmumu: MI vērtētājs to redzēs kā piemēru, kad vērtēs šo jautājumu nākamreiz",
       "score": "Vērtējums: {{percent}}%",
       "gradeError": "Vērtējumu neizdevās saglabāt. Mēģiniet vēlreiz.",
       "resolvedAt": "Izskatīts {{when}}.",

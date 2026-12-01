@@ -103,3 +103,19 @@ export interface QuestionPatch {
 export type QuestionLevel = 1 | 2 | 3;
 
 export const TEXT_MAX = 1000;
+
+/** An instructor's decision on one free-text answer, kept for the AI grader. It names no learner. */
+export interface GradeExample {
+  id: string;
+  question_id: string;
+  question_version: number;
+  answer_text: string;
+  points: { text: string; covered: boolean; weight: number }[];
+  score: number;
+  verdict: "correct" | "incorrect";
+  /** public: from a demo account; restricted: from a real learner (SEC-23). */
+  classification: "public" | "restricted";
+  graded_by: string;
+  grade_id: string;
+  created_at: string;
+}
