@@ -49,7 +49,7 @@ def run_once(
         done["grades"] = lti_grades.send_due(engine, settings, http)
     if "rosters" in kinds:
         done["rosters"] = lti_roster.sync_due(engine, settings, http, every=every_roster)
-    if "xapi" in kinds:
+    if "xapi" in kinds and xapi.enabled(settings):  # a pass without a store reports no xapi
         done["xapi"] = xapi.send_due(engine, settings, http)
     return done
 
