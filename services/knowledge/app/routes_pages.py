@@ -1,7 +1,8 @@
 """The rendered pages of a version: the page list, one page image, its text, and the PDF
 (DOC-11, AST-07).
 
-Search results and citations name a page or a slide; the learner sees it here. Every request
+Search results and citations name a page or a slide (`page`, `page_image_url`); the learner
+sees it here. Every request
 checks the caller again: a human principal, a document at or below their clearance, and a version
 that is searchable. A curator may also read the versions the record keeps. A link copied from a
 search result gives nothing to a caller below the document's classification.

@@ -118,6 +118,28 @@ describe("the answer view", () => {
     expect(screen.queryByText(/trīs dienas/)).toBeNull();
   });
 
+  it("AST-07 links each citation to the page viewer, at the page the quote starts on", async () => {
+    const paged = quotes.citations.map((c, i) => ({ ...c, page_start: 3, page_end: 5, page: 3 + i, page_image_url: `/v1/versions/${VERSION}/pages/${3 + i}/image` }));
+    await ask({ ...quotes, citations: paged });
+    const first = await screen.findByRole("link", { name: "Atvērt 3. lpp." });
+    // The same address a search result opens: the search page reads ?v and ?p and shows the viewer.
+    expect(first.getAttribute("href")).toBe(`/search?v=${VERSION}&p=3`);
+    expect(screen.getByRole("link", { name: "Atvērt 4. lpp." }).getAttribute("href")).toBe(`/search?v=${VERSION}&p=4`);
+    expect(document.getElementById("answer-source-2")!.contains(screen.getByRole("link", { name: "Atvērt 4. lpp." }))).toBe(true);
+  });
+
+  it("AST-07 links the citations of an explanation too", async () => {
+    const paged = explained.citations.map((c) => ({ ...c, page: 3, page_image_url: `/v1/versions/${VERSION}/pages/3/image` }));
+    await ask({ ...explained, citations: paged });
+    expect((await screen.findAllByRole("link", { name: "Atvērt 3. lpp." })).length).toBe(2);
+  });
+
+  it("AST-07 shows a citation without a page link when the service names no page", async () => {
+    await ask(quotes);
+    await screen.findByText("Mācību operācija ilgst 3 dienas");
+    expect(screen.queryByRole("link", { name: /Atvērt/ })).toBeNull();
+  });
+
   it("AST-06 shows a refusal with no explanation", async () => {
     await ask({ ...quotes, status: "refused", answer: null, citations: [], refusal: { reason: "medic_level", message: "Jautājiet instruktoram.", pointer: null } });
     expect((await screen.findByRole("status")).textContent).toContain("Jautājiet instruktoram.");

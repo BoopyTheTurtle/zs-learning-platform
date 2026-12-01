@@ -41,8 +41,8 @@ from app.gateway import Completion, Gateway, GatewayError
 from app.identity import CLEARANCES, Principal
 from app.routes_index import run_search
 from app.scope import fold, is_medic_level, looks_like_injection
-from app.search import Passage, content_stems, short_tokens
-from app.validator import InvalidAnswer, Quote, is_no_answer, validate
+from app.search import Passage, content_stems, page_of, short_tokens
+from app.validator import InvalidAnswer, Quote, is_no_answer, squash, validate
 
 log = logging.getLogger("knowledge.answer")
 
@@ -182,6 +182,9 @@ class CitationOut(BaseModel):
     document_title: str
     version_id: uuid.UUID
     version_number: int
+    # The page or slide the quote starts on, and the path of its image, as in a search result.
+    page: int
+    page_image_url: str
     page_start: int | None
     page_end: int | None
     heading_path: list[str]
@@ -289,6 +292,16 @@ def label(passage: Passage) -> str:
     title = clean(passage.document_title)
     headings = " > ".join(clean(h) for h in passage.heading_path if h.strip())
     return f"document: {title}; headings: {headings}" if headings else f"document: {title}"
+
+
+def quote_page(passage: Passage, quote: str) -> int:
+    """The page the quote starts on (AST-07): where the quote begins in the passage, read against
+    the passage's pages the way a search snippet is. Never outside `page_start` to `page_end`;
+    a passage without page numbers answers 1."""
+    whole = squash(passage.text)
+    at = whole.find(quote)
+    position = at / len(whole) if at > 0 else 0.0
+    return page_of(passage.page_start, passage.page_end, position)
 
 
 def prompt_for(
@@ -418,6 +431,7 @@ def answer_question(
     citations = []
     for marker, quote in enumerate(quotes, start=1):
         passage = usable[quote.passage_index]
+        page = quote_page(passage, quote.text)
         citations.append(
             CitationOut(
                 marker=marker,
@@ -427,6 +441,8 @@ def answer_question(
                 document_title=passage.document_title,
                 version_id=passage.version_id,
                 version_number=passage.version_number,
+                page=page,
+                page_image_url=f"/v1/versions/{passage.version_id}/pages/{page}/image",
                 page_start=passage.page_start,
                 page_end=passage.page_end,
                 heading_path=passage.heading_path,
