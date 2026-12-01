@@ -122,7 +122,8 @@ def _production(args: argparse.Namespace) -> int:
 
     try:
         corpora = [
-            production.load_corpus(Path(p)) for p in args.corpus or [production.DEFAULT_CORPUS]
+            production.load_corpus(Path(p), require_files=not args.check)
+            for p in args.corpus or [production.DEFAULT_CORPUS]
         ]
     except production.CorpusError as error:
         print("corpus invalid:", error, file=sys.stderr)
@@ -132,6 +133,10 @@ def _production(args: argparse.Namespace) -> int:
         return 1
     for corpus in corpora:
         print(f"{corpus.id}: {len(corpus.documents)} documents, {len(corpus.questions)} questions")
+    changed = [problem for corpus in corpora for problem in production.verify_files(corpus)]
+    if changed:
+        print("files differ from the manifest:", *changed, sep="\n  ", file=sys.stderr)
+        return 1
     if args.check:
         return 0
     p = runner.load_config()["production"]
@@ -162,6 +167,21 @@ def _production(args: argparse.Namespace) -> int:
         if result.metrics["errors"]:
             code = 2
     return code
+
+
+def _fetch(args: argparse.Namespace) -> int:
+    from zs_eval import fetch, production
+
+    try:
+        corpus = production.load_corpus(Path(args.corpus), require_files=False)
+        fetched = fetch.fetch(corpus, Path(args.dest), only=set(args.only or []) or None)
+    except (production.CorpusError, fetch.FetchRefused) as error:
+        print("fetch refused:", error, file=sys.stderr)
+        return 1
+    for item in fetched:
+        note = "matches the manifest" if item.checked else "record in the manifest"
+        print(f"{item.doc_id}: {item.bytes} bytes, sha256 {item.sha256} ({note})")
+    return 0
 
 
 def _report(args: argparse.Namespace) -> int:
@@ -245,6 +265,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--check", action="store_true", help="validate the corpora; no request")
     p.add_argument("--no-save", action="store_true", help="do not write results/<run>-production")
     p.set_defaults(func=_production)
+
+    p = sub.add_parser(
+        "fetch", help="download a public corpus's documents, on demand; never in closed mode"
+    )
+    p.add_argument("--corpus", required=True, help="corpus directory with a manifest.yaml")
+    p.add_argument("--dest", required=True, help="directory outside the repository for the files")
+    p.add_argument("--only", nargs="*", help="document ids to fetch; default all")
+    p.set_defaults(func=_fetch)
 
     p = sub.add_parser("report", help="build a Markdown report from results files")
     p.add_argument("results", nargs="+")
