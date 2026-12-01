@@ -46,7 +46,8 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
   const [result, setResult] = useState<QuestionDraftResult | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [slides, setSlides] = useState(false);
-  const [page, setPage] = useState(1);
+  const ranged = module.first_page != null && module.last_page != null;
+  const [page, setPage] = useState(module.first_page ?? 1);
   const [writing, setWriting] = useState(false);
   const [written, setWritten] = useState(false);
 
@@ -76,12 +77,13 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
         <span>
           {t("courseAdmin.modules.deck")}:{" "}
           {module.page_count === null ? t("courseAdmin.modules.slidesUnknown") : t("courseAdmin.modules.slides", { count: module.page_count })}
+          {ranged && <> ({t("courseAdmin.modules.range", { first: module.first_page, last: module.last_page })})</>}
         </span>
         <button type="button" className="btn btn-secondary btn-sm" aria-expanded={slides} onClick={() => setSlides((on) => !on)}>
           {slides ? t("courseAdmin.modules.hideSlides") : t("courseAdmin.modules.showSlides")}
         </button>
       </p>
-      {slides && <PageViewer versionId={module.version_id} page={page} onPageChange={setPage} />}
+      {slides && <PageViewer versionId={module.version_id} page={page} onPageChange={setPage} firstPage={module.first_page} lastPage={module.last_page} />}
 
       <div>
         <p className="muted small">{t("courseAdmin.modules.outcomes")}</p>
@@ -129,7 +131,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
           </Link>
         )}
       </div>
-      {canAuthor && <DraftSteerForm busy={busy} pageCount={module.page_count} onDraft={(body) => void draft(body)} />}
+      {canAuthor && <DraftSteerForm busy={busy} pageCount={module.page_count} firstPage={module.first_page ?? null} lastPage={module.last_page ?? null} onDraft={(body) => void draft(body)} />}
       {busy && <p className="muted small">{t("courseAdmin.modules.draftingHelp")}</p>}
       {writing && (
         <NewQuestionForm

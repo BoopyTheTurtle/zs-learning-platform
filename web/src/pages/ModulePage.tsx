@@ -30,7 +30,11 @@ export default function ModulePage() {
   const [latest, setLatest] = useState<ModuleProgress | null>(null);
   const sent = useRef(new Set<string>());
 
-  const page = Math.max(1, Number(params.get("p")) || 1);
+  const first = loaded.state === "ready" ? loaded.data.first_page ?? 1 : 1;
+  const last = loaded.state === "ready" ? loaded.data.last_page ?? null : null;
+  const asked = Number(params.get("p")) || first;
+  // A module with a range shows its pages only, whatever the address says (#241).
+  const page = Math.max(first, last === null ? asked : Math.min(asked, last));
   const onPageChange = useCallback(
     (next: number) => setParams({ p: String(next) }, { replace: true }),
     [setParams],
@@ -65,7 +69,7 @@ export default function ModulePage() {
 
   const { data } = loaded;
   const progress = (latest?.module_id === data.id ? latest : null) ?? (initial.state === "ready" ? initial.data.modules.find((m) => m.module_id === data.id) : undefined);
-  const total = progress?.slide_count ?? data.page_count;
+  const total = progress?.slide_count ?? (data.first_page != null && data.last_page != null ? data.last_page - data.first_page + 1 : data.page_count);
   const viewed = progress?.slides_viewed ?? 0;
   const summary = t("courses.slidesViewed", { viewed, total: total ?? "?" });
 
@@ -83,7 +87,7 @@ export default function ModulePage() {
         </div>
       </header>
 
-      <PageViewer versionId={data.version_id} page={page} onPageChange={onPageChange} reportModuleId={data.id} />
+      <PageViewer versionId={data.version_id} page={page} onPageChange={onPageChange} reportModuleId={data.id} firstPage={data.first_page} lastPage={data.last_page} />
 
       <AskAboutSlide documentId={data.document_id} page={page} />
 

@@ -21,9 +21,8 @@ const auth = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
-  knowledge: vi.fn(),
   hasRole: vi.fn(),
-  knowledge: vi.fn(() => new Promise(() => undefined)), // the question detail's slide: loading, forever
+  knowledge: vi.fn((_path: string): Promise<unknown> => new Promise(() => undefined)), // the question detail's slide: loading, forever
   user: undefined as { sub: string; roles: string[]; clearance: string } | undefined,
 }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));

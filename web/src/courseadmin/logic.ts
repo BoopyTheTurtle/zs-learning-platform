@@ -34,6 +34,19 @@ export function modulesLackingApproval(modules: Module[], counts: Record<string,
 export const OUTCOMES_MAX = 600;
 
 /**
+ * The page range typed in two fields (#241): null when both are empty (the whole document),
+ * "bad" when one is empty or the pair is not a whole-number range, else the pair for the request.
+ * Core checks the last page against the document and has the last word.
+ */
+export function pageRange(first: string, last: string): { first_page: number; last_page: number } | "bad" | null {
+  if (first.trim() === "" && last.trim() === "") return null;
+  const a = Number(first);
+  const b = Number(last);
+  if (first.trim() === "" || last.trim() === "" || !Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < a) return "bad";
+  return { first_page: a, last_page: b };
+}
+
+/**
  * A document a module may link to: its newest version is the current one. Core resolves the link
  * the same way (`published`, or `approved` from before ADR-0016) and has the last word.
  */

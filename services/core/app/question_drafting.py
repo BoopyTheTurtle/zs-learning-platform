@@ -140,12 +140,13 @@ def _count_and_free(request: QuestionDraftRequest, settings: Settings, seed: See
 
 
 def _requested_pages(request: QuestionDraftRequest, module: Row, deck: Deck) -> tuple[int, int]:
-    """The pages this run drafts from. A module with a page range of its own narrows the
-    default here (#241); today a module is a whole document."""
-    first, last = 1, module.page_count if module.page_count is not None else deck.last_page
+    """The pages this run drafts from: the module's pages (its range, #241, else the whole
+    document), narrowed by the request. A request outside the module's pages answers 422."""
+    pages = courses_service.module_pages(module)
+    first, last = pages if pages is not None else (1, deck.last_page)
     if request.pages is None:
         return first, last
-    if request.pages.last > last:
+    if request.pages.first < first or request.pages.last > last:
         raise DomainError(422, "pages_out_of_module", "the page range is outside the module")
     return request.pages.first, request.pages.last
 

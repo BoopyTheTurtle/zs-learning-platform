@@ -829,6 +829,7 @@
       "slides_zero": "{{count}} slaidu",
       "slides_one": "{{count}} slaids",
       "slides_other": "{{count}} slaidi",
+      "range": "lapas {{first}}–{{last}}",
       "slidesUnknown": "slaidu skaits nav zināms",
       "showSlides": "Skatīt slaidus",
       "hideSlides": "Paslēpt slaidus",
@@ -953,6 +954,13 @@
       "creating": "Izveido…",
       "cancel": "Atcelt",
       "titleRequired": "Norādiet kursa nosaukumu latviski."
+    },
+    "pages": {
+      "legend": "Lappušu diapazons (neobligāts)",
+      "first": "Pirmā lapa",
+      "last": "Pēdējā lapa",
+      "help": "Atstājiet tukšu, ja modulis aptver visu dokumentu. Ar diapazonu viens garš dokuments kļūst par vairākiem moduļiem.",
+      "invalid": "Norādiet abas lapas: pirmā ir vismaz 1, pēdējā nav mazāka par pirmo."
     },
     "addModule": {
       "open": "Pievienot moduli",

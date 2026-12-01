@@ -70,6 +70,9 @@ learning_modules = Table(
     Column("document_id", UUID(as_uuid=True), nullable=False),  # a document in knowledge
     Column("version_id", UUID(as_uuid=True), nullable=False),
     Column("page_count", Integer),
+    # The pages the module covers (#241); both null means the whole document.
+    Column("first_page", Integer),
+    Column("last_page", Integer),
     Column("test_id", UUID(as_uuid=True), nullable=False, unique=True),  # reserved for #104
     # The module test's own settings (#109). Null keeps the default: the setting's pass mark
     # and no attempt limit.

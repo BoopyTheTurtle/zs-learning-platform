@@ -88,7 +88,8 @@ def add_module(client, course_id, document_id=DOC, **fields):
 
 def approve_a_question(instructor, owner, module):
     """Publication needs an approved question in every module; write and approve one."""
-    source = {"document_id": module["document_id"], "version_id": module["version_id"], "page": 1}
+    source = {"document_id": module["document_id"], "version_id": module["version_id"]}
+    source["page"] = module.get("first_page") or 1
     body = {
         "type": "free_text",
         "text": {"lv": "Jautājums"},

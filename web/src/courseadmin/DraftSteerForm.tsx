@@ -8,6 +8,9 @@ interface Props {
   busy: boolean;
   /** The module's slide count, when known, bounds the page fields. */
   pageCount: number | null;
+  /** The module's own pages (#241); the page fields stay inside them. */
+  firstPage?: number | null;
+  lastPage?: number | null;
   onDraft: (body: QuestionDraftRequest) => void;
 }
 
@@ -18,7 +21,7 @@ const LEVELS = [1, 2, 3] as const;
  * levels, and which pages. The body goes to POST /v1/modules/{id}/question-drafts; core checks it
  * again. The run still files drafts only; a content owner approves.
  */
-export default function DraftSteerForm({ busy, pageCount, onDraft }: Props) {
+export default function DraftSteerForm({ busy, pageCount, firstPage, lastPage, onDraft }: Props) {
   const { t } = useTranslation();
   const [count, setCount] = useState("8");
   const [freeText, setFreeText] = useState("2");
@@ -42,8 +45,8 @@ export default function DraftSteerForm({ busy, pageCount, onDraft }: Props) {
     if (first !== "" || last !== "") {
       const a = Number(first);
       const b = Number(last);
-      const top = pageCount ?? Infinity;
-      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < a || b > top) return setProblem("pages");
+      const top = lastPage ?? pageCount ?? Infinity;
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a < (firstPage ?? 1) || b < a || b > top) return setProblem("pages");
       body.pages = { first: a, last: b };
     }
     setProblem(null);
