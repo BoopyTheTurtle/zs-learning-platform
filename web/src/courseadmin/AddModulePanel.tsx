@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Module } from "../courses/types";
 import type { Doc } from "../knowledge/types";
-import { coreDetail, errorKey, linkable, OUTCOMES_MAX } from "./logic";
+import { coreDetail, errorKey, linkable, OUTCOMES_MAX, pageRange } from "./logic";
 
 interface Props {
   courseId: string;
@@ -28,8 +28,10 @@ export default function AddModulePanel({ courseId, documentId, onAdded }: Props)
   const [titleLv, setTitleLv] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [outcomes, setOutcomes] = useState("");
+  const [firstPage, setFirstPage] = useState("");
+  const [lastPage, setLastPage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<"document" | "title" | null>(null);
+  const [problem, setProblem] = useState<"document" | "title" | "pages" | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [added, setAdded] = useState(false);
 
@@ -63,7 +65,8 @@ export default function AddModulePanel({ courseId, documentId, onAdded }: Props)
     event.preventDefault();
     setFailure(null);
     setAdded(false);
-    const wrong = !chosen ? "document" : !titleLv.trim() ? "title" : null;
+    const range = pageRange(firstPage, lastPage);
+    const wrong = !chosen ? "document" : !titleLv.trim() ? "title" : range === "bad" ? "pages" : null;
     setProblem(wrong);
     if (wrong) return;
     setBusy(true);
@@ -72,11 +75,14 @@ export default function AddModulePanel({ courseId, documentId, onAdded }: Props)
         title: { lv: titleLv.trim(), en: titleEn.trim() },
         ...(outcomes.trim() ? { outcomes: outcomes.trim() } : {}),
         document_id: chosen,
+        ...(range && range !== "bad" ? range : {}),
       });
       setChosen("");
       setTitleLv("");
       setTitleEn("");
       setOutcomes("");
+      setFirstPage("");
+      setLastPage("");
       setAdded(true);
       setOpen(false);
       onAdded(module);
@@ -161,6 +167,18 @@ export default function AddModulePanel({ courseId, documentId, onAdded }: Props)
             <small className="muted">{t("courseAdmin.modules.outcomesHelp")}</small>
             <small className="muted ca-count">{t("courseAdmin.modules.outcomesCount", { count: outcomes.length })}</small>
           </label>
+          <fieldset className="ca-pages">
+            <legend>{t("courseAdmin.pages.legend")}</legend>
+            <label>
+              <span>{t("courseAdmin.pages.first")}</span>
+              <input type="number" min={1} value={firstPage} onChange={(e) => setFirstPage(e.target.value)} />
+            </label>
+            <label>
+              <span>{t("courseAdmin.pages.last")}</span>
+              <input type="number" min={1} value={lastPage} onChange={(e) => setLastPage(e.target.value)} />
+            </label>
+            <small className="muted">{t("courseAdmin.pages.help")}</small>
+          </fieldset>
           <div className="ca-actions">
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? t("courseAdmin.addModule.adding") : t("courseAdmin.addModule.submit")}
@@ -171,7 +189,7 @@ export default function AddModulePanel({ courseId, documentId, onAdded }: Props)
           </div>
           {problem && (
             <p role="alert" className="error">
-              {t(problem === "document" ? "courseAdmin.addModule.documentRequired" : "courseAdmin.modules.titleRequired")}
+              {t(problem === "document" ? "courseAdmin.addModule.documentRequired" : problem === "pages" ? "courseAdmin.pages.invalid" : "courseAdmin.modules.titleRequired")}
             </p>
           )}
           {failure !== null && (

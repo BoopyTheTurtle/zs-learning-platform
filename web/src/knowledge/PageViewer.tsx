@@ -21,6 +21,9 @@ interface Props {
    * problem" on the slide on show (LRN-15). Leave it out for a plain document, as on the search page.
    */
   reportModuleId?: string;
+  /** The module's first and last page (#241): the viewer shows nothing outside them. */
+  firstPage?: number | null;
+  lastPage?: number | null;
 }
 
 function typingTarget(target: EventTarget | null): boolean {
@@ -32,12 +35,14 @@ function typingTarget(target: EventTarget | null): boolean {
  * and the module view share it. Page images need the bearer token, so they load as blob URLs.
  * Keys: left and right arrows (or PageUp and PageDown) step, Home and End jump, Escape closes.
  */
-export default function PageViewer({ versionId, page, onPageChange, onClose, autoFocus, reportModuleId }: Props) {
+export default function PageViewer({ versionId, page, onPageChange, onClose, autoFocus, reportModuleId, firstPage, lastPage }: Props) {
   const { t } = useTranslation();
   const list = useKnowledgeGet<PageList>(`/v1/versions/${versionId}/pages`);
   const count = list.state === "ready" ? list.data.page_count : null;
   const title = list.state === "ready" ? list.data.document_title : "";
-  const current = count === null ? page : Math.min(Math.max(page, 1), count);
+  const low = firstPage ?? 1;
+  const high = lastPage !== null && lastPage !== undefined && count !== null ? Math.min(lastPage, count) : count;
+  const current = high === null ? Math.max(page, low) : Math.min(Math.max(page, low), high);
   const image = useKnowledgeBlob(`/v1/versions/${versionId}/pages/${current}/image`);
   const root = useRef<HTMLElement>(null);
 
@@ -53,13 +58,13 @@ export default function PageViewer({ versionId, page, onPageChange, onClose, aut
         PageUp: current - 1,
         ArrowRight: current + 1,
         PageDown: current + 1,
-        Home: 1,
-        End: count ?? undefined,
+        Home: low,
+        End: high ?? undefined,
       };
       if (event.key === "Escape" && onClose) {
         onClose();
-      } else if (steps[event.key] !== undefined && count !== null) {
-        const next = Math.min(Math.max(steps[event.key]!, 1), count);
+      } else if (steps[event.key] !== undefined && high !== null) {
+        const next = Math.min(Math.max(steps[event.key]!, low), high);
         if (next !== current) onPageChange(next);
       } else {
         return;
@@ -68,7 +73,7 @@ export default function PageViewer({ versionId, page, onPageChange, onClose, aut
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [count, current, onClose, onPageChange]);
+  }, [low, high, current, onClose, onPageChange]);
 
   if (list.state === "error") {
     return (
@@ -92,7 +97,7 @@ export default function PageViewer({ versionId, page, onPageChange, onClose, aut
         <div>
           <h2 className="viewer-title">{title || t("common.loading")}</h2>
           <p className="muted small" aria-live="polite" data-testid="viewer-position">
-            {count !== null && t("viewer.position", { page: current, count })}
+            {high !== null && t("viewer.position", { page: current - low + 1, count: high - low + 1 })}
           </p>
         </div>
         {onClose && (
@@ -116,7 +121,7 @@ export default function PageViewer({ versionId, page, onPageChange, onClose, aut
         <button
           type="button"
           className="btn btn-secondary btn-sm"
-          disabled={current <= 1}
+          disabled={current <= low}
           onClick={() => onPageChange(current - 1)}
         >
           ← {t("viewer.previous")}
@@ -124,7 +129,7 @@ export default function PageViewer({ versionId, page, onPageChange, onClose, aut
         <button
           type="button"
           className="btn btn-secondary btn-sm"
-          disabled={count === null || current >= count}
+          disabled={high === null || current >= high}
           onClick={() => onPageChange(current + 1)}
         >
           {t("viewer.next")} →

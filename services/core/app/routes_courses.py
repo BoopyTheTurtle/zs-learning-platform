@@ -208,7 +208,7 @@ def put_modules_viewed_slides_page(
     settings: Config,
 ):
     module, _ = courses_service.require_module(conn, principal, module_id)
-    if module.page_count is not None and page > module.page_count:
+    if not courses_service.page_in_module(module, page):
         raise HTTPException(status_code=422, detail="the module has no such slide")
     return course_progress.record_slide_view(
         conn, scope.learner_id, module, page, settings.module_pass_mark_percent

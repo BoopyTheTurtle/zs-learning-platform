@@ -15,20 +15,30 @@ from sqlalchemy import Connection, Row, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.course_tables import learning_module_progress, learning_slide_views
-from app.courses_service import final_test_of, module_pass_mark, modules_of
+from app.courses_service import (
+    final_test_of,
+    module_pass_mark,
+    module_slide_count,
+    modules_of,
+    page_in_module,
+)
 from app.question_tables import learning_test_attempts
 
 
-def _slides_viewed(conn: Connection, learner_id: str, module_ids: list[UUID]) -> dict[UUID, int]:
+def _slides_viewed(conn: Connection, learner_id: str, modules: list[Row]) -> dict[UUID, int]:
+    """Slides viewed inside each module's pages: a view outside the range does not count (#241)."""
+    by_id = {m.id: m for m in modules}
     rows = conn.execute(
-        select(learning_slide_views.c.module_id, func.count().label("n"))
-        .where(
+        select(learning_slide_views.c.module_id, learning_slide_views.c.page).where(
             learning_slide_views.c.learner_id == learner_id,
-            learning_slide_views.c.module_id.in_(module_ids),
+            learning_slide_views.c.module_id.in_(list(by_id)),
         )
-        .group_by(learning_slide_views.c.module_id)
     )
-    return {row.module_id: row.n for row in rows}
+    counts: dict[UUID, int] = {}
+    for row in rows:
+        if page_in_module(by_id[row.module_id], row.page):
+            counts[row.module_id] = counts.get(row.module_id, 0) + 1
+    return counts
 
 
 def _results(conn: Connection, learner_id: str, module_ids: list[UUID]) -> dict[UUID, Row]:
@@ -44,7 +54,8 @@ def _results(conn: Connection, learner_id: str, module_ids: list[UUID]) -> dict[
 def _module_progress(
     module: Row, viewed: int, result: Row | None, default_pass_mark: int
 ) -> dict[str, Any]:
-    slides_complete = module.page_count is not None and viewed >= module.page_count
+    slides = module_slide_count(module)
+    slides_complete = slides is not None and viewed >= slides
     completed_at = result.completed_at if result else None
     started = viewed > 0 or (result is not None and result.attempts > 0)
     status = "completed" if completed_at else "in_progress" if started else "not_started"
@@ -54,7 +65,7 @@ def _module_progress(
         "title": module.title,
         "status": status,
         "slides_viewed": viewed,
-        "slide_count": module.page_count,
+        "slide_count": slides,
         "slides_complete": slides_complete,
         "test": {
             "test_id": str(module.test_id),
@@ -73,7 +84,7 @@ def modules_progress(
     conn: Connection, learner_id: str, modules: list[Row], pass_mark_percent: int
 ) -> list[dict[str, Any]]:
     ids = [m.id for m in modules]
-    viewed, results = _slides_viewed(conn, learner_id, ids), _results(conn, learner_id, ids)
+    viewed, results = _slides_viewed(conn, learner_id, modules), _results(conn, learner_id, ids)
     return [
         _module_progress(m, viewed.get(m.id, 0), results.get(m.id), pass_mark_percent)
         for m in modules
@@ -162,8 +173,9 @@ def record_slide_view(
 
 def refresh_completion(conn: Connection, learner_id: str, module: Row) -> None:
     """Stamp `completed_at` once every slide is viewed and the module test is passed."""
-    viewed = _slides_viewed(conn, learner_id, [module.id]).get(module.id, 0)
-    if module.page_count is None or viewed < module.page_count:
+    viewed = _slides_viewed(conn, learner_id, [module]).get(module.id, 0)
+    slides = module_slide_count(module)
+    if slides is None or viewed < slides:
         return
     result = _results(conn, learner_id, [module.id]).get(module.id)
     if result is None or not result.passed or result.completed_at is not None:

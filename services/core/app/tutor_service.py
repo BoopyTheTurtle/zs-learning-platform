@@ -190,7 +190,7 @@ def _about_slide(
     conn: Connection, principal: Principal, module_id: UUID, page: int | None
 ) -> tuple[dict[str, Any], UUID]:
     module, _ = courses_service.require_module(conn, principal, str(module_id))
-    if page is not None and module.page_count is not None and page > module.page_count:
+    if page is not None and not courses_service.page_in_module(module, page):
         raise DomainError(422, "page_out_of_range", "the module has no such page")
     scope: dict[str, Any] = {"document_id": str(module.document_id)}
     if page is not None:

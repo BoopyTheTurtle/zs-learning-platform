@@ -16,7 +16,7 @@ from sqlalchemy import Connection, Row, delete, func, insert, select, update
 
 from app import audit, grade_examples
 from app.course_tables import learning_modules, proposals
-from app.courses_service import not_found, parse_uuid, require_module
+from app.courses_service import not_found, page_in_module, parse_uuid, require_module
 from app.errors import DomainError
 from app.identity import Principal
 from app.question_tables import learning_answers, learning_questions
@@ -75,8 +75,8 @@ def check_source(module: Row, source: dict[str, Any]) -> None:
         str(source["version_id"]),
     ):
         raise unprocessable("the source must name the module's document and linked version")
-    if module.page_count is not None and source["page"] > module.page_count:
-        raise unprocessable("the source page does not exist in the linked version")
+    if not page_in_module(module, source["page"]):
+        raise unprocessable("the source page is not one of the module's pages")
 
 
 def with_weights(points: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:

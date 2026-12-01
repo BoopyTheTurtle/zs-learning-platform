@@ -28,6 +28,9 @@ export interface Module {
   document_id: string;
   version_id: string;
   page_count: number | null;
+  /** The pages the module covers (#241); both null means the whole document. */
+  first_page?: number | null;
+  last_page?: number | null;
   test_id: string;
 }
 

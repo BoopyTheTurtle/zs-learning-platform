@@ -23,3 +23,10 @@ ADR-0010 kept course content as files in git, with the merge as the approval. Th
 - Old answers keep the question version they answered (CNT-05).
 - `core` never reads `knowledge`'s tables; it validates and shows documents through the knowledge contract.
 - A later export to open formats, files included, keeps PRN-05 (exit) and could bring back reviewable diffs.
+
+## Amendment, 2026-12-02: a module may cover a page range (#241)
+
+- **A module covers pages.** A module links to a document and, optionally, to the pages `first_page` to `last_page` of it. Without a range it covers the whole document. One long document becomes several modules; modules may overlap.
+- **The range binds.** The slide viewer shows the module's pages only. Slide progress counts them, so a module completes on its own pages; a slide viewed outside a changed range no longer counts. Drafting reads the range only, and a question whose source cites a page outside it is refused (hand-written) or dropped (AI-drafted). A problem report or a tutor question about a page outside the range answers 422.
+- **Who and when.** Only the course owner or a content owner sets or clears a range, and only while the course is a draft (ADR-0015, #305). A question already filed with a source outside a changed range stays as it is.
+- **Knowledge.** Core reaches the document through the knowledge contract, which scopes an answer by document and one page, not by range. The module's tutor therefore asks per page, inside the range.

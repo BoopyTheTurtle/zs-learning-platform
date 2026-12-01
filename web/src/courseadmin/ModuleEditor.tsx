@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthContext";
 import type { Module } from "../courses/types";
-import { coreDetail, errorKey, OUTCOMES_MAX } from "./logic";
+import { coreDetail, errorKey, OUTCOMES_MAX, pageRange } from "./logic";
 
 export interface ModuleManage {
   first: boolean;
@@ -32,6 +32,9 @@ export default function ModuleEditor({ module, first, last, onMove, onSaved, onR
   const [titleLv, setTitleLv] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [outcomes, setOutcomes] = useState("");
+  const [firstPage, setFirstPage] = useState("");
+  const [lastPage, setLastPage] = useState("");
+  const [badPages, setBadPages] = useState(false);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -41,6 +44,9 @@ export default function ModuleEditor({ module, first, last, onMove, onSaved, onR
     setTitleLv(module.title.lv);
     setTitleEn(module.title.en ?? "");
     setOutcomes(module.outcomes ?? "");
+    setFirstPage(module.first_page == null ? "" : String(module.first_page));
+    setLastPage(module.last_page == null ? "" : String(module.last_page));
+    setBadPages(false);
     setMissing(false);
     setSaved(false);
     setFailure(null);
@@ -64,10 +70,14 @@ export default function ModuleEditor({ module, first, last, onMove, onSaved, onR
   function save(event: FormEvent) {
     event.preventDefault();
     setMissing(!titleLv.trim());
-    if (!titleLv.trim()) return;
+    const range = pageRange(firstPage, lastPage);
+    setBadPages(range === "bad");
+    if (!titleLv.trim() || range === "bad") return;
+    const next = range ?? { first_page: null, last_page: null };
+    const changed = next.first_page !== (module.first_page ?? null) || next.last_page !== (module.last_page ?? null);
     void run(async () => {
       // An empty text clears the outcomes; core stores null.
-      onSaved(await patch<Module>(`/v1/modules/${module.id}`, { title: { lv: titleLv.trim(), en: titleEn.trim() }, outcomes: outcomes.trim() }));
+      onSaved(await patch<Module>(`/v1/modules/${module.id}`, { title: { lv: titleLv.trim(), en: titleEn.trim() }, outcomes: outcomes.trim(), ...(changed ? next : {}) }));
       setEditing(false);
       setSaved(true);
     });
@@ -101,6 +111,18 @@ export default function ModuleEditor({ module, first, last, onMove, onSaved, onR
             <small className="muted">{t("courseAdmin.modules.outcomesHelp")}</small>
             <small className="muted ca-count">{t("courseAdmin.modules.outcomesCount", { count: outcomes.length })}</small>
           </label>
+          <fieldset className="ca-pages">
+            <legend>{t("courseAdmin.pages.legend")}</legend>
+            <label>
+              <span>{t("courseAdmin.pages.first")}</span>
+              <input type="number" min={1} value={firstPage} onChange={(e) => setFirstPage(e.target.value)} />
+            </label>
+            <label>
+              <span>{t("courseAdmin.pages.last")}</span>
+              <input type="number" min={1} value={lastPage} onChange={(e) => setLastPage(e.target.value)} />
+            </label>
+            <small className="muted">{t("courseAdmin.pages.help")}</small>
+          </fieldset>
           <div className="ca-actions">
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
               {busy ? t("courseAdmin.modules.saving") : t("courseAdmin.modules.save")}
@@ -109,6 +131,11 @@ export default function ModuleEditor({ module, first, last, onMove, onSaved, onR
               {t("courseAdmin.modules.cancel")}
             </button>
           </div>
+          {badPages && (
+            <p role="alert" className="error">
+              {t("courseAdmin.pages.invalid")}
+            </p>
+          )}
           {missing && (
             <p role="alert" className="error">
               {t("courseAdmin.modules.titleRequired")}

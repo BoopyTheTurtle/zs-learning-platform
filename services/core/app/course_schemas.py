@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Strict(BaseModel):
@@ -40,6 +40,20 @@ class ModuleWrite(Strict):
     document_id: UUID
     version_id: UUID | None = None
     position: int | None = Field(default=None, ge=1)
+    first_page: int | None = Field(default=None, ge=1)
+    last_page: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _range_whole(self):
+        _check_range(self.first_page, self.last_page)
+        return self
+
+
+def _check_range(first: int | None, last: int | None) -> None:
+    if (first is None) != (last is None):
+        raise ValueError("first_page and last_page go together")
+    if first is not None and last is not None and first > last:
+        raise ValueError("first_page is after last_page")
 
 
 class ModulePatch(Strict):
@@ -48,6 +62,16 @@ class ModulePatch(Strict):
     document_id: UUID | None = None
     version_id: UUID | None = None
     position: int | None = Field(default=None, ge=1)
+    first_page: int | None = Field(default=None, ge=1)
+    last_page: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _range_whole(self):
+        given = {"first_page", "last_page"} & self.model_fields_set
+        if given and len(given) != 2:
+            raise ValueError("send first_page and last_page together")
+        _check_range(self.first_page, self.last_page)
+        return self
 
 
 class ModuleOrder(Strict):
