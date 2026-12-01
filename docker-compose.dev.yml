@@ -26,10 +26,6 @@ services:
       CORE_LTI_WEB_URL: ${CORE_LTI_WEB_URL:-http://localhost:5173}
     networks:
       edge: {}
-  web:
-    # Who may show the app in a frame. The stand-in platform's framed view needs 'self'.
-    environment:
-      FRAME_ANCESTORS: "${FRAME_ANCESTORS:-'none'}"
   ollama:
     ports: ["11434:11434"]
     networks:
