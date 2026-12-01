@@ -104,7 +104,7 @@ describe("Feedback: asking for a human review", () => {
         },
       }),
     );
-    const points = within(screen.getByText("Gaidītie punkti").parentElement as HTMLElement).getAllByRole("listitem");
+    const points = within(screen.getByText("Sagaidāmie punkti").parentElement as HTMLElement).getAllByRole("listitem");
     expect(points.map((p) => p.textContent)).toEqual(["Minēts: Aplej ar ūdeni", "Trūkst: Pārbauda, vai pelni ir auksti"]);
     expect(screen.getByText("Pirms aiziešanas ugunskuru aplej ar ūdeni.").tagName).toBe("BLOCKQUOTE");
     expect(screen.getByText(/Citāts no avota lapas \(2\. lpp\.\)/)).toBeTruthy();
@@ -133,9 +133,56 @@ describe("Feedback: asking for a human review", () => {
     await i18n.changeLanguage("lv");
   });
 
+  it("LRN-14 names a partly right answer as such, with its share", () => {
+    show(
+      answer({
+        score: 0.6667,
+        grade: {
+          evaluated_by: "ai",
+          reason: "Trūkst pārbaudes.",
+          points: [
+            { text: "Aplej ar ūdeni", covered: true, weight: 2 },
+            { text: "Pārbauda pelnus", covered: false, weight: 1 },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText("Daļēji pareizi (67%)")).toBeTruthy();
+    expect(screen.queryByText("Nepareizi")).toBeNull();
+  });
+
+  it("keeps the plain verdict for an answer that scores nothing or everything", () => {
+    show(answer({ score: 0 }));
+    expect(screen.queryByText(/Daļēji pareizi/)).toBeNull();
+    cleanup();
+    show(answer({ score: 1, correct: true }));
+    expect(screen.queryByText(/Daļēji pareizi/)).toBeNull();
+  });
+
+  it("LRN-13 lists the points an instructor judged, under the instructor's grade", () => {
+    show(
+      answer({
+        score: 0.5,
+        grade: {
+          evaluated_by: "human",
+          comment: "Viens punkts ir.",
+          graded_by: "zs-instructor1",
+          points: [
+            { text: "Aplej ar ūdeni", covered: true, weight: 1 },
+            { text: "Pārbauda pelnus", covered: false, weight: 1 },
+          ],
+        },
+        review: { state: "resolved", reason: "learner_request" },
+      }),
+    );
+    const points = within(screen.getByText("Sagaidāmie punkti").parentElement as HTMLElement).getAllByRole("listitem");
+    expect(points.map((p) => p.textContent)).toEqual(["Minēts: Aplej ar ūdeni", "Trūkst: Pārbauda pelnus"]);
+    expect(screen.getByText("Daļēji pareizi (50%)")).toBeTruthy();
+  });
+
   it("shows no point list under a grade that carries none", () => {
     show(answer());
-    expect(screen.queryByText("Gaidītie punkti")).toBeNull();
+    expect(screen.queryByText("Sagaidāmie punkti")).toBeNull();
     expect(document.querySelector("blockquote")).toBeNull();
   });
 

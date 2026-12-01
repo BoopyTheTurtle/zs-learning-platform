@@ -352,7 +352,7 @@ def post_answers_grades(
     answer_id: str, body: HumanGradeWrite, principal: Instructor, conn: Conn, lang: Lang = "lv"
 ):
     return review_service.grade_as_human(
-        conn, principal, answer_id, body.verdict, body.comment, lang
+        conn, principal, answer_id, body.verdict, body.points, body.comment, lang
     )
 
 

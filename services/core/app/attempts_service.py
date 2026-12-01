@@ -15,14 +15,19 @@ Scoring is by rule and happens at submit:
   are stored and core keeps the grade only if the quote checks out (`ai_grading`, #105, #178);
   otherwise, and with grader `human`, the answer stays `pending` for a human. An empty answer
   is wrong at once.
-A question left out counts as wrong. The score is the share of right answers, in whole percent
-with halves rounded up. While any answer is pending the attempt is `awaiting_review` and has no
-score. A test passes at its pass mark (default 80). Retries are unlimited unless the test has
-`max_attempts`; a final test has 2 by default and opens when every module is complete.
+An answer scores from 0 to 1 (`app.scoring`, #233): a choice answer 1 or 0, a written answer the
+weight of its covered expected points over the total weight. `correct` is true only at score 1,
+so a partly right answer counts as a miss wherever right and wrong are counted. A question left
+out scores 0. The attempt's score is the sum of its answers' scores; its percent is that sum
+over the number of questions, whole, with halves rounded up. While any answer is pending the
+attempt is `awaiting_review` and has no score. A test passes at its pass mark (default 80).
+Retries are unlimited unless the test has `max_attempts`; a final test has 2 by default and
+opens when every module is complete.
 """
 
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -42,7 +47,7 @@ from app.question_tables import (
 )
 from app.questions_service import CHOICE, fields_of, unprocessable
 from app.routes_audit import ai_enabled
-from app.scoring import percent
+from app.scoring import FULL, all_or_none, percent, point_score
 from app.tests_service import CourseTest
 
 
@@ -282,6 +287,7 @@ def _store_answers(
                 option_ids=None if free else answer.get("option_ids", []),
                 answer_text=words if free else None,
                 correct=right,
+                score=None if waits else all_or_none(right),
                 grade_state="pending" if waits else "graded",
                 review_reason=review_reason,
             )
@@ -295,6 +301,7 @@ def _store_answers(
                 id=uuid.uuid4(),
                 answer_id=answer_id,
                 verdict="correct" if right else "incorrect",
+                score=all_or_none(right),
                 evaluated_by="rule",
             )
         )
@@ -329,11 +336,15 @@ def _store_outcome(
         )
         return
     q = waiting.question
+    # The model judges the points; core weighs them. The verdict is `correct` only at score 1.
+    score = point_score(q.snapshot["expected_points"], outcome.points)
+    verdict = "correct" if score == FULL else "incorrect"
     conn.execute(
         insert(learning_grades).values(
             id=uuid.uuid4(),
             answer_id=answer.id,
-            verdict=outcome.verdict,
+            verdict=verdict,
+            score=score,
             evaluated_by="ai",
             reason=outcome.reason,
             quote=outcome.quote,
@@ -345,7 +356,7 @@ def _store_outcome(
     conn.execute(
         update(learning_answers)
         .where(learning_answers.c.id == answer.id)
-        .values(correct=outcome.verdict == "correct", grade_state="graded", review_reason=None)
+        .values(correct=score == FULL, score=score, grade_state="graded", review_reason=None)
     )
     # The attempt before the audit log, as a human grade takes them: one lock order for both.
     rescore(conn, attempt)
@@ -356,7 +367,8 @@ def _store_outcome(
         f"answer/{answer.id}",
         {
             **outcome.generation,
-            "verdict": outcome.verdict,
+            "verdict": verdict,
+            "score": float(score),
             "question_id": str(q.question_id),
             "question_version": q.question_version,
             "learner_id": attempt.learner_id,
@@ -386,19 +398,21 @@ def submit_attempt(
 
 
 def rescore(conn: Connection, attempt: Row) -> None:
-    """The one step that scores a submitted attempt (#177): count its answers, set the score,
-    the pass state, and the status, then recompute the module's progress (LRN-09). While an
-    answer is pending the attempt is `awaiting_review` and has no score. Submit and every
-    later grade run it, so an attempt has one way to become final."""
+    """The one step that scores a submitted attempt (#177): sum its answers' scores, set the
+    score, the percent, the pass state, and the status, then recompute the module's progress
+    (LRN-09). `correct` counts the answers at full score. While an answer is pending the
+    attempt is `awaiting_review` and has no score. Submit and every later grade run it, so an
+    attempt has one way to become final."""
     a = learning_answers
     counts = conn.execute(
         select(
             func.count().label("total"),
             func.count().filter(a.c.correct.is_(True)).label("correct"),
             func.count().filter(a.c.grade_state == "pending").label("pending"),
+            func.coalesce(func.sum(a.c.score), 0).label("score"),
         ).where(a.c.attempt_id == attempt.id)
     ).one()
-    score = None if counts.pending else percent(counts.correct, counts.total)
+    score = None if counts.pending else percent(counts.score, counts.total)
     conn.execute(
         update(learning_test_attempts)
         .where(learning_test_attempts.c.id == attempt.id)
@@ -406,6 +420,7 @@ def rescore(conn: Connection, attempt: Row) -> None:
             status="awaiting_review" if counts.pending else "final",
             total=counts.total,
             correct=counts.correct,
+            score=None if counts.pending else counts.score,
             score_percent=score,
             passed=None if counts.pending else score >= attempt.pass_mark_percent,
         )
@@ -427,12 +442,17 @@ def point_judgements(
     ]
 
 
+def number(value: Decimal | None) -> float | None:
+    """A stored score as the contract's JSON number."""
+    return None if value is None else float(value)
+
+
 def _grade_json(grade: Row, snap: dict[str, Any], lang: str) -> dict[str, Any]:
     body = {
         "id": str(grade.id),
         "answer_id": str(grade.answer_id),
         "verdict": grade.verdict,
-        "score": 1 if grade.verdict == "correct" else 0,
+        "score": number(grade.score),
         "evaluated_by": grade.evaluated_by,
         "graded_at": grade.graded_at.isoformat(),
         "current": grade.current,
@@ -448,7 +468,12 @@ def _grade_json(grade: Row, snap: dict[str, Any], lang: str) -> dict[str, Any]:
             "generation": grade.generation,
         }
     if grade.evaluated_by == "human":
-        body |= {"graded_by": grade.graded_by, "comment": grade.comment}
+        body |= {
+            "graded_by": grade.graded_by,
+            "comment": grade.comment,
+            # The instructor's judgement per point; empty for a choice answer.
+            "points": point_judgements(snap, grade.points, lang),
+        }
     return body
 
 
@@ -490,6 +515,7 @@ def graded_answer_json(
             else {"text": answer.answer_text or ""}
         ),
         "correct": answer.correct,
+        "score": number(answer.score),
         "explanation": localized(snap["explanation"], lang),
         "source": snap["source"],
         "grade": current,
@@ -532,6 +558,7 @@ def result_json(
         "status": attempt.status,
         "total": attempt.total,
         "correct": attempt.correct,
+        "score": number(attempt.score),
         "score_percent": attempt.score_percent,
         "pass_mark_percent": attempt.pass_mark_percent,
         "passed": attempt.passed,

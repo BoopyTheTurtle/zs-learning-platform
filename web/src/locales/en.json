@@ -461,7 +461,8 @@
     "requestReview": "Ask an instructor to review this grade",
     "reviewRequested": "Review requested. An instructor will look at your answer; the AI grade stands until then.",
     "reviewError": "The request did not go through. Try again.",
-    "gradedByInstructor": "Graded by an instructor"
+    "gradedByInstructor": "Graded by an instructor",
+    "partly": "Partly right ({{percent}}%)"
   },
   "questions": {
     "title": "Question queue",
@@ -481,6 +482,7 @@
       "allCourses": "All courses",
       "allModules": "All modules"
     },
+    "pointWeight": "weight {{weight}}",
     "aiDrafted": "AI-drafted",
     "humanDrafted": "Written by a person",
     "version": "Version {{n}}",
@@ -538,6 +540,8 @@
       "removeOption": "Remove",
       "points": "What a correct answer contains",
       "pointText": "Point {{n}}",
+      "pointWeight": "Weight of point {{n}} (1 to 10)",
+      "weightHint": "The weight says how much a point counts in the score: covered weight over total weight. Usually 1.",
       "addPoint": "Add a point",
       "removePoint": "Remove",
       "grader": "Who grades the answer",
@@ -857,6 +861,9 @@
       "comment": "Comment (optional, up to 1000 characters)",
       "markCorrect": "Mark correct",
       "markIncorrect": "Mark incorrect",
+      "perPoint": "Grade per point: tick the points the answer covers",
+      "savePoints": "Save the per-point grade",
+      "score": "Score: {{percent}}%",
       "gradeError": "The grade was not saved. Try again.",
       "resolvedAt": "Resolved {{when}}.",
       "reason": {
