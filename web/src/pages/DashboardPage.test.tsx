@@ -181,12 +181,13 @@ describe("group dashboard on database courses", () => {
     expect(screen.queryByText(/cuf-/)).toBeNull();
   });
 
-  it("SEC-19 asks core only for the caller's groups, the group's dashboard, and the flagged learners", async () => {
+  it("SEC-19 asks core only for the caller's groups, the group's dashboard and grade posts, and the flagged learners", async () => {
     open();
     const flags = within(await section("Ieteikums instruktoram"));
     await flags.findByText("ZS-AAA1");
     const paths = [...new Set(auth.get.mock.calls.map(([path]) => path as string))].sort();
-    expect(paths).toEqual([DASHBOARD_PATH, "/v1/groups", FLAGS_PATH].sort());
+    // The grade posts are the same group's (#260): the panel of grade return reads them.
+    expect(paths).toEqual([DASHBOARD_PATH, "/v1/groups", "/v1/groups/g-1/lti/grade-posts?limit=200", FLAGS_PATH].sort());
   });
 
   it("links to no lesson page", async () => {
@@ -212,5 +213,67 @@ describe("group dashboard on database courses", () => {
     expect(first.getByText("First aid: 2 of 2 · final test passed")).toBeTruthy();
     const weak = within(await section("The group's weak topics"));
     expect(weak.getByText("11 learners · wrong 12 of 30 answers")).toBeTruthy();
+  });
+});
+
+describe("grade return to the learning platform (INT-03)", () => {
+  const POSTS_PATH = "/v1/groups/g-1/lti/grade-posts?limit=200";
+  const post = (over: object) => ({
+    id: "p-1",
+    attempt_id: "a-1",
+    test_id: "t-1",
+    learner_id: "zs-learner-aaa1",
+    score_percent: 80,
+    grading_progress: "FullyGraded",
+    state: "sent",
+    tries: 1,
+    last_tried_at: "2026-12-01T10:00:00Z",
+    last_error: null,
+    created_at: "2026-12-01T09:59:00Z",
+    ...over,
+  });
+
+  function withPosts(posts: object[]) {
+    const board = auth.get.getMockImplementation()!;
+    auth.get.mockImplementation(async (path: string) => (path === POSTS_PATH ? posts : board(path)));
+  }
+
+  it("INT-03 shows the instructor a grade that failed to reach the platform", async () => {
+    withPosts([
+      post({ id: "p-3", learner_id: "zs-learner-bbb2", state: "failed", tries: 6, last_error: "platform_unreachable" }),
+      post({ id: "p-2", state: "pending", tries: 0, score_percent: null, grading_progress: "Pending", last_tried_at: null }),
+      post({ id: "p-1" }),
+    ]);
+    open();
+    const panel = within(await section("Vērtējumi mācību platformā"));
+    expect(panel.getByText("Nodots: 1")).toBeTruthy();
+    expect(panel.getByText("Gaida: 1")).toBeTruthy();
+    expect(panel.getByText("Neizdevās: 1")).toBeTruthy();
+    expect(panel.getByRole("alert").textContent).toContain("neizdevās nodot platformai");
+    const rows = panel.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2); // a sent grade needs no row
+    expect(within(rows[0]).getByText("ZS-BBB2")).toBeTruthy();
+    expect(within(rows[0]).getByText("80 %")).toBeTruthy();
+    expect(within(rows[0]).getByText("Neizdevās")).toBeTruthy();
+    expect(within(rows[0]).getByText("6")).toBeTruthy();
+    expect(within(rows[0]).getByText("Platforma nav sasniedzama")).toBeTruthy();
+    expect(within(rows[1]).getByText("Gaida vērtējumu")).toBeTruthy();
+    expect(within(rows[1]).getByText("Gaida nodošanu")).toBeTruthy();
+  });
+
+  it("INT-03 raises no alarm when every grade arrived", async () => {
+    withPosts([post({})]);
+    open();
+    const panel = within(await section("Vērtējumi mācību platformā"));
+    expect(panel.getByText("Neizdevās: 0")).toBeTruthy();
+    expect(panel.queryByRole("alert")).toBeNull();
+    expect(panel.queryByRole("table")).toBeNull();
+  });
+
+  it("INT-03 shows nothing for a group that no platform course maps to", async () => {
+    withPosts([]);
+    open();
+    await section("Audzēkņi");
+    expect(screen.queryByRole("heading", { name: "Vērtējumi mācību platformā" })).toBeNull();
   });
 });

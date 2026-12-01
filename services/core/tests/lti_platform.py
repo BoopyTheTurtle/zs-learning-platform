@@ -205,3 +205,163 @@ def code_of(response) -> str:
     location = response.headers["location"]
     assert location.startswith(WEB_URL + "/lti/launched#code="), location
     return location.split("#code=", 1)[1]
+
+
+# --- the platform's services (#260, #261) ----------------------------------------------------
+
+AGS = "https://purl.imsglobal.org/spec/lti-ags/"
+AGS_ENDPOINT = AGS + "claim/endpoint"
+SCOPE_SCORE = AGS + "scope/score"
+SCOPE_LINEITEM = AGS + "scope/lineitem"
+SCORE_TYPE = "application/vnd.ims.lis.v1.score+json"
+LINEITEM_TYPE = "application/vnd.ims.lis.v2.lineitem+json"
+
+
+@dataclass
+class Call:
+    method: str
+    url: str
+    headers: dict[str, str]
+    form: dict[str, str] | None
+    body: Any
+
+
+class Services:
+    """The platform's side of the services core calls: the token endpoint, the line items and
+    scores of Assignment and Grade Services 2.0. It stands in for core's `PlatformHttp`, so no
+    call leaves the process. A test can take the platform down, make the token endpoint or the
+    score endpoint answer any status, and read everything core sent.
+    """
+
+    def __init__(self, platform: Platform, client: TestClient) -> None:
+        self.platform = platform
+        self.client = client  # reads the tool's key set, as a platform does
+        self.calls: list[Call] = []
+        self.tokens: dict[str, str] = {}  # token -> scope
+        self.line_items: dict[str, dict] = {}  # line item URL -> line item
+        self.scores: list[tuple[str, dict]] = []  # (line item URL, score)
+        self.down = False
+        self.token_status = 200
+        self.score_status: int | None = None
+        self.expires_in = 3600
+
+    # -- what a launch tells the tool --
+
+    @property
+    def token_url(self) -> str:
+        return f"{self.platform.issuer}/token"
+
+    def lineitems_url(self, context: str = "context-1") -> str:
+        return f"{self.platform.issuer}/ags/{context}/lineitems"
+
+    def lineitem_url(self, link: str = "link-1", context: str = "context-1") -> str:
+        return f"{self.lineitems_url(context)}/{link}/lineitem"
+
+    def ags_claim(self, link: str = "link-1", own_item: bool = True, **overrides) -> dict:
+        """The grade-service claim of a launch of `link`, whose line item the platform made."""
+        claim = {"scope": [SCOPE_SCORE, SCOPE_LINEITEM], "lineitems": self.lineitems_url()}
+        if own_item:
+            url = self.lineitem_url(link)
+            self.line_items.setdefault(
+                url, {"id": url, "scoreMaximum": 100, "label": link, "resourceLinkId": link}
+            )
+            claim["lineitem"] = url
+        return {**claim, **overrides}
+
+    # -- what core reads back in a test --
+
+    def of(self, method: str, suffix: str) -> list[Call]:
+        return [
+            c for c in self.calls if c.method == method and c.url.split("?")[0].endswith(suffix)
+        ]
+
+    @property
+    def token_requests(self) -> list[Call]:
+        return self.of("POST", "/token")
+
+    # -- the seam --
+
+    def __call__(self, method, url, headers, form, body):
+        from app.lti_services import PlatformUnreachable, Reply
+
+        self.calls.append(Call(method, url, dict(headers), form, body))
+        if self.down:
+            raise PlatformUnreachable("ConnectError")
+        assert url.startswith(self.platform.issuer + "/"), f"core called another host: {url}"
+        path, _, query = url.partition("?")
+        if path == self.token_url:
+            return self._token(form or {}, Reply)
+        scope = self.tokens.get(headers.get("Authorization", "").removeprefix("Bearer "))
+        if scope is None:
+            return Reply(401, {"error": "invalid_token"})
+        if path.endswith("/scores") and method == "POST":
+            return self._score(path.removesuffix("/scores"), headers, body, scope, Reply)
+        if path.endswith("/lineitems"):
+            return self._line_items(method, path, query, headers, body, scope, Reply)
+        return Reply(404, None)
+
+    def _token(self, form, Reply):
+        if self.token_status != 200:
+            return Reply(self.token_status, {"error": "invalid_client"})
+        assert form["grant_type"] == "client_credentials"
+        assert form["client_assertion_type"] == (
+            "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+        )
+        assertion = form["client_assertion"]
+        header = jwt.get_unverified_header(assertion)
+        keys = self.client.get("/v1/lti/jwks").json()["keys"]
+        jwk = next(key for key in keys if key["kid"] == header["kid"])
+        try:
+            claims = jwt.decode(
+                assertion,
+                jwt.PyJWK(jwk).key,
+                algorithms=["RS256"],
+                audience=self.token_url,
+                options={"require": ["iss", "sub", "aud", "iat", "exp", "jti"]},
+            )
+        except jwt.PyJWTError:
+            return Reply(401, {"error": "invalid_client"})
+        if claims["iss"] != self.platform.client_id or claims["sub"] != self.platform.client_id:
+            return Reply(401, {"error": "invalid_client"})
+        token = uuid.uuid4().hex
+        self.tokens[token] = form["scope"]
+        return Reply(
+            200,
+            {
+                "access_token": token,
+                "token_type": "Bearer",
+                "expires_in": self.expires_in,
+                "scope": form["scope"],
+            },
+        )
+
+    def _score(self, line_item, headers, body, scope, Reply):
+        if self.score_status is not None:
+            return Reply(self.score_status, {"detail": "Anna Paraudzina cannot be graded"})
+        if SCOPE_SCORE not in scope.split():
+            return Reply(403, None)
+        if line_item not in self.line_items:
+            return Reply(404, None)
+        assert headers["Content-Type"] == SCORE_TYPE
+        self.scores.append((line_item, body))
+        return Reply(204, None)
+
+    def _line_items(self, method, path, query, headers, body, scope, Reply):
+        if SCOPE_LINEITEM not in scope.split():
+            return Reply(403, None)
+        if method == "GET":
+            link = dict(pair.split("=", 1) for pair in query.split("&") if "=" in pair).get(
+                "resource_link_id"
+            )
+            found = [
+                item
+                for url, item in self.line_items.items()
+                if url.startswith(path + "/") and link in (None, item.get("resourceLinkId"))
+            ]
+            return Reply(200, found)
+        if method == "POST":
+            assert headers["Content-Type"] == LINEITEM_TYPE
+            url = f"{path}/{uuid.uuid4().hex}/lineitem"
+            self.line_items[url] = {**body, "id": url}
+            return Reply(201, self.line_items[url])
+        return Reply(405, None)

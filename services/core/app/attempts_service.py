@@ -33,7 +33,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine, Row, func, insert, select, text, update
 
-from app import audit, course_progress, tests_service
+from app import audit, course_progress, lti_grades, tests_service
 from app.ai_grading import AiGrade, FreeTextGrader, NoGrade
 from app.course_tables import learning_modules
 from app.courses_service import not_found, parse_uuid
@@ -537,6 +537,7 @@ def rescore(conn: Connection, attempt: Row) -> None:
         )
     )
     record_result(conn, attempt)
+    lti_grades.queue_for_attempt(conn, attempt)  # the platform's gradebook follows (#260)
 
 
 # --- the result ----------------------------------------------------------------------------

@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI
 
+from app import lti_worker
 from app.config import get_settings
 from app.errors import DomainError, domain_error_handler
 from app.identity import Principal, get_principal
@@ -18,8 +19,11 @@ from app.routes_reports import router as reports_router
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    get_settings()  # refuse to start with unsafe settings outside dev
+    settings = get_settings()  # refuse to start with unsafe settings outside dev
+    worker = lti_worker.start(settings)  # None unless a platform is registered (#260)
     yield
+    if worker is not None:
+        worker.cancel()
 
 
 app = FastAPI(title="core", version="0.1.0", lifespan=lifespan)

@@ -1019,5 +1019,39 @@
         "other": "Izvēli neizdevās nodot. Mēģiniet vēlreiz."
       }
     }
+  },
+  "gradeReturn": {
+    "title": "Vērtējumi mācību platformā",
+    "note": "Testu rezultāti, ko sistēma nodod mācību platformas vērtējumu žurnālam. Nodots tiek rezultāts procentos, nevis kompetences apliecinājums.",
+    "sent_zero": "Nodoti: {{count}}",
+    "sent_one": "Nodots: {{count}}",
+    "sent_other": "Nodoti: {{count}}",
+    "pending_zero": "Gaida: {{count}}",
+    "pending_one": "Gaida: {{count}}",
+    "pending_other": "Gaida: {{count}}",
+    "failed_zero": "Neizdevās: {{count}}",
+    "failed_one": "Neizdevās: {{count}}",
+    "failed_other": "Neizdevās: {{count}}",
+    "failedNote": "Dažus vērtējumus neizdevās nodot platformai, un sistēma vairs nemēģina. Pārbaudiet rezultātu platformas žurnālā vai sazinieties ar administratoru.",
+    "awaiting": "Gaida vērtējumu",
+    "col": {
+      "learner": "Audzēknis",
+      "score": "Rezultāts",
+      "state": "Stāvoklis",
+      "tries": "Mēģinājumi",
+      "reason": "Iemesls",
+      "lastTry": "Pēdējais mēģinājums"
+    },
+    "state": {
+      "pending": "Gaida nodošanu",
+      "sent": "Nodots",
+      "failed": "Neizdevās"
+    },
+    "error": {
+      "platform_unreachable": "Platforma nav sasniedzama",
+      "token_refused": "Platforma noraidīja piekļuvi",
+      "line_item_missing": "Platformas žurnālā nav šī testa ailes",
+      "score_refused": "Platforma noraidīja vērtējumu"
+    }
   }
 }

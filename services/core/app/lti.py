@@ -27,7 +27,7 @@ import jwt
 from sqlalchemy import Connection, delete, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app import audit, dev_idp, lti_config, lti_keys
+from app import audit, dev_idp, lti_config, lti_grades, lti_keys
 from app.config import Settings
 from app.course_tables import learning_course_groups, learning_courses, learning_modules
 from app.lti_config import Registration
@@ -520,6 +520,16 @@ def accept_launch(
     group_id = _join_group(conn, registration, claims.get(CLAIM + "context"), user_id, roles)
     if target is not None and group_id is not None and "instructor" in roles:
         _assign_course(conn, target, group_id, user_id)
+    if target is not None:
+        link = claims.get(CLAIM + "resource_link")
+        lti_grades.remember_line_item(
+            conn,
+            registration,
+            claims.get(lti_grades.ENDPOINT_CLAIM),
+            link.get("id") if isinstance(link, dict) else None,
+            target,
+            group_id,
+        )
 
     deep_link = None
     if deep_link_settings is not None:
