@@ -30,9 +30,6 @@ class Settings(BaseSettings):
     # model the gateway reports and filters on it (principle 3).
     embed_batch_size: int = 16
     search_candidates: int = 20  # per ranker, before fusion
-    # Latvian inflects heavily and Postgres ships no Latvian stemmer, so keyword search matches
-    # the first N letters of each query word as a prefix.
-    stem_length: int = 5
     # What a query is classed as when the gateway decides where it may go. Learner free text
     # stays on the local model (SEC-23): the default is `restricted`. A showcase operator who
     # scripts the questions sets `public` (ADR-0014).

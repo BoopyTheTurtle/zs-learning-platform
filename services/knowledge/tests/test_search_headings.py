@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import text
 
 from app.gateway import GatewayError
-from app.search import folded_keyword_query, keyword_query
+from app.search import keyword_query, written_keyword_query
 from app.tools import reindex
 from tests import corpus, files
 from tests.corpus import as_user, search
@@ -71,7 +71,7 @@ def index_state(env) -> list:
             conn.execute(
                 text(
                     "SELECT c.id, c.index_text, c.tsv_index::text, c.tsv_folded::text,"
-                    " e.model_id, e.dimensions, e.embedding::text"
+                    " c.tsv_stem::text, e.model_id, e.dimensions, e.embedding::text"
                     " FROM chunks c LEFT JOIN chunk_embeddings e ON e.chunk_id = c.id"
                     " ORDER BY c.id"
                 )
@@ -84,7 +84,10 @@ def forget_the_index(env) -> None:
     with env.engine.begin() as conn:
         rows = list(conn.execute(text("SELECT id, text FROM chunks")))
         conn.execute(
-            text("UPDATE chunks SET index_text = NULL, tsv_index = NULL, tsv_folded = NULL")
+            text(
+                "UPDATE chunks SET index_text = NULL, tsv_index = NULL, tsv_folded = NULL,"
+                " tsv_stem = NULL"
+            )
         )
         for row in rows:
             vector = "[" + ",".join(f"{x:.8g}" for x in env.gateway.vector(row.text)) + "]"
@@ -196,9 +199,10 @@ def test_rag03_text_as_written_ranks_above_text_that_matches_only_when_folded(in
 
 
 def test_ast07_function_words_typed_without_diacritics_are_still_dropped():
-    assert keyword_query("kada ir znauga krasa", 5) == "znaug:* | krasa:*"
-    assert folded_keyword_query("Kāda ir žņauga krāsa?", 5) == "znaug:* | krasa:*"
-    assert folded_keyword_query("Kas ir ZS?", 5) == "zs"
+    assert keyword_query("kada ir znauga krasa") == "znaug | kras"
+    assert keyword_query("Kāda ir žņauga krāsa?") == "znaug | kras"
+    assert keyword_query("Kas ir ZS?") == "zs"
+    assert written_keyword_query("Kāda ir žņauga krāsa?") == "žņaug:* | krās:*"
 
 
 def test_ast07_a_question_without_diacritics_is_answered(index_env):
@@ -355,7 +359,7 @@ def test_rag03_the_migration_fills_the_index_of_chunks_that_exist_and_downgrades
                     " WHERE table_schema = 'knowledge' AND table_name = 'chunks'"
                 )
             ).scalars()
-            assert not {"index_text", "tsv_index", "tsv_folded"} & set(columns)
+            assert not {"index_text", "tsv_index", "tsv_folded", "tsv_stem"} & set(columns)
         command.upgrade(config, "head")
         with rw.connect() as conn:
             row = conn.execute(

@@ -11,7 +11,7 @@ in chunks, and the pages with no text. Versions stored before this migration hav
 The view `published_chunks` gains `unit_id` at its end.
 
 Revision ID: unit_chunking
-Revises: safety_critical
+Revises: tsv_stem
 Create Date: 2026-12-01 18:00
 """
 
@@ -20,7 +20,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import ARRAY
 
 revision = "unit_chunking"
-down_revision = "safety_critical"
+down_revision = "tsv_stem"
 branch_labels = None
 depends_on = None
 
@@ -49,7 +49,8 @@ def _view(extra: str) -> str:
            e.embedding,
            c.tsv_index,
            c.tsv_folded,
-           d.safety_critical{extra}
+           d.safety_critical,
+           c.tsv_stem{extra}
     FROM {SCHEMA}.chunks c
     JOIN {SCHEMA}.document_versions v ON v.id = c.version_id
     JOIN {SCHEMA}.documents d ON d.id = c.document_id
