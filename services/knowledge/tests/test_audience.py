@@ -183,12 +183,14 @@ NO_CONTENT = {
     ("post", "/v1/documents"),  # creates a document; it reads none
     ("post", "/v1/answers/{answer_id}/rating"),  # takes a rating, returns it
     ("get", "/v1/gaps/empty-searches"),  # search terms and counts, no document
+    # Outcomes (#249): a question and a scope ID, no document text, for a content owner only,
+    # whom the audience leaves unbound.
+    ("get", "/v1/answer-outcomes"),
+    ("put", "/v1/answer-outcomes/{outcome_id}/eval-case"),
 }
 # Planned operations, not served yet. Each must join one of the sets above when it is served.
 PLANNED_BY_OTHERS = {
     ("post", "/v1/versions/{version_id}/ingestion/retry"),
-    ("get", "/v1/answer-outcomes"),
-    ("put", "/v1/answer-outcomes/{outcome_id}/eval-case"),
 }
 
 

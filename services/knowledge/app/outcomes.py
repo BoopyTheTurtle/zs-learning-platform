@@ -157,6 +157,7 @@ def window(settings: Settings, since: datetime | None) -> tuple[datetime, dateti
     return max(start, floor), until
 
 
+RANK = "CASE {c} WHEN 'restricted' THEN 3 WHEN 'internal' THEN 2 ELSE 1 END"
 TOTALS = text(
     """
     SELECT count(*) AS answers,
