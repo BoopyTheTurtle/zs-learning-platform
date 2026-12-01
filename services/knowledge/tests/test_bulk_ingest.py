@@ -260,7 +260,8 @@ def test_doc01_a_file_the_service_rejects_fails_the_run_but_not_the_others(folde
     assert code == tool.EXIT_FAILED
     assert "3 ingested" in output and "1 failed" in output
     assert "no_text" in output
-    assert len(statuses(upload_env)) == 3
+    # The rejected file stays as a failed version, never published.
+    assert sorted(s for _, s in statuses(upload_env)) == ["published"] * 3 + ["scanned"]
 
 
 def test_doc01_a_dry_run_uploads_nothing(folder, upload_env):

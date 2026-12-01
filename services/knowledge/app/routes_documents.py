@@ -471,13 +471,15 @@ def _forget(blobs: BlobStore, key: str, written: bool) -> None:
 def visible_to(principal: Principal, rows: list[Row]) -> list[Row]:
     """The versions the caller may list. A version that is still being processed (or whose
     processing failed) shows only to its uploader and the curators: to everyone else it does not
-    exist yet (#254)."""
+    exist yet (#254). A version from before background ingestion has no job and shows as before."""
     if unbound(principal):
         return rows
     return [
         row
         for row in rows
-        if row.status not in ingest_jobs.IN_PROGRESS or row.created_by == principal.sub
+        if row.ingestion_state is None
+        or row.status not in ingest_jobs.IN_PROGRESS
+        or row.created_by == principal.sub
     ]
 
 
