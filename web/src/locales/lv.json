@@ -1013,7 +1013,21 @@
     "levelLocked": "Līmeni ir noteicis instruktors. Mainīt to var tikai instruktors.",
     "levelFloor": "Jūsu grupai noteikts zemākais līmenis: {{level}}.",
     "levelBelowFloor": "Šis līmenis ir zemāks par jūsu grupai noteikto zemāko līmeni.",
-    "levelChanged": "Jaunais līmenis attiecas uz nākamo treniņu."
+    "levelChanged": "Jaunais līmenis attiecas uz nākamo treniņu.",
+    "assisted": "Ar palīdzību",
+    "hint": {
+      "title": "Palīdzība",
+      "step1": "1. Mājiens",
+      "step2": "2. Slaids",
+      "step3": "3. Skaidrojums",
+      "step3Note": "Pēc skaidrojuma atbilde tiks atzīmēta kā sniegta ar palīdzību.",
+      "aiWritten": "MI rakstīts",
+      "topics": "Tēmas: {{list}}",
+      "noTopics": "Šim jautājumam tēmas nav norādītas.",
+      "outcome": "Mācību rezultāts: {{outcome}}",
+      "slide": "Atbilde meklējama {{page}}. lapā.",
+      "assistedNote": "Šī atbilde neietekmē jūsu līmeni."
+    }
   },
   "lti": {
     "reopen": "Lapu neizdevās atvērt vai sesija ir beigusies. Atveriet saiti no mācību platformas vēlreiz.",

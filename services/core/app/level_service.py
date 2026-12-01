@@ -12,7 +12,8 @@ the order given, since the learner last set the level or an instructor last clea
 base). Only answers to questions at the level then in force count: `up_run` right answers in a
 row raise the level by one, `down_run` wrong answers in a row lower it by one, never above 3,
 below 1, or under the floor. An answer that awaits a grade belongs to no run and breaks none;
-once graded it counts at the place it was given. The rule is a replay of that history, so it has
+once graded it counts at the place it was given. An assisted answer, one given after hint step 3
+(#227), belongs to no run and breaks none either. The rule is a replay of that history, so it has
 no counter to drift: `current` runs it and stores the level when it moved. While an instructor's
 value stands the rule does not run, and the answers given meanwhile never count.
 
@@ -28,7 +29,7 @@ from sqlalchemy import Connection, Row, delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app import audit
-from app.attempts_service import practice_level_of
+from app.attempts_service import EXPLANATION_HINT, practice_level_of
 from app.course_tables import learning_course_groups
 from app.errors import DomainError
 from app.level_tables import learning_group_level_floors, learning_practice_levels
@@ -128,6 +129,8 @@ def _answers_since(conn: Connection, learner_id: str, course_id: UUID, since: An
             t.c.learner_id == learner_id,
             t.c.practice_course_id == course_id,
             a.c.grade_state == "graded",
+            # An assisted answer counts in no run (#227).
+            ~s.c.hints_used.contains([EXPLANATION_HINT]),
         )
         .order_by(a.c.created_at, t.c.number, s.c.position)
     )

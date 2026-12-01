@@ -135,6 +135,9 @@ learning_attempt_questions = Table(
     Column("snapshot", JSONB, nullable=False),  # the question as the attempt drew it
     # Practice only: why the rule drew it ('weak_topic', 'your_level', or 'stretch').
     Column("reason", Text),
+    # Practice only (#227): the hint steps taken before the answer, and what step 1 returned.
+    Column("hints_used", JSONB, nullable=False, server_default="[]"),
+    Column("hint_nudge", JSONB),
 )
 
 learning_answers = Table(

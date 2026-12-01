@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     # raise it by one, and this many wrong ones in a row lower it by one.
     practice_level_up_run: int = Field(default=3, ge=1)
     practice_level_down_run: int = Field(default=3, ge=1)
+    # The model-written nudge of hint step 1 (#227): one sentence, so the budget is small. A
+    # reasoning model spends part of it on thinking.
+    hint_max_tokens: int = Field(default=400, ge=50)
 
     # Dev identity provider only (ADR-0006). All seeded users share this password.
     dev_user_password: str = Field(default="change-me-dev", validation_alias="DEV_USER_PASSWORD")

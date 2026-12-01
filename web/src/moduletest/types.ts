@@ -75,6 +75,10 @@ export interface GradedAnswer {
   explanation?: string;
   source: SourceRef;
   grade: Grade | null;
+  /** The hint steps taken before a practice answer, ascending; none outside practice. */
+  hints_used?: number[];
+  /** True when the learner saw hint step 3, the approved explanation, before answering. */
+  assisted?: boolean;
   review: {
     state: "none" | "awaiting_human" | "requested" | "resolved";
     reason?: string | null;
@@ -120,6 +124,19 @@ export interface TestAttempt {
   /** Practice attempts only: the feedback of the questions answered so far. */
   practice_answers?: GradedAnswer[];
   result?: TestResult;
+}
+
+/** One hint on a practice question (contract: Hint). `step` decides which fields hold a value. */
+export interface Hint {
+  step: number;
+  origin: "approved_content" | "ai";
+  topics: string[];
+  outcome: string | null;
+  text: string | null;
+  source: SourceRef | null;
+  explanation: string | null;
+  assisted: boolean;
+  generation?: { model: string; provider: string; locality: string };
 }
 
 /** The answer to one practice question, with where the session stands (contract: PracticeFeedback). */

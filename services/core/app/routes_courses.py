@@ -22,6 +22,7 @@ from app import (
     course_progress,
     courses_service,
     level_service,
+    practice_hints,
     practice_service,
     proposals_service,
     question_drafting,
@@ -41,6 +42,7 @@ from app.question_schemas import (
     AttemptAnswer,
     AttemptSubmit,
     FinalTestWrite,
+    HintRequest,
     HumanGradeWrite,
     PracticeStart,
     QuestionPatch,
@@ -439,6 +441,25 @@ def post_test_attempts_answers(
             conn, learner_id, attempt.practice_course_id, runs_of(settings)
         )
         return feedback | {"level": level}
+
+
+@router.post("/test-attempts/{attempt_id}/questions/{question_id}/hints")
+def post_test_attempts_questions_hints(
+    attempt_id: str,
+    question_id: str,
+    body: HintRequest,
+    principal: Anyone,
+    engine: Annotated[Engine, Depends(get_db)],
+    settings: Config,
+    gateway: Annotated[Gateway, Depends(get_gateway)],
+    lang: Lang = "lv",
+):
+    # No `Conn` here: step 1 may ask a model, and no transaction is held while it writes.
+    with engine.begin() as conn:
+        learner_id = acting_scope(conn, principal).learner_id
+    return practice_hints.give_hint(
+        engine, learner_id, attempt_id, question_id, body.step, lang, gateway, settings
+    )
 
 
 @router.post("/answers/{answer_id}/review-requests", status_code=201)
