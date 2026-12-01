@@ -35,7 +35,8 @@
     "courseAdmin": "Kursu pārvaldība",
     "reviews": "Pārskatīšanas rinda",
     "finalTest": "Noslēguma tests",
-    "practice": "Treniņš"
+    "practice": "Treniņš",
+    "gaps": "Materiāla nepilnības"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -287,7 +288,13 @@
     "aiWritten": "MI rakstīts",
     "aiWrittenHint": "Šos teikumus uzrakstīja MI. Katrs balstās uz zemāk redzamajiem citātiem; pārbaudiet tos avotā.",
     "sources": "Avoti: citāti no apstiprinātajiem dokumentiem",
-    "toSource": "{{marker}}. avots"
+    "toSource": "{{marker}}. avots",
+    "rateQuestion": "Vai atbilde palīdzēja?",
+    "rateHelpful": "Palīdzēja",
+    "rateNotHelpful": "Nepalīdzēja",
+    "rateThanks": "Paldies, novērtējums saglabāts.",
+    "rateAlready": "Šo atbildi jau esat novērtējis.",
+    "rateFailed": "Novērtējumu neizdevās saglabāt."
   },
   "search": {
     "title": "Meklēšana",
@@ -1211,5 +1218,31 @@
       "line_item_missing": "Platformas žurnālā nav šī testa ailes",
       "score_refused": "Platforma noraidīja vērtējumu"
     }
+  },
+  "gaps": {
+    "title": "Materiāla nepilnības",
+    "intro": "Jautājumi, uz kuriem asistents neatbildēja, un meklējumi bez rezultāta. Skaitļi bez lietotājiem un bez jautājumu teksta.",
+    "refusals": "Atteikumi pa tēmām",
+    "reasonHeading": "Iemesli",
+    "notHelpful": "Atzīmēti kā nepalīdzēja",
+    "topic": "Tēma",
+    "totals": "{{refusals}} atteikumi no {{answers}} atbildēm",
+    "noRefusals": "Šajā periodā atteikumu nav.",
+    "emptySearches": "Meklējumi bez rezultāta",
+    "searchTotals": "{{empty}} meklējumi bez rezultāta no {{searches}}",
+    "noEmpty": "Šajā periodā tukšu meklējumu nav.",
+    "terms": "Vārdi",
+    "searches": "Meklējumi",
+    "loading": "Ielādē…",
+    "failed": "Skaitļus neizdevās ielādēt.",
+    "reason": {
+      "medic_level": "Medicīnas līmenis",
+      "off_topic": "Ārpus tēmas",
+      "no_source": "Nav avota",
+      "invalid_answer": "Atbilde neizturēja pārbaudi",
+      "answer_incomplete": "Atbilde nepabeigta",
+      "ai_unavailable": "MI nav pieejams"
+    },
+    "count": "Skaits"
   }
 }

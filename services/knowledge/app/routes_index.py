@@ -24,6 +24,7 @@ from app.db import get_ai_ro_engine, get_rw_engine
 from app.errors import error
 from app.gateway import Gateway, GatewayError, get_gateway
 from app.identity import Principal, get_principal
+from app.outcomes import record_search
 from app.publication import audit_publication, embed_texts, supersede_current
 from app.routes_documents import VersionOut, require_manager
 from app.search import Passage, search_passages
@@ -275,6 +276,7 @@ def build_index_router(curators: tuple[str, ...], uploaders: tuple[str, ...]) ->
         gateway: Annotated[Gateway, Depends(get_gateway)],
         settings: Annotated[Settings, Depends(get_settings)],
         ai_switch: Annotated[AiSwitch, Depends(get_ai_switch)],
+        engine: Annotated[Engine, Depends(get_engine)],
     ):
         require_ai(ai_switch)
         mode, passages = run_search(
@@ -286,6 +288,8 @@ def build_index_router(curators: tuple[str, ...], uploaders: tuple[str, ...]) ->
             top_k=body.top_k,
             document_id=body.document_id,
         )
+        # The count and the normalized terms, with no user ID and no raw query (#247, ANA-03).
+        record_search(engine, settings, body.query, len(passages))
         return SearchResponse(
             query=body.query,
             mode=mode,

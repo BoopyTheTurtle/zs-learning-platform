@@ -243,6 +243,9 @@ class ExplanationSentence(BaseModel):
 
 
 class AnswerResponse(BaseModel):
+    # A random ID for the asker's own copy, to rate the answer with (#247). Null when no outcome
+    # was stored.
+    answer_id: uuid.UUID | None = None
     status: Literal["answered", "refused"]
     # What the model was allowed to write. A refusal carries `quotes`.
     mode: Literal["quotes", "explanation"] = "quotes"
@@ -260,6 +263,8 @@ class AnswerTrace:
     model: str | None = None
     model_version: str | None = None
     prompt_version: str | None = None  # set when a prompt went to the model
+    # The highest classification among the passages retrieved for the outcome record (#247).
+    retrieved_classification: str | None = None
 
 
 # Core accepts a model name or version code in this shape and refuses anything else.
@@ -509,6 +514,10 @@ def answer_question(
     )
     if scope and scope.page:
         found = page_first(found, scope.page)[:top_k]
+    if trace is not None and found:
+        trace.retrieved_classification = max(
+            (p.classification for p in found), key=CLEARANCES.index
+        )
     # ADR-0011. `found` holds only passages the caller may read, so a document above their
     # clearance decides neither the refusal nor the mode. Every retrieved passage counts, also
     # one the gates below drop: the stricter reading of "a retrieved passage".

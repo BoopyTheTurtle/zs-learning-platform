@@ -20,6 +20,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
     func,
     true,
 )
@@ -177,4 +178,39 @@ chunk_embeddings = Table(
     Column("embedding", Vector, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Index("ix_chunk_embeddings_model", "model_id"),
+)
+
+# One row per answer or refusal, with no user ID (#247, ANA-03, SEC-23). `answer_id` is the random
+# ID that only the asker's response carries. The question text is null unless the deployment is
+# closed or the asker is a demo account. Only `knowledge_rw` reaches the table.
+answer_outcomes = Table(
+    "answer_outcomes",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("answer_id", UUID(as_uuid=True), nullable=False, unique=True),
+    Column("at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("status", Text, nullable=False),
+    Column("reason", Text),
+    Column("mode", Text, nullable=False),
+    Column("topic", Text, nullable=False),
+    Column("stems", ARRAY(Text), nullable=False),
+    Column("question", Text),
+    Column("language", Text, nullable=False),
+    Column("asker_role", Text, nullable=False),
+    Column("scope_document_id", UUID(as_uuid=True)),
+    Column("scope_page", Integer),
+    Column("retrieved_classification", Text),
+    Column("rating", Text),
+    Column("rated_at", DateTime(timezone=True)),
+    Column("eval_case", Boolean, nullable=False, server_default=false()),
+)
+
+# One row per search: the result count and the normalized terms. No user ID, no raw query.
+search_events = Table(
+    "search_events",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("result_count", Integer, nullable=False),
+    Column("terms", ARRAY(Text), nullable=False),
 )

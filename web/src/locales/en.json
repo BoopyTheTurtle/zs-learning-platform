@@ -35,7 +35,8 @@
     "courseAdmin": "Course admin",
     "reviews": "Review queue",
     "finalTest": "Final test",
-    "practice": "Practice"
+    "practice": "Practice",
+    "gaps": "Gaps in the material"
   },
   "roles": {
     "learner": "Learner",
@@ -284,7 +285,13 @@
     "aiWritten": "AI-written",
     "aiWrittenHint": "The AI wrote these sentences. Each rests on the quotes below; check them in the source.",
     "sources": "Sources: quotes from the approved documents",
-    "toSource": "Source {{marker}}"
+    "toSource": "Source {{marker}}",
+    "rateQuestion": "Did the answer help?",
+    "rateHelpful": "Helpful",
+    "rateNotHelpful": "Not helpful",
+    "rateThanks": "Thanks, your rating is saved.",
+    "rateAlready": "You have rated this answer already.",
+    "rateFailed": "The rating could not be saved."
   },
   "search": {
     "title": "Search",
@@ -1197,5 +1204,31 @@
       "line_item_missing": "The platform's gradebook has no column for this test",
       "score_refused": "The platform refused the grade"
     }
+  },
+  "gaps": {
+    "title": "Gaps in the material",
+    "intro": "Questions the assistant did not answer, and searches that found nothing. Counts only: no users, no question text.",
+    "refusals": "Refusals by topic",
+    "reasonHeading": "Reasons",
+    "notHelpful": "Rated not helpful",
+    "topic": "Topic",
+    "totals": "{{refusals}} refusals out of {{answers}} answers",
+    "noRefusals": "No refusals in this period.",
+    "emptySearches": "Searches that found nothing",
+    "searchTotals": "{{empty}} empty searches out of {{searches}}",
+    "noEmpty": "No empty searches in this period.",
+    "terms": "Terms",
+    "searches": "Searches",
+    "loading": "Loading…",
+    "failed": "The counts could not be loaded.",
+    "reason": {
+      "medic_level": "Medic level",
+      "off_topic": "Off topic",
+      "no_source": "No source",
+      "invalid_answer": "Answer failed the check",
+      "answer_incomplete": "Answer cut off",
+      "ai_unavailable": "AI unavailable"
+    },
+    "count": "Count"
   }
 }
