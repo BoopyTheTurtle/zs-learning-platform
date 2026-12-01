@@ -117,7 +117,7 @@ def test_lrn06_questions_carry_no_answer_before_submit(five, module, login_as):
     assert (attempt["state"], attempt["number"], attempt["attempts_left"]) == ("open", 1, None)
     assert "result" not in attempt and len(attempt["questions"]) == 5
     for question in attempt["questions"]:
-        assert set(question) == {"id", "version", "type", "text", "options"}
+        assert set(question) == {"id", "version", "type", "text", "options", "answer_max_chars"}
         assert all(set(o) == {"id", "text"} for o in question["options"])
     assert "Pārbaudīt" in attempt["questions"][0]["options"][0]["text"]
     english = learner.get(f"/v1/test-attempts/{attempt['id']}", params={"lang": "en"}).json()

@@ -1,9 +1,9 @@
 // The learner's request for a human review under an AI-evaluated grade (LRN-14, PRN-08), against a
 // stubbed core. The AI grade stays until an instructor decides; the button shows once per grade.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import "../i18n";
+import i18n from "../i18n";
 import { ApiError } from "../auth/api";
 import Feedback from "./Feedback";
 import type { GradedAnswer, TestQuestion, TestResult } from "./types";
@@ -87,6 +87,56 @@ describe("Feedback: asking for a human review", () => {
     await user.click(screen.getByRole("button", { name: /Lūgt instruktoram pārskatīt/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("Pieprasījumu neizdevās nosūtīt");
     expect((screen.getByRole("button", { name: /Lūgt instruktoram pārskatīt/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("LRN-14 lists each expected point as covered or missing, and shows the slide quote", () => {
+    show(
+      answer({
+        grade: {
+          evaluated_by: "ai",
+          reason: "Trūkst pārbaudes.",
+          quote: "Pirms aiziešanas ugunskuru aplej ar ūdeni.",
+          source_page: 2,
+          points: [
+            { text: "Aplej ar ūdeni", covered: true, weight: 1 },
+            { text: "Pārbauda, vai pelni ir auksti", covered: false, weight: 1 },
+          ],
+        },
+      }),
+    );
+    const points = within(screen.getByText("Gaidītie punkti").parentElement as HTMLElement).getAllByRole("listitem");
+    expect(points.map((p) => p.textContent)).toEqual(["Minēts: Aplej ar ūdeni", "Trūkst: Pārbauda, vai pelni ir auksti"]);
+    expect(screen.getByText("Pirms aiziešanas ugunskuru aplej ar ūdeni.").tagName).toBe("BLOCKQUOTE");
+    expect(screen.getByText(/Citāts no avota lapas \(2\. lpp\.\)/)).toBeTruthy();
+  });
+
+  it("LRN-14 shows the points and the quote in English too", async () => {
+    await i18n.changeLanguage("en");
+    show(
+      answer({
+        grade: {
+          evaluated_by: "ai",
+          reason: "The check is missing.",
+          quote: "Pirms aiziešanas ugunskuru aplej ar ūdeni.",
+          source_page: 2,
+          points: [
+            { text: "Douse with water", covered: true, weight: 1 },
+            { text: "Check the ashes are cold", covered: false, weight: 1 },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText("Expected points")).toBeTruthy();
+    expect(screen.getByText("Covered:")).toBeTruthy();
+    expect(screen.getByText("Missing:")).toBeTruthy();
+    expect(screen.getByText(/The passage of the source page \(page 2\)/)).toBeTruthy();
+    await i18n.changeLanguage("lv");
+  });
+
+  it("shows no point list under a grade that carries none", () => {
+    show(answer());
+    expect(screen.queryByText("Gaidītie punkti")).toBeNull();
+    expect(document.querySelector("blockquote")).toBeNull();
   });
 
   it("offers nothing under a grade made by rule", () => {

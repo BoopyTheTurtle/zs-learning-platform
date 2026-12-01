@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # Local CPU inference loads and runs slowly, so the wait is long.
     gateway_timeout_s: float = Field(default=300.0, gt=0)
     ai_grading_max_tokens: int = Field(default=600, ge=100)
+    # The most characters a written (free-text) answer may hold (LRN-14, #232). The submit route
+    # refuses a longer one and the attempt tells the web the value (`answer_max_chars`).
+    answer_max_chars: int = Field(default=6000, ge=1)
 
     token_ttl_s: int = 900
     # A refresh never carries a session past this age, counted from the password sign-in.

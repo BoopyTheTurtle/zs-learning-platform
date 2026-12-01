@@ -83,7 +83,7 @@ def practice_level_of(snapshot: dict[str, Any]) -> int:
     return snapshot.get("level") or 1
 
 
-def _question_json(q: Row, lang: str, practice: bool) -> dict[str, Any]:
+def _question_json(q: Row, lang: str, practice: bool, answer_max_chars: int) -> dict[str, Any]:
     body = {
         "id": str(q.question_id),
         "version": q.question_version,
@@ -92,6 +92,7 @@ def _question_json(q: Row, lang: str, practice: bool) -> dict[str, Any]:
         "options": [
             {"id": o["id"], "text": localized(o["text"], lang)} for o in q.snapshot["options"] or []
         ],
+        "answer_max_chars": answer_max_chars if q.snapshot["type"] == "free_text" else None,
     }
     if practice:
         body |= {"reason": q.reason, "level": practice_level_of(q.snapshot)}
@@ -99,10 +100,11 @@ def _question_json(q: Row, lang: str, practice: bool) -> dict[str, Any]:
 
 
 def attempt_json(
-    conn: Connection, attempt: Row, lang: str, default_pass_mark: int
+    conn: Connection, attempt: Row, lang: str, default_pass_mark: int, answer_max_chars: int
 ) -> dict[str, Any]:
-    """The attempt as its learner sees it: no correct option and no explanation before submit.
-    A practice attempt also shows the feedback of the questions answered so far."""
+    """The attempt as its learner sees it: no correct option, no explanation, and no expected
+    point before submit. `answer_max_chars` is the configured limit of a written answer. A
+    practice attempt also shows the feedback of the questions answered so far."""
     practice = is_practice(attempt)
     test = None if practice else tests_service.find_test(conn, attempt.test_id)
     limit = None if practice else test.max_attempts
@@ -120,7 +122,8 @@ def attempt_json(
             None if limit is None else max(0, limit - _used(conn, attempt.learner_id, test.id))
         ),
         "questions": [
-            _question_json(q, lang, practice) for q in _attempt_questions(conn, attempt.id)
+            _question_json(q, lang, practice, answer_max_chars)
+            for q in _attempt_questions(conn, attempt.id)
         ],
     }
     if practice:
@@ -523,7 +526,18 @@ def rescore(conn: Connection, attempt: Row) -> None:
 # --- the result ----------------------------------------------------------------------------
 
 
-def _grade_json(grade: Row) -> dict[str, Any]:
+def point_judgements(
+    snap: dict[str, Any], covered: list[bool] | None, lang: str
+) -> list[dict[str, Any]]:
+    """`PointJudgement` per expected point of the question as the attempt drew it, in order. It
+    shows the expected points, so it goes out only with a result, after submit (PRN-08)."""
+    return [
+        {"text": localized(point, lang), "covered": bool(hit), "weight": point.get("weight", 1)}
+        for point, hit in zip(snap.get("expected_points") or [], covered or [], strict=False)
+    ]
+
+
+def _grade_json(grade: Row, snap: dict[str, Any], lang: str) -> dict[str, Any]:
     body = {
         "id": str(grade.id),
         "answer_id": str(grade.answer_id),
@@ -540,6 +554,7 @@ def _grade_json(grade: Row) -> dict[str, Any]:
             "reason": grade.reason,
             "quote": grade.quote,
             "source_page": grade.source_page,
+            "points": point_judgements(snap, grade.points, lang),
             "generation": grade.generation,
         }
     if grade.evaluated_by == "human":
@@ -572,7 +587,7 @@ def graded_answer_json(
     answer: Row, snap: dict[str, Any], grades: list[Row], lang: str
 ) -> dict[str, Any]:
     """One answer with its grades, as the learner sees it after the test (`GradedAnswer`)."""
-    history = [_grade_json(g) for g in grades]
+    history = [_grade_json(g, snap, lang) for g in grades]
     current = next((g for g in reversed(history) if g["current"]), None)
     item: dict[str, Any] = {
         "answer_id": str(answer.id),

@@ -292,7 +292,9 @@ def post_tests_attempts(
     attempt, created = attempts_service.start_attempt(conn, scope.learner_id, test, default_mark)
     if not created:
         response.status_code = 200
-    return attempts_service.attempt_json(conn, attempt, lang, default_mark)
+    return attempts_service.attempt_json(
+        conn, attempt, lang, default_mark, settings.answer_max_chars
+    )
 
 
 @router.get("/test-attempts/{attempt_id}")
@@ -300,7 +302,9 @@ def get_test_attempts(
     attempt_id: str, scope: Acting, conn: Conn, settings: Config, lang: Lang = "lv"
 ):
     attempt = attempts_service.own_attempt(conn, scope.learner_id, attempt_id)
-    return attempts_service.attempt_json(conn, attempt, lang, settings.module_pass_mark_percent)
+    return attempts_service.attempt_json(
+        conn, attempt, lang, settings.module_pass_mark_percent, settings.answer_max_chars
+    )
 
 
 @router.post("/test-attempts/{attempt_id}/submit")
@@ -313,6 +317,10 @@ def post_test_attempts_submit(
     grader: Grader,
     lang: Lang = "lv",
 ):
+    if any(len(a.text or "") > settings.answer_max_chars for a in body.answers):
+        raise questions_service.unprocessable(
+            f"a written answer holds at most {settings.answer_max_chars} characters"
+        )
     # No request transaction here: the model may grade for minutes (#178).
     with engine.begin() as conn:
         learner_id = acting_scope(conn, principal).learner_id
@@ -349,7 +357,9 @@ def post_modules_practice_attempts(
     )
     if not created:
         response.status_code = 200
-    return attempts_service.attempt_json(conn, attempt, lang, settings.module_pass_mark_percent)
+    return attempts_service.attempt_json(
+        conn, attempt, lang, settings.module_pass_mark_percent, settings.answer_max_chars
+    )
 
 
 @router.post("/courses/{course_id}/practice-attempts", status_code=201)
@@ -374,7 +384,9 @@ def post_courses_practice_attempts(
     )
     if not created:
         response.status_code = 200
-    return attempts_service.attempt_json(conn, attempt, lang, settings.module_pass_mark_percent)
+    return attempts_service.attempt_json(
+        conn, attempt, lang, settings.module_pass_mark_percent, settings.answer_max_chars
+    )
 
 
 @router.post("/test-attempts/{attempt_id}/answers", status_code=201)
@@ -383,9 +395,14 @@ def post_test_attempts_answers(
     body: AttemptAnswer,
     principal: Anyone,
     engine: Annotated[Engine, Depends(get_db)],
+    settings: Config,
     grader: Grader,
     lang: Lang = "lv",
 ):
+    if len(body.text or "") > settings.answer_max_chars:
+        raise questions_service.unprocessable(
+            f"a written answer holds at most {settings.answer_max_chars} characters"
+        )
     # No request transaction here: the model may grade a free-text answer for minutes (#178).
     with engine.begin() as conn:
         learner_id = acting_scope(conn, principal).learner_id

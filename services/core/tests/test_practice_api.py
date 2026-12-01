@@ -98,7 +98,16 @@ def test_lrn01_a_practice_attempt_is_its_own_kind_and_shows_no_answer(five, modu
     assert attempt["practice_answers"] == [] and "result" not in attempt
     assert len(attempt["questions"]) == 5
     for question in attempt["questions"]:
-        assert set(question) == {"id", "version", "type", "text", "options", "reason", "level"}
+        assert set(question) == {
+            "id",
+            "version",
+            "type",
+            "text",
+            "options",
+            "answer_max_chars",
+            "reason",
+            "level",
+        }
         assert "correct" not in str(question["options"])
 
 
@@ -502,6 +511,18 @@ def test_lrn01_a_free_text_practice_answer_waits_for_its_human_grader(
     assert (result["status"], result["score_percent"], result["passed"]) == ("final", 100, None)
     progress = module_progress(learner, module, module["course_id"])
     assert (progress["test"]["attempts"], progress["test"]["passed"]) == (0, False)
+
+
+def test_lrn01_a_written_practice_answer_keeps_the_configured_length_limit(
+    instructor, owner, module, login_as
+):
+    question = approved_question(instructor, owner, module, free_text_body(module))
+    learner = login_as("learner1")
+    attempt = practise(learner, module)
+    assert attempt["questions"][0]["answer_max_chars"] == 6000
+
+    answer(learner, attempt, question["id"], "a" * 6001, expect=422)
+    assert answer(learner, attempt, question["id"], "a" * 6000)["state"] == "submitted"
 
 
 def test_lrn01_the_ai_grades_a_free_text_practice_answer_as_in_a_test(
