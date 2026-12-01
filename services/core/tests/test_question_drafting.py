@@ -16,6 +16,7 @@ from app.gateway_client import (
 from app.knowledge_client import KnowledgeUnavailable
 from tests import courses_helpers
 from tests.courses_helpers import CURRENT_VERSION, ID, audit_entries
+from tests.drafting_helpers import settle
 from tests.questions_helpers import add_module, make_course
 
 catalog = courses_helpers.catalog
@@ -138,7 +139,7 @@ def module(instructor):
 
 
 def draft(client, module):
-    return client.post(f"/v1/modules/{module['id']}/question-drafts")
+    return settle(client, client.post(f"/v1/modules/{module['id']}/question-drafts"))
 
 
 def questions_of(client, module):
@@ -313,7 +314,8 @@ def test_aut02_the_ai_switch_off_stops_drafting_before_any_call(
     "error, status, code",
     [
         (KnowledgeUnavailable("down"), 503, "ai_unavailable"),
-        (DeckForbidden(), 403, "deck_not_readable"),
+        # The job has no error code `deck_not_readable` (#242); the reason stays in the log.
+        (DeckForbidden(), 503, "ai_unavailable"),
     ],
 )
 def test_aut02_a_deck_that_cannot_be_read_stops_drafting(
@@ -328,7 +330,7 @@ def test_aut02_a_deck_that_cannot_be_read_stops_drafting(
 def test_aut02_a_deck_without_text_is_refused(instructor, module, deck_source, gateway):
     deck_source.deck = Deck("public", [])
     response = draft(instructor, module)
-    assert (response.status_code, response.json()["code"]) == (422, "deck_empty")
+    assert (response.status_code, response.json()["code"]) == (503, "ai_unavailable")  # #242
     assert gateway.chats == []
 
 

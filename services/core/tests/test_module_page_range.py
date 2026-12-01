@@ -9,6 +9,7 @@ from app.gateway_client import get_gateway
 from tests import courses_helpers
 from tests import test_question_drafting as base
 from tests.courses_helpers import ID, PAGES, add_module, make_course, publish
+from tests.drafting_helpers import settle
 from tests.questions_helpers import question_body
 
 catalog = courses_helpers.catalog
@@ -173,7 +174,8 @@ def sent_text(drafting):
 
 
 def draft(client, module, **body):
-    return client.post(f"/v1/modules/{module['id']}/question-drafts", json=body or None)
+    response = client.post(f"/v1/modules/{module['id']}/question-drafts", json=body or None)
+    return settle(client, response)
 
 
 def test_aut02_drafting_reads_only_the_modules_pages(db_app, instructor, course):
