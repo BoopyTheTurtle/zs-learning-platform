@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import Connection, Row, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app import xapi
 from app.course_tables import learning_module_progress, learning_slide_views
 from app.courses_service import (
     final_test_of,
@@ -162,11 +163,21 @@ def record_slide_view(
     conn: Connection, learner_id: str, module: Row, page: int, pass_mark_percent: int
 ) -> dict[str, Any]:
     """Idempotent: viewing a slide twice counts once."""
+    first = not conn.execute(
+        select(learning_slide_views.c.page)
+        .where(
+            learning_slide_views.c.learner_id == learner_id,
+            learning_slide_views.c.module_id == module.id,
+        )
+        .limit(1)
+    ).first()
     conn.execute(
         pg_insert(learning_slide_views)
         .values(learner_id=learner_id, module_id=module.id, page=page)
         .on_conflict_do_nothing()
     )
+    if first:
+        xapi.module_viewed(conn, learner_id, module.id)  # one statement per learner and module
     refresh_completion(conn, learner_id, module)
     return modules_progress(conn, learner_id, [module], pass_mark_percent)[0]
 
