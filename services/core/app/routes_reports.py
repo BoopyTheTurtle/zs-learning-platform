@@ -60,13 +60,15 @@ def post_problem_reports(
 
 @router.get("/problem-reports")
 def get_problem_reports(
-    _: ContentOwner,
+    principal: Annotated[Principal, Depends(require_roles("content_owner", "instructor"))],
     conn: Conn,
     status: Literal["open", "closed"] = "open",
     course_id: UUID | None = None,
     module_id: UUID | None = None,
 ):
-    return reports_service.queue(conn, status, course_id, module_id)
+    # An instructor reads the reports of the courses they created, and no others (LRN-15).
+    only_creator = None if "content_owner" in principal.roles else principal.sub
+    return reports_service.queue(conn, status, course_id, module_id, only_creator)
 
 
 @router.post("/problem-reports/{report_id}/close")

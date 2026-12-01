@@ -142,7 +142,9 @@ function Board({ groupId }: { groupId: string }) {
               {board.most_missed.map((q) => (
                 <li key={q.question_id}>
                   <div className="row-between wrap">
-                    <strong>{q.text}</strong>
+                    <strong>
+                      <Link to={`/question-stats?course=${q.module.course_id}&question=${q.question_id}`}>{q.text}</Link>
+                    </strong>
                     <span className={`badge ${q.miss_rate_percent >= 50 ? "badge-crit" : "badge-warn"}`}>
                       {t("dashboard.missRate", { percent: q.miss_rate_percent })}
                     </span>

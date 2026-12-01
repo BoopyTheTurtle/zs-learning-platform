@@ -154,6 +154,15 @@ describe("group dashboard on database courses", () => {
     expect(target?.roles).toContain("instructor");
   });
 
+  it("ANA-03 links the most-missed question to its numbers", async () => {
+    open();
+    const missed = within(await section("Visbiežāk nepareizi atbildētie jautājumi"));
+    const link = missed.getByRole("link", { name: "Kur liek žņaugu?" });
+    expect(link.getAttribute("href")).toBe(`/question-stats?course=${AID}&question=q-1`);
+    const target = routes.find((route) => route.path === "/question-stats");
+    expect(target?.roles).toContain("instructor");
+  });
+
   it("ANA-02 lists the group's weak topics by title, with the learners and the misses", async () => {
     open();
     const weak = within(await section("Grupas vājās tēmas"));

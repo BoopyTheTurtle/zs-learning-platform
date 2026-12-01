@@ -15,6 +15,7 @@ from sqlalchemy import Connection, Row, insert, select, update
 from sqlalchemy.sql import func
 
 from app import audit, courses_service
+from app.course_tables import learning_courses
 from app.errors import DomainError
 from app.identity import Principal
 from app.question_tables import learning_questions
@@ -117,10 +118,23 @@ def file_report(
 
 
 def queue(
-    conn: Connection, status: str, course_id: UUID | None, module_id: UUID | None
+    conn: Connection,
+    status: str,
+    course_id: UUID | None,
+    module_id: UUID | None,
+    only_created_by: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Reports of one status, oldest first."""
+    """Reports of one status, oldest first. `only_created_by` keeps the reports of the courses
+    that user created, for an instructor."""
     query = select(problem_reports).where(problem_reports.c.status == status)
+    if only_created_by is not None:
+        query = query.where(
+            problem_reports.c.course_id.in_(
+                select(learning_courses.c.id).where(
+                    learning_courses.c.created_by == only_created_by
+                )
+            )
+        )
     if course_id is not None:
         query = query.where(problem_reports.c.course_id == course_id)
     if module_id is not None:

@@ -1973,8 +1973,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/courses/{course_id}/question-stats:
     get:
-      x-status: planned
-      x-planned-by: "#246"
       summary: The numbers of a course's questions (content owners, and the instructor who created the course)
       description: >
         How each question performs (ANA-02, ANA-03): answers, misses, the share of each
@@ -2028,8 +2026,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/questions/{question_id}/stats:
     get:
-      x-status: planned
-      x-planned-by: "#246"
       summary: The numbers of one question, per version (content owners, and the instructor who created the course)
       description: >
         The same numbers, roles, and counting as

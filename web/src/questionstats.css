@@ -1,0 +1,8 @@
+.qs-filters { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); align-items: flex-end; margin-block: var(--space-3, 12px); }
+.qs-filters label { display: grid; gap: 4px; }
+.qs-table { width: 100%; border-collapse: collapse; }
+.qs-table th, .qs-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #ccc); vertical-align: top; }
+.qs-table td.num, .qs-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.qs-table tr.selected { background: var(--surface-2, rgba(128, 128, 128, 0.12)); }
+.qs-detail { margin-top: var(--space-4, 16px); }
+.qs-options { list-style: none; padding: 0; display: grid; gap: 4px; }
