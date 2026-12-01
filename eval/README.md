@@ -36,6 +36,25 @@ uv run pytest && uv run ruff check . && uv run ruff format --check .
 
 A run writes `results/<run id>.json` and prints each case as it finishes. A crash leaves `results/<run id>.partial.jsonl`; continue with `run --resume <that file>`. A local 3B model on a laptop CPU needs about 15 seconds per case.
 
+### Production routes (AST-01, AST-06, RAG-06)
+
+`production` measures the pipeline people use. It uploads a corpus to a running knowledge service, asks each question through `POST /v1/search` and `POST /v1/answer`, and reports hit@1, hit@3, citation validity, refusal accuracy, and over-refusal (answerable questions the service refused) as its own number, with a count per layout (title plus bullets, abbreviation, folded query, long document). The mode sends no prompt of its own. A corpus is one directory with a `manifest.yaml` ([format](data/production/FORMAT.md)); the default is `data/production/synthetic`.
+
+Against a live stack (the model is the gateway's; `JWT_SECRET` must match the knowledge service's secret):
+
+```bash
+cd eval
+export JWT_SECRET=...                                  # the knowledge service's secret
+export EVAL_KNOWLEDGE_URL=http://localhost:8002        # default
+uv run python -m zs_eval production                    # default corpus, compared with its baseline
+uv run python -m zs_eval production --corpus data/production/<other> --keep
+uv run python -m zs_eval production --write-baseline   # store this run as the baseline
+```
+
+The run uploads as an instructor (`EVAL_PRODUCTION_TOKEN` supplies a ready token; `EVAL_PRODUCTION_CLEARANCE` sets the clearance of the signed one), then withdraws what it uploaded unless `--keep` is set. Exit code 1 means a regression against `baselines/production-<corpus>.json`; 2 means a request failed. The stored baseline comes from the fake gateway; a live model needs its own, so write one with `--baseline <file> --write-baseline`.
+
+CI runs the same mode in `services/knowledge/tests/test_eval_production.py`: the harness drives the service's real routes in process, the fake gateway replays the replies recorded in the manifest, and no model is called. The test fails when a rate falls below the stored baseline or over-refusal rises.
+
 ### Swap the model (PRN-04)
 
 The model is the gateway's setting, not the harness's. Change one line in `.env`, restart the gateway, rerun:

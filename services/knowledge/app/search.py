@@ -9,6 +9,11 @@ when the stemmed query meets its stemmed vector, so another case form of a word 
 different word with the same first letters does not. Words that also match as written score
 higher, and a match in the title or the heading path is a ranking of its own in the fusion, so it
 leads a match in the body (AST-07).
+
+A document named in the question leads (AST-07, #269): its title, stemmed and folded, or its
+designation (`AJP-3.2`), found in the question puts that document's best passages first. The
+list of titles reads `published_chunks` with the same clearance filter, so a document above the
+caller's clearance is never named and changes nothing (SEC-03).
 """
 
 import re
@@ -227,7 +232,94 @@ def best_per_unit(conn: Connection, ranked: list[uuid.UUID], classes: list[str])
     return best
 
 
+# A designation: a few letters and a number, as in `AJP-3.2` or `STANAG 2087`.
+DESIGNATION = re.compile(r"(?<![^\W_])([a-z]{2,6})[- ]?(\d+(?:[.\-/]\d+)*)(?![^\W_])")
+# A title of one content word names too little: it would lead whenever that word is asked about.
+MIN_TITLE_STEMS = 2
+
+
+def designations(title: str) -> list[str]:
+    """The designations in a title, folded, as `letters-number`: `AJP-3.2 Doctrine` gives
+    `ajp-3.2`."""
+    found = [f"{a}-{b}" for a, b in DESIGNATION.findall(fold(title))]
+    return list(dict.fromkeys(found))
+
+
+def title_stems(title: str) -> list[str]:
+    """The stems of a title's content words, designations left out."""
+    return content_stems(DESIGNATION.sub(" ", fold(title)))
+
+
+def names_designation(question: str, designation: str) -> bool:
+    """Whether the folded question holds the designation exactly: `ajp-3.2` is not in
+    `ajp-3.21` or `ajp-3.2.1`, and the hyphen or a space between letters and number may vary."""
+    letters, number = designation.split("-", 1)
+    pattern = rf"(?<![^\W_]){letters}[- ]?{re.escape(number)}(?![^\W_])(?!\.?\d)"
+    return re.search(pattern, fold(question)) is not None
+
+
+def named_documents(conn: Connection, query: str, classes: list[str]) -> list[uuid.UUID]:
+    """The documents the question names, the best match first: a designation, then the most
+    title words. One statement over `published_chunks` with the clearance filter."""
+    asked = set(content_stems(query))
+    rows = conn.execute(
+        text(
+            "SELECT DISTINCT document_id, document_title FROM published_chunks"
+            " WHERE classification = ANY(:classes)"
+        ),
+        {"classes": classes},
+    )
+    matches: list[tuple[int, int, str, uuid.UUID]] = []
+    for row in rows:
+        by_number = any(names_designation(query, d) for d in designations(row.document_title))
+        stems = title_stems(row.document_title)
+        by_words = len(stems) >= MIN_TITLE_STEMS and all(s in asked for s in stems)
+        if by_number or by_words:
+            matches.append((-int(by_number), -len(stems), str(row.document_id), row.document_id))
+    return [match[3] for match in sorted(matches)]
+
+
 def search_passages(
+    conn: Connection,
+    *,
+    query: str,
+    clearance: str,
+    top_k: int,
+    settings: Settings,
+    query_embedding: Embeddings | None = None,
+    document_id: uuid.UUID | None = None,
+) -> list[Passage]:
+    """Best passages first; those of a document the question names lead. `conn` should belong
+    to the read-only role."""
+    found = rank_passages(
+        conn,
+        query=query,
+        clearance=clearance,
+        top_k=top_k,
+        settings=settings,
+        query_embedding=query_embedding,
+        document_id=document_id,
+    )
+    if document_id is not None or clearance not in CLEARANCES:
+        return found
+    lead: list[Passage] = []
+    for named in named_documents(conn, query, visible_classifications(clearance)):
+        lead += rank_passages(
+            conn,
+            query=query,
+            clearance=clearance,
+            top_k=top_k,
+            settings=settings,
+            query_embedding=query_embedding,
+            document_id=named,
+        )
+    if not lead:
+        return found
+    seen = {p.chunk_id for p in lead}
+    return (lead + [p for p in found if p.chunk_id not in seen])[:top_k]
+
+
+def rank_passages(
     conn: Connection,
     *,
     query: str,
