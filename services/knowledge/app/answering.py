@@ -34,7 +34,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Engine
 
 from app.audit import AuditEvent
@@ -168,10 +168,20 @@ class LessonContext(BaseModel):
     source: LessonSource | None = None
 
 
+class AnswerScope(BaseModel):
+    """The document, and optionally the page, the asker has in front of them (#228)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: uuid.UUID
+    page: int | None = Field(default=None, ge=1)
+
+
 class AnswerBody(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     language: Literal["lv", "en"] = "lv"
     context: LessonContext | None = None
+    scope: AnswerScope | None = None
 
     @field_validator("question")
     @classmethod
@@ -424,6 +434,18 @@ def grounded(
     return False
 
 
+def covers(passage: Passage, page: int) -> bool:
+    if passage.page_start is None:
+        return False
+    last = passage.page_end if passage.page_end is not None else passage.page_start
+    return passage.page_start <= page <= max(passage.page_start, last)
+
+
+def page_first(found: list[Passage], page: int) -> list[Passage]:
+    """The passages that cover `page` lead, each group in its own rank order (AST-05)."""
+    return [p for p in found if covers(p, page)] + [p for p in found if not covers(p, page)]
+
+
 def answer_question(
     ro_engine: Engine,
     gateway: Gateway,
@@ -435,9 +457,20 @@ def answer_question(
     query = body.question
     if body.context and body.context.source:
         query = f"{query} {body.context.source.section}"
+    scope = body.scope
+    top_k = settings.answer_top_k
     _, found = run_search(
-        ro_engine, gateway, settings, principal, query=query, top_k=settings.answer_top_k
+        ro_engine,
+        gateway,
+        settings,
+        principal,
+        query=query,
+        # A page ranks first among the document's passages, so look past the usual cut-off.
+        top_k=max(top_k, settings.search_candidates) if scope and scope.page else top_k,
+        document_id=scope.document_id if scope else None,
     )
+    if scope and scope.page:
+        found = page_first(found, scope.page)[:top_k]
     # ADR-0011. `found` holds only passages the caller may read, so a document above their
     # clearance decides neither the refusal nor the mode. Every retrieved passage counts, also
     # one the gates below drop: the stricter reading of "a retrieved passage".
