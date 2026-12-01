@@ -1748,8 +1748,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/test-attempts/{attempt_id}/questions/{question_id}/hints:
     post:
-      x-status: planned
-      x-planned-by: "#227"
       summary: Ask for a hint on a question of an open practice attempt, in three steps (learners only)
       description: >
         Hints exist in practice only (AST-04, PRN-07). An attempt of kind `module` or `final`

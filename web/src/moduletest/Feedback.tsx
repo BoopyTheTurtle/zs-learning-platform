@@ -102,6 +102,11 @@ export default function Feedback({ result, questions, versionId, kind = "module"
                         : t("quiz.wrong")}
                 </strong>
               </p>
+              {answer.assisted && (
+                <p className="mt-note">
+                  <span className="badge">{t("practice.assisted")}</span>
+                </p>
+              )}
               <Chosen label={t("moduleTest.yourAnswerIs")} answer={answer} question={question} />
               {answer.correct === false && answer.correct_option_ids && (
                 <Chosen label={t("moduleTest.correctAnswerIs")} answer={answer} question={question} correct />

@@ -78,6 +78,10 @@ def _used(conn: Connection, learner_id: str, test_id: UUID) -> int:
     ).scalar()
 
 
+# Hint step 3, the approved explanation: an answer given after it is assisted (#227).
+EXPLANATION_HINT = 3
+
+
 def is_practice(attempt: Row) -> bool:
     """A practice attempt (#225): outside graded tests, it names its course and no test."""
     return attempt.practice_course_id is not None
@@ -632,9 +636,16 @@ def _review_state(answer: Row, snapshot: dict[str, Any]) -> dict[str, Any]:
 
 
 def graded_answer_json(
-    answer: Row, snap: dict[str, Any], grades: list[Row], lang: str
+    answer: Row,
+    snap: dict[str, Any],
+    grades: list[Row],
+    lang: str,
+    hints_used: list[int] | None = None,
 ) -> dict[str, Any]:
-    """One answer with its grades, as the learner sees it after the test (`GradedAnswer`)."""
+    """One answer with its grades, as the learner sees it after the test (`GradedAnswer`).
+    `hints_used` holds the hint steps taken before a practice answer (#227); step 3 makes the
+    answer assisted. Outside practice there is none."""
+    steps = sorted(hints_used or [])
     history = [_grade_json(g, snap, lang) for g in grades]
     current = next((g for g in reversed(history) if g["current"]), None)
     item: dict[str, Any] = {
@@ -649,6 +660,8 @@ def graded_answer_json(
         ),
         "correct": answer.correct,
         "score": number(answer.score),
+        "hints_used": steps,
+        "assisted": EXPLANATION_HINT in steps,
         "explanation": localized(snap["explanation"], lang),
         "source": snap["source"],
         "grade": current,
@@ -680,7 +693,13 @@ def practice_answers_json(conn: Connection, attempt: Row, lang: str) -> list[dic
     answers.sort(key=lambda a: (a.created_at, questions[a.question_id].position))
     grades = _grades_by_answer(conn, [a.id for a in answers])
     return [
-        graded_answer_json(a, questions[a.question_id].snapshot, grades.get(a.id, []), lang)
+        graded_answer_json(
+            a,
+            questions[a.question_id].snapshot,
+            grades.get(a.id, []),
+            lang,
+            questions[a.question_id].hints_used,
+        )
         for a in answers
     ]
 
@@ -723,7 +742,9 @@ def result_json(
             continue  # a practice question left without an answer counts nowhere
         answer = answers[q.question_id]
         critical_missed += bool(q.snapshot["critical"]) and answer.correct is False
-        graded.append(graded_answer_json(answer, q.snapshot, grades.get(answer.id, []), lang))
+        graded.append(
+            graded_answer_json(answer, q.snapshot, grades.get(answer.id, []), lang, q.hints_used)
+        )
     pending = sum(1 for a in answers.values() if a.grade_state == "pending")
     body = {
         "attempt_id": str(attempt.id),
