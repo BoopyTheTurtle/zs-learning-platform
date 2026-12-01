@@ -377,7 +377,7 @@ def test_lrn14_grades_stored_before_partial_credit_read_as_all_or_none(pg, core_
     }
     scores = {}
     try:
-        command.downgrade(config, "drop_lesson_model")
+        command.downgrade(config, "lti_launch")
         with psycopg.connect(url, autocommit=True) as conn:
             conn.execute(
                 OLD_ROWS.format(
