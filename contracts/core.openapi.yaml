@@ -358,8 +358,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/groups/{group_id}/lti/grade-posts:
     get:
-      x-status: planned
-      x-planned-by: "#260"
       summary: The state of grade return for one group's attempts (instructors of that group only)
       description: >
         Shows what core posted, or still has to post, to the platform's gradebook for the

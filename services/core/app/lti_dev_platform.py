@@ -13,6 +13,10 @@ administrator.
 It also plays the platform's side of deep linking (#259): a link sends an instructor to the
 content picker, and the stand-in reads the tool's signed response, as a platform would, and shows
 the links it would store.
+
+And it plays a gradebook (#260): a launch of a test names a line item at the stand-in, core's
+worker asks the stand-in for a token and posts the score, and the course page shows what
+arrived. The gradebook lives in the process's memory and holds the made-up subjects only.
 """
 
 from __future__ import annotations
@@ -20,8 +24,8 @@ from __future__ import annotations
 import base64
 import html
 import json
+import secrets
 import time
-import uuid
 from functools import lru_cache
 from typing import Annotated
 from urllib.parse import urlencode
@@ -32,7 +36,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import Connection, select
 
-from app import lti, lti_deep_link, lti_keys
+from app import lti, lti_deep_link, lti_grades, lti_keys, lti_services
 from app.config import Settings, get_settings
 from app.course_tables import learning_courses, learning_modules
 from app.deps import get_conn
@@ -62,8 +66,14 @@ def issuer(tool_url: str) -> str:
     return tool_url + PATH
 
 
-def registration(tool_url: str) -> Registration:
-    """The stand-in's registration, with its public key inline: core fetches nothing."""
+def internal(settings: Settings) -> str:
+    """The stand-in's base URL as core's own worker reaches it."""
+    return settings.lti_dev_platform_internal_url.rstrip("/") + PATH
+
+
+def registration(tool_url: str, internal_url: str = "http://127.0.0.1:8001") -> Registration:
+    """The stand-in's registration, with its public key inline: core fetches no key. Its token
+    endpoint is core itself, so a returned score stays inside the process's own host."""
     return Registration(
         id=REGISTRATION_ID,
         issuer=issuer(tool_url),
@@ -71,6 +81,7 @@ def registration(tool_url: str) -> Registration:
         deployment_ids=[DEPLOYMENT_ID],
         auth_login_url=issuer(tool_url) + "/auth",
         keys=[lti_keys.public_jwk(_key().public_key())],
+        token_url=internal_url + PATH + "/token",
         roles={uri: role for role, uri in ROLES.items()},
     )
 
@@ -121,6 +132,7 @@ def course_page(
     """The stand-in's course page: one launch link per published course, module, and tool."""
     learner, staff = ("learner",), ("instructor", "content_owner")
     items: list[str] = []
+    labels: dict[str, str] = {}  # resource link ID -> what the gradebook calls the column
     courses = conn.execute(
         select(learning_courses.c.id, learning_courses.c.title)
         .where(learning_courses.c.status == "published")
@@ -143,10 +155,14 @@ def course_page(
             items.append(
                 _item(f"{label}, tests", frame, learner, target="module_test", module_id=module_id)
             )
+            labels[_link_id({"target": "module_test", "module_id": module_id})] = f"{label}, tests"
         items.append(
             _item(
                 f"Noslēguma tests: {name}", frame, learner, target="final_test", course_id=course_id
             )
+        )
+        labels[_link_id({"target": "final_test", "course_id": course_id})] = (
+            f"Noslēguma tests: {name}"
         )
         items.append(
             _item(
@@ -165,6 +181,14 @@ def course_page(
     where = ' target="tool"' if frame else ""
     add = f'<p><a href="start?deep_link=1&amp;role=instructor"{where}>Pievienot saturu</a> '
     add += "<small>(instruktors izvēlas rīka saturu, un platforma saglabā saiti)</small></p>"
+    grades = "".join(
+        f"<li>{html.escape(labels.get(link, link))} · {html.escape(user)}: "
+        f"{html.escape(_shown(score))}</li>"
+        for (link, user), score in sorted(_gradebook.items())
+    )
+    add += "<h2>Vērtējumu žurnāls</h2>" + (
+        f"<ul>{grades}</ul>" if grades else "<p><small>Vēl nav neviena vērtējuma.</small></p>"
+    )
     switch = (
         '<a href="course">Atvērt saites šajā cilnē</a>'
         if frame
@@ -237,6 +261,7 @@ def authorize(
     if role not in ROLES:
         raise HTTPException(status_code=400, detail="unknown role")
     now = int(time.time())
+    custom = hint.get("custom") if isinstance(hint.get("custom"), dict) else {}
     claims = {
         "iss": issuer(settings.lti_tool_url),
         "aud": CLIENT_ID,
@@ -248,12 +273,18 @@ def authorize(
         lti.CLAIM + "version": lti.LTI_VERSION,
         lti.CLAIM + "deployment_id": DEPLOYMENT_ID,
         lti.CLAIM + "target_link_uri": redirect_uri,
-        lti.CLAIM + "resource_link": {"id": uuid.uuid4().hex},
+        lti.CLAIM + "resource_link": {"id": _link_id(custom)},
         lti.CLAIM + "roles": [ROLES[role]],
         lti.CLAIM + "context": CONTEXT,
         lti.CLAIM + "custom": hint.get("custom"),
         lti.CLAIM + "launch_presentation": {"locale": str(hint.get("locale"))[:10]},
     }
+    if custom.get("target") in ("module_test", "final_test"):
+        # A test has a gradebook column: the tool posts the score to this line item (#260).
+        claims[lti_grades.ENDPOINT_CLAIM] = {
+            "scope": [lti_grades.SCOPE_SCORE],
+            "lineitem": f"{internal(settings)}/lineitems/{_link_id(custom)}",
+        }
     if hint.get("deep_link") is True:
         # The instructor asks to add content: the tool shows its picker and answers the
         # return URL below.
@@ -315,3 +346,73 @@ async def deep_link_return(settings: DevSettings, request: Request) -> str:
         f"kursā.</p><ul>{''.join(links)}</ul>"
         '<p><a href="course">Atpakaļ uz kursu</a></p></body></html>'
     )
+
+
+# --- the gradebook (#260) --------------------------------------------------------------------
+
+TOKEN_TTL_S = 600
+MAX_GRADES = 500
+
+_tokens: dict[str, float] = {}  # token -> when it expires (monotonic)
+_gradebook: dict[tuple[str, str], dict] = {}  # (resource link ID, subject) -> the last score
+
+
+def _link_id(custom: dict) -> str:
+    """One resource link per page: the same link every time, as a platform's stored link is."""
+    parts = [str(custom.get(key) or "") for key in ("target", "course_id", "module_id")]
+    return "-".join(part for part in parts if part)[:200] or "link"
+
+
+def _shown(score: dict) -> str:
+    if score.get("gradingProgress") != "FullyGraded":
+        return "gaida vērtējumu"
+    return f"{score.get('scoreGiven')} no {score.get('scoreMaximum')}"
+
+
+@router.post(PATH + "/token")
+async def token(settings: DevSettings, request: Request) -> dict:
+    """The platform's token endpoint: a client-credentials grant that the tool's key signed."""
+    form = await form_fields(request)
+    try:
+        jwt.decode(
+            form.get("client_assertion", ""),
+            lti_keys.signing_key(settings).public_key(),
+            algorithms=["RS256"],
+            audience=internal(settings) + "/token",
+            issuer=CLIENT_ID,
+        )
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status_code=401, detail="invalid_client") from exc
+    if form.get("grant_type") != "client_credentials":
+        raise HTTPException(status_code=400, detail="unsupported_grant_type")
+    if form.get("client_assertion_type") != lti_services.ASSERTION_TYPE:
+        raise HTTPException(status_code=400, detail="invalid_request")
+    now = time.monotonic()
+    for old in [value for value, expires in _tokens.items() if expires < now]:
+        del _tokens[old]
+    issued = secrets.token_urlsafe(32)
+    _tokens[issued] = now + TOKEN_TTL_S
+    return {
+        "access_token": issued,
+        "token_type": "Bearer",
+        "expires_in": TOKEN_TTL_S,
+        "scope": form.get("scope", ""),
+    }
+
+
+@router.post(PATH + "/lineitems/{link_id}/scores", status_code=204)
+async def scores(link_id: str, _: DevSettings, request: Request) -> None:
+    """The platform's score endpoint: keep the last score of a subject in the link's column."""
+    bearer = request.headers.get("authorization", "").removeprefix("Bearer ")
+    if _tokens.get(bearer, 0) < time.monotonic():
+        raise HTTPException(status_code=401, detail="invalid_token")
+    try:
+        score = json.loads(await request.body())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="bad score") from exc
+    if not isinstance(score, dict) or not isinstance(score.get("userId"), str):
+        raise HTTPException(status_code=400, detail="bad score")
+    if len(_gradebook) >= MAX_GRADES:
+        _gradebook.clear()
+    kept = ("scoreGiven", "scoreMaximum", "gradingProgress", "activityProgress", "timestamp")
+    _gradebook[(link_id[:200], score["userId"][:100])] = {key: score.get(key) for key in kept}

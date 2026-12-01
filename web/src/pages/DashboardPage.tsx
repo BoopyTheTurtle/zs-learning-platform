@@ -6,6 +6,7 @@ import type { Group } from "../auth/types";
 import { useCoreGet } from "../auth/useCoreGet";
 import { useCorePoll } from "../auth/useCorePoll";
 import type { CourseProgress } from "../courses/types";
+import GradeReturnPanel from "../dashboard/GradeReturnPanel";
 import { GroupFloorControl, LearnerLevelControl } from "../dashboard/LevelControls";
 import type { DashboardCourse, DashboardLearner, GroupDashboard, InstructorRecommendation, ModuleRef } from "../dashboard/types";
 import { displayCode, localized } from "../ui/code";
@@ -273,6 +274,7 @@ export default function DashboardPage() {
       {groups.state === "error" && <p role="alert">{t("errors.generic")}</p>}
       {groups.state === "ready" && mine.length === 0 && <p className="muted">{t("groups.none")}</p>}
       {selected && <Board key={selected} groupId={selected} />}
+      {selected && <GradeReturnPanel key={`grades-${selected}`} groupId={selected} />}
     </>
   );
 }

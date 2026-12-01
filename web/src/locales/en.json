@@ -1049,5 +1049,39 @@
         "other": "The choice failed to go through. Try again."
       }
     }
+  },
+  "gradeReturn": {
+    "title": "Grades in the learning platform",
+    "note": "Test results that the system hands to the learning platform's gradebook. It hands over a result in percent, not a statement of competence.",
+    "sent_zero": "Sent: {{count}}",
+    "sent_one": "Sent: {{count}}",
+    "sent_other": "Sent: {{count}}",
+    "pending_zero": "Waiting: {{count}}",
+    "pending_one": "Waiting: {{count}}",
+    "pending_other": "Waiting: {{count}}",
+    "failed_zero": "Failed: {{count}}",
+    "failed_one": "Failed: {{count}}",
+    "failed_other": "Failed: {{count}}",
+    "failedNote": "Some grades failed to reach the platform, and the system has stopped trying. Check the result in the platform's gradebook or contact the administrator.",
+    "awaiting": "Awaiting a grade",
+    "col": {
+      "learner": "Learner",
+      "score": "Result",
+      "state": "State",
+      "tries": "Tries",
+      "reason": "Reason",
+      "lastTry": "Last try"
+    },
+    "state": {
+      "pending": "Waiting to be sent",
+      "sent": "Sent",
+      "failed": "Failed"
+    },
+    "error": {
+      "platform_unreachable": "The platform cannot be reached",
+      "token_refused": "The platform refused access",
+      "line_item_missing": "The platform's gradebook has no column for this test",
+      "score_refused": "The platform refused the grade"
+    }
   }
 }

@@ -10,11 +10,15 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from app import lti_dev_platform
+from app import lti_dev_platform, lti_grades, lti_services
 from app.config import Settings, get_settings
 from app.main import app
+from tests import courses_helpers
 from tests.conftest import PASSWORD, SECRET
+from tests.dashboard_helpers import build_course, take
 from tests.lti_platform import TOOL_URL, WEB_URL, code_of
+
+catalog = courses_helpers.catalog
 
 BASE = "/v1/dev/lti-platform"
 MODULE = "5d2a9f64-3f3b-4c8e-8a57-6c1d2e9b7f22"
@@ -200,3 +204,60 @@ def test_sec02_without_the_switch_the_return_url_does_not_exist(db_app):
     off = Settings(env="dev", jwt_secret=SECRET, dev_user_password=PASSWORD)
     app.dependency_overrides[get_settings] = lambda: off
     assert TestClient(db_app).post(f"{BASE}/deep-link-return", data={"JWT": "x"}).status_code == 404
+
+
+# --- a returned score (#260) -----------------------------------------------------------------
+
+
+def to_itself(client: TestClient):
+    """Core's outbound seam, wired to core itself: the stand-in's endpoints answer in-process."""
+
+    def http(method, url, headers, form, body):
+        internal = "http://127.0.0.1:8001"
+        assert url.startswith(internal + BASE), url
+        answer = client.request(method, url[len(internal) :], headers=headers, data=form, json=body)
+        return lti_services.Reply(answer.status_code, answer.json() if answer.content else None)
+
+    return http
+
+
+def test_int03_a_score_returns_to_the_stand_in_platforms_gradebook(
+    client, db_app, core_engine, login_as, catalog
+):
+    lti_services.forget_tokens()
+    course = build_course(login_as("instructor1"), login_as("owner1"), [[["a"], ["b"]]])
+    app.dependency_overrides[get_settings] = lambda: settings()  # the logins above reset it
+    module = course.modules[0]
+    link = {"target": "module_test", "module_id": module["id"]}
+    run_launch(client, role="instructor", **link)  # assigns the course to the platform's group
+    launched = run_launch(client, role="learner", **link)
+    session = client.post("/v1/lti/session", json={"code": code_of(launched)}).json()
+    learner = TestClient(db_app, headers={"Authorization": f"Bearer {session['access_token']}"})
+    assert "Vēl nav neviena vērtējuma" in client.get(f"{BASE}/course").text
+
+    take(learner, module["test_id"], wrong=course.questions[0][:1])
+    sent = lti_grades.send_due(core_engine, settings(), to_itself(client))
+    assert sent == {"sent": 1, "retry": 0, "failed": 0}
+    page = client.get(f"{BASE}/course").text
+    assert "1. modulis: Modulis 1, tests · demo-learner-1: 50 no 100" in page
+    lti_services.forget_tokens()
+
+
+def test_sec02_the_stand_ins_gradebook_takes_no_score_without_its_own_token(client):
+    score = {"userId": "demo-learner-1", "scoreGiven": 100, "scoreMaximum": 100}
+    url = f"{BASE}/lineitems/some-link/scores"
+    assert client.post(url, json=score).status_code == 401
+    assert (
+        client.post(url, json=score, headers={"Authorization": "Bearer guess"}).status_code == 401
+    )
+    forged = jwt.encode({"iss": lti_dev_platform.CLIENT_ID}, SECRET, algorithm="HS256")
+    form = {"grant_type": "client_credentials", "client_assertion": forged}
+    assert client.post(f"{BASE}/token", data=form).status_code == 401
+
+
+def test_sec02_without_the_switch_the_gradebook_does_not_exist(db_app):
+    off = Settings(env="dev", jwt_secret=SECRET, dev_user_password=PASSWORD)
+    app.dependency_overrides[get_settings] = lambda: off
+    client = TestClient(db_app)
+    assert client.post(f"{BASE}/token", data={}).status_code == 404
+    assert client.post(f"{BASE}/lineitems/x/scores", json={}).status_code == 404

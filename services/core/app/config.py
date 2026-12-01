@@ -103,6 +103,15 @@ class Settings(BaseSettings):
     # A stand-in platform for demos (#258, `app.lti_dev_platform`): a page of launch links and
     # its own registration. `dev` only; any other deployment refuses to start with it.
     lti_dev_platform: bool = False
+    # Where core reaches itself, for the stand-in's token and score endpoints (#260): core's
+    # worker posts scores to its own process, never through the browser's address.
+    lti_dev_platform_internal_url: str = "http://127.0.0.1:8001"
+    # The worker of the LTI services (#260, `app.lti_worker`): every so many seconds core sends
+    # the scores that wait in the outbox. 0 turns the loop off; `python -m app.lti_worker` then
+    # runs one pass by hand. The loop starts only when a registration exists.
+    lti_worker_interval_s: int = Field(default=60, ge=0)
+    # After this many failed tries a score post is `failed` and waits for no further retry.
+    lti_grade_max_tries: int = Field(default=6, ge=1, le=20)
 
     @field_validator("lti_registrations", mode="before")
     @classmethod
@@ -125,7 +134,9 @@ class Settings(BaseSettings):
 
             self.lti_registrations = [
                 *self.lti_registrations,
-                lti_dev_platform.registration(self.lti_tool_url),
+                lti_dev_platform.registration(
+                    self.lti_tool_url, self.lti_dev_platform_internal_url.rstrip("/")
+                ),
             ]
         lti_config.check(
             self.lti_registrations,

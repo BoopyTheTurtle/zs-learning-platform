@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -22,6 +22,8 @@ DEFAULT_ROLES = {
     LIS_MEMBERSHIP + "Learner": "learner",
     LIS_MEMBERSHIP + "Instructor": "instructor",
 }
+
+HOST_PATTERN = r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(:[0-9]{1,5})?$"
 
 # `medical_reviewer` is absent on purpose: a launch never grants it.
 MappedRole = Literal["learner", "instructor", "content_owner", "admin"]
@@ -49,6 +51,10 @@ class Registration(BaseModel):
     keys: list[dict[str, Any]] = []
     # The platform's access-token endpoint, for grade return and roster sync (#260, #261).
     token_url: str | None = None
+    # Further hosts (`host` or `host:port`) of the platform's grade and roster services, when
+    # they sit on another host than the issuer and the three URLs above. Core calls no service
+    # endpoint outside these hosts (`app.lti_services.allowed_hosts`).
+    service_hosts: list[Annotated[str, Field(pattern=HOST_PATTERN)]] = []
     roles: dict[str, MappedRole] = DEFAULT_ROLES
     presentation: Literal["frame", "new_tab"] = "frame"
 

@@ -15,6 +15,8 @@ The tool is off until a registration exists. With none, every `/v1/lti` route an
 | `CORE_LTI_PRIVATE_KEY_FILE` | Path of our RSA signing key, a PEM file |
 | `CORE_LTI_PRIVATE_KEY` | The same key as PEM text, for a secret store that gives variables only |
 | `CORE_LTI_RETIRED_PUBLIC_KEYS_FILE` | A PEM file of public keys we stopped signing with; they stay in our key set |
+| `CORE_LTI_WORKER_INTERVAL_S` | Seconds between two passes of the worker that sends scores to the platform. Default 60; 0 turns the loop off |
+| `CORE_LTI_GRADE_MAX_TRIES` | Tries before a score post is `failed`. Default 6 |
 
 Core refuses to start when a registration exists and a URL is missing, when two registrations share an `id` or share `issuer` and `client_id`, or when `CORE_ENV` is not `dev` and no signing key is set.
 
@@ -42,6 +44,8 @@ Core refuses to start when a registration exists and a URL is missing, when two 
 - `id` is our own short name, in lower-case letters, digits, `-`, and `_`. Users, groups, and audit entries carry it. Keep it for the life of the registration.
 - `roles` maps an LTI role URI to `learner`, `instructor`, `content_owner`, or `admin`. A role outside the table maps to nothing, and a launch with no mapped role is refused (`lti_no_role`). Without `roles`, the table holds the two lines above. No line can map to `medical_reviewer`.
 - `presentation` is `frame` (default) or `new_tab`.
+- `token_url` is where core asks for an access token before it calls the platform's grade service. Without it no score returns.
+- `service_hosts` lists further hosts of the platform's services, each as `host` or `host:port`, for a platform whose grade service sits on another host than the URLs above. See "Which addresses core calls".
 - `keys` may replace `key_set_url`: a list of the platform's public keys as JWKs. Core then makes no call to the platform to verify a launch.
 - Every URL must be reachable inside the deployment's own networks (closed mode, ADR-0009). Core fetches `key_set_url` and caches the answer for five minutes.
 
@@ -73,6 +77,42 @@ A learner sees a course only when the course is assigned to the learner's group.
 
 So after adding a link, the instructor opens it once. From then on every member of the platform's course sees the course. An instructor removes the assignment on the course's administration page.
 
+## A test result returns to the gradebook (grade return)
+
+A platform that supports Assignment and Grade Services 2.0 names a gradebook column (a line item) in the launch of a link. Core keeps it for each link that opens a module test or a final test. When a learner who came from the platform submits such a test, core posts the result to that column: the platform's own subject ID of the learner, the percent as a score out of 100, and the time. While a written answer awaits an instructor's grade, the post says `Pending` and carries no score. When the instructor grades or overrides, core posts the final score. Practice posts nothing. The post states a result; it certifies no competence.
+
+No name, no answer text, and no ID of ours leaves core in a post.
+
+A test that two links of one platform course open posts to both columns. A learner who signed in on our own page posts nothing.
+
+Core never calls the platform while a learner submits. It writes the score to an outbox, and a worker inside core sends it:
+
+- The worker runs every `CORE_LTI_WORKER_INTERVAL_S` seconds. It starts with core when a registration exists and the interval is above 0.
+- A failed post waits 1 minute, then 5 minutes, 15 minutes, 1 hour, and 4 hours. After `CORE_LTI_GRADE_MAX_TRIES` tries it is `failed` and core stops trying.
+- The instructor sees pending and failed posts on the group dashboard, under "Vērtējumi mācību platformā". The route is `GET /v1/groups/{group_id}/lti/grade-posts`.
+- Each sent score writes `lti.score` to the audit log.
+
+To send the due scores by hand, for example after the platform came back, run one pass in the core container:
+
+```bash
+uv run --no-dev python -m app.lti_worker          # every kind of work, once
+uv run --no-dev python -m app.lti_worker grades   # only the scores
+```
+
+The command prints the counts, for example `{"grades": {"sent": 3, "retry": 0, "failed": 0}}`. A `failed` post is not tried again; the next score of that attempt starts a new post.
+
+The codes of a failed try: `platform_unreachable` (no answer, or a server error), `token_refused` (the token endpoint or the grade service refused our credentials: check `client_id`, `token_url`, and that the platform holds our key set URL), `line_item_missing` (the platform has no such column, or its address is outside the registration's hosts), `score_refused` (the platform refused the score itself).
+
+## Which addresses core calls
+
+Core starts calls to a platform for three things only: the key set (`key_set_url`), an access token (`token_url`), and the grade service whose address a launch names. A launch is signed, but its content comes from the platform, so core checks every service address before it keeps or calls it:
+
+- The address must be `http` or `https` and sit on a host of the registration: the host of `issuer`, `auth_login_url`, `key_set_url`, or `token_url`, or a host listed in `service_hosts`. Host and port must both match.
+- A launch that names a grade service on any other host still opens its page, but core keeps no line item for it and writes `lti.service_refused` to the audit log.
+- Core checks again before each call, checks the address of a line item the platform returns, and follows no redirect.
+
+So a forged or mistaken launch cannot point core at another address, inside or outside the deployment. In closed mode the platform sits on the internal network and core has no route out (ADR-0009).
+
 ## The web app in launched mode
 
 A launch ends at `<CORE_LTI_WEB_URL>/lti/launched`. The web app trades the launch's single-use code for a session and opens the target page. In that tab it shows no sign-in page, no navigation, and no language switch of its own, and it uses the language of the launch. One build serves both modes: a tab that no platform launched is the standalone app.
@@ -89,11 +129,13 @@ A launched learner sees a course only when the course is assigned to the launch'
 
 The link "Pievienot saturu" on that page plays deep linking: it sends an instructor to the picker, and the stand-in shows the links a platform would store. It stores none itself.
 
+The stand-in also keeps a gradebook. Launch a module test as a learner and submit it; within a minute the course page lists the score under "Vērtējumu žurnāls". Core's worker posts the score to core's own stand-in at `CORE_LTI_DEV_PLATFORM_INTERNAL_URL` (default `http://127.0.0.1:8001`, core's own port). The gradebook lives in memory and empties at a restart.
+
 Core refuses `CORE_LTI_DEV_PLATFORM` when `CORE_ENV` is not `dev`.
 
 ## The signing key
 
-The key signs what the tool sends to a platform (deep-linking responses, grade return, roster sync). It is a deployment secret and never enters git.
+The key signs what the tool sends to a platform: deep-linking responses, and the request for an access token before grade return and roster sync. It is a deployment secret and never enters git.
 
 1. Generate it on the deployment host: `openssl genrsa -out lti-tool-key.pem 2048`.
 2. Give core the file through a secret mount and set `CORE_LTI_PRIVATE_KEY_FILE` to its path. Only core's user may read it.

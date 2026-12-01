@@ -1,23 +1,27 @@
 """Routes of the LTI 1.3 tool (#257): login initiation, launch, session exchange, our key set.
 
-None takes a bearer token: the platform's signed id token is the credential. With no
-registration configured every route answers 404 `lti_disabled` and writes nothing.
+None of those four takes a bearer token: the platform's signed id token is the credential. With
+no registration configured every `/v1/lti` route answers 404 `lti_disabled` and writes nothing.
+
+Two routes take our own session: the deep-linking response (#259) and an instructor's view of
+grade return (#260).
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import parse_qs
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
 
-from app import lti, lti_deep_link, lti_keys
+from app import lti, lti_deep_link, lti_grades, lti_keys
 from app.config import Settings, get_settings
 from app.deps import get_conn
 from app.errors import DomainError
 from app.identity import Principal, require_roles
+from app.visibility import instructed_group
 
 router = APIRouter()
 
@@ -157,3 +161,15 @@ def deep_link_response(
     """The signed answer to the caller's deep-linking request (#259)."""
     items = [item.model_dump() for item in body.items]
     return lti_deep_link.respond(conn, settings, principal, str(body.deep_link_id), items)
+
+
+@router.get("/v1/groups/{group_id}/lti/grade-posts")
+def grade_posts(
+    group_id: Annotated[str, Depends(instructed_group)],
+    conn: Conn,
+    state: Annotated[Literal["pending", "sent", "failed"] | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[dict]:
+    """What core posted, or still has to post, to the platform's gradebook for one group (#260).
+    It reads the outbox and calls no platform."""
+    return lti_grades.posts_of_group(conn, group_id, state, limit)

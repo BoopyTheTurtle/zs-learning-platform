@@ -1,10 +1,21 @@
-"""Tables of the LTI 1.3 tool (#257). The migration `lti_launch` creates them.
+"""Tables of the LTI 1.3 tool (#257). The migration `lti_launch` creates them, and
+`lti_grade_return` those of grade return (#260).
 
 No column holds a name or an e-mail address (ADR-0012). `lti_identities` keeps the platform's
 issuer and subject, which is all core knows about where a launched user came from.
 """
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Table, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.db import SCHEMA, metadata
@@ -73,4 +84,60 @@ lti_deep_link_requests = Table(
     Column("accept_multiple", Boolean, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("used_at", DateTime(timezone=True)),
+)
+
+# The grade-service endpoint a launch named for one resource link and one of our tests (#260):
+# where scores of that test go. `group_id` is the group of the launch's context.
+lti_line_items = Table(
+    "lti_line_items",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("registration_id", Text, nullable=False),
+    Column("group_id", Text, ForeignKey(f"{SCHEMA}.groups.id", ondelete="CASCADE")),
+    Column("resource_link_id", Text, nullable=False),
+    Column("test_id", UUID(as_uuid=True), nullable=False),
+    Column("lineitems_url", Text),
+    Column("lineitem_url", Text),
+    Column("scopes", JSONB, nullable=False),  # a list of scope URIs
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint(
+        "registration_id", "resource_link_id", "test_id", name="uq_lti_line_items_link_test"
+    ),
+)
+
+# The outbox of grade return (#260): one score core has to post, or has posted. A post that is
+# still `pending` takes a newer score in place (`revision` counts those changes); after `sent`
+# or `failed` a newer score is a new row.
+lti_grade_posts = Table(
+    "lti_grade_posts",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "line_item_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.lti_line_items.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "attempt_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_test_attempts.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("test_id", UUID(as_uuid=True), nullable=False),
+    Column(
+        "learner_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False
+    ),
+    Column("group_id", Text, ForeignKey(f"{SCHEMA}.groups.id", ondelete="CASCADE")),
+    Column("score_percent", Integer),  # null while the attempt awaits review
+    Column("grading_progress", Text, nullable=False),  # 'Pending' or 'FullyGraded'
+    Column("revision", Integer, nullable=False, server_default="0"),
+    Column("state", Text, nullable=False, server_default="pending"),  # pending, sent, failed
+    Column("tries", Integer, nullable=False, server_default="0"),
+    Column("next_try_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("last_tried_at", DateTime(timezone=True)),
+    Column("last_error", Text),  # a code of the contract's `LtiGradePost.last_error`
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("sent_at", DateTime(timezone=True)),
 )
