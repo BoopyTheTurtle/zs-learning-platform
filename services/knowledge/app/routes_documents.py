@@ -349,6 +349,17 @@ def _publish(
     finally:
         ingested.close()  # the temporary page images
     published = doc_versions[0]
+    coverage = ingested.coverage
+    if coverage is not None and coverage.warnings:
+        # The version publishes anyway (#268). The numbers are stored on it.
+        log.warning(
+            "coverage warning for version %s: %s (extracted %d, indexed %d, empty pages %s)",
+            version_id,
+            ",".join(coverage.warnings),
+            coverage.chars_extracted,
+            coverage.chars_indexed,
+            list(coverage.empty_pages),
+        )
     audit_publication(
         sink,
         principal.sub,

@@ -103,6 +103,11 @@ versions = Table(
     Column("rejected_at", DateTime(timezone=True)),
     Column("rejected_by", Text),
     Column("reject_reason", Text),  # a code from REJECT_REASONS, never free text
+    # What ingestion counted (DOC-10). Null on a version stored before the count existed.
+    Column("sections", BigInteger),
+    Column("chars_extracted", BigInteger),  # characters other than whitespace
+    Column("chars_indexed", BigInteger),
+    Column("empty_pages", ARRAY(Integer)),  # pages with no text
     UniqueConstraint("document_id", "version_number", name="uq_versions_document_number"),
     UniqueConstraint("document_id", "sha256", name="uq_versions_document_sha256"),
     CheckConstraint("version_number >= 1", name="ck_versions_number"),
@@ -146,6 +151,9 @@ chunks = Table(
     Column("tsv_index", TSVECTOR),
     Column("tsv_folded", TSVECTOR),
     Column("tsv_stem", TSVECTOR),  # stems of the folded words (app/stemmer.py); search matches it
+    # The numbered unit the chunk belongs to; windows of one unit share it (#268). Null on a
+    # chunk stored before unit chunking.
+    Column("unit_id", Text),
     UniqueConstraint("version_id", "ordinal", name="uq_chunks_version_ordinal"),
     CheckConstraint(_in("classification", CLASSIFICATIONS), name="ck_chunks_classification"),
     Index("ix_chunks_document", "document_id"),

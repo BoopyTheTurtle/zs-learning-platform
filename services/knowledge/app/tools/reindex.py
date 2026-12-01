@@ -9,6 +9,10 @@ version it rebuilds the index text and the keyword vectors of the chunks and rep
 embeddings, computed from the index text. A chunk keeps its id, its text, and its
 classification; no version changes status, and nothing is published, withdrawn, or reclassified.
 
+It does not chunk again. A chunk keeps the boundaries it was cut with, so a document stored before
+unit chunking (#268) keeps its old chunks, with no `unit_id`, until its file is uploaded again as
+a new version.
+
 One version is one transaction. A version the gateway cannot embed stays exactly as it was and
 is reported; the run goes on and exits 1. A second run writes the same index again, so the
 command is safe to repeat. Each version is embedded under its document's classification, and the
