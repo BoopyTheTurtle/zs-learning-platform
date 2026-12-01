@@ -1,8 +1,11 @@
+import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.embedding_store import EmbeddingTableError
 from app.routes_answer import build_answer_router
 from app.routes_documents import build_router
 from app.routes_index import build_index_router
@@ -17,6 +20,24 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="knowledge", version="0.1.0", lifespan=lifespan)
+log = logging.getLogger("knowledge.main")
+
+
+@app.exception_handler(EmbeddingTableError)
+def embedding_table_missing(_: Request, exc: EmbeddingTableError) -> JSONResponse:
+    """The gateway's embedding model has no table (#253): the operator swapped the model and has
+    not built its table yet. The write rolled back; nothing is stored or published."""
+    log.error("embedding refused: %s", exc)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": {
+                "code": "embedding_unavailable",
+                "message": "The embedding model is unavailable. Try again later.",
+            }
+        },
+    )
+
 
 # Roles that may change what the knowledge base serves. The AI service principal is absent
 # on purpose: AI reads, humans write (ADR-0003).

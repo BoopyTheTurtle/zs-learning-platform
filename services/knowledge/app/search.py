@@ -16,6 +16,7 @@ list of titles reads `published_chunks` with the same clearance filter, so a doc
 caller's clearance is never named and changes nothing (SEC-03).
 """
 
+import logging
 import re
 import uuid
 from dataclasses import dataclass
@@ -23,9 +24,10 @@ from dataclasses import dataclass
 from sqlalchemy import Connection, text
 
 from app.config import Settings
+from app.embedding_store import active_config, vector_literal
 from app.gateway import Embeddings
 from app.identity import CLEARANCES
-from app.repo import vector_literal, visible_classifications
+from app.repo import visible_classifications
 from app.scope import fold
 from app.stemmer import stem as stem_word
 
@@ -279,6 +281,105 @@ def named_documents(conn: Connection, query: str, classes: list[str]) -> list[uu
     return [match[3] for match in sorted(matches)]
 
 
+log = logging.getLogger("knowledge.search")
+
+# The dense half (#253). The nearest chunks come from the approximate (HNSW) index of the active
+# embedding table, through the alias `active_embeddings`. That statement returns chunk ids and
+# distances, no text; the next one keeps the ids the caller may read, with the clearance filter.
+# When too few survive, the index is asked for more, up to the most it returns in one scan; when
+# that is still too few, an exact scan over the readable chunks answers. A low-clearance caller
+# therefore gets as full a page as the exact scan gives (SEC-03).
+OVERFETCH = 4  # candidates per wanted result, and the growth of each further round
+MIN_CANDIDATES = 40  # pgvector's default hnsw.ef_search
+MAX_CANDIDATES = 1000  # the largest hnsw.ef_search pgvector accepts
+DISTANCE = "embedding OPERATOR(public.<=>) CAST(:q AS public.vector)"
+NEAREST_SQL = (
+    f"SELECT chunk_id, {DISTANCE} AS distance FROM active_embeddings ORDER BY {DISTANCE} LIMIT :m"
+)
+READABLE_SQL = (
+    "SELECT chunk_id FROM published_chunks"
+    " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
+    " AND (CAST(:doc AS uuid) IS NULL OR document_id = CAST(:doc AS uuid))"
+)
+# `+ 0` keeps the planner off the index, so the scan is exact over every readable chunk.
+EXACT_SQL = (
+    f"SELECT p.chunk_id, e.{DISTANCE} AS distance"
+    " FROM published_chunks p JOIN active_embeddings e ON e.chunk_id = p.chunk_id"
+    " WHERE p.classification = ANY(:classes)"
+    " AND (CAST(:doc AS uuid) IS NULL OR p.document_id = CAST(:doc AS uuid))"
+    f" ORDER BY (e.{DISTANCE}) + 0, p.chunk_id LIMIT :n"
+)
+
+
+def exact_ranking(
+    conn: Connection,
+    vector: str,
+    *,
+    classes: list[str],
+    limit: int,
+    document_id: uuid.UUID | None = None,
+) -> list[tuple[uuid.UUID, float]]:
+    """The nearest readable chunks by an exact scan, nearest first, as (chunk id, similarity)."""
+    rows = conn.execute(
+        text(EXACT_SQL), {"q": vector, "classes": classes, "doc": document_id, "n": limit}
+    )
+    return [(row.chunk_id, 1.0 - float(row.distance)) for row in rows]
+
+
+def dense_ranking(
+    conn: Connection,
+    query_embedding: Embeddings,
+    *,
+    classes: list[str],
+    limit: int,
+    ef_search: int = 100,
+    document_id: uuid.UUID | None = None,
+) -> list[tuple[uuid.UUID, float]]:
+    """The `limit` chunks nearest the query that the caller may read, nearest first, as (chunk
+    id, similarity). Empty when the query's model or size is not the active table's: during a
+    model swap, search runs on keywords alone."""
+    config = active_config(conn)
+    query = query_embedding.vectors[0]
+    if config is None:
+        return []
+    if (query_embedding.model, len(query)) != (config.model_id, config.dimensions):
+        log.warning(
+            "dense search skipped: the query embedding is %r (%d dimensions), the active"
+            " embedding table holds %r (%d dimensions)",
+            query_embedding.model,
+            len(query),
+            config.model_id,
+            config.dimensions,
+        )
+        return []
+    vector = vector_literal(query)
+    exact = {"classes": classes, "limit": limit, "document_id": document_id}
+    if document_id is not None:  # one document: its chunks are few, and the index sees all
+        return exact_ranking(conn, vector, **exact)
+    wanted = min(max(limit * OVERFETCH, MIN_CANDIDATES), MAX_CANDIDATES)
+    while True:
+        # The index examines `hnsw.ef_search` candidates per scan and returns no more than that.
+        # The setting holds for this transaction only.
+        ef = min(max(wanted, ef_search), MAX_CANDIDATES)
+        conn.execute(text("SELECT set_config('hnsw.ef_search', :ef, true)"), {"ef": str(ef)})
+        near = conn.execute(text(NEAREST_SQL), {"q": vector, "m": wanted}).all()
+        readable = set(
+            conn.execute(
+                text(READABLE_SQL),
+                {"ids": [row.chunk_id for row in near], "classes": classes, "doc": None},
+            ).scalars()
+        )
+        found = sorted(
+            ((row.chunk_id, float(row.distance)) for row in near if row.chunk_id in readable),
+            key=lambda pair: (pair[1], str(pair[0])),
+        )
+        if len(found) >= limit:
+            return [(cid, 1.0 - distance) for cid, distance in found[:limit]]
+        if len(near) < wanted or wanted >= MAX_CANDIDATES:
+            return exact_ranking(conn, vector, **exact)
+        wanted = min(wanted * OVERFETCH, MAX_CANDIDATES)
+
+
 def search_passages(
     conn: Connection,
     *,
@@ -338,22 +439,18 @@ def rank_passages(
     base = {"classes": classes, "doc": document_id, "n": limit}
 
     dense: dict[uuid.UUID, float] = {}
-    dense_order: list[uuid.UUID] = []
     if query_embedding is not None and query_embedding.vectors:
-        vector = vector_literal(query_embedding.vectors[0])
-        rows = conn.execute(
-            text(
-                "SELECT chunk_id, 1 - (embedding OPERATOR(public.<=>) CAST(:q AS public.vector))"
-                " AS similarity FROM published_chunks"
-                f" WHERE classification = ANY(:classes) AND embedding_model = :model {scope}"
-                " ORDER BY embedding OPERATOR(public.<=>) CAST(:q AS public.vector), chunk_id"
-                " LIMIT :n"
-            ),
-            {**base, "q": vector, "model": query_embedding.model},
+        dense = dict(
+            dense_ranking(
+                conn,
+                query_embedding,
+                classes=classes,
+                limit=limit,
+                ef_search=settings.search_ef,
+                document_id=document_id,
+            )
         )
-        for row in rows:
-            dense[row.chunk_id] = float(row.similarity)
-            dense_order.append(row.chunk_id)
+    dense_order = list(dense)
 
     # A chunk matches when the folded query meets its folded vector; every word that matches as
     # written matches folded too. The rank adds the two, so text as written leads text that

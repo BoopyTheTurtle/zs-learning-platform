@@ -29,7 +29,15 @@ class Settings(BaseSettings):
     # Indexing and search. Model names stay in the gateway: the service records the embedding
     # model the gateway reports and filters on it (principle 3).
     embed_batch_size: int = 16
+    # The length of every vector the configured embedding model returns. Each embedding model
+    # gets its own table with a column of this fixed size and an approximate index (#253). A
+    # vector of another length is refused, never cut or padded. No default: the operator sets
+    # the size of the model the gateway serves. 2000 is the most the index takes.
+    embedding_dimensions: int = Field(ge=1, le=2000)
     search_candidates: int = 20  # per ranker, before fusion
+    # How many candidates the approximate index examines per dense search (pgvector's
+    # `hnsw.ef_search`, 1 to 1000). More finds more of the true nearest chunks and takes longer.
+    search_ef: int = Field(default=100, ge=1, le=1000)
     # What a query is classed as when the gateway decides where it may go. Learner free text
     # stays on the local model (SEC-23): the default is `restricted`. A showcase operator who
     # scripts the questions sets `public` (ADR-0014).

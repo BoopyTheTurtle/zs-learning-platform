@@ -33,7 +33,7 @@ def test_rag01_a_version_left_in_review_is_not_retrievable_until_approved(index_
     result = upload(BLEEDING)
     leave_in_review(index_env, result["version"]["id"])  # from before upload published
     assert texts(search("žņaugs")) == []
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == 0
 
     approved = approve(result["version"]["id"])
     assert approved.status_code == 200, approved.text
@@ -46,9 +46,11 @@ def test_rag01_publication_embeds_every_chunk_through_the_gateway(index_env):
     upload(BLEEDING)
     chunks = count(index_env, "SELECT count(*) FROM chunks")
     assert chunks >= 2
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == chunks
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == chunks
     with index_env.engine.connect() as conn:
-        row = conn.execute(text("SELECT model_id, dimensions FROM chunk_embeddings")).first()
+        row = conn.execute(
+            text("SELECT model_id, dimensions FROM embedding_configs WHERE status = 'active'")
+        ).one()
     assert (row.model_id, row.dimensions) == ("fake-embed-1", 256)
 
 
@@ -82,7 +84,7 @@ def test_rag01_a_failing_embedding_model_leaves_a_version_in_review_unchanged(in
     response = approve(version_id)
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "embedding_unavailable"
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == 0
     assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='processed'") == 1
     assert index_env.sink.events == []
 
@@ -255,7 +257,7 @@ def test_doc07_publishing_a_new_version_removes_the_old_one_from_the_index(index
     assert statuses == {first: "superseded", second: "published"}
     old_chunks = f"SELECT count(*) FROM chunks WHERE version_id = '{first}'"
     assert count(index_env, old_chunks) == 0
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == count(
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == count(
         index_env, "SELECT count(*) FROM chunks WHERE version_id = '" + second + "'"
     )
 
@@ -274,9 +276,7 @@ def test_doc07_a_document_never_holds_two_published_versions(index_env):
 # --- ticket 33: the AI role reads one view and nothing else ---
 
 
-@pytest.mark.parametrize(
-    "table", ["documents", "document_versions", "chunks", "chunk_embeddings", "alembic_version"]
-)
+@pytest.mark.parametrize("table", ["documents", "document_versions", "chunks", "alembic_version"])
 def test_ticket33_the_ai_role_has_no_grant_on_the_base_tables(index_env, table):
     with pytest.raises(ProgrammingError, match="permission denied"):
         with index_env.ro_engine.begin() as conn:

@@ -39,10 +39,10 @@ def test_doc08_after_revoke_search_never_returns_the_version(index_env):
 
 def test_doc08_revoke_deletes_chunks_and_embeddings_with_the_status_change(index_env):
     _, version_id = corpus.upload_and_approve(BLEEDING)
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") >= 2
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") >= 2
     revoke(version_id)
     assert count(index_env, "SELECT count(*) FROM chunks") == 0
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == 0
     assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='withdrawn'") == 1
 
 
@@ -62,7 +62,7 @@ def test_doc08_revoke_is_atomic_when_the_status_change_fails(index_env, monkeypa
     assert client.post(f"/v1/versions/{version_id}/revoke").status_code == 500
     # Chunks, embeddings, and status are all as they were.
     assert count(index_env, "SELECT count(*) FROM chunks") == before
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == before
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == before
     assert count(index_env, "SELECT count(*) FROM document_versions WHERE status='published'") == 1
     assert texts(search("žņaugs"))
 

@@ -16,6 +16,8 @@ SECRET = "test-secret-test-secret-test-secret-0123"
 os.environ.setdefault("KNOWLEDGE_ENV", "dev")
 # Rendering needs LibreOffice and takes seconds per file; the render tests switch it on.
 os.environ.setdefault("KNOWLEDGE_RENDER_ENABLED", "false")
+# The size of the fake gateway's vectors (FakeGateway.DIMENSIONS).
+os.environ.setdefault("KNOWLEDGE_EMBEDDING_DIMENSIONS", "256")
 
 
 def make_token(sub: str, *roles: str, **claims) -> str:

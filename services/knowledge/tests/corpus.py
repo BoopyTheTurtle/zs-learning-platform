@@ -63,7 +63,7 @@ def leave_in_review(env, version_id=None):
     published: `processed`, with its chunks and no embeddings. Only a version from before that
     change looks like this."""
     with env.engine.begin() as conn:
-        conn.execute(text("DELETE FROM chunk_embeddings"))
+        conn.execute(text("DELETE FROM active_embeddings"))
         conn.execute(
             text(
                 "UPDATE document_versions SET status = 'processed'"
