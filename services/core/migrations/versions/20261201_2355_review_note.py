@@ -6,15 +6,15 @@
 No table is new, so `core_app` needs no new grant.
 
 Revision ID: review_note
-Revises: answer_scores
-Create Date: 2026-12-01 23:45
+Revises: practice_attempts
+Create Date: 2026-12-01 23:55
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "review_note"
-down_revision = "answer_scores"
+down_revision = "practice_attempts"
 branch_labels = None
 depends_on = None
 
