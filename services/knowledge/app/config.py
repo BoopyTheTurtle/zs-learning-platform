@@ -59,6 +59,13 @@ class Settings(BaseSettings):
     # medical reviewer extend the built-in list).
     blocked_terms: str = ""
 
+    # Outcomes (#247, SEC-23, SEC-28). Each answer leaves one outcome with no user ID. The text of
+    # the question is kept only while `query_classification` is `restricted` (a closed deployment,
+    # where the text stays on the local model) or for a demo account. Rows older than the
+    # retention time are deleted. A rating needs an outcome younger than the rating window.
+    outcome_retention_days: int = Field(default=90, ge=1)
+    rating_window_days: int = Field(default=7, ge=1)
+
     # Audit events leave the service through a sink chosen by name. `log` writes one JSON
     # line; a sink that reports to core's audit log replaces it by configuration.
     audit_sink: str = "log"

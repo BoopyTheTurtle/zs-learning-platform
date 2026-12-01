@@ -107,6 +107,8 @@ export interface AnswerScope {
 }
 
 export interface AnswerResult {
+  /** Random, the asker's own: it lets them rate the answer once (#247). Null or absent: no rating. */
+  answer_id?: string | null;
   status: "answered" | "refused";
   /** What the model was allowed to write; absent (a service from before #222) means quotes. */
   mode?: "quotes" | "explanation";
@@ -161,4 +163,30 @@ export interface PageList {
   page_count: number;
   pdf_url: string;
   pages: { page: number; image_url: string }[];
+}
+
+/** Shapes of GET /v1/gaps/refusals and /v1/gaps/empty-searches: counts only (ANA-03). */
+export interface RefusalTopic {
+  topic: string;
+  stems: string[];
+  refusals: number;
+  by_reason: { reason: RefusalReason; count: number }[];
+  not_helpful: number;
+  documents: { document_id: string; page: number | null; count: number }[];
+}
+
+export interface RefusalGaps {
+  since: string;
+  until: string;
+  total_answers: number;
+  total_refusals: number;
+  topics: RefusalTopic[];
+}
+
+export interface EmptySearches {
+  since: string;
+  until: string;
+  total_searches: number;
+  total_empty: number;
+  terms: { terms: string[]; searches: number }[];
 }

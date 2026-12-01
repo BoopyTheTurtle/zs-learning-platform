@@ -345,8 +345,9 @@ function route(path: string, init: RequestInit | undefined): Response | null {
   }
   if (path === "/api/knowledge/v1/answer") {
     const body = JSON.parse(String(init?.body ?? "{}")) as { question: string };
-    return json(answer(body.question, who.clearance));
+    return json({ ...answer(body.question, who.clearance), answer_id: crypto.randomUUID() });
   }
+  if (/^\/api\/knowledge\/v1\/answers\/[^/]+\/rating$/.test(path)) return json(JSON.parse(String(init?.body ?? "{}")), 201);
   const method = (init?.method ?? "GET").toUpperCase();
   const staff = who.roles.some((r) => r !== "learner");
   if (path === "/api/knowledge/v1/documents") {
