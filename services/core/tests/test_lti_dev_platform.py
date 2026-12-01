@@ -151,3 +151,52 @@ def test_int01_the_stand_in_platform_sits_beside_configured_registrations():
 
 def test_int01_the_routes_of_the_stand_in_platform_stay_out_of_the_contract():
     assert not [path for path in app.openapi()["paths"] if path.startswith(BASE)]
+
+
+# --- deep linking (#259) ---------------------------------------------------------------------
+
+
+def test_int02_the_stand_in_platform_sends_an_instructor_to_the_picker_and_reads_the_answer(
+    client, db_app
+):
+    page = client.get(f"{BASE}/course")
+    assert "start?deep_link=1&amp;role=instructor" in page.text
+    launched = run_launch(client, deep_link=1, role="instructor")
+    session = client.post("/v1/lti/session", json={"code": code_of(launched)}).json()
+    context = session["launch"]
+    assert context["message_type"] == "LtiDeepLinkingRequest"
+    assert context["target"] is None
+    assert context["deep_link"]["accept_multiple"] is True
+
+    instructor = TestClient(db_app, headers={"Authorization": f"Bearer {session['access_token']}"})
+    answer = instructor.post(
+        "/v1/lti/deep-link-response",
+        json={
+            "deep_link_id": context["deep_link"]["deep_link_id"],
+            "items": [
+                {"target": {"target": "search"}, "title": "Meklēt <doktrīnā>"},
+                {"target": {"target": "dashboard"}},
+            ],
+        },
+    )
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["return_url"] == f"{TOOL_URL}{BASE}/deep-link-return"
+
+    stored = client.post(path_of(answer.json()["return_url"]), data={"JWT": answer.json()["jwt"]})
+    assert stored.status_code == 200, stored.text
+    assert "Meklēt &lt;doktrīnā&gt;" in stored.text
+    assert "start?role=learner&amp;target=search" in stored.text
+    assert "start?role=instructor&amp;target=dashboard" in stored.text
+
+
+def test_sec02_the_stand_in_platform_refuses_a_response_the_tool_did_not_sign(client):
+    forged = jwt.encode({"iss": lti_dev_platform.CLIENT_ID}, SECRET, algorithm="HS256")
+    for token in (forged, "", "not-a-token"):
+        answer = client.post(f"{BASE}/deep-link-return", data={"JWT": token})
+        assert answer.status_code == 400
+
+
+def test_sec02_without_the_switch_the_return_url_does_not_exist(db_app):
+    off = Settings(env="dev", jwt_secret=SECRET, dev_user_password=PASSWORD)
+    app.dependency_overrides[get_settings] = lambda: off
+    assert TestClient(db_app).post(f"{BASE}/deep-link-return", data={"JWT": "x"}).status_code == 404

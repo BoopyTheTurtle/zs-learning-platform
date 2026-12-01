@@ -313,8 +313,6 @@ paths:
         "404": {$ref: "#/components/responses/DomainError"}
   /v1/lti/deep-link-response:
     post:
-      x-status: planned
-      x-planned-by: "#259"
       summary: Build the signed deep-linking response for the content an instructor picked (instructors and content owners in a deep-linking launch)
       description: >
         Deep Linking 2.0. After a launch of message type `LtiDeepLinkingRequest` the web app

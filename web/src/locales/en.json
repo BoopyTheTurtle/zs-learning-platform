@@ -988,9 +988,35 @@
   "lti": {
     "reopen": "The page failed to open, or the session has ended. Open the link from the learning platform again.",
     "noPage": "This page is not available yet. Return to the learning platform.",
-    "noPicker": "The content picker is not available yet. Return to the learning platform.",
     "newTabNote": "This page opens in a new tab.",
     "openTab": "Open in a new tab",
-    "openedInTab": "The page is open in a new tab. You may close this window."
+    "openedInTab": "The page is open in a new tab. You may close this window.",
+    "picker": {
+      "title": "Choose content",
+      "introOne": "Choose what to add to the course in the learning platform. The platform stores a link to the page you choose.",
+      "introMany": "Choose what to add to the course in the learning platform. You may choose several pages; the platform stores a link to each.",
+      "tools": "Tools",
+      "moduleTest": "{{title}}: test",
+      "finalTest": "{{title}}: final test",
+      "tool": {
+        "assistant": "AI assistant",
+        "search": "Search",
+        "review_queue": "Review queue",
+        "dashboard": "Group dashboard",
+        "course_admin": "Course administration"
+      },
+      "noCourses": "No course is published. You may add the tools.",
+      "loadError": "The list of courses failed to load. Open the content picker from the learning platform again.",
+      "submit_zero": "Add",
+      "submit_one": "Add {{count}} link",
+      "submit_other": "Add {{count}} links",
+      "returning": "Handing your choice to the learning platform.",
+      "continue": "Continue",
+      "error": {
+        "used": "This choice already went to the platform. Open the content picker from the learning platform again.",
+        "expired": "The time to choose has run out. Open the content picker from the learning platform again.",
+        "other": "The choice failed to go through. Try again."
+      }
+    }
   }
 }
