@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireAuth, RequireRole } from "./components/RequireAuth";
 import Shell from "./components/Shell";
+import LaunchedPage from "./pages/LaunchedPage";
 import LoginPage from "./pages/LoginPage";
 import { routes } from "./routes";
 import "./styles.css";
@@ -15,6 +16,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/lti/launched" element={<LaunchedPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<Shell />}>
               {routes.map((route) => (

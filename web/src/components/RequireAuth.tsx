@@ -3,13 +3,17 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Role } from "../auth/types";
+import { useLaunch } from "../lti/launch";
 
 /** Layout route: sends anonymous visitors to the login page, which returns them to the page they were on. */
 export function RequireAuth() {
   const { status } = useAuth();
   const location = useLocation();
   const { t } = useTranslation();
+  const launch = useLaunch();
   if (status === "loading") return <p className="muted">{t("common.loading")}</p>;
+  // Launched mode has no sign-in page of ours (#258): the platform signs the person in.
+  if (status === "anonymous" && launch) return <p role="alert">{t("lti.reopen")}</p>;
   if (status === "anonymous") return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return <Outlet />;
 }

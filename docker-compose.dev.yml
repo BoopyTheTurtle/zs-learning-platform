@@ -17,8 +17,19 @@ services:
       edge: {}
   core:
     ports: ["8001:8001"]
+    # The stand-in learning platform for demos (#258), off unless .env sets
+    # CORE_LTI_DEV_PLATFORM=1: http://localhost:5173/api/core/v1/dev/lti-platform/course
+    # Core refuses the switch when CORE_ENV is not dev.
+    environment:
+      CORE_LTI_DEV_PLATFORM: ${CORE_LTI_DEV_PLATFORM:-0}
+      CORE_LTI_TOOL_URL: ${CORE_LTI_TOOL_URL:-http://localhost:5173/api/core}
+      CORE_LTI_WEB_URL: ${CORE_LTI_WEB_URL:-http://localhost:5173}
     networks:
       edge: {}
+  web:
+    # Who may show the app in a frame. The stand-in platform's framed view needs 'self'.
+    environment:
+      FRAME_ANCESTORS: "${FRAME_ANCESTORS:-'none'}"
   ollama:
     ports: ["11434:11434"]
     networks:

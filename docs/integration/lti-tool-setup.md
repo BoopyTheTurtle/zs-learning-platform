@@ -55,6 +55,20 @@ Core refuses to start when a registration exists and a URL is missing, when two 
 
 A link names its page with the custom parameters `target`, `course_id`, and `module_id` (contract schema `LtiTarget`), for example `target=module` and `module_id=<UUID>`.
 
+## The web app in launched mode
+
+A launch ends at `<CORE_LTI_WEB_URL>/lti/launched`. The web app trades the launch's single-use code for a session and opens the target page. In that tab it shows no sign-in page, no navigation, and no language switch of its own, and it uses the language of the launch. One build serves both modes: a tab that no platform launched is the standalone app.
+
+The web image refuses every frame by default. A deployment that a platform shows in a frame sets `FRAME_ANCESTORS` on the `web` service to that platform's origin, for example `FRAME_ANCESTORS=https://ilias.example.org`. The value becomes the `frame-ancestors` directive of the `Content-Security-Policy` header.
+
+With `presentation: new_tab` the platform should open the link in a new window. When it shows the app in a frame all the same, the app offers a button that opens it in a new tab.
+
+## A demo without a platform
+
+A `dev` deployment can play the platform itself. Set `CORE_LTI_DEV_PLATFORM=1` in `.env` and start the stack with the dev overlay. Open `http://localhost:5173/api/core/v1/dev/lti-platform/course`: the page lists a launch link for each published course, module, and tool, as a learner, an instructor, or a content owner. Each link runs a real launch against core. For the framed view, also set `FRAME_ANCESTORS='self'`.
+
+A launched learner sees a course only when the course is assigned to the launch's group. Launch once as an instructor or content owner, open the course's administration page, and assign the group "Demo kurss (platforma)" to the course. Core refuses `CORE_LTI_DEV_PLATFORM` when `CORE_ENV` is not `dev`.
+
 ## The signing key
 
 The key signs what the tool sends to a platform (deep-linking responses, grade return, roster sync). It is a deployment secret and never enters git.

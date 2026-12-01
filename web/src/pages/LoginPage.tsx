@@ -6,6 +6,7 @@ import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import { DEMO_GROUPS, DEMO_PASSWORD, DEMO_PROFILES_ENABLED } from "../auth/demoProfiles";
 import LanguageSwitch from "../components/LanguageSwitch";
+import { useLaunch } from "../lti/launch";
 import { landing } from "../routes";
 import ThemeToggle from "../components/ThemeToggle";
 import Icon from "../ui/Icon";
@@ -21,9 +22,12 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
+  const launch = useLaunch();
 
   // Back to the page the person was on, when the role that signed in may open it; otherwise home.
   if (status === "authenticated") return <Navigate to={landing(from, user?.roles ?? [])} replace />;
+  // Launched mode shows no sign-in form (#258): the person opens the link from the platform again.
+  if (launch) return <p role="alert">{t("lti.reopen")}</p>;
 
   async function signIn(name: string, secret: string) {
     setBusy(true);
