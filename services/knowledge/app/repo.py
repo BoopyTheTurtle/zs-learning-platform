@@ -65,6 +65,38 @@ def _coverage_columns(ingested: Ingested) -> dict:
     }
 
 
+def chunk_rows(
+    drafts,
+    *,
+    version_id: uuid.UUID,
+    document_id: uuid.UUID,
+    language: str,
+    classification: str,
+    sha256: str,
+) -> list[dict]:
+    """The rows of a version's chunks, each with a new id. The classification is the
+    document's, copied so retrieval filters one table."""
+    return [
+        {
+            "id": uuid.uuid4(),
+            "version_id": version_id,
+            "document_id": document_id,
+            "ordinal": draft.ordinal,
+            "text": draft.text,
+            "page_start": draft.page_start,
+            "page_end": draft.page_end,
+            "section_index": draft.section_index,
+            "heading_path": list(draft.heading_path),
+            "language": language,
+            "classification": classification,
+            "source_sha256": sha256,
+            "token_estimate": draft.token_estimate,
+            "unit_id": draft.unit_id,
+        }
+        for draft in drafts
+    ]
+
+
 def insert_version(
     conn: Connection,
     *,
@@ -107,25 +139,14 @@ def insert_version(
             published_by=created_by,
         )
     )
-    rows = [
-        {
-            "id": uuid.uuid4(),
-            "version_id": version_id,
-            "document_id": document_id,
-            "ordinal": draft.ordinal,
-            "text": draft.text,
-            "page_start": draft.page_start,
-            "page_end": draft.page_end,
-            "section_index": draft.section_index,
-            "heading_path": list(draft.heading_path),
-            "language": ingested.language,
-            "classification": classification,
-            "source_sha256": ingested.sha256,
-            "token_estimate": draft.token_estimate,
-            "unit_id": draft.unit_id,
-        }
-        for draft in ingested.chunks
-    ]
+    rows = chunk_rows(
+        ingested.chunks,
+        version_id=version_id,
+        document_id=document_id,
+        language=ingested.language,
+        classification=classification,
+        sha256=ingested.sha256,
+    )
     conn.execute(insert(chunks), rows)
     entries = [indexing.entry(row["id"], title, row["heading_path"], row["text"]) for row in rows]
     write_index(conn, entries)
@@ -154,6 +175,10 @@ _VERSION_COLUMNS = [
     versions.c.rejected_at,
     versions.c.rejected_by,
     versions.c.reject_reason,
+    versions.c.sections,
+    versions.c.chars_extracted,
+    versions.c.chars_indexed,
+    versions.c.empty_pages,
 ]
 
 
@@ -321,6 +346,11 @@ def published_versions(conn: Connection) -> list[Row]:
                 versions.c.version_number,
                 documents.c.title,
                 documents.c.classification,
+                versions.c.format,
+                versions.c.blob_key,
+                versions.c.sha256,
+                versions.c.language,
+                versions.c.page_count,
             )
             .join(documents, documents.c.id == versions.c.document_id)
             .where(versions.c.status == "published")
@@ -337,6 +367,85 @@ def index_entries(conn: Connection, version_id: uuid.UUID, title: str) -> list[i
         .order_by(chunks.c.ordinal)
     )
     return [indexing.entry(row.id, title, row.heading_path, row.text) for row in rows]
+
+
+def chunk_shape(conn: Connection, version_id: uuid.UUID) -> list[tuple]:
+    """What the chunker decides about a version's chunks, in ordinal order: the text and where it
+    sits. Two lists that are equal mean a new chunking changes nothing."""
+    rows = conn.execute(
+        select(
+            chunks.c.ordinal,
+            chunks.c.text,
+            chunks.c.page_start,
+            chunks.c.page_end,
+            chunks.c.section_index,
+            chunks.c.heading_path,
+            chunks.c.token_estimate,
+            chunks.c.unit_id,
+        )
+        .where(chunks.c.version_id == version_id)
+        .order_by(chunks.c.ordinal)
+    )
+    return [
+        (
+            row.ordinal,
+            row.text,
+            row.page_start,
+            row.page_end,
+            row.section_index,
+            tuple(row.heading_path),
+            row.token_estimate,
+            row.unit_id or "",
+        )
+        for row in rows
+    ]
+
+
+def draft_shape(drafts) -> list[tuple]:
+    """`chunk_shape` of chunks not yet stored."""
+    return [
+        (
+            d.ordinal,
+            d.text,
+            d.page_start,
+            d.page_end,
+            d.section_index,
+            tuple(d.heading_path),
+            d.token_estimate,
+            d.unit_id or "",
+        )
+        for d in drafts
+    ]
+
+
+def set_coverage(conn: Connection, version_id: uuid.UUID, coverage, chunk_count: int) -> None:
+    """Store what ingestion counted (DOC-10) and the number of chunks."""
+    conn.execute(
+        update(versions)
+        .where(versions.c.id == version_id)
+        .values(
+            chunk_count=chunk_count,
+            sections=coverage.sections,
+            chars_extracted=coverage.chars_extracted,
+            chars_indexed=coverage.chars_indexed,
+            empty_pages=list(coverage.empty_pages),
+        )
+    )
+
+
+def replace_chunks(
+    conn: Connection,
+    version_id: uuid.UUID,
+    rows: list[dict],
+    title: str,
+) -> list[indexing.IndexEntry]:
+    """Swap a version's chunks for new ones, in the caller's transaction. The old chunks go with
+    their embeddings (ON DELETE CASCADE). Returns the index entries of the new chunks."""
+    conn.execute(chunks.delete().where(chunks.c.version_id == version_id))
+    conn.execute(insert(chunks), rows)
+    entries = [indexing.entry(row["id"], title, row["heading_path"], row["text"]) for row in rows]
+    write_index(conn, entries)
+    return entries
 
 
 def lock_published_version(conn: Connection, version_id: uuid.UUID) -> bool:

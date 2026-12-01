@@ -12,11 +12,11 @@ import re
 import uuid
 from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 from sqlalchemy import Engine, Row
 from sqlalchemy.exc import DataError, IntegrityError
 
@@ -29,7 +29,7 @@ from app.gateway import Gateway, get_gateway
 from app.identity import Principal, get_principal
 from app.ingestion import classified, render
 from app.ingestion.blobstore import BlobError, BlobStore, build_blob_store
-from app.ingestion.pipeline import IngestConfig, Ingested, IngestError, ingest
+from app.ingestion.pipeline import Coverage, IngestConfig, Ingested, IngestError, ingest
 from app.ingestion.scanner import Scanner, build_scanner
 from app.ingestion.text import inline
 from app.publication import audit_publication, embed_texts, supersede_current
@@ -97,6 +97,35 @@ def too_large() -> HTTPException:
     return error(413, "file_too_large", "The upload is larger than the size limit.")
 
 
+class CoverageOut(BaseModel):
+    sections: int
+    chars_extracted: int
+    chars_indexed: int
+    empty_pages: list[int]
+    warnings: list[Literal["shortfall", "empty_pages"]]
+
+
+def coverage_of(row) -> CoverageOut | None:
+    """What the version's ingestion counted (DOC-10), or None for a version stored before the
+    count existed (#268) and not yet chunked again."""
+    if getattr(row, "sections", None) is None:
+        return None
+    coverage = Coverage(
+        pages=None,
+        sections=row.sections,
+        chars_extracted=row.chars_extracted,
+        chars_indexed=row.chars_indexed,
+        empty_pages=tuple(row.empty_pages or ()),
+    )
+    return CoverageOut(
+        sections=coverage.sections,
+        chars_extracted=coverage.chars_extracted,
+        chars_indexed=coverage.chars_indexed,
+        empty_pages=list(coverage.empty_pages),
+        warnings=coverage.warnings,
+    )
+
+
 class VersionOut(BaseModel):
     id: uuid.UUID
     document_id: uuid.UUID
@@ -119,6 +148,17 @@ class VersionOut(BaseModel):
     rejected_at: datetime | None = None
     rejected_by: str | None = None
     reject_reason: str | None = None
+    coverage: CoverageOut | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_coverage(cls, data):
+        """A database row carries the count in four columns; the response groups them."""
+        if isinstance(data, dict):
+            return data
+        values = {name: getattr(data, name) for name in cls.model_fields if hasattr(data, name)}
+        values["coverage"] = coverage_of(data)
+        return values
 
 
 class DocumentOut(BaseModel):
