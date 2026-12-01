@@ -238,7 +238,7 @@ def test_sec25_each_ai_grade_writes_an_audit_event_with_the_model_and_no_answer_
     assert event["action"] == "grade.ai"
     assert event["detail"]["model"] == "local-model"
     assert event["detail"]["model_version"] is None
-    assert event["detail"]["prompt_version"] == "grade-free-text-1"
+    assert event["detail"]["prompt_version"] == "grade-free-text-2"
     assert event["detail"]["verdict"] == "correct"
     assert words not in json.dumps(event, ensure_ascii=False)
 

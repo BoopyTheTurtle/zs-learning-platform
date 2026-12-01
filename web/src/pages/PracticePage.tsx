@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import Feedback from "../moduletest/Feedback";
+import LevelPicker from "../moduletest/LevelPicker";
 import QuestionField from "../moduletest/QuestionField";
 import { isAnswered } from "../moduletest/types";
 import type { Entry, GradedAnswer, PracticeFeedback, TestAttempt, TestResult } from "../moduletest/types";
@@ -179,6 +180,7 @@ export default function PracticePage() {
         </p>
       )}
       {!problem && !attempt && <p className="muted">{t("practice.starting")}</p>}
+      {attempt?.course_id && <LevelPicker courseId={attempt.course_id} refreshKey={(attempt.practice_answers ?? []).length + (feedback ? 1 : 0)} />}
 
       {attempt && question && !done && (
         <form onSubmit={check} lang={lang} className="stack-lg">

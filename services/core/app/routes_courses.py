@@ -21,6 +21,7 @@ from app import (
     attempts_service,
     course_progress,
     courses_service,
+    level_service,
     practice_service,
     proposals_service,
     question_drafting,
@@ -48,6 +49,7 @@ from app.question_schemas import (
     TestPatch,
 )
 from app.routes_dashboard import instructor_scope
+from app.routes_levels import runs_of
 from app.visibility import LearnerScope, acting_learner, acting_scope, instructed_group
 
 router = APIRouter(prefix="/v1")
@@ -243,6 +245,24 @@ def post_questions_withdraw(question_id: str, principal: ContentOwner, conn: Con
     return questions_service.withdraw_question(conn, principal, question)
 
 
+@router.get("/questions/{question_id}/examples")
+def get_questions_examples(
+    question_id: str,
+    _: ContentOwner,
+    conn: Conn,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    lang: Lang = "lv",
+):
+    return review_service.list_examples(conn, question_id, limit, lang)
+
+
+@router.delete("/questions/{question_id}/examples/{example_id}", status_code=204)
+def delete_questions_examples(
+    question_id: str, example_id: str, principal: ContentOwner, conn: Conn
+):
+    review_service.delete_example(conn, principal, question_id, example_id)
+
+
 @router.get("/modules/{module_id}/test")
 def get_modules_test(module_id: str, principal: Anyone, conn: Conn, settings: Config):
     module, _ = courses_service.require_module(conn, principal, module_id)
@@ -355,6 +375,7 @@ def post_modules_practice_attempts(
         module,
         _practice_count(body, settings),
         settings.weak_topic_misses,
+        level_service.current(conn, scope.learner_id, course.id, runs_of(settings)),
     )
     if not created:
         response.status_code = 200
@@ -382,6 +403,7 @@ def post_courses_practice_attempts(
         None,
         _practice_count(body, settings),
         settings.weak_topic_misses,
+        level_service.current(conn, scope.learner_id, course.id, runs_of(settings)),
     )
     if not created:
         response.status_code = 200
@@ -412,7 +434,10 @@ def post_test_attempts_answers(
     with engine.begin() as conn:
         attempt = attempts_service.own_attempt(conn, learner_id, attempt_id)
         feedback = attempts_service.practice_feedback_json(conn, attempt, body.question_id, lang)
-        level = practice_service.learner_level(conn, learner_id, attempt.practice_course_id)
+        # The rule reads the answer just given, so the level here is the level after it (#226).
+        level = level_service.current(
+            conn, learner_id, attempt.practice_course_id, runs_of(settings)
+        )
         return feedback | {"level": level}
 
 
@@ -447,7 +472,7 @@ def post_answers_grades(
     answer_id: str, body: HumanGradeWrite, principal: Instructor, conn: Conn, lang: Lang = "lv"
 ):
     return review_service.grade_as_human(
-        conn, principal, answer_id, body.verdict, body.points, body.comment, lang
+        conn, principal, answer_id, body.verdict, body.points, body.comment, lang, body.reuse
     )
 
 

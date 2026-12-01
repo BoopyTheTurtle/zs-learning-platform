@@ -85,7 +85,8 @@ export interface Citation {
   document_title: string;
   version_id: string;
   version_number: number;
-  /** The page or slide that holds the quote, with the path of its image (AST-07). */
+  /** The page or slide the quote starts on, with the path of its image (AST-07). The service
+   * sends both since #220; a citation from an older service has neither and gets no page link. */
   page?: number;
   page_image_url?: string;
   page_start: number | null;

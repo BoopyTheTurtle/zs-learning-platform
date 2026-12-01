@@ -69,6 +69,10 @@ class Settings(BaseSettings):
 
     # Practice (#225): how many questions a session draws when the learner names no count.
     practice_question_count: int = Field(default=5, ge=1, le=20)
+    # The level rule (#226, LRN-05): this many right answers in a row at the learner's level
+    # raise it by one, and this many wrong ones in a row lower it by one.
+    practice_level_up_run: int = Field(default=3, ge=1)
+    practice_level_down_run: int = Field(default=3, ge=1)
 
     # Dev identity provider only (ADR-0006). All seeded users share this password.
     dev_user_password: str = Field(default="change-me-dev", validation_alias="DEV_USER_PASSWORD")

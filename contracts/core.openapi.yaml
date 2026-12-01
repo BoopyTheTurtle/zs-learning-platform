@@ -1354,8 +1354,6 @@ paths:
         "409": {$ref: "#/components/responses/DomainError"}
   /v1/questions/{question_id}/examples:
     get:
-      x-status: planned
-      x-planned-by: "#235"
       summary: List the confirmed examples of a question, newest first (content owners only)
       description: >
         A confirmed example is an instructor's decision on one free-text answer, kept so the
@@ -1399,8 +1397,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/questions/{question_id}/examples/{example_id}:
     delete:
-      x-status: planned
-      x-planned-by: "#235"
       summary: Delete one confirmed example, so the grader no longer sees it (content owners only)
       description: >
         Removes the example; the grade it came from and the learner's score stay as they are.
@@ -2197,8 +2193,6 @@ paths:
         "404": {description: "No such learner or course, or the caller may not see them"}
   /v1/courses/{course_id}/level:
     get:
-      x-status: planned
-      x-planned-by: "#226"
       summary: The caller's practice level in one course (learners only)
       description: >
         One level, 1 to 3, per learner and course; 1 until something sets it (LRN-01, LRN-05).
@@ -2232,8 +2226,6 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
     put:
-      x-status: planned
-      x-planned-by: "#226"
       summary: Set the caller's own practice level in one course (learners only)
       description: >
         Sets `own_level`; the rule moves it from there. While an instructor's value stands
@@ -2261,8 +2253,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/learners/{learner_id}/courses/{course_id}/level:
     get:
-      x-status: planned
-      x-planned-by: "#226"
       summary: One learner's practice level in one course (instructors of the learner's group only)
       description: >
         Same shape as the learner's own. Same visibility as the learner's course progress:
@@ -2283,8 +2273,6 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {description: "No such learner or course, or the caller may not see them"}
     put:
-      x-status: planned
-      x-planned-by: "#226"
       summary: Set a learner's practice level as an instructor; it wins until cleared (instructors of the learner's group only)
       description: >
         Stores `instructor_level`. From then on it is the learner's level: the rule does not
@@ -2312,8 +2300,6 @@ paths:
         "404": {description: "No such learner or course, or the caller may not see them"}
         "422": {$ref: "#/components/responses/Unprocessable"}
     delete:
-      x-status: planned
-      x-planned-by: "#226"
       summary: Clear the instructor's value; the learner's own level and the rule apply again (instructors of the learner's group only)
       description: >
         Removes `instructor_level`; `own_level` stands as it was. Any instructor of one of
@@ -2331,8 +2317,6 @@ paths:
         "404": {description: "No such learner or course, or the caller may not see them"}
   /v1/groups/{group_id}/courses/{course_id}/level-floor:
     get:
-      x-status: planned
-      x-planned-by: "#226"
       summary: The practice level floor of one group in one course (instructors of that group only)
       description: >
         `level` is null when no floor is set. A group the caller does not instruct, and a
@@ -2351,8 +2335,6 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
     put:
-      x-status: planned
-      x-planned-by: "#226"
       summary: Set the practice level floor of a group in a course; it holds until cleared (instructors of that group only)
       description: >
         No learner of the group practises below the floor in this course: the rule does not
@@ -2380,8 +2362,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/Unprocessable"}
     delete:
-      x-status: planned
-      x-planned-by: "#226"
       summary: Clear the practice level floor of a group in a course (instructors of that group only)
       description: >
         Writes the audit event `level.floor` with `from` and `to: null`. With no floor to

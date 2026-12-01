@@ -12,6 +12,7 @@ from app.routes_audit import router as audit_router
 from app.routes_courses import router as courses_router
 from app.routes_dashboard import router as dashboard_router
 from app.routes_identity import router as identity_router
+from app.routes_levels import router as levels_router
 from app.routes_lti import router as lti_router
 from app.routes_proposals import router as proposals_router
 from app.routes_reports import router as reports_router
@@ -33,6 +34,7 @@ app.include_router(lti_dev_platform_router)  # dev only; 404 elsewhere
 app.include_router(courses_router)
 app.include_router(reports_router)
 app.include_router(dashboard_router)
+app.include_router(levels_router)
 app.include_router(audit_router)
 app.include_router(proposals_router)
 app.add_exception_handler(DomainError, domain_error_handler)
