@@ -52,8 +52,26 @@ Core refuses to start when a registration exists and a URL is missing, when two 
 | Login initiation URL | `<CORE_LTI_TOOL_URL>/v1/lti/login` |
 | Redirect or launch URL | `<CORE_LTI_TOOL_URL>/v1/lti/launch` |
 | Public key set URL | `<CORE_LTI_TOOL_URL>/v1/lti/jwks` |
+| Deep linking (content selection) URL | `<CORE_LTI_TOOL_URL>/v1/lti/launch` |
 
 A link names its page with the custom parameters `target`, `course_id`, and `module_id` (contract schema `LtiTarget`), for example `target=module` and `module_id=<UUID>`.
+
+## An instructor picks content (deep linking)
+
+A platform that supports Deep Linking 2.0 lets an instructor add our content without typing an ID. The instructor chooses "add content" in the platform's course, and the platform launches the tool with a deep-linking request. The web app shows the picker: the published courses, their modules, the module tests, the final test, and the tools. The instructor chooses, and the app returns a signed answer to the platform, which stores one link per choice.
+
+Only an instructor or a content owner answers a deep-linking request. A request is answered once, within one hour. Each answer writes `lti.deep_link` to the audit log with the targets linked. A link to a module test or a final test asks the platform for a gradebook column with a maximum of 100.
+
+Where the platform lacks deep linking, the instructor adds a link by hand with the custom parameters above.
+
+## Who sees a linked course
+
+A learner sees a course only when the course is assigned to the learner's group. The platform's course is the group, so core assigns on launch:
+
+- When an instructor launches a link that names a course, a module, a module test, or a final test, core assigns that course to the group of the platform's course. It writes `course.assign_group` with `via: lti` to the audit log.
+- A learner's launch assigns nothing. A learner who opens a link before any instructor did gets "not found".
+
+So after adding a link, the instructor opens it once. From then on every member of the platform's course sees the course. An instructor removes the assignment on the course's administration page.
 
 ## The web app in launched mode
 
@@ -67,7 +85,11 @@ With `presentation: new_tab` the platform should open the link in a new window. 
 
 A `dev` deployment can play the platform itself. Set `CORE_LTI_DEV_PLATFORM=1` in `.env` and start the stack with the dev overlay. Open `http://localhost:5173/api/core/v1/dev/lti-platform/course`: the page lists a launch link for each published course, module, and tool, as a learner, an instructor, or a content owner. Each link runs a real launch against core. For the framed view, also set `FRAME_ANCESTORS='self'`.
 
-A launched learner sees a course only when the course is assigned to the launch's group. Launch once as an instructor or content owner, open the course's administration page, and assign the group "Demo kurss (platforma)" to the course. Core refuses `CORE_LTI_DEV_PLATFORM` when `CORE_ENV` is not `dev`.
+A launched learner sees a course only when the course is assigned to the launch's group. Open a link of the course once as an instructor: that launch assigns the course to the group "Demo kurss (platforma)".
+
+The link "Pievienot saturu" on that page plays deep linking: it sends an instructor to the picker, and the stand-in shows the links a platform would store. It stores none itself.
+
+Core refuses `CORE_LTI_DEV_PLATFORM` when `CORE_ENV` is not `dev`.
 
 ## The signing key
 

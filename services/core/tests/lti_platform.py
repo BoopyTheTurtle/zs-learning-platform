@@ -132,6 +132,18 @@ class Platform:
         headers = {"kid": self.kid if kid is UNSET else kid}
         return jwt.encode(claims, key or self.key, algorithm="RS256", headers=headers)
 
+    DL = "https://purl.imsglobal.org/spec/lti-dl/claim/"
+
+    def read_deep_link_response(self, client: TestClient, token: str) -> tuple[dict, dict]:
+        """Read a deep-linking response as a platform does (#259): find the tool's key by the
+        token's `kid` in the key set the tool serves, and verify signature, audience, and times.
+        Returns the header and the claims."""
+        header = jwt.get_unverified_header(token)
+        keys = client.get("/v1/lti/jwks").json()["keys"]
+        jwk = next(key for key in keys if key["kid"] == header["kid"])
+        claims = jwt.decode(token, jwt.PyJWK(jwk).key, algorithms=["RS256"], audience=self.issuer)
+        return header, claims
+
 
 class KeySets:
     """Stands in for core's key set fetcher: answers from the platforms it knows, counts calls."""

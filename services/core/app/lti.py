@@ -29,6 +29,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app import audit, dev_idp, lti_config, lti_keys
 from app.config import Settings
+from app.course_tables import learning_course_groups, learning_courses, learning_modules
 from app.lti_config import Registration
 from app.lti_tables import (
     lti_contexts,
@@ -410,6 +411,41 @@ def _join_group(
     return group_id
 
 
+def _assign_course(conn: Connection, target: dict[str, str], group_id: str, user_id: str) -> None:
+    """Assign the course a link names, directly or through a module, to the context's group.
+
+    Only an instructor's launch comes here. The instructor put the link into the platform's
+    course, so the members of that course are its learners: this has the effect of the
+    instructor naming the group on the course (`PATCH /v1/courses/{course_id}`). A learner's
+    launch assigns nothing.
+    """
+    course_id: Any = target.get("course_id")
+    if "module_id" in target:
+        course_id = conn.execute(
+            select(learning_modules.c.course_id).where(learning_modules.c.id == target["module_id"])
+        ).scalar_one_or_none()
+    elif course_id is not None:
+        course_id = conn.execute(
+            select(learning_courses.c.id).where(learning_courses.c.id == course_id)
+        ).scalar_one_or_none()
+    if course_id is None:
+        return
+    added = conn.execute(
+        pg_insert(learning_course_groups)
+        .values(course_id=course_id, group_id=group_id)
+        .on_conflict_do_nothing()
+        .returning(learning_course_groups.c.course_id)
+    ).first()
+    if added is not None:
+        audit.append(
+            conn,
+            user_id,
+            "course.assign_group",
+            str(course_id),
+            {"group_id": group_id, "via": "lti"},
+        )
+
+
 def accept_launch(
     conn: Connection,
     settings: Settings,
@@ -482,6 +518,8 @@ def accept_launch(
 
     user_id, created = _find_or_create_user(conn, registration, subject, roles)
     group_id = _join_group(conn, registration, claims.get(CLAIM + "context"), user_id, roles)
+    if target is not None and group_id is not None and "instructor" in roles:
+        _assign_course(conn, target, group_id, user_id)
 
     deep_link = None
     if deep_link_settings is not None:

@@ -9,6 +9,10 @@ It exists only when `CORE_ENV=dev` and `CORE_LTI_DEV_PLATFORM=1`. Settings refus
 outside dev, and every route here answers 404 without it. It hands out sessions for made-up
 learners and instructors, as the dev sign-in does with its shared password; it never maps an
 administrator.
+
+It also plays the platform's side of deep linking (#259): a link sends an instructor to the
+content picker, and the stand-in reads the tool's signed response, as a platform would, and shows
+the links it would store.
 """
 
 from __future__ import annotations
@@ -24,15 +28,16 @@ from urllib.parse import urlencode
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import Connection, select
 
-from app import lti, lti_keys
+from app import lti, lti_deep_link, lti_keys
 from app.config import Settings, get_settings
 from app.course_tables import learning_courses, learning_modules
 from app.deps import get_conn
 from app.lti_config import LIS_MEMBERSHIP, Registration
+from app.routes_lti import form_fields
 
 PATH = "/v1/dev/lti-platform"
 REGISTRATION_ID = "dev-platform"
@@ -157,6 +162,9 @@ def course_page(
     items.append(_item("Vērtējamie darbi", frame, ("instructor",), target="review_queue"))
     items.append(_item("Grupas panelis", frame, ("instructor",), target="dashboard"))
     items.append(_item("Kursu pārvaldība", frame, staff, target="course_admin"))
+    where = ' target="tool"' if frame else ""
+    add = f'<p><a href="start?deep_link=1&amp;role=instructor"{where}>Pievienot saturu</a> '
+    add += "<small>(instruktors izvēlas rīka saturu, un platforma saglabā saiti)</small></p>"
     switch = (
         '<a href="course">Atvērt saites šajā cilnē</a>'
         if frame
@@ -173,28 +181,32 @@ def course_page(
         "<p>Šī lapa atdarina mācību platformas kursu. Katra saite palaiž rīku ar LTI 1.3, "
         "it kā to atvērtu platformas lietotājs. Tā pastāv tikai izstrādes vidē.</p>"
         f"<p>{switch}</p><h2>{html.escape(CONTEXT['title'])}</h2>"
-        f"<ul>{''.join(items)}</ul>{tool}</body></html>"
+        f"<ul>{''.join(items)}</ul>{add}{tool}</body></html>"
     )
 
 
 @router.get(PATH + "/start")
 def start(
     settings: DevSettings,
-    target: Annotated[str, Query(max_length=40)],
+    target: Annotated[str | None, Query(max_length=40)] = None,
     role: Annotated[str, Query(max_length=40)] = "learner",
     course_id: Annotated[str | None, Query(max_length=60)] = None,
     module_id: Annotated[str | None, Query(max_length=60)] = None,
     locale: Annotated[str, Query(max_length=10)] = "lv",
+    deep_link: bool = False,
 ) -> RedirectResponse:
     """A click on a launch link: the platform starts the login at the tool (step 1)."""
     if role not in ROLES:
         raise HTTPException(status_code=400, detail="unknown role")
+    if not deep_link and not target:
+        raise HTTPException(status_code=400, detail="a link names a target")
     custom = {"target": target, "course_id": course_id, "module_id": module_id}
     hint = {
         "sub": f"demo-{role}-1",
         "role": role,
         "locale": locale,
         "custom": {key: value for key, value in custom.items() if value},
+        "deep_link": deep_link,
     }
     query = {
         "iss": issuer(settings.lti_tool_url),
@@ -242,6 +254,18 @@ def authorize(
         lti.CLAIM + "custom": hint.get("custom"),
         lti.CLAIM + "launch_presentation": {"locale": str(hint.get("locale"))[:10]},
     }
+    if hint.get("deep_link") is True:
+        # The instructor asks to add content: the tool shows its picker and answers the
+        # return URL below.
+        claims[lti.CLAIM + "message_type"] = "LtiDeepLinkingRequest"
+        del claims[lti.CLAIM + "resource_link"], claims[lti.CLAIM + "custom"]
+        claims[lti.DEEP_LINK_SETTINGS] = {
+            "deep_link_return_url": issuer(settings.lti_tool_url) + "/deep-link-return",
+            "accept_types": ["ltiResourceLink"],
+            "accept_presentation_document_targets": ["iframe", "window"],
+            "accept_multiple": True,
+            "data": "demo",
+        }
     kid = lti_keys.public_jwk(_key().public_key())["kid"]
     token = jwt.encode(claims, _key(), algorithm="RS256", headers={"kid": kid})
     return (
@@ -252,4 +276,42 @@ def authorize(
         f'<input type="hidden" name="state" value="{html.escape(state)}">'
         '<noscript><button type="submit">Turpināt</button></noscript>'
         "</form></body></html>"
+    )
+
+
+@router.post(PATH + "/deep-link-return", response_class=HTMLResponse)
+async def deep_link_return(settings: DevSettings, request: Request) -> str:
+    """The platform's deep-link return URL: verify the tool's response and show its links.
+
+    A platform would store the links in its course. The stand-in keeps nothing: it lists them
+    once, each with a launch link, so the round trip is visible.
+    """
+    token = (await form_fields(request)).get("JWT", "")
+    try:
+        claims = jwt.decode(
+            token,
+            lti_keys.signing_key(settings).public_key(),
+            algorithms=["RS256"],
+            audience=issuer(settings.lti_tool_url),
+            issuer=CLIENT_ID,
+        )
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status_code=400, detail="bad deep-linking response") from exc
+    links: list[str] = []
+    content_items = claims.get(lti_deep_link.DL_CLAIM + "content_items")
+    for content in content_items if isinstance(content_items, list) else []:
+        custom = content.get("custom") if isinstance(content, dict) else None
+        if not isinstance(custom, dict) or content.get("type") != "ltiResourceLink":
+            continue
+        target = {key: str(value) for key, value in custom.items() if isinstance(value, str)}
+        column = " · vērtējumu žurnāla aile" if "lineItem" in content else ""
+        links.append(_item(str(content.get("title")) + column, False, tuple(ROLES), **target))
+    return (
+        '<!doctype html><html lang="lv"><head><meta charset="utf-8">'
+        "<title>Mācību platforma (demo)</title></head>"
+        '<body style="font-family:sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem">'
+        "<h1>Mācību platforma (demo)</h1>"
+        "<p>Rīks atbildēja ar parakstītu satura izvēli. Īsta platforma šīs saites saglabātu "
+        f"kursā.</p><ul>{''.join(links)}</ul>"
+        '<p><a href="course">Atpakaļ uz kursu</a></p></body></html>'
     )
