@@ -104,9 +104,11 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
       </p>
 
       <div className="ca-actions">
-        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void draft()}>
-          {busy ? t("courseAdmin.modules.drafting") : t("courseAdmin.modules.draftQuestions")}
-        </button>
+        {canAuthor && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void draft()}>
+            {busy ? t("courseAdmin.modules.drafting") : t("courseAdmin.modules.draftQuestions")}
+          </button>
+        )}
         {canAuthor && !writing && (
           <button
             type="button"

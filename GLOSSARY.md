@@ -11,6 +11,7 @@ term in code and the Latvian term in the UI.
 | Learner | Lietotājs / audzēknis | Person who studies on the platform |
 | Instructor | Instruktors | Person who teaches and authors content |
 | Content owner | Satura atbildīgā persona | Person authorized to approve content for publication |
+| Course owner | — | The instructor who changes a course; besides content owners, nobody else does. The creator until a transfer (#305). Not the content owner |
 | Platform principles | Platformas pamatprincipi | The five binding principles in the spec, section 2 |
 | Technology neutrality | Tehnoloģiskā neitralitāte | No unjustified preference for a vendor, model, cloud, or database |
 | Human control | Cilvēka kontrole | AI never takes the protected actions of Principle 4 on its own |

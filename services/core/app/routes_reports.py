@@ -66,9 +66,9 @@ def get_problem_reports(
     course_id: UUID | None = None,
     module_id: UUID | None = None,
 ):
-    # An instructor reads the reports of the courses they created, and no others (LRN-15).
-    only_creator = None if "content_owner" in principal.roles else principal.sub
-    return reports_service.queue(conn, status, course_id, module_id, only_creator)
+    # An instructor reads the reports of the courses they own, and no others (LRN-15, #305).
+    only_owner = None if "content_owner" in principal.roles else principal.sub
+    return reports_service.queue(conn, status, course_id, module_id, only_owner)
 
 
 @router.post("/problem-reports/{report_id}/close")

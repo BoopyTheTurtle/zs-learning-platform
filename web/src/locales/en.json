@@ -874,9 +874,11 @@
       "lockedInstructor": "The modules of a published course cannot change. Ask the content owner to unpublish it, then add, edit, or reorder modules.",
       "noneInstructor": "The course has no modules yet. Add the first one from a published document."
     },
+    "notYours": "Only the course's owner or a content owner changes this course. You can read it here.",
     "error": {
       "generic": "The action failed. Try again.",
       "forbidden": "You may not do this.",
+      "notOwner": "Only the course's owner or a content owner changes this course.",
       "gone": "This is gone, or you may not see it. Reload the page.",
       "aiDisabled": "The AI switch is off, so drafts cannot be made.",
       "aiUnavailable": "The AI service is unavailable. Try later.",

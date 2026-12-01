@@ -23,6 +23,7 @@ const auth = vi.hoisted(() => ({
   patch: vi.fn(),
   knowledge: vi.fn(),
   hasRole: vi.fn(),
+  user: undefined as { sub: string; roles: string[]; clearance: string } | undefined,
 }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("../knowledge/PageViewer", () => ({
@@ -428,6 +429,47 @@ describe("groups", () => {
     state.course = course({ group_ids: ["g-1"] });
     await open();
     expect(auth.knowledge).not.toHaveBeenCalled();
+  });
+});
+
+// SEC-19, #305: core lets only the course's owner or a content owner change it; the page offers
+// no control that core would refuse.
+describe("ownership", () => {
+  const EDITS = ["Pieprasīt publicēšanu", "Saglabāt grupas", "Sagatavot jautājumu melnrakstus", "Rakstīt jautājumu"];
+
+  afterEach(() => {
+    auth.user = undefined;
+  });
+
+  it("gives an instructor who does not own the course no edit control, and says why", async () => {
+    setRoles("instructor");
+    auth.user = { sub: "zs-me", roles: ["instructor"], clearance: "internal" };
+    state.course = course({ owner_id: "zs-other" });
+    state.questions[MODULE_2] = [question(4, MODULE_2, "approved")];
+    await open();
+    expect(screen.getByText(/Šo kursu maina tikai tam piešķirtais instruktors/)).toBeTruthy();
+    for (const name of EDITS) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Labot/ })).toBeNull();
+  });
+
+  it("gives the instructor who owns the course every edit control", async () => {
+    setRoles("instructor");
+    auth.user = { sub: "zs-me", roles: ["instructor"], clearance: "internal" };
+    state.course = course({ owner_id: "zs-me" });
+    state.questions[MODULE_2] = [question(4, MODULE_2, "approved")];
+    await open();
+    expect(screen.queryByText(/Šo kursu maina tikai tam piešķirtais instruktors/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Pieprasīt publicēšanu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Saglabāt grupas" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Rakstīt jautājumu" }).length).toBe(2);
+  });
+
+  it("lets a content owner author questions on any course", async () => {
+    auth.user = { sub: "zs-owner", roles: ["content_owner"], clearance: "restricted" };
+    state.course = course({ owner_id: "zs-other" });
+    await open();
+    expect(screen.queryByText(/Šo kursu maina tikai tam piešķirtais instruktors/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Rakstīt jautājumu" }).length).toBe(2);
   });
 });
 

@@ -105,8 +105,10 @@ def _ask(
 
 
 def _allowed_module(conn: Connection, principal: Principal, module_id: str) -> Row:
-    """The module the caller may draft for, while the AI switch is on."""
-    module, _ = courses_service.require_module(conn, principal, module_id)
+    """The module the caller may draft for, while the AI switch is on. Drafting adds questions to
+    the course, so only its owner or a content owner asks (#305)."""
+    module, course = courses_service.require_module(conn, principal, module_id)
+    courses_service.require_owner(principal, course)
     if not ai_enabled(conn):
         raise DomainError(503, "ai_disabled", "the AI switch is off")
     return module

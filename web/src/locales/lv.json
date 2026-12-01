@@ -886,9 +886,11 @@
       "lockedInstructor": "Publicēta kursa moduļus mainīt nevar. Lūdziet satura atbildīgajai personai atsaukt publicēšanu, tad pievienojiet, labojiet vai pārkārtojiet moduļus.",
       "noneInstructor": "Kursā vēl nav moduļu. Pievienojiet pirmo moduli no publicēta dokumenta."
     },
+    "notYours": "Šo kursu maina tikai tam piešķirtais instruktors vai satura atbildīgā persona. Jūs to varat skatīt.",
     "error": {
       "generic": "Darbību neizdevās veikt. Mēģiniet vēlreiz.",
       "forbidden": "Jums nav tiesību to darīt.",
+      "notOwner": "Šo kursu maina tikai tam piešķirtais instruktors vai satura atbildīgā persona.",
       "gone": "Šī vairs nav, vai jums nav tiesību to redzēt. Atjaunojiet lapu.",
       "aiDisabled": "Mākslīgā intelekta slēdzis ir izslēgts, tāpēc melnrakstus sagatavot nevar.",
       "aiUnavailable": "Mākslīgā intelekta pakalpojums nav pieejams. Mēģiniet vēlāk.",

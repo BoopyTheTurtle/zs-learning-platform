@@ -16,7 +16,7 @@ from sqlalchemy import Connection, Row, func, insert, select, update
 
 from app import audit, questions_service
 from app.course_tables import learning_courses, proposals
-from app.courses_service import modules_of, parse_uuid, require_course
+from app.courses_service import modules_of, parse_uuid, require_course, require_owner
 from app.errors import DomainError
 from app.identity import Principal
 from app.question_tables import learning_questions
@@ -93,6 +93,7 @@ def list_proposals(
 
 def propose_publication(conn: Connection, principal: Principal, course_id: str) -> dict[str, Any]:
     course = require_course(conn, principal, course_id)
+    require_owner(principal, course)  # only the owner or a content owner asks (#305)
     if course.status == "published":
         raise DomainError(409, "course_published", "the course is already published")
     blocker = publication_blocker(conn, course.id)

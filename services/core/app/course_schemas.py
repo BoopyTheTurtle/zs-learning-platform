@@ -30,6 +30,10 @@ class CoursePatch(Strict):
     group_ids: list[str] | None = None
 
 
+class CourseOwnerWrite(Strict):
+    owner_id: str = Field(min_length=1, max_length=200)
+
+
 class ModuleWrite(Strict):
     title: LocalizedText
     outcomes: str | None = Field(default=None, max_length=600)
