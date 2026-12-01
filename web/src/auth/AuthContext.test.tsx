@@ -2,8 +2,20 @@
 // real auth provider with a small child, fetch faked, and time driven by fake timers. The tests
 // assert what a person sees and which calls leave the browser. Core's own renewal tests cover the
 // maximum session length.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import {
+  MemoryRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RequireAuth, RequireRole } from "../components/RequireAuth";
 import Shell from "../components/Shell";
@@ -41,27 +53,46 @@ const core = {
   sessionEnd: null as number | null,
   /** When true, core refuses every other call with a 401. */
   dead: false,
+  /** Tokens that core answers 401 `token_stale` on the courses call (#251). */
+  stale: [] as string[],
 };
 
 function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 function issue(): Response {
   core.issued += 1;
-  const token = { access_token: `t${core.issued}`, token_type: "bearer", expires_in: core.expiresIn };
+  const token = {
+    access_token: `t${core.issued}`,
+    token_type: "bearer",
+    expires_in: core.expiresIn,
+  };
   if (core.sessionEnd === null) return json(token);
   // As core does: a token never outlives the session, and the response says how long the session has left.
   const left = Math.round((core.sessionEnd - Date.now()) / 1000);
-  return json({ ...token, expires_in: Math.min(core.expiresIn, left), session_expires_in: left });
+  return json({
+    ...token,
+    expires_in: Math.min(core.expiresIn, left),
+    session_expires_in: left,
+  });
 }
 
-async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+async function fakeFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
   const path = String(input);
-  const bearer = new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "") ?? null;
+  const bearer =
+    new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "") ??
+    null;
   core.calls.push({ path, bearer });
   if (path === "/api/core/v1/auth/login") {
-    core.sessionEnd = core.sessionMax === null ? null : Date.now() + core.sessionMax * 1000;
+    core.sessionEnd =
+      core.sessionMax === null ? null : Date.now() + core.sessionMax * 1000;
     return issue();
   }
   if (path === REFRESH) {
@@ -69,12 +100,26 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
     const answer = core.renewals.shift() ?? "ok";
     if (answer === "offline") throw new TypeError("Failed to fetch");
     if (answer === "down") return json({ detail: "unavailable" }, 503);
-    if (answer === "refused" || !bearer) return json({ detail: "invalid token" }, 401);
-    if (core.sessionEnd !== null && Date.now() >= core.sessionEnd) return json({ detail: "session ended" }, 401);
+    if (answer === "refused" || !bearer)
+      return json({ detail: "invalid token" }, 401);
+    if (core.sessionEnd !== null && Date.now() >= core.sessionEnd)
+      return json({ detail: "session ended" }, 401);
     return issue();
   }
-  if (path === COURSES) return core.dead ? json({ detail: "invalid token" }, 401) : json([]);
-  if (path === ME) return json({ sub: "zs-user-ab12", roles: core.roles, clearance: "internal" });
+  if (path === COURSES && bearer && core.stale.includes(bearer)) {
+    return json(
+      { detail: "Token predates an access change", code: "token_stale" },
+      401,
+    );
+  }
+  if (path === COURSES)
+    return core.dead ? json({ detail: "invalid token" }, 401) : json([]);
+  if (path === ME)
+    return json({
+      sub: "zs-user-ab12",
+      roles: core.roles,
+      clearance: "internal",
+    });
   return json({ detail: "not found" }, 404);
 }
 
@@ -131,7 +176,15 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
   sessionStorage.clear();
-  Object.assign(core, { calls: [], issued: 0, expiresIn: 900, roles: ["instructor"], renewals: [], hold: null });
+  Object.assign(core, {
+    calls: [],
+    issued: 0,
+    expiresIn: 900,
+    roles: ["instructor"],
+    renewals: [],
+    hold: null,
+    stale: [],
+  });
   Object.assign(core, { sessionMax: null, sessionEnd: null, dead: false });
   await i18n.changeLanguage("lv");
 });
@@ -179,7 +232,9 @@ describe("session renewal (SEC-03)", () => {
     expect(renewals()).toEqual([{ path: REFRESH, bearer: "kept" }]);
     expect(stored()).toBe("t1");
     expect(status()).toBe("authenticated");
-    expect(core.calls.filter((call) => call.path === ME).map((call) => call.bearer)).toEqual(["t1"]);
+    expect(
+      core.calls.filter((call) => call.path === ME).map((call) => call.bearer),
+    ).toEqual(["t1"]);
 
     await pass(675);
     expect(renewals()).toHaveLength(2);
@@ -196,20 +251,23 @@ describe("session renewal (SEC-03)", () => {
     expect(renewals()).toHaveLength(1);
   });
 
-  it.each(["down", "offline"] as const)("retries one failed renewal while the token lives (core %s)", async (failure) => {
-    await signIn();
-    core.renewals = [failure];
-    await pass(675);
-    expect(renewals()).toHaveLength(1);
-    expect(stored()).toBe("t1");
+  it.each(["down", "offline"] as const)(
+    "retries one failed renewal while the token lives (core %s)",
+    async (failure) => {
+      await signIn();
+      core.renewals = [failure];
+      await pass(675);
+      expect(renewals()).toHaveLength(1);
+      expect(stored()).toBe("t1");
 
-    await pass(10);
-    expect(renewals()).toHaveLength(2);
-    expect(stored()).toBe("t2");
+      await pass(10);
+      expect(renewals()).toHaveLength(2);
+      expect(stored()).toBe("t2");
 
-    await pass(225); // the first token's expiry passes
-    expect(status()).toBe("authenticated");
-  });
+      await pass(225); // the first token's expiry passes
+      expect(status()).toBe("authenticated");
+    },
+  );
 
   it("retries a failed renewal once only, and the session ends when the token expires", async () => {
     await signIn();
@@ -319,7 +377,10 @@ function Page() {
     <div>
       <p data-testid="page">{location.pathname + location.search}</p>
       <Probe />
-      <button type="button" onClick={() => void get("/v1/courses").catch(() => {})}>
+      <button
+        type="button"
+        onClick={() => void get("/v1/courses").catch(() => {})}
+      >
         load
       </button>
     </div>
@@ -355,12 +416,17 @@ async function open(entry: string | { pathname: string; state: unknown }) {
 }
 
 const page = () => screen.queryByTestId("page")?.textContent ?? null;
-const onSignInPage = () => screen.queryByRole("heading", { name: "Pieteikšanās" }) !== null;
+const onSignInPage = () =>
+  screen.queryByRole("heading", { name: "Pieteikšanās" }) !== null;
 const notice = () => screen.queryByRole("status")?.textContent ?? null;
 
 async function typeSignIn(username: string) {
-  fireEvent.change(screen.getByLabelText("Lietotājvārds"), { target: { value: username } });
-  fireEvent.change(screen.getByLabelText("Parole"), { target: { value: "secret" } });
+  fireEvent.change(screen.getByLabelText("Lietotājvārds"), {
+    target: { value: username },
+  });
+  fireEvent.change(screen.getByLabelText("Parole"), {
+    target: { value: "secret" },
+  });
   fireEvent.submit(screen.getByLabelText("Parole").closest("form")!);
   await pass(0);
 }
@@ -392,6 +458,58 @@ describe("session end (SEC-03)", () => {
 
     expect(onSignInPage()).toBe(true);
     expect(notice()).toBe(NOTICE_LV);
+    expect(stored()).toBeNull();
+  });
+
+  it("SEC-03: a stale token is refreshed once and the call retried, without signing out", async () => {
+    await signInAt("/dashboard");
+    core.stale = ["t1"];
+    fireEvent.click(screen.getByText("load"));
+    await pass(0);
+
+    expect(onSignInPage()).toBe(false);
+    expect(stored()).toBe("t2");
+    expect(
+      core.calls.filter((c) => c.path === COURSES).map((c) => c.bearer),
+    ).toEqual(["t1", "t2"]);
+    expect(renewals()).toHaveLength(1);
+  });
+
+  it("SEC-03: calls that go stale together share one refresh", async () => {
+    await signInAt("/dashboard");
+    core.stale = ["t1"];
+    core.hold = new Promise<void>((resolve) => setTimeout(resolve, 100));
+    fireEvent.click(screen.getByText("load"));
+    fireEvent.click(screen.getByText("load"));
+    await pass(1);
+
+    expect(renewals()).toHaveLength(1);
+    expect(
+      core.calls.filter((c) => c.path === COURSES).map((c) => c.bearer),
+    ).toEqual(["t1", "t1", "t2", "t2"]);
+    expect(onSignInPage()).toBe(false);
+  });
+
+  it("SEC-03: a second stale answer ends the session", async () => {
+    await signInAt("/dashboard");
+    core.stale = ["t1", "t2"];
+    fireEvent.click(screen.getByText("load"));
+    await pass(0);
+
+    expect(renewals()).toHaveLength(1);
+    expect(onSignInPage()).toBe(true);
+    expect(notice()).toBe(NOTICE_LV);
+    expect(stored()).toBeNull();
+  });
+
+  it("SEC-03: a refused refresh after a stale answer ends the session", async () => {
+    await signInAt("/dashboard");
+    core.stale = ["t1"];
+    core.renewals = ["refused"];
+    fireEvent.click(screen.getByText("load"));
+    await pass(0);
+
+    expect(onSignInPage()).toBe(true);
     expect(stored()).toBeNull();
   });
 
@@ -546,11 +664,17 @@ describe("mock mode (SEC-03)", () => {
   it("answers a renewal with a token response, and refuses one without a token, as core does", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     installKnowledgeMock();
-    const renewed = fetch(REFRESH, { method: "POST", headers: { Authorization: "Bearer owner1" } });
+    const renewed = fetch(REFRESH, {
+      method: "POST",
+      headers: { Authorization: "Bearer owner1" },
+    });
     const refused = fetch(REFRESH, { method: "POST" });
     await pass(1);
     expect((await renewed).status).toBe(200);
-    expect(await (await renewed).json()).toEqual({ access_token: "owner1", expires_in: 3600 });
+    expect(await (await renewed).json()).toEqual({
+      access_token: "owner1",
+      expires_in: 3600,
+    });
     expect((await refused).status).toBe(401);
     expect(core.calls).toEqual([]);
   });
