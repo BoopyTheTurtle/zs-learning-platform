@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -308,6 +309,31 @@ def ingest_directory(
     return rows, ignored
 
 
+WAIT_S = 1800.0  # how long one file may take to leave the queue and finish its stages
+WAIT_POLL_S = 2.0
+
+
+def wait_for_version(
+    api: Api,
+    version_id: str,
+    timeout_s: float = WAIT_S,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict:
+    """Poll a version until its ingestion is done, failed, or stopped; the version, as last read."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        response = api.request("GET", f"/v1/versions/{version_id}")
+        if response.status_code != 200:
+            raise ToolError(f"Reading the version failed: {describe(response)}")
+        version = response.json()
+        ingestion = version.get("ingestion") or {}
+        if ingestion.get("state") in ("done", "failed", "stopped"):
+            return version
+        if time.monotonic() > deadline:
+            raise ToolError("The service did not finish the file in time.")
+        sleep(WAIT_POLL_S)
+
+
 def upload(api: Api, source: Source, row: Row, classification: str) -> None:
     form = {
         "classification": classification,
@@ -325,14 +351,27 @@ def upload(api: Api, source: Source, row: Row, classification: str) -> None:
     except (httpx.HTTPError, ToolError) as exc:
         row.result, row.note = "failed", failure_note(exc)
         return
-    if response.status_code != 201:
+    if response.status_code not in (201, 202):
         row.result, row.note = "failed", describe(response)
         row.extra["code"] = code_of(response)
         return
     body = response.json()
     version = body["version"]
-    row.result = "ingested"
     row.document_id, row.version_id = body["document"]["id"], version["id"]
+    if response.status_code == 202:  # the service processes the file in the background (#254)
+        try:
+            version = wait_for_version(api, version["id"])
+        except ToolError as exc:
+            row.result, row.note = "failed", str(exc)
+            return
+        failed = next((s for s in version["ingestion"]["stages"] if s["status"] == "failed"), None)
+        if version["ingestion"]["state"] != "done":
+            error = (failed or {}).get("error") or {}
+            row.result = "failed"
+            row.note = f"{error.get('code', 'stopped')}: {error.get('message', '')}".strip()
+            row.extra["code"] = error.get("code", "stopped")
+            return
+    row.result = "ingested"
     row.status, row.pages, row.chunks = (
         version["status"],
         version["page_count"],

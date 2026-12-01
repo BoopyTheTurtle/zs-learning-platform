@@ -205,6 +205,15 @@ def test_rag07_the_table_has_the_configured_fixed_dimension(index_env):
     assert column == "public.vector(256)"
 
 
+def failed_code(response) -> str:
+    """The code of the stage that failed in the ingestion an upload started (#254)."""
+    ingestion = response.json()["version"]["ingestion"]
+    assert ingestion["state"] == "failed", ingestion
+    stage = next(s for s in ingestion["stages"] if s["status"] == "failed")
+    assert stage["stage"] == "index"
+    return stage["error"]["code"]
+
+
 def test_rag07_a_vector_of_another_size_is_refused_not_cut(index_env):
     index_env.settings.embedding_dimensions = 128  # the gateway's model returns 256
     response = as_user("instructor").post(
@@ -212,10 +221,8 @@ def test_rag07_a_vector_of_another_size_is_refused_not_cut(index_env):
         data={"classification": "public", "title": "Dokuments"},
         files={"file": ("a.txt", files.make_txt(DUTY))},
     )
-    assert (response.status_code, response.json()["detail"]["code"]) == (
-        503,
-        "embedding_unavailable",
-    )
+    assert response.status_code == 202
+    assert failed_code(response) == "embedding_unavailable"
     with index_env.engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM chunks")).scalar_one() == 0
 
@@ -266,10 +273,8 @@ def test_rag07_after_a_model_swap_uploads_wait_for_the_new_table_and_search_uses
         data={"classification": "public", "title": "Cits"},
         files={"file": ("b.txt", files.make_txt(DUTY))},
     )
-    assert (refused.status_code, refused.json()["detail"]["code"]) == (
-        503,
-        "embedding_unavailable",
-    )
+    assert refused.status_code == 202
+    assert failed_code(refused) == "embedding_unavailable"
     found = search_api("žņaugs")
     assert found.status_code == 200
     assert found.json()["mode"] == "hybrid"  # the query was embedded, by the new model

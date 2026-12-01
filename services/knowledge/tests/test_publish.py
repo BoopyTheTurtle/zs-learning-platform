@@ -15,6 +15,34 @@ def count(env, sql: str) -> int:
         return conn.execute(text(sql)).scalar_one()
 
 
+def failed_stage(response) -> tuple[str, str]:
+    """The upload is answered at once (#254); its ingestion failed at this stage with this code."""
+    assert response.status_code == 202, response.text
+    ingestion = response.json()["version"]["ingestion"]
+    assert ingestion["state"] == "failed", ingestion
+    stage = next(s for s in ingestion["stages"] if s["status"] == "failed")
+    return stage["stage"], stage["error"]["code"]
+
+
+def nothing_published(env) -> None:
+    for table in ("chunks", "active_embeddings"):
+        assert count(env, f"SELECT count(*) FROM {table}") == 0
+    assert count(env, "SELECT count(*) FROM document_versions WHERE status = 'published'") == 0
+    assert env.sink.events == []
+
+
+def flag_malware(monkeypatch) -> None:
+    """The scanner's verdict, without the EICAR string on disk: a virus scanner on a developer's
+    machine deletes that file."""
+    from app import ingest_jobs
+    from app.ingestion.pipeline import IngestError
+
+    def flagged(*args, **kwargs):
+        raise IngestError(422, "malware_detected", "The malware scanner flagged this file.")
+
+    monkeypatch.setattr(ingest_jobs, "scan_file", flagged)
+
+
 def raw_upload(client, data, name="a.txt", **form):
     form = {"title": "Dokuments", **form}
     return client.post("/v1/documents", data=form, files={"file": (name, data)})
@@ -31,7 +59,7 @@ def withdraw(version_id, client=None):
 def test_doc07_an_upload_is_searchable_without_a_second_step(index_env, role):
     client = as_user(role, sub="uploader1")
     response = raw_upload(client, files.make_txt(BLEEDING), classification="public")
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     version = response.json()["version"]
     assert (version["status"], version["published_by"]) == ("published", "uploader1")
     assert version["published_at"]
@@ -50,7 +78,7 @@ def test_doc07_a_learner_cannot_upload(index_env, role):
 
 def test_doc04_an_upload_without_a_classification_is_internal_for_search_too(index_env):
     response = raw_upload(as_user("instructor"), files.make_txt(DUTY))
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     assert response.json()["document"]["classification"] == "internal"
     assert index_env.gateway.embed_calls[0][1] == "internal"
     assert texts(search("sardzes maiņa", clearance="public")) == []
@@ -62,51 +90,44 @@ def test_doc04_an_uploader_below_the_default_must_name_a_level_they_hold(index_e
     response = raw_upload(low, files.make_txt(DUTY))
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "classification_above_clearance"
-    assert raw_upload(low, files.make_txt(DUTY), classification="public").status_code == 201
+    assert raw_upload(low, files.make_txt(DUTY), classification="public").status_code == 202
 
 
-def test_doc07_a_scan_failure_never_publishes(index_env):
-    response = raw_upload(as_user("instructor"), files.EICAR_TEXT.encode(), classification="public")
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "malware_detected"
-    assert count(index_env, "SELECT count(*) FROM document_versions") == 0
+def test_doc07_a_scan_failure_never_publishes(index_env, monkeypatch):
+    flag_malware(monkeypatch)
+    response = raw_upload(as_user("instructor"), files.make_txt(DUTY), classification="public")
+    assert failed_stage(response) == ("scan", "malware_detected")
     assert index_env.gateway.embed_calls == []
-    assert index_env.sink.events == []
+    nothing_published(index_env)
 
 
 def test_doc07_an_extraction_failure_never_publishes(index_env):
     response = raw_upload(
         as_user("instructor"), b"%PDF-1.4 not a pdf at all", "a.pdf", classification="public"
     )
-    assert response.status_code == 422, response.text
-    assert count(index_env, "SELECT count(*) FROM document_versions") == 0
-    assert count(index_env, "SELECT count(*) FROM chunks") == 0
+    assert failed_stage(response) == ("extract", "extraction_failed")
     assert index_env.gateway.embed_calls == []
-    assert index_env.sink.events == []
+    nothing_published(index_env)
 
 
 def test_doc07_a_stuck_extraction_never_publishes(index_env, stuck_worker):
     response = raw_upload(as_user("instructor"), files.make_txt(DUTY), classification="public")
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "extraction_timeout"
-    assert count(index_env, "SELECT count(*) FROM document_versions") == 0
+    assert failed_stage(response) == ("extract", "extraction_timeout")
+    nothing_published(index_env)
 
 
 @pytest.mark.parametrize(
     ("failure", "status", "code"),
     [
-        (GatewayError("down"), 503, "embedding_unavailable"),
-        (GatewayPolicyError("no"), 422, "embedding_policy_refused"),
+        (GatewayError("down"), "index", "embedding_unavailable"),
+        (GatewayPolicyError("no"), "index", "embedding_policy_refused"),
     ],
 )
-def test_doc07_an_embedding_failure_publishes_and_stores_nothing(index_env, failure, status, code):
+def test_doc07_an_embedding_failure_publishes_nothing(index_env, failure, status, code):
     index_env.gateway.fail_embeddings = failure
     response = raw_upload(as_user("instructor"), files.make_txt(DUTY), classification="public")
-    assert (response.status_code, response.json()["detail"]["code"]) == (status, code)
-    for table in ("documents", "document_versions", "chunks", "active_embeddings"):
-        assert count(index_env, f"SELECT count(*) FROM {table}") == 0
-    assert not [p for p in index_env.blob_dir.rglob("*") if p.is_file()]
-    assert index_env.sink.events == []
+    assert failed_stage(response) == (status, code)
+    nothing_published(index_env)
 
 
 def test_doc07_a_failed_new_version_leaves_the_previous_one_published(index_env):
@@ -117,7 +138,7 @@ def test_doc07_a_failed_new_version_leaves_the_previous_one_published(index_env)
         f"/v1/documents/{document_id}/versions",
         files={"file": ("a.txt", files.make_txt(BLEEDING))},
     )
-    assert failed.status_code == 503
+    assert failed_stage(failed) == ("index", "embedding_unavailable")
     published = count(index_env, "SELECT count(*) FROM document_versions WHERE status='published'")
     assert (published, version_id) == (1, version_id)
     assert texts(search("sardzes maiņa"))
@@ -346,7 +367,8 @@ def test_doc07_approve_publishes_a_version_left_in_review_and_supersedes_the_old
         )
     assert statuses == ["superseded", "published"]
     assert index_env.sink.actions()[-2:] == ["version.upload", "version.supersede"]
-    assert index_env.sink.events[-2].detail["via"] == "approve"
+    lifecycle = [e for e in index_env.sink.events if e.action != "search.query"]
+    assert lifecycle[-2].detail["via"] == "approve"
 
 
 def test_doc08_revoke_is_withdraw_for_curators_only(index_env):

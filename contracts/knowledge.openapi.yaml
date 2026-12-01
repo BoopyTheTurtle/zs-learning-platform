@@ -269,8 +269,6 @@ paths:
         "503": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/ingestion/retry:
     post:
-      x-status: planned
-      x-planned-by: "#254"
       summary: Retry the failed stage of a version's ingestion (curators and the uploader)
       description: >
         Resumes ingestion at the stage that failed; the stages already done are kept, and the

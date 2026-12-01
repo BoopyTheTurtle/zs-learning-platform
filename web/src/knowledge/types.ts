@@ -6,6 +6,7 @@ export const CLASSIFICATIONS: Clearance[] = ["public", "internal", "restricted"]
 export type VersionStatus =
   | "uploaded"
   | "scanned"
+  | "processed"
   | "extracted"
   | "in_review"
   | "approved"
@@ -23,6 +24,27 @@ export interface Coverage {
   chars_indexed: number;
   empty_pages: number[];
   warnings: ("shortfall" | "empty_pages")[];
+}
+
+/** The four stages of a version's background ingestion, in order (#254, DOC-01). */
+export const INGESTION_STAGES = ["scan", "extract", "render", "index"] as const;
+export type IngestionStageName = (typeof INGESTION_STAGES)[number];
+
+export interface IngestionStage {
+  stage: IngestionStageName;
+  status: "pending" | "running" | "done" | "failed";
+  started_at: string | null;
+  finished_at: string | null;
+  /** Set when the stage failed. `message` is for people, in English; `code` picks the local text. */
+  error: { code: string; message: string } | null;
+}
+
+/** queued: waits for the worker; running: a stage runs; done: published; failed: a stage failed; stopped: withdrawn first. */
+export interface Ingestion {
+  state: "queued" | "running" | "done" | "failed" | "stopped";
+  stages: IngestionStage[];
+  /** True when a retry can cure the failure. */
+  retryable: boolean;
 }
 
 export interface DocVersion {
@@ -48,6 +70,13 @@ export interface DocVersion {
   rejected_by: string | null;
   reject_reason: string | null;
   coverage?: Coverage | null;
+  /** Null or absent for a version stored before background ingestion (#254). */
+  ingestion?: Ingestion | null;
+}
+
+/** Whether the version still waits for its stages, so a page polls it. */
+export function isProcessing(version: DocVersion): boolean {
+  return version.ingestion?.state === "queued" || version.ingestion?.state === "running";
 }
 
 export interface Doc {

@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     # the question is kept only while `query_classification` is `restricted` (a closed deployment,
     # where the text stays on the local model) or for a demo account. Rows older than the
     # retention time are deleted. A rating needs an outcome younger than the rating window.
+    # Limits per person per minute (NFR-10, #255). Over a limit the route answers 429 with
+    # `Retry-After`, before it retrieves or calls a model. Counted per process.
+    search_rate_per_minute: int = Field(default=30, ge=1)
+    answer_rate_per_minute: int = Field(default=10, ge=1)
+
     outcome_retention_days: int = Field(default=90, ge=1)
     rating_window_days: int = Field(default=7, ge=1)
 
@@ -106,6 +111,16 @@ class Settings(BaseSettings):
     extract_timeout_s: float = 30.0
     extract_memory_mb: int = 1024  # address-space cap for the child, where the OS supports it
     max_units: int = 50_000  # headings and paragraphs per document
+
+    # Background ingestion (#254). An upload stores the file and returns; a worker thread in this
+    # service runs the stages. It looks for queued work every `ingest_poll_s` seconds (an upload
+    # wakes it at once). A job that stays `running` longer than `ingest_lease_s` seconds lost its
+    # worker (a restart, a crash): it returns to the queue, and after `ingest_max_attempts` claims
+    # it fails with a retry offered, so no job stays stuck. Turn the worker off only in tests.
+    ingest_worker_enabled: bool = True
+    ingest_poll_s: float = Field(default=2.0, gt=0)
+    ingest_lease_s: int = Field(default=1800, ge=1)
+    ingest_max_attempts: int = Field(default=3, ge=1)
 
     # Rendering (DOC-11): every document becomes a PDF and one image per page. LibreOffice
     # converts PPTX, DOCX, TXT, and HTML inside this container with no network; pdfium draws the

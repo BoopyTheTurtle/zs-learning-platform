@@ -120,6 +120,20 @@ def save(blobs: BlobStore, blob_key: str, rendered: Rendered) -> None:
         blobs.put(page_key(blob_key, page), rendered.image_path(page).read_bytes())
 
 
+def page_texts_key(blob_key: str) -> str:
+    return f"{render_prefix(blob_key)}/page_texts.json"
+
+
+def save_page_texts(blobs: BlobStore, blob_key: str, page_texts: list[str]) -> None:
+    """The text of each page, beside the images: a retry of a later stage places the units on
+    pages without drawing the document again (#254). ASCII-escaped, so any locale reads it."""
+    blobs.put(page_texts_key(blob_key), json.dumps(page_texts).encode("ascii"))
+
+
+def load_page_texts(blobs: BlobStore, blob_key: str) -> list[str]:
+    return json.loads(blobs.get(page_texts_key(blob_key)).decode("ascii"))
+
+
 # --- child processes ---
 
 

@@ -19,6 +19,9 @@ os.environ.setdefault("KNOWLEDGE_ENV", "dev")
 os.environ.setdefault("KNOWLEDGE_RENDER_ENABLED", "false")
 # The size of the fake gateway's vectors (FakeGateway.DIMENSIONS).
 os.environ.setdefault("KNOWLEDGE_EMBEDDING_DIMENSIONS", "256")
+# Tests ask far more than 30 questions a minute as one user; the limit tests set their own.
+os.environ.setdefault("KNOWLEDGE_SEARCH_RATE_PER_MINUTE", "100000")
+os.environ.setdefault("KNOWLEDGE_ANSWER_RATE_PER_MINUTE", "100000")
 
 
 def make_token(sub: str, *roles: str, **claims) -> str:
@@ -78,6 +81,14 @@ def access_stamps():
 
 
 @pytest.fixture(autouse=True)
+def fresh_rate_limiter():
+    from app.ratelimit import get_rate_limiter
+
+    get_rate_limiter().reset()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def settings_override():
     app.dependency_overrides[get_settings] = lambda: Settings(jwt_secret=SECRET)
     yield
@@ -131,6 +142,7 @@ def upload_env(migrated, tmp_path):
     from app.audit import get_audit_sink
     from app.db import make_engine
     from app.gateway import get_gateway
+    from app.ingest_jobs import get_kick
     from app.routes_documents import get_engine
 
     engine = make_engine(migrated.url_for("knowledge_rw"))
@@ -146,6 +158,10 @@ def upload_env(migrated, tmp_path):
     app.dependency_overrides[get_engine] = lambda: engine
     app.dependency_overrides[get_gateway] = lambda: gateway
     app.dependency_overrides[get_audit_sink] = lambda: sink
+    # An upload wakes the worker. Here the wake runs every queued job to its end in the same call,
+    # so a test sees the finished version after its upload (#254). A test of the background
+    # itself replaces `get_kick`.
+    app.dependency_overrides[get_kick] = lambda: run_queue
     yield SimpleNamespace(
         engine=engine,
         settings=settings,
@@ -154,6 +170,33 @@ def upload_env(migrated, tmp_path):
         sink=sink,
     )
     engine.dispose()
+
+
+def processor_for_overrides():
+    """A processor wired to what the test's overrides name: its engine, settings, gateway, and
+    audit sink, and the stack's scanner and blob store built from those settings."""
+    from app.audit import get_audit_sink
+    from app.gateway import get_gateway
+    from app.ingest_jobs import Processor
+    from app.ingestion.blobstore import build_blob_store
+    from app.ingestion.scanner import build_scanner
+    from app.routes_documents import get_engine
+
+    found = app.dependency_overrides
+    settings = found[get_settings]()
+    return Processor(
+        found[get_engine](),
+        build_scanner(settings),
+        build_blob_store(settings),
+        found[get_gateway](),
+        found[get_audit_sink](),
+        settings,
+    )
+
+
+def run_queue(version_id=None) -> None:
+    """Run every queued ingestion job now."""
+    processor_for_overrides().drain()
 
 
 @pytest.fixture
@@ -241,7 +284,9 @@ class ListSink:
         self.events.append(event)
 
     def actions(self) -> list[str]:
-        return [e.action for e in self.events]
+        """The version and answer events. Searches (`search.query`) are read from `events`: the
+        lifecycle tests search to check the index, and their count is not what they assert."""
+        return [e.action for e in self.events if e.action != "search.query"]
 
 
 @pytest.fixture

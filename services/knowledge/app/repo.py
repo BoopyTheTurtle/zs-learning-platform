@@ -1,6 +1,7 @@
 """Queries for documents, versions, and chunks. Every function takes an open connection, so the
 caller decides the transaction. Ingestion writes through the knowledge_rw engine only."""
 
+import hashlib
 import uuid
 
 from sqlalchemy import Connection, Row, func, insert, select, text, update
@@ -8,8 +9,7 @@ from sqlalchemy import Connection, Row, func, insert, select, text, update
 from app import embedding_store, indexing
 from app.access import Reach, reach
 from app.identity import Principal
-from app.ingestion.pipeline import Ingested
-from app.tables import chunks, documents, versions
+from app.tables import chunks, documents, version_ingestion, versions
 
 
 def _where(found: Reach):
@@ -70,18 +70,6 @@ def has_version_with_hash(conn: Connection, document_id: uuid.UUID, sha256: str)
     return found is not None
 
 
-def _coverage_columns(ingested: Ingested) -> dict:
-    coverage = ingested.coverage
-    if coverage is None:
-        return {}
-    return {
-        "sections": coverage.sections,
-        "chars_extracted": coverage.chars_extracted,
-        "chars_indexed": coverage.chars_indexed,
-        "empty_pages": list(coverage.empty_pages),
-    }
-
-
 def chunk_rows(
     drafts,
     *,
@@ -114,21 +102,24 @@ def chunk_rows(
     ]
 
 
-def insert_version(
+def insert_upload(
     conn: Connection,
     *,
     document_id: uuid.UUID,
     version_id: uuid.UUID,
     blob_key: str,
-    classification: str,
-    ingested: Ingested,
+    filename: str,
+    format: str,
+    data: bytes,
+    language: str,
     created_by: str,
-    title: str,
-) -> list[tuple[uuid.UUID, str]]:
-    """Add version n+1 in status published, with its chunks and their index, and return
-    (chunk id, index text) in ordinal order for the embeddings. `title` is the document's title,
-    which the index text starts with. The caller holds the document's row lock, so two uploads
-    cannot take the same number, and supersedes the previous published version first."""
+    stages: list[dict],
+    now: str,
+) -> int:
+    """Add version n+1 in status `uploaded` with its ingestion row (#254), and return the number.
+    It has no chunks, no page count, and no scanner yet; the worker fills them in as the stages
+    succeed. The caller holds the document's row lock, so two uploads cannot take the same
+    number."""
     number = conn.execute(
         select(func.coalesce(func.max(versions.c.version_number), 0) + 1).where(
             versions.c.document_id == document_id
@@ -139,30 +130,46 @@ def insert_version(
             id=version_id,
             document_id=document_id,
             version_number=number,
-            status="published",
-            filename=ingested.filename,
-            format=ingested.format.value,
-            size_bytes=ingested.size_bytes,
-            sha256=ingested.sha256,
-            language=ingested.language,
-            page_count=ingested.page_count,
-            chunk_count=len(ingested.chunks),
-            **_coverage_columns(ingested),
-            scanner=ingested.scan.scanner,
+            status="uploaded",
+            filename=filename,
+            format=format,
+            size_bytes=len(data),
+            sha256=hashlib.sha256(data).hexdigest(),
+            language=language,
+            page_count=None,
+            chunk_count=0,
+            scanner="",
             blob_key=blob_key,
-            stage_times=ingested.stage_times,
+            stage_times={"uploaded": now},
             created_by=created_by,
-            published_at=func.now(),
-            published_by=created_by,
         )
     )
+    conn.execute(
+        insert(version_ingestion).values(version_id=version_id, state="queued", stages=stages)
+    )
+    return number
+
+
+def insert_chunks(
+    conn: Connection,
+    *,
+    version_id: uuid.UUID,
+    document_id: uuid.UUID,
+    language: str,
+    classification: str,
+    sha256: str,
+    drafts,
+    title: str,
+) -> list[tuple[uuid.UUID, str]]:
+    """The version's chunks and their keyword index; returns (chunk id, index text) in ordinal
+    order for the embeddings. `title` is the document's, which the index text starts with."""
     rows = chunk_rows(
-        ingested.chunks,
+        drafts,
         version_id=version_id,
         document_id=document_id,
-        language=ingested.language,
+        language=language,
         classification=classification,
-        sha256=ingested.sha256,
+        sha256=sha256,
     )
     conn.execute(insert(chunks), rows)
     entries = [indexing.entry(row["id"], title, row["heading_path"], row["text"]) for row in rows]
@@ -196,7 +203,14 @@ _VERSION_COLUMNS = [
     versions.c.chars_extracted,
     versions.c.chars_indexed,
     versions.c.empty_pages,
+    # The background processing (#254); null for a version stored before it.
+    version_ingestion.c.state.label("ingestion_state"),
+    version_ingestion.c.stages.label("ingestion_stages"),
+    version_ingestion.c.retryable.label("ingestion_retryable"),
 ]
+_WITH_INGESTION = versions.outerjoin(
+    version_ingestion, version_ingestion.c.version_id == versions.c.id
+)
 
 
 def list_versions(conn: Connection, document_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Row]]:
@@ -204,6 +218,7 @@ def list_versions(conn: Connection, document_ids: list[uuid.UUID]) -> dict[uuid.
     grouped: dict[uuid.UUID, list[Row]] = {document_id: [] for document_id in document_ids}
     rows = conn.execute(
         select(*_VERSION_COLUMNS)
+        .select_from(_WITH_INGESTION)
         .where(versions.c.document_id.in_(document_ids))
         .order_by(versions.c.version_number.desc())
     )
@@ -240,7 +255,7 @@ def get_version(
             documents.c.classification,
             documents.c.title,
         )
-        .join(documents, documents.c.id == versions.c.document_id)
+        .select_from(_WITH_INGESTION.join(documents, documents.c.id == versions.c.document_id))
         .where(versions.c.id == version_id, _document_reach(principal))
     )
     if lock:

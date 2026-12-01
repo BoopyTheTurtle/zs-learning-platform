@@ -1,17 +1,20 @@
-"""Upload a document and publish it; list documents and versions; set a document's flag and
-audience (DOC-01, DOC-02, DOC-04, DOC-05, DOC-06, DOC-07, SEC-01, SEC-03).
+"""Upload a document; list documents and versions; set a document's flag and audience (DOC-01,
+DOC-02, DOC-04, DOC-05, DOC-06, DOC-07, SEC-01, SEC-03).
 
-Upload is approval (ADR-0016). A file that passes the scan and extraction is chunked, embedded,
-and stored as a published version in one transaction, so it is searchable when the response
-arrives. A file that fails any stage stores nothing. Every write goes through the knowledge_rw
-engine (ADR-0003). The only model call is the embedding of the chunks, through the gateway.
+Upload is approval (ADR-0016), and since #254 it returns before extraction starts. The route
+checks the caller, the form, the size, the type, and a duplicate, stores the original, adds the
+version in status `uploaded`, and answers 202. A worker (`app/ingest_jobs.py`) then scans,
+extracts, renders, chunks, and embeds, and publishes the version when the last stage succeeds.
+Every write goes through the knowledge_rw engine (ADR-0003). The only model call is the embedding
+of the chunks, through the gateway, in the worker.
 """
 
+import hashlib
 import logging
 import re
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -20,20 +23,18 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr, model_validat
 from sqlalchemy import Engine, Row
 from sqlalchemy.exc import DataError, IntegrityError
 
-from app import indexing, repo
+from app import ingest_jobs, repo
 from app.access import unbound
 from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
 from app.config import Settings, get_settings
 from app.db import get_rw_engine
 from app.errors import error
-from app.gateway import Gateway, get_gateway
 from app.identity import Principal, get_principal
 from app.ingestion import classified, render
 from app.ingestion.blobstore import BlobError, BlobStore, build_blob_store
-from app.ingestion.pipeline import Coverage, IngestConfig, Ingested, IngestError, ingest
+from app.ingestion.pipeline import Coverage, IngestConfig, IngestError, check_upload
 from app.ingestion.scanner import Scanner, build_scanner
 from app.ingestion.text import inline
-from app.publication import audit_publication, embed_texts, supersede_current
 from app.tables import CLASSIFICATIONS
 
 log = logging.getLogger("knowledge.documents")
@@ -129,6 +130,36 @@ def coverage_of(row) -> CoverageOut | None:
     )
 
 
+class StageErrorOut(BaseModel):
+    code: str
+    message: str
+
+
+class IngestionStageOut(BaseModel):
+    stage: Literal["scan", "extract", "render", "index"]
+    status: Literal["pending", "running", "done", "failed"]
+    started_at: datetime | None
+    finished_at: datetime | None
+    error: StageErrorOut | None
+
+
+class IngestionOut(BaseModel):
+    state: Literal["queued", "running", "done", "failed", "stopped"]
+    stages: list[IngestionStageOut]
+    retryable: bool
+
+
+def ingestion_of(row) -> IngestionOut | None:
+    """The version's background processing (#254), or None for a version stored before it."""
+    if getattr(row, "ingestion_state", None) is None:
+        return None
+    return IngestionOut(
+        state=row.ingestion_state,
+        stages=row.ingestion_stages,
+        retryable=bool(row.ingestion_retryable),
+    )
+
+
 class VersionOut(BaseModel):
     id: uuid.UUID
     document_id: uuid.UUID
@@ -152,6 +183,7 @@ class VersionOut(BaseModel):
     rejected_by: str | None = None
     reject_reason: str | None = None
     coverage: CoverageOut | None = None
+    ingestion: IngestionOut | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -161,6 +193,7 @@ class VersionOut(BaseModel):
             return data
         values = {name: getattr(data, name) for name in cls.model_fields if hasattr(data, name)}
         values["coverage"] = coverage_of(data)
+        values["ingestion"] = ingestion_of(data)
         return values
 
 
@@ -322,71 +355,38 @@ def _check_language(value: str | None) -> str | None:
     return value or None
 
 
-def _run_pipeline(
-    file: UploadFile | None, language: str | None, scanner: Scanner, settings: Settings
-):
-    if file is None or not file.filename:
-        raise error(422, "file_required", "Choose a file to upload.")
-    data = _read_limited(file, settings.upload_ceiling())
-    try:
-        return data, ingest(
-            data,
-            file.filename,
-            scanner=scanner,
-            config=IngestConfig.from_settings(settings),
-            language=language,
-        )
-    except IngestError as exc:
-        raise error(exc.status, exc.code, exc.message) from exc
-
-
-def _publish(
+def _store_upload(
     engine: Engine,
     blobs: BlobStore,
-    gateway: Gateway,
     sink: AuditSink,
     settings: Settings,
+    kick: Callable[[uuid.UUID], None],
     *,
-    data: bytes,
-    ingested: Ingested,
+    file: UploadFile | None,
+    language: str | None,
     principal: Principal,
     classification: str,
     document_id: uuid.UUID | None,
     title: str = "",
     audience: list[str] | None = None,
 ) -> UploadResult:
-    """Publish an ingested file. The pipeline has scanned, extracted, and chunked it. Stages that
-    can still refuse it run before the transaction, so a refusal stores nothing:
-
-    1. Embed the chunks through the gateway. Rendering the PDF and page images (#94) slots in
-       here too, ahead of the embedding, and raises `render_failed` or `render_timeout`.
-    2. One transaction: the document row (or its lock), the replaced version superseded, the new
-       version published with its chunks and embeddings. The original goes to the blob store
-       inside it, and is deleted again if the transaction fails.
-    3. After the commit, the audit events `version.upload` and `version.supersede`.
-    """
-    if document_id is not None:  # a new version takes the document's title, which never changes
-        with engine.connect() as conn:
-            doc = repo.get_document(conn, document_id, principal)
-        if doc is None:
-            raise error(404, "document_not_found", "No such document.")
-        title = doc.title
+    """Store an upload and queue its ingestion (#254). The checks that need no scan run here: the
+    file is there, within the size limit, of a supported type whose name and content agree, and
+    not a copy of an earlier version. One transaction adds the document (or takes its lock), the
+    version in status `uploaded`, and its ingestion row; the original goes to the blob store
+    inside it and is deleted again if the transaction fails. The worker does the rest, so the
+    answer comes before extraction starts."""
+    if file is None or not file.filename:
+        raise error(422, "file_required", "Choose a file to upload.")
+    data = _read_limited(file, settings.upload_ceiling())
+    try:
+        filename, fmt = check_upload(data, file.filename, IngestConfig.from_settings(settings))
+    except IngestError as exc:
+        raise error(exc.status, exc.code, exc.message) from exc
     new_document = document_id is None
-    # The embedding reads what search reads: the title, the heading path, then the text.
-    index_texts = [
-        indexing.index_text(title, draft.heading_path, draft.text) for draft in ingested.chunks
-    ]
-    model, vectors = embed_texts(
-        gateway,
-        index_texts,
-        classification,
-        settings.embed_batch_size,
-        settings.embedding_dimensions,
-    )
     version_id = uuid.uuid4()
     key = ""
     written = False
-    superseded = None
     try:
         with engine.begin() as conn:
             if document_id is None:
@@ -394,7 +394,7 @@ def _publish(
                     conn,
                     title=title,
                     classification=classification,
-                    language=ingested.language,
+                    language=language or ingest_jobs.UNKNOWN_LANGUAGE,
                     created_by=principal.sub,
                     audience=audience,
                 )
@@ -403,37 +403,34 @@ def _publish(
                 if doc is None:
                     raise error(404, "document_not_found", "No such document.")
                 _check_same_classification(doc, classification)
-                if repo.has_version_with_hash(conn, document_id, ingested.sha256):
+                if repo.has_version_with_hash(conn, document_id, hashlib.sha256(data).hexdigest()):
                     raise error(
                         409,
                         "duplicate_version",
                         "This exact file is already a version of the document.",
                     )
             key = f"{document_id}/{version_id}"
-            superseded = supersede_current(conn, document_id)
-            chunk_rows = repo.insert_version(
+            repo.insert_upload(
                 conn,
                 document_id=document_id,
                 version_id=version_id,
                 blob_key=key,
-                classification=classification,
-                ingested=ingested,
+                filename=filename,
+                format=fmt.value,
+                data=data,
+                language=language or ingest_jobs.UNKNOWN_LANGUAGE,
                 created_by=principal.sub,
-                title=title,
+                stages=ingest_jobs.new_stages(),
+                now=datetime.now(UTC).isoformat(),
             )
-            repo.store_embeddings(conn, chunk_rows, vectors, model)
             try:
                 blobs.put(key, data)
                 written = True
-                if ingested.rendered is not None:
-                    render.save(blobs, key, ingested.rendered)  # the PDF and pages, beside it
             except BlobError as exc:
                 log.error("blob store failed: %s", exc)
                 raise error(
                     503, "storage_unavailable", "The file store is unavailable. Try again later."
                 ) from exc
-            doc = repo.get_document(conn, document_id, principal)
-            doc_versions = repo.list_versions(conn, [document_id])[document_id]
     except DataError as exc:
         # The database refused a value the checks above let through. Never a 500.
         _forget(blobs, key, written)
@@ -448,36 +445,17 @@ def _publish(
     except BaseException:
         _forget(blobs, key, written)
         raise
-    finally:
-        ingested.close()  # the temporary page images
-    published = doc_versions[0]
-    coverage = ingested.coverage
-    if coverage is not None and coverage.warnings:
-        # The version publishes anyway (#268). The numbers are stored on it.
-        log.warning(
-            "coverage warning for version %s: %s (extracted %d, indexed %d, empty pages %s)",
-            version_id,
-            ",".join(coverage.warnings),
-            coverage.chars_extracted,
-            coverage.chars_indexed,
-            list(coverage.empty_pages),
-        )
-    audit_publication(
-        sink,
-        principal.sub,
-        version_id=version_id,
-        document_id=document_id,
-        version_number=published.version_number,
-        classification=classification,
-        chunks=len(ingested.chunks),
-        model=model,
-        superseded=superseded,
-    )
     if new_document:
         _audit_audience(sink, principal, document_id, [], list(audience or []))
+    kick(version_id)
+    # The version as it stands now: normally queued, though a quick worker may have begun.
+    with engine.connect() as conn:
+        doc = repo.get_document(conn, document_id, principal)
+        doc_versions = repo.list_versions(conn, [document_id])[document_id]
+    stored = next(row for row in doc_versions if row.id == version_id)
     return UploadResult(
         document=_document_out(doc, doc_versions),
-        version=VersionOut.model_validate(published, from_attributes=True),
+        version=VersionOut.model_validate(stored, from_attributes=True),
     )
 
 
@@ -488,6 +466,21 @@ def _forget(blobs: BlobStore, key: str, written: bool) -> None:
             render.discard(blobs, key)
         except BlobError:
             log.error("could not remove orphan blob %s", key)
+
+
+def visible_to(principal: Principal, rows: list[Row]) -> list[Row]:
+    """The versions the caller may list. A version that is still being processed (or whose
+    processing failed) shows only to its uploader and the curators: to everyone else it does not
+    exist yet (#254). A version from before background ingestion has no job and shows as before."""
+    if unbound(principal):
+        return rows
+    return [
+        row
+        for row in rows
+        if row.ingestion_state is None
+        or row.status not in ingest_jobs.IN_PROGRESS
+        or row.created_by == principal.sub
+    ]
 
 
 def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter:
@@ -504,17 +497,17 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
     def list_documents(principal: Manager, engine: Annotated[Engine, Depends(get_engine)]):
         with engine.connect() as conn:
             rows = repo.list_documents(conn, principal)
-        return [_document_out(doc, doc_versions) for doc, doc_versions in rows if doc_versions]
+        shown = [(doc, visible_to(principal, doc_versions)) for doc, doc_versions in rows]
+        return [_document_out(doc, doc_versions) for doc, doc_versions in shown if doc_versions]
 
-    @router.post("/v1/documents", status_code=201, response_model=UploadResult)
+    @router.post("/v1/documents", status_code=202, response_model=UploadResult)
     def create_document(
         principal: Manager,
         engine: Annotated[Engine, Depends(get_engine)],
-        scanner: Annotated[Scanner, Depends(get_scanner)],
         blobs: Annotated[BlobStore, Depends(get_blob_store)],
-        gateway: Annotated[Gateway, Depends(get_gateway)],
         sink: Annotated[AuditSink, Depends(get_audit_sink)],
         settings: Annotated[Settings, Depends(get_settings)],
+        kick: Annotated[Callable[[uuid.UUID], None], Depends(ingest_jobs.get_kick)],
         file: Annotated[UploadFile | None, File()] = None,
         classification: Annotated[str | None, Form()] = None,
         title: Annotated[str | None, Form()] = None,
@@ -529,15 +522,14 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
                 422, "title_required", f"Give the document a title of up to {MAX_TITLE} characters."
             )
         declared = _check_language(language)
-        data, ingested = _run_pipeline(file, declared, scanner, settings)
-        return _publish(
+        return _store_upload(
             engine,
             blobs,
-            gateway,
             sink,
             settings,
-            data=data,
-            ingested=ingested,
+            kick,
+            file=file,
+            language=declared,
             principal=principal,
             classification=level,
             document_id=None,
@@ -553,20 +545,19 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
         with engine.connect() as conn:
             if repo.get_document(conn, parsed, principal) is None:
                 raise error(404, "document_not_found", "No such document.")
-            return repo.list_versions(conn, [parsed])[parsed]
+            return visible_to(principal, repo.list_versions(conn, [parsed])[parsed])
 
     @router.post(
-        "/v1/documents/{document_id}/versions", status_code=201, response_model=UploadResult
+        "/v1/documents/{document_id}/versions", status_code=202, response_model=UploadResult
     )
     def create_version(
         document_id: str,
         principal: Manager,
         engine: Annotated[Engine, Depends(get_engine)],
-        scanner: Annotated[Scanner, Depends(get_scanner)],
         blobs: Annotated[BlobStore, Depends(get_blob_store)],
-        gateway: Annotated[Gateway, Depends(get_gateway)],
         sink: Annotated[AuditSink, Depends(get_audit_sink)],
         settings: Annotated[Settings, Depends(get_settings)],
+        kick: Annotated[Callable[[uuid.UUID], None], Depends(ingest_jobs.get_kick)],
         file: Annotated[UploadFile | None, File()] = None,
         classification: Annotated[str | None, Form()] = None,
         language: Annotated[str | None, Form()] = None,
@@ -580,15 +571,14 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
         # A new version keeps the document's classification; one given in the form must match.
         level = _check_classification(classification, principal, default=doc.classification)
         _check_same_classification(doc, level)
-        data, ingested = _run_pipeline(file, declared, scanner, settings)
-        return _publish(
+        return _store_upload(
             engine,
             blobs,
-            gateway,
             sink,
             settings,
-            data=data,
-            ingested=ingested,
+            kick,
+            file=file,
+            language=declared,
             principal=principal,
             classification=level,
             document_id=parsed,

@@ -113,6 +113,26 @@ versions = Table(
     CheckConstraint(_in("format", FORMATS), name="ck_versions_format"),
 )
 
+# The background processing of a version (#254): its state, its four stages with a status and an
+# error each, and the claim the worker holds. No row for a version stored before #254.
+version_ingestion = Table(
+    "version_ingestion",
+    metadata,
+    Column(
+        "version_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.document_versions.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("state", Text, nullable=False),  # queued, running, done, failed, stopped
+    Column("stages", JSONB, nullable=False),
+    Column("retryable", Boolean, nullable=False, server_default=false()),
+    Column("attempts", Integer, nullable=False, server_default="0"),
+    Column("locked_at", DateTime(timezone=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
 chunks = Table(
     "chunks",
     metadata,

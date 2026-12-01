@@ -217,7 +217,8 @@ def reject_version(
         )
     with engine.begin() as conn:
         found = _load(conn, principal, version_id, lock=True)
-        if found.status != "processed":
+        # A version in the background pipeline (#254) is not in review: its job decides.
+        if found.status != "processed" or found.ingestion_state is not None:
             raise error(
                 409, "version_not_in_review", "Only a version that is in review can be rejected."
             )
