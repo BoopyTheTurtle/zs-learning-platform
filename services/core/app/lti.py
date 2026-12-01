@@ -27,7 +27,7 @@ import jwt
 from sqlalchemy import Connection, delete, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app import audit, dev_idp, lti_config, lti_grades, lti_keys
+from app import access, audit, dev_idp, lti_config, lti_grades, lti_keys
 from app.config import Settings
 from app.course_tables import learning_course_groups, learning_courses, learning_modules
 from app.lti_config import Registration
@@ -352,6 +352,7 @@ def _find_or_create_user(
         )
     if sorted(user.roles) != roles:
         conn.execute(update(users).where(users.c.id == user.id).values(roles=roles))
+        access.stamp(conn, user.id)
         audit.append(
             conn,
             AUDIT_ACTOR,
@@ -370,15 +371,16 @@ def _find_or_create_user(
 
 def _join_group(
     conn: Connection, registration: Registration, context: Any, user_id: str, roles: list[str]
-) -> str | None:
+) -> tuple[str | None, bool]:
     """Map the platform's course to a group, made at first sight, and put the user in it.
 
-    This is the launch's own membership only. Members who never launch, and members the platform
-    removed, are the roster sync's work (#261).
+    Returns the group and whether the user's membership changed. This is the launch's own
+    membership only. Members who never launch, and members the platform removed, are the roster
+    sync's work (#261).
     """
     context_id = context.get("id") if isinstance(context, dict) else None
     if not isinstance(context_id, str) or not 0 < len(context_id) <= MAX_ID_LENGTH:
-        return None
+        return None, False
     _lock(conn, "lti-context", registration.id, context_id)
     group_id = conn.execute(
         select(lti_contexts.c.group_id).where(
@@ -400,15 +402,20 @@ def _join_group(
         "instructor" if "instructor" in roles else "learner" if "learner" in roles else None
     )
     if member_role is None:  # a content owner or an administrator is no member of a course
-        return group_id
+        return group_id, False
     mine = (memberships.c.group_id == group_id) & (memberships.c.user_id == user_id)
-    conn.execute(delete(memberships).where(mine, memberships.c.member_role != member_role))
-    conn.execute(
+    left = conn.execute(
+        delete(memberships)
+        .where(mine, memberships.c.member_role != member_role)
+        .returning(memberships.c.member_role)
+    ).all()
+    joined = conn.execute(
         pg_insert(memberships)
         .values(group_id=group_id, user_id=user_id, member_role=member_role)
         .on_conflict_do_nothing()
-    )
-    return group_id
+        .returning(memberships.c.member_role)
+    ).all()
+    return group_id, bool(left or joined)
 
 
 def _assign_course(conn: Connection, target: dict[str, str], group_id: str, user_id: str) -> None:
@@ -517,7 +524,13 @@ def accept_launch(
         raise refuse(403, "lti_no_role")
 
     user_id, created = _find_or_create_user(conn, registration, subject, roles)
-    group_id = _join_group(conn, registration, claims.get(CLAIM + "context"), user_id, roles)
+    group_id, joined = _join_group(
+        conn, registration, claims.get(CLAIM + "context"), user_id, roles
+    )
+    if joined and not created:
+        # The user's tokens no longer name their groups (SEC-19, #251). A user made by this
+        # launch has no token yet, so a stamp would only delay their first session.
+        access.stamp(conn, user_id)
     if target is not None and group_id is not None and "instructor" in roles:
         _assign_course(conn, target, group_id, user_id)
     if target is not None:
@@ -607,4 +620,5 @@ def open_session(conn: Connection, settings: Settings, code: str) -> dict:
     user = conn.execute(select(users).where(users.c.id == launch.user_id)).first()
     if user is None or not user.active:
         raise Refusal(401, "lti_code_invalid")
-    return {**dev_idp.issue_token(user, settings), "launch": launch.launch}
+    # The session's token names the user's groups, the launch's own included (#251).
+    return {**dev_idp.issue_token(conn, user.id, settings), "launch": launch.launch}

@@ -3,7 +3,7 @@
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import Connection, select
 
@@ -12,6 +12,7 @@ from app.config import Settings, get_settings
 from app.deps import get_conn
 from app.identity import Principal, get_principal, verified_claims
 from app.models import groups, memberships, users
+from app.service_auth import access_service
 from app.visibility import (
     LearnerScope,
     instructed_group,
@@ -38,7 +39,7 @@ def login(
     user = dev_idp.authenticate(conn, body.username, body.password)
     if user is None:
         raise HTTPException(status_code=401, detail="bad credentials")
-    return dev_idp.issue_token(user, settings)
+    return dev_idp.issue_token(conn, user.id, settings)
 
 
 @router.post("/v1/auth/refresh")
@@ -52,6 +53,9 @@ def refresh(
     The presented token is verified like on every call, so an expired or forged token fails. The
     user is read again, so a deactivated account or a changed role takes effect here. The session
     clock (`auth_time`) is the one set at password sign-in; this route never resets it.
+
+    This is the one route that accepts a stale token (#251): it exists to replace one with a
+    token that carries the access as it stands now.
     """
     claims = verified_claims(request, settings)
     now = int(time.time())
@@ -63,7 +67,33 @@ def refresh(
     user = conn.execute(select(users).where(users.c.id == claims["sub"])).first()
     if user is None or not user.active:
         raise HTTPException(status_code=401, detail="invalid token")
-    return dev_idp.issue_token(user, settings, auth_time=auth_time)
+    return dev_idp.issue_token(conn, user.id, settings, auth_time=auth_time)
+
+
+@router.get("/v1/users/{user_id}/access-stamp")
+def read_access_stamp(
+    user_id: str,
+    _service: Annotated[Principal, Depends(access_service)],
+    conn: Annotated[Connection, Depends(get_conn)],
+    response: Response,
+) -> dict:
+    """When a user's access last changed, for a service that refuses stale tokens (SEC-19).
+
+    The answer holds no role, clearance, or group: the caller learns only whether a token is
+    fresh and whether the user is active.
+    """
+    no_store = {"Cache-Control": "no-store"}
+    user = conn.execute(
+        select(users.c.active, users.c.access_changed_at).where(users.c.id == user_id)
+    ).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="no such user", headers=no_store)
+    response.headers.update(no_store)
+    return {
+        "user_id": user_id,
+        "access_changed_at": user.access_changed_at,
+        "active": user.active,
+    }
 
 
 @router.get("/v1/groups")

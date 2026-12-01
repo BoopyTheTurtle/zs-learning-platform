@@ -4,6 +4,9 @@ from uuid import uuid4
 
 import pytest
 
+# Every route reads the caller's access stamp from the database (#251).
+pytestmark = pytest.mark.usefixtures("db_app")
+
 
 def test_me_returns_principal(client_as):
     body = client_as("learner1", "learner").get("/v1/me").json()
