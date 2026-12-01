@@ -25,7 +25,7 @@ TOKEN_TTL_S = 300  # core refuses a service token that lives longer
 AUDIT_AUDIENCE = "core.audit"
 # Detail keys core's contract does not list yet. Core refuses an event that carries an unlisted
 # key, so they stay out of the report until the contract names them; the `log` sink keeps them.
-NOT_IN_CORE_CONTRACT = frozenset({"prompt_version"})
+NOT_IN_CORE_CONTRACT: frozenset[str] = frozenset()
 
 
 def _headers(settings: Settings, audience: str | None = None) -> dict[str, str]:
