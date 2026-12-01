@@ -7,7 +7,7 @@ from app.config import Settings, get_settings
 from app.seed import ALPHA, BRAVO
 from tests import courses_helpers
 from tests.conftest import PASSWORD, SECRET
-from tests.courses_helpers import ID, audit_entries
+from tests.courses_helpers import ID
 from tests.questions_helpers import (
     add_module,
     approved_question,
@@ -63,9 +63,17 @@ def bank(instructor, owner, module):
 
 
 def events(engine, action, target, module):
-    """The audit entries of one action and target in this course: the log outlives a test."""
-    found = audit_entries(engine, action, target)
-    return [e for e in found if e["detail"]["course_id"] == module["course_id"]]
+    """The audit entries of one action and target in this course, oldest first: the log
+    outlives a test."""
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT actor, detail FROM core.audit_log"
+                " WHERE action = :a AND target = :t AND detail->>'course_id' = :c ORDER BY seq"
+            ),
+            {"a": action, "t": target, "c": module["course_id"]},
+        )
+        return [{"actor": r.actor, "detail": r.detail} for r in rows]
 
 
 def level_of(client, module, expect=200):
