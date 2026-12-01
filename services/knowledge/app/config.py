@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     # the question is kept only while `query_classification` is `restricted` (a closed deployment,
     # where the text stays on the local model) or for a demo account. Rows older than the
     # retention time are deleted. A rating needs an outcome younger than the rating window.
+    # Limits per person per minute (NFR-10, #255). Over a limit the route answers 429 with
+    # `Retry-After`, before it retrieves or calls a model. Counted per process.
+    search_rate_per_minute: int = Field(default=30, ge=1)
+    answer_rate_per_minute: int = Field(default=10, ge=1)
+
     outcome_retention_days: int = Field(default=90, ge=1)
     rating_window_days: int = Field(default=7, ge=1)
 
