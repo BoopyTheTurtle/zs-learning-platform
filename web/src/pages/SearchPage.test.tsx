@@ -2,7 +2,7 @@
 // `page_image_url` (contract drift). The page must show the passage text, not a blank screen.
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../i18n";
 import { highlight } from "../knowledge/highlight";
@@ -64,6 +64,22 @@ describe("search page", () => {
   it("opens the page the result names", async () => {
     await search({ ...drifted, page: 4, snippet: "Žņaugu uzliek", page_image_url: `/v1/versions/${VERSION}/pages/4/image` });
     await userEvent.click(await screen.findByRole("button", { name: /Atvērt/ }));
+    expect((await screen.findByTestId("viewer")).textContent).toBe(`${VERSION}#4`);
+  });
+});
+
+describe("a citation's link (AST-07, #220)", () => {
+  it("opens the viewer at the version and page the link names", async () => {
+    render(
+      <MemoryRouter initialEntries={["/assistant"]}>
+        <Routes>
+          <Route path="/assistant" element={<Link to={`/search?v=${VERSION}&p=4`}>citation</Link>} />
+          <Route path="/search" element={<SearchPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    await userEvent.click(screen.getByRole("link", { name: "citation" }));
     expect((await screen.findByTestId("viewer")).textContent).toBe(`${VERSION}#4`);
   });
 });
