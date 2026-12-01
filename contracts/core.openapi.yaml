@@ -2371,8 +2371,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
   /v1/groups/{group_id}/tutor-questions:
     get:
-      x-status: planned
-      x-planned-by: "#229"
       summary: How many questions the group's learners asked the tutor, per module (instructors of that group only)
       description: >
         Counts only (AST-03, SEC-19). The response holds no question, no answer, no quote, and
@@ -2432,8 +2430,6 @@ paths:
         "422": {description: Unsupported language}
   /v1/tutor/conversations:
     get:
-      x-status: planned
-      x-planned-by: "#229"
       summary: The caller's own tutor conversations, newest first (learners only)
       description: >
         Only the learner reads a conversation (AST-03, SEC-19). No instructor, content owner,
@@ -2455,8 +2451,6 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "422": {$ref: "#/components/responses/Unprocessable"}
     post:
-      x-status: planned
-      x-planned-by: "#229"
       summary: Ask the tutor a first question; core answers through knowledge and keeps the conversation (learners only)
       description: >
         Opens a conversation with its first turn. The rules of
@@ -2484,8 +2478,6 @@ paths:
         "503": {$ref: "#/components/responses/DomainError"}
   /v1/tutor/conversations/{conversation_id}:
     get:
-      x-status: planned
-      x-planned-by: "#229"
       summary: One of the caller's own tutor conversations with its turns (learners only)
       description: >
         Another learner's conversation answers 404, the same as one that does not exist
@@ -2505,8 +2497,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
   /v1/tutor/conversations/{conversation_id}/turns:
     post:
-      x-status: planned
-      x-planned-by: "#229"
       summary: Ask a follow-up in one of the caller's own conversations (learners only)
       description: >
         Core checks the request, asks knowledge (`POST /v1/answer`) with the caller's own

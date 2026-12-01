@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import PageViewer from "../knowledge/PageViewer";
 import ReportProblem from "../reports/ReportProblem";
 import { REVIEW_NOTE_MAX } from "../reviews/types";
+import AskAboutAnswer from "../tutor/AskAboutAnswer";
 import "../reviews.css";
 import type { GradedAnswer, PointJudgement, TestQuestion, TestResult } from "./types";
 
@@ -31,6 +32,7 @@ export default function Feedback({ result, questions, versionId, kind = "module"
   const practice = kind === "practice";
   const heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState<{ answerId: string; version: string; page: number } | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const waiting = result.status === "awaiting_review";
   const complete = result.passed === true;
@@ -157,8 +159,21 @@ export default function Feedback({ result, questions, versionId, kind = "module"
                 >
                   {isOpen ? t("moduleTest.hideSource") : t("moduleTest.showSource", { page: answer.source.page })}
                 </button>{" "}
+                {!practice && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      aria-expanded={asking === answer.answer_id}
+                      onClick={() => setAsking((id) => (id === answer.answer_id ? null : answer.answer_id))}
+                    >
+                      {t("tutor.title")}
+                    </button>{" "}
+                  </>
+                )}
                 <ReportProblem target={{ type: "question", questionId: answer.question_id }} />
               </p>
+              {!practice && asking === answer.answer_id && <AskAboutAnswer answerId={answer.answer_id} />}
               {isOpen && open && (
                 <PageViewer versionId={open.version} page={open.page} onPageChange={change} onClose={close} autoFocus />
               )}

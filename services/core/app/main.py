@@ -17,6 +17,7 @@ from app.routes_lti import router as lti_router
 from app.routes_proposals import router as proposals_router
 from app.routes_question_stats import router as question_stats_router
 from app.routes_reports import router as reports_router
+from app.routes_tutor import router as tutor_router
 
 
 @asynccontextmanager
@@ -37,6 +38,7 @@ app.include_router(reports_router)
 app.include_router(question_stats_router)
 app.include_router(dashboard_router)
 app.include_router(levels_router)
+app.include_router(tutor_router)
 app.include_router(audit_router)
 app.include_router(proposals_router)
 app.add_exception_handler(DomainError, domain_error_handler)
