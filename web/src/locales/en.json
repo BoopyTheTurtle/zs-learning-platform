@@ -196,6 +196,29 @@
         "document_not_found": "Document not found. Refresh the list.",
         "generic": "Could not save. Try again."
       }
+    },
+    "audience": {
+      "legend": "Audience",
+      "help": "Tick the groups that need this document. With none ticked, everyone with the clearance finds it. Outside the audience the document does not show in search, answers, or slides.",
+      "open": "Open to everyone with the clearance",
+      "restricted_one": "Only for {{count}} group:",
+      "restricted_other": "Only for {{count}} groups:",
+      "noGroups": "No groups to choose from. Without a group, the document stays open to everyone with the clearance.",
+      "addId": "Add a group by its ID",
+      "add": "Add",
+      "change": "Change audience",
+      "save": "Save audience",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "The audience is saved. It applies from the next search.",
+      "groupsError": "The group list could not be loaded; the groups show by their IDs.",
+      "errors": {
+        "role_not_permitted": "The document's uploader or the content owner can change this.",
+        "audience_group_not_allowed": "You may restrict a document only to groups you belong to.",
+        "audience_invalid": "Choose up to 50 different groups.",
+        "document_not_found": "Document not found. Refresh the list.",
+        "generic": "Could not save. Try again."
+      }
     }
   },
   "coverage": {
@@ -243,7 +266,9 @@
       "document_not_found": "The document was not found.",
       "role_not_permitted": "Your role may not upload documents.",
       "scanner_unavailable": "The malware scanner is unavailable. Try again later.",
-      "storage_unavailable": "The file store is unavailable. Try again later."
+      "storage_unavailable": "The file store is unavailable. Try again later.",
+      "audience_group_not_allowed": "You may restrict a document only to groups you belong to.",
+      "audience_invalid": "Choose up to 50 different groups."
     },
     "donePublished": "Document “{{title}}”, version {{version}}, is uploaded and published.",
     "next": "What next?",
@@ -783,7 +808,10 @@
       "noneYours": "You instruct no group.",
       "others": "Groups you do not instruct: {{list}}. Saving removes them.",
       "save": "Save groups",
-      "saved": "Groups saved."
+      "saved": "Groups saved.",
+      "audienceHeading": "Documents outside the course's groups",
+      "audienceWarning": "Module {{n}}, “{{title}}”: its document is not open to {{groups}}. Those learners will see no slides until the document's audience includes them.",
+      "audienceUnknown": "Module {{n}}, “{{title}}”: you cannot see its document, so its audience cannot be checked."
     },
     "modules": {
       "heading": "Modules",

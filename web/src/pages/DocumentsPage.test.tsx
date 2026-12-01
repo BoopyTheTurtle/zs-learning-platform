@@ -13,6 +13,7 @@ import DocumentsPage from "./DocumentsPage";
 
 const auth = vi.hoisted(() => ({
   knowledge: vi.fn(),
+  get: vi.fn(),
   hasRole: vi.fn(),
   user: { sub: "instructor1", roles: ["instructor"], clearance: "internal" },
 }));
@@ -22,12 +23,12 @@ function version(id: string, documentId: string, n: number, status: string, by: 
   return { id, document_id: documentId, version_number: n, status, filename: `v${n}.pptx`, format: "pptx", size_bytes: 2_000_000, sha256: "0", language: "lv", page_count: 12, chunk_count: status === "published" ? 9 : 0, scanner: "mock", created_at: "2026-12-01T09:00:00Z", created_by: by };
 }
 
-let state: { versions: Record<string, ReturnType<typeof version>[]>; critical: Record<string, boolean> };
+let state: { versions: Record<string, ReturnType<typeof version>[]>; critical: Record<string, boolean>; audience: Record<string, string[]> };
 
 function docs() {
   return [
-    { id: "d-1", title: "Sardzes pamati", classification: "public", language: "lv", created_at: "", created_by: "instructor1", version_count: 2, latest_version: state.versions["d-1"][0], safety_critical: state.critical["d-1"] },
-    { id: "d-2", title: "Cits dokuments", classification: "internal", language: "lv", created_at: "", created_by: "instructor2", version_count: 1, latest_version: state.versions["d-2"][0], safety_critical: state.critical["d-2"] },
+    { id: "d-1", title: "Sardzes pamati", classification: "public", language: "lv", created_at: "", created_by: "instructor1", version_count: 2, latest_version: state.versions["d-1"][0], safety_critical: state.critical["d-1"], audience: state.audience["d-1"] },
+    { id: "d-2", title: "Cits dokuments", classification: "internal", language: "lv", created_at: "", created_by: "instructor2", version_count: 1, latest_version: state.versions["d-2"][0], safety_critical: state.critical["d-2"], audience: state.audience["d-2"] },
   ];
 }
 
@@ -40,6 +41,7 @@ beforeEach(() => {
   setUser("instructor1", "instructor");
   state = {
     critical: { "d-1": true, "d-2": true },
+    audience: { "d-1": [], "d-2": ["g-2"] },
     versions: {
       "d-1": [version("v-2", "d-1", 2, "published", "instructor1"), version("v-1", "d-1", 1, "superseded", "instructor1")],
       "d-2": [version("v-9", "d-2", 1, "published", "instructor2")],
@@ -56,6 +58,11 @@ beforeEach(() => {
       }
       return Object.values(state.versions).flat().find((v) => v.id === withdrawn[1]);
     }
+    const audience = path.match(/^\/v1\/documents\/([^/]+)\/audience$/);
+    if (audience && init?.method === "PUT") {
+      state.audience[audience[1]] = (JSON.parse(String(init.body)) as { group_ids: string[] }).group_ids;
+      return docs().find((d) => d.id === audience[1]);
+    }
     const flag = path.match(/^\/v1\/documents\/([^/]+)\/safety-critical$/);
     if (flag && init?.method === "PUT") {
       state.critical[flag[1]] = (JSON.parse(String(init.body)) as { safety_critical: boolean }).safety_critical;
@@ -63,7 +70,16 @@ beforeEach(() => {
     }
     throw new ApiError(404, "not found");
   });
+  auth.get.mockImplementation(async (path: string) => {
+    if (path === "/v1/groups") return GROUPS;
+    throw new ApiError(404, "not found");
+  });
 });
+
+const GROUPS = [
+  { id: "g-1", label: "Grupa Alfa", member_role: "instructor" },
+  { id: "g-2", label: "Grupa Bravo", member_role: "learner" },
+];
 
 afterEach(async () => {
   cleanup();
@@ -293,5 +309,73 @@ describe("the safety-critical switch (ADR-0011, #222)", () => {
     const own = await card("Sardzes pamati");
     await user.click(within(own).getByRole("switch", { name: "Safety-critical content" }));
     expect(within(own).getByRole("group", { name: "Safety-critical content" }).textContent).toMatch(/the AI may write a short explanation in its own words/);
+  });
+});
+
+describe("the audience of a document (DOC-06, #252)", () => {
+  async function card(title: string) {
+    return (await screen.findByText(title)).closest("li")!;
+  }
+
+  it("DOC-06 shows who may find each document, with core's group labels", async () => {
+    open();
+    expect(within(await card("Sardzes pamati")).getByText("Pieejams visiem ar atbilstošu pielaidi")).toBeTruthy();
+    const other = await card("Cits dokuments");
+    expect(within(other).getByText("Tikai 1 grupai:")).toBeTruthy();
+    expect(await within(other).findByText("Grupa Bravo")).toBeTruthy();
+  });
+
+  it("DOC-06 lets the uploader restrict their document to their groups, and the change shows", async () => {
+    const user = userEvent.setup();
+    open();
+    const own = await card("Sardzes pamati");
+    await user.click(within(own).getByRole("button", { name: "Mainīt auditoriju" }));
+    await user.click(within(own).getByLabelText("Grupa Alfa"));
+    await user.click(within(own).getByRole("button", { name: "Saglabāt auditoriju" }));
+    await waitFor(() =>
+      expect(auth.knowledge).toHaveBeenCalledWith("/v1/documents/d-1/audience", { method: "PUT", body: JSON.stringify({ group_ids: ["g-1"] }) }),
+    );
+    expect(within(own).getByRole("status").textContent).toMatch(/Auditorija saglabāta/);
+    expect(await within(own).findByText("Grupa Alfa")).toBeTruthy();
+    // An instructor names only their own groups: no field for a typed ID.
+    expect(within(own).queryByLabelText("Pievienot grupu pēc tās ID")).toBeNull();
+  });
+
+  it("SEC-03 gives an instructor no audience button on a document someone else uploaded", async () => {
+    open();
+    const other = await card("Cits dokuments");
+    expect(within(other).queryByRole("button", { name: "Mainīt auditoriju" })).toBeNull();
+  });
+
+  it("DOC-06 lets a content owner open a document to everyone, or add a group by its ID", async () => {
+    const user = userEvent.setup();
+    setUser("owner1", "content_owner");
+    open();
+    const other = await card("Cits dokuments");
+    await user.click(within(other).getByRole("button", { name: "Mainīt auditoriju" }));
+    await user.click(within(other).getByLabelText("Grupa Bravo"));
+    await user.type(within(other).getByLabelText("Pievienot grupu pēc tās ID"), "g-far");
+    await user.click(within(other).getByRole("button", { name: "Pievienot" }));
+    expect((within(other).getByLabelText("g-far") as HTMLInputElement).checked).toBe(true);
+    await user.click(within(other).getByRole("button", { name: "Saglabāt auditoriju" }));
+    await waitFor(() =>
+      expect(auth.knowledge).toHaveBeenCalledWith("/v1/documents/d-2/audience", { method: "PUT", body: JSON.stringify({ group_ids: ["g-far"] }) }),
+    );
+  });
+
+  it("SEC-03 names the reason when the service refuses a group", async () => {
+    const user = userEvent.setup();
+    const knowledge = auth.knowledge.getMockImplementation()!;
+    auth.knowledge.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/audience")) throw new ApiError(422, "not allowed", { code: "audience_group_not_allowed" });
+      return knowledge(path, init);
+    });
+    open();
+    const own = await card("Sardzes pamati");
+    await user.click(within(own).getByRole("button", { name: "Mainīt auditoriju" }));
+    await user.click(within(own).getByLabelText("Grupa Alfa"));
+    await user.click(within(own).getByRole("button", { name: "Saglabāt auditoriju" }));
+    expect((await within(own).findByRole("alert")).textContent).toBe("Dokumentu drīkst ierobežot tikai savām grupām.");
+    expect(state.audience["d-1"]).toEqual([]);
   });
 });

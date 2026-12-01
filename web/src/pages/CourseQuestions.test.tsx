@@ -110,7 +110,10 @@ beforeEach(() => {
   auth.del.mockImplementation(async (path: string) => {
     state.questions = state.questions.filter((q) => `/v1/questions/${q.id}` !== path);
   });
-  auth.knowledge.mockResolvedValue({ version_id: VERSION, document_id: DOC, document_title: "Sardzes dienesta pamati", page_count: 12, pdf_url: "", pages: [] });
+  // The groups panel reads the documents' audiences (DOC-06); every document is open here.
+  auth.knowledge.mockImplementation(async (path: string) =>
+    path === "/v1/documents" ? [] : { version_id: VERSION, document_id: DOC, document_title: "Sardzes dienesta pamati", page_count: 12, pdf_url: "", pages: [] },
+  );
 });
 
 afterEach(async () => {

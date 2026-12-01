@@ -78,6 +78,8 @@ function setRoles(...roles: Role[]) {
 }
 
 beforeEach(() => {
+  // The groups panel reads the documents' audiences (DOC-06); every document is open here.
+  auth.knowledge.mockImplementation(async (path: string) => (path === "/v1/documents" ? [] : undefined));
   setRoles("instructor");
   state = {
     final: null,

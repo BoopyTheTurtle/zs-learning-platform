@@ -106,10 +106,10 @@ def pages_uncovered(page_count: int | None, spans: list[tuple[int, int]]) -> lis
     return [page for page in range(1, page_count + 1) if page not in covered]
 
 
-def version_detail(conn, row: Row) -> VersionDetail:
-    count, tokens = repo.chunk_totals(conn, row.id)
+def version_detail(conn, principal: Principal, row: Row) -> VersionDetail:
+    count, tokens = repo.chunk_totals(conn, principal, row.id)
     pages = (
-        pages_uncovered(row.page_count, repo.chunk_page_spans(conn, row.id))
+        pages_uncovered(row.page_count, repo.chunk_page_spans(conn, principal, row.id))
         if row.format in ("pdf", "pptx")
         else None
     )
@@ -142,7 +142,7 @@ def _load(
 ) -> Row:
     """The version, or 404. With `curators` given, a caller outside those roles gets 403 unless
     they uploaded it: an instructor reads their own uploads and no one else's."""
-    row = repo.get_version(conn, version_id, principal.clearance, lock=lock)
+    row = repo.get_version(conn, version_id, principal, lock=lock)
     if row is None:
         raise error(404, "version_not_found", "No such version.")
     if curators and not principal.roles.intersection(curators) and row.created_by != principal.sub:
@@ -183,7 +183,7 @@ def classify_version(
         previous = found.classification
         if previous != classification:
             repo.set_classification(conn, found.document_id, classification)
-        out = version_detail(conn, _load(conn, principal, version_id))
+        out = version_detail(conn, principal, _load(conn, principal, version_id))
     if previous != classification:
         emit_safely(
             sink,
@@ -313,7 +313,8 @@ def build_review_router(curators: tuple[str, ...]) -> APIRouter:
     def read_version(version_id: str, principal: Reader, engine: Db):
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
-            return version_detail(conn, _load(conn, principal, parsed, curators=curators))
+            row = _load(conn, principal, parsed, curators=curators)
+            return version_detail(conn, principal, row)
 
     @router.get("/v1/versions/{version_id}/chunks", response_model=ChunkPage)
     def read_chunks(
@@ -326,8 +327,8 @@ def build_review_router(curators: tuple[str, ...]) -> APIRouter:
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
             _load(conn, principal, parsed, curators=curators)
-            rows = repo.chunk_page(conn, parsed, after, limit + 1)
-            total, _ = repo.chunk_totals(conn, parsed)
+            rows = repo.chunk_page(conn, principal, parsed, after, limit + 1)
+            total, _ = repo.chunk_totals(conn, principal, parsed)
         page = rows[:limit]
         return ChunkPage(
             items=[ReviewChunk.model_validate(row, from_attributes=True) for row in page],

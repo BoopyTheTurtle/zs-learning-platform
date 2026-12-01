@@ -21,6 +21,7 @@ const auth = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
+  knowledge: vi.fn(),
   hasRole: vi.fn(),
 }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
@@ -70,7 +71,14 @@ const GROUPS = [
   { id: "g-2", label: "Grupa Bravo", member_role: "instructor" },
 ];
 
-let state: { course: ReturnType<typeof course>; questions: Record<string, Question[]>; open: Proposal[]; groups: typeof GROUPS };
+let state: {
+  course: ReturnType<typeof course>;
+  questions: Record<string, Question[]>;
+  open: Proposal[];
+  groups: typeof GROUPS;
+  /** The document service's documents, by ID, with their audiences (DOC-06). */
+  audiences: Record<string, string[]>;
+};
 
 function setRoles(...roles: Role[]) {
   auth.hasRole.mockImplementation((...wanted: Role[]) => wanted.some((r) => roles.includes(r)));
@@ -86,7 +94,12 @@ beforeEach(() => {
     },
     open: [],
     groups: GROUPS,
+    audiences: { "d-1": [], "d-2": [] },
   };
+  auth.knowledge.mockImplementation(async (path: string) => {
+    if (path === "/v1/documents") return Object.entries(state.audiences).map(([id, audience]) => ({ id, audience }));
+    throw new ApiError(404, "not found");
+  });
   auth.get.mockImplementation(async (path: string) => {
     if (path === `/v1/courses/${COURSE}`) return state.course;
     if (path === "/v1/groups") return state.groups;
@@ -384,6 +397,37 @@ describe("groups", () => {
     expect(screen.getByText(/Grupas, kuras jūs nevadāt: g-far/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Saglabāt grupas" }));
     await waitFor(() => expect(auth.patch).toHaveBeenCalledWith(`/v1/courses/${COURSE}`, { group_ids: ["g-1"] }));
+  });
+
+  it("DOC-06 warns when a ticked group is outside a module's document audience", async () => {
+    setRoles("instructor");
+    state.audiences = { "d-1": ["g-1"], "d-2": [] };
+    await open();
+    await userEvent.click(screen.getByLabelText("Grupa Alfa"));
+    expect(screen.queryByRole("list", { name: "Dokumenti ārpus kursa grupām" })).toBeNull();
+    await userEvent.click(screen.getByLabelText("Grupa Bravo"));
+    const warnings = await screen.findByRole("list", { name: "Dokumenti ārpus kursa grupām" });
+    expect(within(warnings).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "1. modulis “Pirmais modulis”: tā dokuments nav pieejams grupām Grupa Bravo. Šo grupu dalībnieki neredzēs slaidus, kamēr dokumenta auditorija tās neietvers.",
+    ]);
+    // The warning informs; saving still works.
+    await userEvent.click(screen.getByRole("button", { name: "Saglabāt grupas" }));
+    await waitFor(() => expect(auth.patch).toHaveBeenCalledWith(`/v1/courses/${COURSE}`, { group_ids: ["g-1", "g-2"] }));
+  });
+
+  it("DOC-06 says when a module's document cannot be checked", async () => {
+    setRoles("instructor");
+    state.audiences = { "d-1": [] };
+    state.course = course({ group_ids: ["g-1"] });
+    await open();
+    const warnings = await screen.findByRole("list", { name: "Dokumenti ārpus kursa grupām" });
+    expect(within(warnings).getByText(/2\. modulis “Otrais modulis”: jūs neredzat tā dokumentu/)).toBeTruthy();
+  });
+
+  it("DOC-06 does not ask the document service for the owner, who assigns no groups", async () => {
+    state.course = course({ group_ids: ["g-1"] });
+    await open();
+    expect(auth.knowledge).not.toHaveBeenCalled();
   });
 });
 

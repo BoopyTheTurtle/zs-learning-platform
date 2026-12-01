@@ -2,10 +2,10 @@
 (DOC-11, AST-07).
 
 Search results and citations name a page or a slide (`page`, `page_image_url`); the learner
-sees it here. Every request
-checks the caller again: a human principal, a document at or below their clearance, and a version
-that is searchable. A curator may also read the versions the record keeps. A link copied from a
-search result gives nothing to a caller below the document's classification.
+sees it here. Every request checks the caller again: a human principal, a document they reach
+(clearance and audience, `app/access.py`), and a version that is searchable. A curator may also
+read the versions the record keeps. A link copied from a search result gives nothing to a caller
+below the document's classification or outside its audience: the same 404 as a missing version.
 """
 
 import logging
@@ -87,7 +87,7 @@ def build_pages_router(curators: tuple[str, ...]) -> APIRouter:
         version's existence, class, and state tell a stranger nothing."""
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
-            row = repo.get_version(conn, parsed, principal.clearance)
+            row = repo.get_version(conn, parsed, principal)
         allowed = PUBLISHED | (RECORD if principal.roles.intersection(curators) else frozenset())
         if row is None or row.status not in allowed:
             raise error(404, "version_not_found", "No such version.")
@@ -132,7 +132,7 @@ def build_pages_router(curators: tuple[str, ...]) -> APIRouter:
         if not row.page_count or not 1 <= n <= row.page_count:
             raise error(404, "page_not_found", "No such page.")
         with engine.connect() as conn:
-            text = repo.page_text(conn, row.id, n)
+            text = repo.page_text(conn, principal, row.id, n)
         response.headers.update(NO_STORE)
         return PageText(version_id=str(row.id), page=n, text=text)
 

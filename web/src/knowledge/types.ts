@@ -56,6 +56,8 @@ export interface Doc {
   classification: Clearance;
   /** Answers from the document are quotes only while this holds (ADR-0011). A service from before #222 sends none: read that as true. */
   safety_critical?: boolean;
+  /** The group IDs the document is for (DOC-06); empty means everyone with the clearance. A service from before #252 sends none. */
+  audience?: string[];
   language: string;
   created_at: string;
   created_by: string;

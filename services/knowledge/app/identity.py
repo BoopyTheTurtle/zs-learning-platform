@@ -1,12 +1,19 @@
-"""Bearer-token verification behind a port (ADR-0006). Swap the body for OIDC/JWKS later."""
+"""Bearer-token verification behind a port (ADR-0006). Swap the body for OIDC/JWKS later.
+
+A token that verifies is also checked for freshness (SEC-03, SEC-19, #252): a person's token issued
+before core's access-changed stamp for them answers 401 `token_stale`, and every token of a
+deactivated user answers 401. Core is asked through `app/core_client.py`; when it cannot answer,
+the request fails closed with 503 `access_check_unavailable`. Service principals have no stamp.
+"""
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Protocol
 
 import jwt
 from fastapi import Depends, HTTPException, Request
 
 from app.config import Settings, get_settings
+from app.core_client import access_stamps
 from app.errors import error
 
 
@@ -19,6 +26,9 @@ class Principal:
     # real person, so the answer outcome never keeps a real learner's question text outside a
     # closed deployment.
     demo: bool = False
+    # The IDs of the caller's groups, from core's `groups` claim (#251). A document with an
+    # audience needs one of them (`app/access.py`). Absent reads as none.
+    groups: tuple[str, ...] = ()
 
     @property
     def is_service(self) -> bool:
@@ -38,13 +48,41 @@ def principal_from_claims(claims: dict) -> Principal:
     roles = claims.get("roles", [])
     clearance = claims.get("clearance", "public")
     demo = claims.get("demo", False)
+    groups = claims.get("groups", [])
     if not isinstance(sub, str) or not sub:
         raise _invalid()
     if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles):
         raise _invalid()
     if clearance not in CLEARANCES or not isinstance(demo, bool):
         raise _invalid()
-    return Principal(sub=sub, roles=frozenset(roles), clearance=clearance, demo=demo)
+    if not isinstance(groups, list) or not all(isinstance(g, str) and g for g in groups):
+        raise _invalid()
+    return Principal(
+        sub=sub,
+        roles=frozenset(roles),
+        clearance=clearance,
+        demo=demo,
+        groups=tuple(sorted(set(groups))),
+    )
+
+
+class AccessStamps(Protocol):
+    def refuse_stale(self, sub: str, issued_at: int | float) -> None:
+        """Raise 401 for a stale token or an inactive user, 503 when core cannot say."""
+
+
+def get_access_stamps(settings: Annotated[Settings, Depends(get_settings)]) -> AccessStamps:
+    """Core's stamps, one reader per core address so the cache outlives a request. A test
+    overrides this function to stand in for core."""
+    return access_stamps(settings)
+
+
+def _stamps(request: Request, settings: Settings) -> AccessStamps:
+    """The stamp reader, honouring an override of `get_access_stamps`. `get_principal` is also
+    called outside FastAPI's dependency resolution (the guarded upload route), so it looks the
+    override up itself."""
+    override = request.app.dependency_overrides.get(get_access_stamps)
+    return override() if override is not None else access_stamps(settings)
 
 
 def get_principal(
@@ -62,7 +100,10 @@ def get_principal(
         )
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="invalid token") from exc
-    return principal_from_claims(claims)
+    principal = principal_from_claims(claims)
+    if not principal.is_service:
+        _stamps(request, settings).refuse_stale(principal.sub, claims["iat"])
+    return principal
 
 
 def require_roles(*allowed: str):

@@ -4,7 +4,7 @@ An answer outcome and a search event hold no user ID. The asker's `answer_id` is
 only thing that links a rating to an outcome. The question text is kept only in a closed
 deployment (learner questions stay `restricted`, so they never leave the local model) or for a demo
 account; otherwise only the stems. Counts leave the service, never text. A document in a count is
-named only to a reader whose clearance reaches it.
+named only to a reader who reaches it: clearance and audience (`app/access.py`).
 """
 
 import logging
@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy import Engine, delete, insert, text
 
+from app.access import reach
 from app.config import Settings
 from app.identity import Principal
 from app.scope import fold
@@ -153,8 +154,6 @@ def window(settings: Settings, since: datetime | None) -> tuple[datetime, dateti
     return max(start, floor), until
 
 
-RANK = "CASE {c} WHEN 'restricted' THEN 3 WHEN 'internal' THEN 2 ELSE 1 END"
-
 TOTALS = text(
     """
     SELECT count(*) AS answers,
@@ -189,19 +188,17 @@ BY_REASON = text(
     ORDER BY topic, n DESC, reason
     """
 )
-DOCUMENTS = text(
-    f"""
+DOCUMENTS = """
     SELECT o.topic, o.scope_document_id AS document_id, o.scope_page AS page, count(*) AS n
     FROM answer_outcomes o
     JOIN documents d ON d.id = o.scope_document_id
     WHERE o.at >= :since AND o.at < :until AND o.status = 'refused' AND o.reason = ANY(:reasons)
       AND o.topic = ANY(:topics)
       AND (CAST(:document_id AS uuid) IS NULL OR o.scope_document_id = :document_id)
-      AND {RANK.format(c="d.classification")} <= {RANK.format(c="CAST(:clearance AS text)")}
+      AND {reach}
     GROUP BY o.topic, o.scope_document_id, o.scope_page
     ORDER BY o.topic, n DESC, o.scope_document_id, o.scope_page NULLS FIRST
     """
-)
 
 
 def refusal_gaps(
@@ -231,8 +228,11 @@ def refusal_gaps(
         if keys:
             for row in conn.execute(BY_REASON, {**args, "topics": keys}):
                 by_reason.setdefault(row.topic, []).append({"reason": row.reason, "count": row.n})
+            # A document is named only to a reader who reaches it (SEC-03, DOC-06).
+            allowed = reach(principal, document="d.id", classification="d.classification")
             rows = conn.execute(
-                DOCUMENTS, {**args, "topics": keys, "clearance": principal.clearance}
+                text(DOCUMENTS.format(reach=allowed.sql)),
+                {**args, "topics": keys, **allowed.params},
             )
             for row in rows:
                 held = documents.setdefault(row.topic, [])
