@@ -23,8 +23,14 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Row, and_, exists, func, insert, or_, select, update
 
-from app import audit, grade_examples
-from app.attempts_service import graded_answer_json, number, point_judgements, rescore
+from app import audit, grade_examples, xapi
+from app.attempts_service import (
+    graded_answer_json,
+    is_practice,
+    number,
+    point_judgements,
+    rescore,
+)
 from app.course_tables import learning_courses, learning_modules
 from app.courses_service import not_found, parse_uuid
 from app.errors import DomainError
@@ -267,6 +273,10 @@ def grade_as_human(
         update(learning_answers).where(learning_answers.c.id == answer.id).values(**values)
     )
     rescore(conn, attempt)
+    if not is_practice(attempt):
+        xapi.grade_recorded(
+            conn, attempt, answer.id, score, "human", overridden=current is not None
+        )
     if snapshot["type"] == "free_text":
         # The AI graded this answer, or was to grade it and left it to a human.
         met_ai = any(g.evaluated_by == "ai" for g in grades) or (
