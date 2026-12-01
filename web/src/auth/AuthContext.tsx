@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { ApiError, KNOWLEDGE, request, requestBlob } from "./api";
 import type { Role, User } from "./types";
@@ -35,19 +43,19 @@ interface Auth {
   /** Keep a session that core issued by another road (an LTI launch, #258), as a sign-in is kept. */
   adopt: (issued: TokenResponse) => Promise<void>;
   logout: () => void;
-  /** GET a core path with the bearer token. A 401 ends the session. */
+  /** GET a core path with the bearer token. A 401 ends the session; a stale token is refreshed once and the call retried. */
   get: <T>(path: string) => Promise<T>;
-  /** POST a JSON body to a core path with the bearer token. A 401 ends the session. */
+  /** POST a JSON body to a core path with the bearer token. A 401 ends the session; a stale token is refreshed once and the call retried. */
   post: <T>(path: string, body?: unknown) => Promise<T>;
-  /** PUT a JSON body to a core path with the bearer token. A 401 ends the session. */
+  /** PUT a JSON body to a core path with the bearer token. A 401 ends the session; a stale token is refreshed once and the call retried. */
   put: <T>(path: string, body: unknown) => Promise<T>;
-  /** PATCH a JSON body to a core path with the bearer token. A 401 ends the session. */
+  /** PATCH a JSON body to a core path with the bearer token. A 401 ends the session; a stale token is refreshed once and the call retried. */
   patch: <T>(path: string, body: unknown) => Promise<T>;
-  /** DELETE a core path with the bearer token. A 401 ends the session. */
+  /** DELETE a core path with the bearer token. A 401 ends the session; a stale token is refreshed once and the call retried. */
   del: (path: string) => Promise<void>;
   /** GET a file (a picture) from core with the bearer token. */
   getBlob: (path: string) => Promise<Blob>;
-  /** Call the knowledge service with the bearer token. A 401 ends the session. */
+  /** Call the knowledge service with the bearer token. A 401 ends the session; a stale token is refreshed once and the call retried. */
   knowledge: <T>(path: string, init?: RequestInit) => Promise<T>;
   /** GET a file from the knowledge service (the original of a version) with the bearer token. */
   knowledgeBlob: (path: string) => Promise<Blob>;
@@ -66,6 +74,8 @@ interface TokenResponse {
 // failed renewal shortly after. Core alone decides how long a session may last.
 const RENEW_AT = 0.75;
 const RETRY_MS = 10_000;
+/** Core's code for a token issued before the user's access changed (#251). */
+const STALE = "token_stale";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
@@ -78,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const expiresAt = useRef<number | undefined>(undefined);
   const renewDue = useRef<number | undefined>(undefined);
   const renewing = useRef(false);
+  const refreshing = useRef<Promise<boolean> | null>(null);
   /** True once `/v1/me` answered for this session. */
   const known = useRef(false);
   const renewLater = useRef<(retry: boolean) => void>(() => {});
@@ -114,7 +125,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (token.current !== sent) return;
         // After a renewal the person on screen stays through a brief gap; a 401 always ends the session.
-        if (!known.current || (error instanceof ApiError && error.status === 401)) {
+        if (
+          !known.current ||
+          (error instanceof ApiError && error.status === 401)
+        ) {
           if (fresh) logout();
           else end();
         }
@@ -128,8 +142,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (issued: TokenResponse) => {
       // Core never lets a token outlive the maximum session length. A token that reaches that
       // length is the last one: no renewal can extend it, so the session ends with it, without a 401.
-      const last = issued.session_expires_in !== undefined && issued.session_expires_in <= issued.expires_in;
-      const life = Math.min(issued.expires_in, issued.session_expires_in ?? Infinity) * 1000;
+      const last =
+        issued.session_expires_in !== undefined &&
+        issued.session_expires_in <= issued.expires_in;
+      const life =
+        Math.min(issued.expires_in, issued.session_expires_in ?? Infinity) *
+        1000;
       token.current = issued.access_token;
       writeToken(issued.access_token);
       window.clearTimeout(expiry.current);
@@ -137,7 +155,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       expiresAt.current = Date.now() + life;
       renewDue.current = last ? undefined : Date.now() + life * RENEW_AT;
       expiry.current = window.setTimeout(end, life);
-      if (!last) renewal.current = window.setTimeout(() => renewLater.current(true), life * RENEW_AT);
+      if (!last)
+        renewal.current = window.setTimeout(
+          () => renewLater.current(true),
+          life * RENEW_AT,
+        );
     },
     [end],
   );
@@ -152,7 +174,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let issued: TokenResponse | null = null;
       let refused = false;
       try {
-        issued = await request<TokenResponse>("/v1/auth/refresh", { method: "POST" }, sent);
+        issued = await request<TokenResponse>(
+          "/v1/auth/refresh",
+          { method: "POST" },
+          sent,
+        );
       } catch (error) {
         refused = error instanceof ApiError && error.status === 401;
       } finally {
@@ -166,10 +192,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       // A stored token has no known expiry until its first renewal; it counts as alive for one retry.
-      const left = expiresAt.current === undefined ? RETRY_MS : expiresAt.current - Date.now();
+      const left =
+        expiresAt.current === undefined
+          ? RETRY_MS
+          : expiresAt.current - Date.now();
       if (refused) end();
       else if (retry && left > 0) {
-        renewal.current = window.setTimeout(() => renewLater.current(false), Math.min(RETRY_MS, left / 2));
+        renewal.current = window.setTimeout(
+          () => renewLater.current(false),
+          Math.min(RETRY_MS, left / 2),
+        );
       } else if (expiresAt.current === undefined) end();
       // Otherwise the token lives on and the session ends when it expires.
     },
@@ -189,7 +221,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState !== "visible") return;
       if (renewDue.current !== undefined) {
         if (Date.now() >= renewDue.current) void renew(true);
-      } else if (expiresAt.current !== undefined && Date.now() >= expiresAt.current) end(); // the last token died
+      } else if (
+        expiresAt.current !== undefined &&
+        Date.now() >= expiresAt.current
+      )
+        end(); // the last token died
     };
     document.addEventListener("visibilitychange", wake);
     return () => document.removeEventListener("visibilitychange", wake);
@@ -201,6 +237,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(renewal.current);
     },
     [],
+  );
+
+  /**
+   * Refresh after a `token_stale` answer. Calls that go stale together share one refresh. True when
+   * a new token is in place; false (and the session ends) when core refuses or cannot be reached.
+   */
+  const refreshNow = useCallback(
+    (sent: string | null): Promise<boolean> => {
+      if (refreshing.current) return refreshing.current;
+      const run = (async () => {
+        try {
+          const issued = await request<TokenResponse>(
+            "/v1/auth/refresh",
+            { method: "POST" },
+            sent,
+          );
+          if (token.current !== sent) return token.current !== null; // signed out or replaced meanwhile
+          keep(issued);
+          void loadUser(); // a changed role or clearance takes effect
+          return true;
+        } catch {
+          if (token.current === sent) end();
+          return false;
+        } finally {
+          refreshing.current = null;
+        }
+      })();
+      refreshing.current = run;
+      return run;
+    },
+    [end, keep, loadUser],
   );
 
   const login = useCallback(
@@ -225,100 +292,91 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [keep, loadUser],
   );
 
-  const get = useCallback(
-    async <T,>(path: string) => {
-      try {
-        return await request<T>(path, {}, token.current);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
+  /**
+   * Run a call with the current token. On a 401 `token_stale` (access changed after the token was
+   * issued, #322) refresh once and retry once; a second stale answer or a failed refresh ends the
+   * session. Any other 401 ends it at once.
+   */
+  const guarded = useCallback(
+    async <T,>(call: (bearer: string | null) => Promise<T>): Promise<T> => {
+      let sent = token.current;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await call(sent);
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.status !== 401) throw error;
+          if (attempt === 0 && error.body?.code === STALE && token.current) {
+            // Another call may have refreshed already; otherwise refresh now, sharing one request.
+            if (token.current !== sent || (await refreshNow(sent))) {
+              sent = token.current;
+              continue;
+            }
+          }
+          end();
+          throw error;
+        }
       }
     },
-    [end],
+    [end, refreshNow],
+  );
+
+  const get = useCallback(
+    <T,>(path: string) => guarded((bearer) => request<T>(path, {}, bearer)),
+    [guarded],
   );
 
   const post = useCallback(
-    async <T,>(path: string, body: unknown = {}) => {
-      try {
-        return await request<T>(path, { method: "POST", body: JSON.stringify(body) }, token.current);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
-      }
-    },
-    [end],
+    <T,>(path: string, body: unknown = {}) =>
+      guarded((bearer) =>
+        request<T>(
+          path,
+          { method: "POST", body: JSON.stringify(body) },
+          bearer,
+        ),
+      ),
+    [guarded],
   );
 
   const put = useCallback(
-    async <T,>(path: string, body: unknown) => {
-      try {
-        return await request<T>(path, { method: "PUT", body: JSON.stringify(body) }, token.current);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
-      }
-    },
-    [end],
+    <T,>(path: string, body: unknown) =>
+      guarded((bearer) =>
+        request<T>(path, { method: "PUT", body: JSON.stringify(body) }, bearer),
+      ),
+    [guarded],
   );
 
   const patch = useCallback(
-    async <T,>(path: string, body: unknown) => {
-      try {
-        return await request<T>(path, { method: "PATCH", body: JSON.stringify(body) }, token.current);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
-      }
-    },
-    [end],
+    <T,>(path: string, body: unknown) =>
+      guarded((bearer) =>
+        request<T>(
+          path,
+          { method: "PATCH", body: JSON.stringify(body) },
+          bearer,
+        ),
+      ),
+    [guarded],
   );
 
   const del = useCallback(
-    async (path: string) => {
-      try {
-        await request<void>(path, { method: "DELETE" }, token.current);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
-      }
-    },
-    [end],
+    (path: string) =>
+      guarded((bearer) => request<void>(path, { method: "DELETE" }, bearer)),
+    [guarded],
   );
 
   const getBlob = useCallback(
-    async (path: string) => {
-      try {
-        return await requestBlob(path, token.current);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
-      }
-    },
-    [end],
+    (path: string) => guarded((bearer) => requestBlob(path, bearer)),
+    [guarded],
   );
 
   const knowledge = useCallback(
-    async <T,>(path: string, init: RequestInit = {}) => {
-      try {
-        return await request<T>(path, init, token.current, KNOWLEDGE);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
-      }
-    },
-    [end],
+    <T,>(path: string, init: RequestInit = {}) =>
+      guarded((bearer) => request<T>(path, init, bearer, KNOWLEDGE)),
+    [guarded],
   );
 
   const knowledgeBlob = useCallback(
-    async (path: string) => {
-      try {
-        return await requestBlob(path, token.current, KNOWLEDGE);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) end();
-        throw error;
-      }
-    },
-    [end],
+    (path: string) => guarded((bearer) => requestBlob(path, bearer, KNOWLEDGE)),
+    [guarded],
   );
 
   const value = useMemo<Auth>(
@@ -339,7 +397,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       knowledge,
       knowledgeBlob,
     }),
-    [status, user, sessionEnded, login, adopt, logout, get, post, put, patch, del, getBlob, knowledge, knowledgeBlob],
+    [
+      status,
+      user,
+      sessionEnded,
+      login,
+      adopt,
+      logout,
+      get,
+      post,
+      put,
+      patch,
+      del,
+      getBlob,
+      knowledge,
+      knowledgeBlob,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
