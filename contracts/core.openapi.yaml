@@ -859,8 +859,6 @@ paths:
         "409": {$ref: "#/components/responses/DomainError"}
   /v1/courses/{course_id}/owner:
     put:
-      x-status: planned
-      x-planned-by: "#305"
       summary: Transfer the course to another owner (the owner or a content owner)
       description: >
         The new owner must be an active user with the instructor role; anyone else answers 422.

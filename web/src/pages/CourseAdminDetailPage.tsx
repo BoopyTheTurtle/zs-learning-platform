@@ -6,7 +6,7 @@ import type { Group } from "../auth/types";
 import AddModulePanel from "../courseadmin/AddModulePanel";
 import FinalTestComposer from "../courseadmin/FinalTestComposer";
 import GroupsPanel from "../courseadmin/GroupsPanel";
-import { countQuestions } from "../courseadmin/logic";
+import { countQuestions, mayChange } from "../courseadmin/logic";
 import ModuleCard from "../courseadmin/ModuleCard";
 import PublishPanel from "../courseadmin/PublishPanel";
 import type { Counts } from "../courseadmin/types";
@@ -20,14 +20,15 @@ type AdminCourse = Course & { published_at?: string | null };
 /**
  * One course for the content owner and instructors (ADR-0015): publication, groups, and each
  * module with its deck, its questions, and the AI drafting button. An instructor also shapes an
- * unpublished course here (CNT-01): add a module from a document, edit, reorder, remove. The page
- * only reads and asks; core decides and writes the audit events.
+ * unpublished course here (CNT-01): add a module from a document, edit, reorder, remove. Only the
+ * course's owner and content owners change it (#305); another instructor reads it. The page only
+ * reads and asks; core decides and writes the audit events.
  */
 export default function CourseAdminDetailPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
   const { courseId = "" } = useParams();
-  const { get, put, hasRole } = useAuth();
+  const { get, put, hasRole, user } = useAuth();
   const isOwner = hasRole("content_owner");
   const isInstructor = hasRole("instructor");
   // `?document=<id>`: the instructor comes from an upload, and the picker opens on that document.
@@ -97,8 +98,11 @@ export default function CourseAdminDetailPage() {
   const counts: Record<string, Counts> = {};
   for (const [id, list] of Object.entries(questions)) if (list) counts[id] = countQuestions(list);
 
-  // Only an instructor writes a course, and core refuses module changes on a published one.
-  const canShape = isInstructor && course.status === "draft";
+  // Only the owning instructor writes the course (#305), and core refuses module changes on a
+  // published one. A content owner authors questions on any course.
+  const owns = mayChange(course, user?.sub, isInstructor, false);
+  const canAuthor = mayChange(course, user?.sub, isInstructor, isOwner);
+  const canShape = owns && course.status === "draft";
   const setModules = (modules: Module[]) => setCourse((current) => current && { ...current, modules });
 
   async function move(moduleId: string, delta: -1 | 1) {
@@ -133,25 +137,28 @@ export default function CourseAdminDetailPage() {
         </p>
       )}
 
+      {isInstructor && !isOwner && !owns && <p className="notice">{t("courseAdmin.notYours")}</p>}
+
       <div className="ca-top">
         <PublishPanel
           course={course}
           counts={counts}
           open={open}
           isOwner={isOwner}
+          canRequest={owns}
           onChanged={() => void loadCourse().catch(() => undefined)}
         />
         <GroupsPanel
           key={course.id}
           course={course}
           groups={groups}
-          canAssign={isInstructor}
+          canAssign={owns}
           onSaved={(saved) => setCourse((current) => current && { ...current, group_ids: saved.group_ids })}
         />
       </div>
 
       <h2>{t("courseAdmin.modules.heading")}</h2>
-      {isInstructor && course.status === "published" && <p className="notice">{t("courseAdmin.modules.lockedInstructor")}</p>}
+      {owns && course.status === "published" && <p className="notice">{t("courseAdmin.modules.lockedInstructor")}</p>}
       {course.modules.length === 0 ? (
         <p className="panel-quiet">{canShape ? t("courseAdmin.modules.noneInstructor") : t("courseAdmin.modules.none")}</p>
       ) : (
@@ -163,8 +170,8 @@ export default function CourseAdminDetailPage() {
               questions={questions[module.id]}
               showQueueLink={isOwner}
               onDrafted={(id) => void loadQuestions(id)}
-              canAuthor={isInstructor || isOwner}
-              canSetTest={isInstructor}
+              canAuthor={canAuthor}
+              canSetTest={owns}
               manage={
                 canShape
                   ? {
@@ -191,7 +198,7 @@ export default function CourseAdminDetailPage() {
           key={course.id}
           course={course}
           questions={questions}
-          canCompose={isInstructor}
+          canCompose={owns}
           onChanged={() => void loadCourse().catch(() => undefined)}
         />
       </div>

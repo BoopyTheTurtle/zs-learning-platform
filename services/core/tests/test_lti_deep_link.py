@@ -306,7 +306,7 @@ def stored_link(client, platform, session, deep_link_id, *items) -> list[dict]:
 
 
 def test_int02_a_learner_who_launches_the_stored_link_lands_on_its_target(
-    configure, platform, db_app, course
+    configure, platform, db_app, course, core_engine
 ):
     client, _ = configure(platform)
     session, deep_link_id = picker(db_app, client, platform)
@@ -314,7 +314,8 @@ def test_int02_a_learner_who_launches_the_stored_link_lands_on_its_target(
     (custom,) = stored_link(
         client, platform, session, deep_link_id, item("module", module_id=module_id)
     )
-    # The instructor opens the new link once, which assigns the course to the context's group.
+    # The course's owner opens the new link once, which assigns the course to the context's group.
+    lti_helpers.own_course(db_app, client, platform, core_engine, course.id, "teacher-1")
     launch(
         client, platform, sub="teacher-1", **{LTI + "roles": [INSTRUCTOR], LTI + "custom": custom}
     )
@@ -344,6 +345,7 @@ def test_sec19_an_instructors_launch_of_a_course_assigns_it_to_the_contexts_grou
     pupil, context = launched(db_app, client, platform, sub="pupil-1", **{LTI + "custom": custom})
     assert catalog_ids(pupil) == []  # nothing assigned the course yet
 
+    lti_helpers.own_course(db_app, client, platform, core_engine, course.id, "teacher-1")
     launch(
         client, platform, sub="teacher-1", **{LTI + "roles": [INSTRUCTOR], LTI + "custom": custom}
     )
@@ -363,6 +365,31 @@ def test_sec19_an_instructors_launch_of_a_course_assigns_it_to_the_contexts_grou
         client, platform, sub="teacher-1", **{LTI + "roles": [INSTRUCTOR], LTI + "custom": custom}
     )
     assert audit_count(core_engine) == before + 1
+
+
+@pytest.mark.parametrize("through", ["course", "module"])
+def test_sec19_an_instructor_who_does_not_own_the_course_assigns_nothing(
+    configure, platform, db_app, course, core_engine, through
+):
+    """#305: assigning a course to a group changes the course, so only its owner does it."""
+    client, _ = configure(platform)
+    custom = (
+        {"target": "course", "course_id": course.id}
+        if through == "course"
+        else {"target": "module_test", "module_id": course.modules[1]["id"]}
+    )
+    pupil, _ = launched(db_app, client, platform, sub="pupil-1", **{LTI + "custom": custom})
+    before = audit_count(core_engine)
+    response = launch(
+        client, platform, sub="teacher-1", **{LTI + "roles": [INSTRUCTOR], LTI + "custom": custom}
+    )
+    assert response.status_code == 303, response.text
+    (entry,) = tail(core_engine, 1)
+    assert entry["action"] == "lti.launch"
+    assert audit_count(core_engine) == before + 1  # the launch alone, no assignment
+    assert catalog_ids(pupil) == []
+    with core_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM core.learning_course_groups")).scalar() == 1
 
 
 def test_sec19_a_learners_launch_never_assigns_a_course(
