@@ -21,6 +21,12 @@ SENTENCES = base.SENTENCES
 
 
 @pytest.fixture(autouse=True)
+def ai_on(login_as, catalog):
+    """An earlier test file may leave the AI switch off in the shared database."""
+    assert login_as("admin1").put("/v1/admin/ai", json={"enabled": True}).status_code == 200
+
+
+@pytest.fixture(autouse=True)
 def newest_prompt(db_app):
     settings = db_app.dependency_overrides[get_settings]().model_copy(
         update={"question_prompt_version": NEWEST}
