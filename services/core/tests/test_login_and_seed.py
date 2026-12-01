@@ -31,6 +31,7 @@ def claims_of(response) -> dict:
         ("instructor1", INSTRUCTOR_1, ["instructor"], "internal"),
         ("owner1", OWNER_1, ["content_owner"], "restricted"),
         ("admin1", ADMIN_1, ["admin"], "restricted"),
+        ("medic1", "zs-m6d2k9w4", ["medical_reviewer"], "internal"),
     ],
 )
 def test_sec03_login_token_carries_pseudonymous_sub_roles_and_clearance(
@@ -115,7 +116,7 @@ def test_sec18_seed_data_is_pseudonymous_and_obviously_fake(core_engine):
     assert {u.id for u in user_rows} >= {u.id for u in seed.DEMO_USERS}
     for user in seed.DEMO_USERS:
         assert re.fullmatch(r"zs-[a-z0-9]{8}", user.id)
-        assert re.fullmatch(r"(learner|instructor|owner|admin)\d+", user.username)
+        assert re.fullmatch(r"(learner|instructor|owner|admin|medic)\d+", user.username)
     for group_id, label in labels:
         assert re.fullmatch(r"grp-[a-z0-9]{6}", group_id)
         assert label.startswith("Demo group ")

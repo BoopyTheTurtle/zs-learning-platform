@@ -92,6 +92,16 @@ export interface ModuleSummary {
   terms: KeyTerm[];
 }
 
+/** The medical reviewer's part in a proposal (`MedicalReview`, #244, ADR-0011). */
+export interface MedicalReview {
+  /** True for an AI-drafted question in a safety-critical course. */
+  required: boolean;
+  state: "not_required" | "pending" | "approved";
+  approved_by: string | null;
+  approved_at: string | null;
+  question_version: number | null;
+}
+
 export interface Proposal {
   id: string;
   kind: "question" | "course_publication" | "module_summary";
@@ -108,6 +118,13 @@ export interface Proposal {
   decided_by?: string | null;
   decided_at?: string | null;
   decision_note?: string | null;
+  /** Absent from a core before #244: read as not required. */
+  medical_review?: MedicalReview;
+}
+
+/** A content owner has approved; the question waits for the medical reviewer (#244). */
+export function awaitsMedicalReviewer(p: Proposal): boolean {
+  return p.status === "draft" && p.medical_review?.state === "pending" && !!p.decided_by;
 }
 
 /** A proposal of kind `question` always carries its question. */

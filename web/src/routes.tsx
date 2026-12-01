@@ -17,6 +17,7 @@ import HomePage from "./pages/HomePage";
 import ModuleTestPage from "./pages/ModuleTestPage";
 import ModulePage from "./pages/ModulePage";
 import PracticePage from "./pages/PracticePage";
+import MedicalReviewPage from "./pages/MedicalReviewPage";
 import QuestionQueuePage from "./pages/QuestionQueuePage";
 import QuestionStatsPage from "./pages/QuestionStatsPage";
 import ScenariosPage from "./pages/ScenariosPage";
@@ -63,6 +64,7 @@ export const routes: AppRoute[] = [
   { path: "/admin/courses", labelKey: "nav.courseAdmin", icon: "layers", roles: ["instructor", "content_owner"], element: <CourseAdminPage />, desk: true },
   { path: "/admin/courses/:courseId", labelKey: "nav.courseAdmin", icon: "layers", roles: ["instructor", "content_owner"], element: <CourseAdminDetailPage /> },
   { path: "/questions", labelKey: "nav.questions", icon: "list", roles: ["content_owner"], element: <QuestionQueuePage />, desk: true },
+  { path: "/medical-review", labelKey: "nav.medicalReview", icon: "shield", roles: ["medical_reviewer"], element: <MedicalReviewPage />, desk: true },
   { path: "/gaps", labelKey: "nav.gaps", icon: "search", roles: ["content_owner", "admin"], element: <GapsPage />, desk: true },
   { path: "/question-stats", labelKey: "nav.questionStats", icon: "chart", roles: ["instructor", "content_owner"], element: <QuestionStatsPage />, desk: true },
   { path: "/reviews", labelKey: "nav.reviews", icon: "inbox", roles: ["instructor"], element: <ReviewQueuePage />, desk: true },

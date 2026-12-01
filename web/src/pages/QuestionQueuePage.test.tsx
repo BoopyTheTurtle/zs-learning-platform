@@ -387,6 +387,46 @@ describe("question queue", () => {
   });
 });
 
+describe("medical review in a safety-critical course (ADR-0011, #244)", () => {
+  const pending = { required: true, state: "pending" as const, approved_by: null, approved_at: null, question_version: null };
+
+  it("ADR-0011 keeps an approved AI draft in the queue until the medical reviewer approves it", async () => {
+    drafts[0] = { ...drafts[0], medical_review: pending };
+    auth.post.mockResolvedValueOnce({ ...drafts[0], decided_by: "zs-owner1" });
+    await open();
+    const detail = screen.getByRole("region", { name: "Jautājums" });
+    expect(within(detail).getByText(/tikai pēc diviem apstiprinājumiem/)).toBeTruthy();
+    await userEvent.click(within(detail).getByRole("button", { name: "Apstiprināt" }));
+    await waitFor(() => expect(auth.post).toHaveBeenCalledWith("/v1/proposals/p-1/approve", {}));
+    expect(await screen.findByText(/kad to apstiprinās arī medicīniskais recenzents/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Jautājums 1" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Jautājums" })).queryByRole("button", { name: "Apstiprināt" })).toBeNull();
+    expect(screen.getByText("3 jautājumi")).toBeTruthy();
+  });
+
+  it("CNT-03 leaves a draft that waits for the medical reviewer out of a bulk approval", async () => {
+    drafts[0] = { ...drafts[0], medical_review: pending, decided_by: "zs-owner1" };
+    await open();
+    await userEvent.click(screen.getByLabelText("Atlasīt visus"));
+    await userEvent.click(screen.getByRole("button", { name: /Apstiprināt atlasītos/ }));
+    await waitFor(() => expect(auth.post).toHaveBeenCalledTimes(2));
+    expect(auth.post).not.toHaveBeenCalledWith("/v1/proposals/p-1/approve", {});
+  });
+
+  it("PRN-07 says why one person cannot give both approvals", async () => {
+    drafts[0] = { ...drafts[0], medical_review: pending };
+    auth.post.mockRejectedValueOnce(new ApiError(409, "Conflict", { code: "same_approver" }));
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Apstiprināt" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Viens cilvēks nevar dot abus apstiprinājumus/);
+  });
+
+  it("CNT-03 shows no medical mark on a hand-written draft", async () => {
+    await open();
+    expect(screen.queryByText("Vajag medicīniskā recenzenta apstiprinājumu")).toBeNull();
+  });
+});
+
 describe("who sees the queue (SEC-19)", () => {
   const route = routes.find((r) => r.path === "/questions")!;
 

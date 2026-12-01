@@ -9,6 +9,7 @@ the recorded states and act as each role on the result.
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from unittest import mock
 
 import psycopg
 import pytest
@@ -146,7 +147,9 @@ def move(pg, core_engine):
             run_as(admin_url, "REVOKE ALL ON SCHEMA public FROM PUBLIC")
             command.upgrade(alembic_config(app_url), LAST_REVISION_BEFORE_THE_SPLIT)
             engine = make_engine(app_url)
-            with engine.begin() as conn:
+            # The roles of that revision: the medical reviewer came later (#244).
+            known = tuple(u for u in seed.DEMO_USERS if "medical_reviewer" not in u.roles)
+            with engine.begin() as conn, mock.patch.object(seed, "DEMO_USERS", known):
                 seed.seed(conn, PASSWORD)
                 audit.append(conn, "zs-a", "test.before_move", "t", {"n": 1})
                 audit.append(conn, "zs-a", "test.before_move", "t", {"n": 2})

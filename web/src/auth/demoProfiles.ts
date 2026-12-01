@@ -36,6 +36,7 @@ export const DEMO_GROUPS: DemoGroup[] = [
   },
   { role: "content_owner", profiles: [{ username: "owner1", noteKey: "demo.owner1" }] },
   { role: "admin", profiles: [{ username: "admin1", noteKey: "demo.admin1" }] },
+  { role: "medical_reviewer", profiles: [{ username: "medic1", noteKey: "demo.medic1" }] },
 ];
 
 /** True on the dev server, or on a build made for the demo with VITE_DEMO_PROFILES=1. */

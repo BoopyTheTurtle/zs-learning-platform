@@ -706,8 +706,6 @@ paths:
         "409": {$ref: "#/components/responses/DomainError"}
   /v1/proposals/{proposal_id}/medical-approval:
     post:
-      x-status: planned
-      x-planned-by: "#244"
       summary: Give the medical reviewer's approval of an AI-drafted question (medical reviewers only)
       description: >
         The second approval ADR-0011 asks for. It applies to a `question` proposal whose

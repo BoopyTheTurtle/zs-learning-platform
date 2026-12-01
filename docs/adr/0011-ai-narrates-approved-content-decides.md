@@ -33,3 +33,10 @@ The owner's decisions in issue #90 refine this ADR for the prototype.
 - The AI may draft questions for the TCCC course as `draft` proposals, each with a source page. The content owner approves each one. The course keeps the `safety_critical` flag, so a medical-reviewer approval can switch on later. Until the customer names a reviewer, the owner approves alone and the course states that no medical review has taken place.
 - The AI may grade free-text answers where the question allows it (PRN-08 as amended). Its reason quotes the source page, and a validator rejects a quote that does not appear on that page; the answer then goes to human review.
 - Choice questions are unchanged: the explanation of a wrong answer quotes the approved explanation, and the AI writes none.
+
+## Update, 2026-12-01: the medical reviewer is switched on (#244)
+
+- In a safety-critical course an AI-drafted question reaches learners only when two different people approve the same version: a content owner and a user with the role `medical_reviewer`, in either order. An edit clears both approvals. A hand-written question keeps the one-approval rule.
+- An administrator grants and removes the role; each change writes `user.access` and refuses older tokens. No LTI launch grants it. The role reads the questions that wait for it, approves, and rejects; it reads no learner data.
+- A course's `medical_review` reads `approved` once every approved AI-drafted question of the course holds a medical approval of its current version.
+- A module summary needs no medical reviewer: in a safety-critical course it consists of quotes from the approved source and no model sentence (#243).

@@ -36,13 +36,15 @@
     "reviews": "Review queue",
     "finalTest": "Final test",
     "practice": "Practice",
-    "gaps": "Gaps in the material"
+    "gaps": "Gaps in the material",
+    "medicalReview": "Medical review"
   },
   "roles": {
     "learner": "Learner",
     "instructor": "Instructor",
     "content_owner": "Content owner",
-    "admin": "Administrator"
+    "admin": "Administrator",
+    "medical_reviewer": "Medical reviewer"
   },
   "clearance": {
     "public": "Public information",
@@ -447,7 +449,8 @@
     "owner1": "Approves documents, revokes sources",
     "admin1": "Access, AI switch, audit",
     "commander": "Commander",
-    "commanderNote": "Commander view and readiness"
+    "commanderNote": "Commander view and readiness",
+    "medic1": "Second approval of AI questions in safety-critical courses"
   },
   "courses": {
     "title": "Courses",
@@ -709,7 +712,10 @@
       "gone": "This question no longer exists. Refresh the list.",
       "forbidden": "You may not do that.",
       "invalid": "The question cannot be approved. Check the text, the answers, and the source page.",
-      "invalidSave": "The question cannot be saved. Check the text, the answers, and the source page."
+      "invalidSave": "The question cannot be saved. Check the text, the answers, and the source page.",
+      "alreadyApproved": "You approved this version already. It now waits for the second approval.",
+      "sameApprover": "One person cannot give both approvals. Someone else gives the second one.",
+      "medicalNotRequired": "This question needs no medical review."
     },
     "statusApproved": "Approved",
     "statusDraft": "Draft",
@@ -756,6 +762,12 @@
         "too_few_answers": "Too few answers",
         "other": "Other"
       }
+    },
+    "medical": {
+      "pending": "Needs the medical reviewer's approval",
+      "approved": "Approved by the medical reviewer",
+      "awaiting": "You approved this question. It reaches learners once the medical reviewer approves it too.",
+      "ownerNote": "This is an AI-drafted question in a safety-critical course. It reaches learners only after two approvals: yours and the medical reviewer's (ADR-0011)."
     }
   },
   "courseAdmin": {
@@ -1338,5 +1350,20 @@
       "ai_unavailable": "AI unavailable"
     },
     "count": "Count"
+  },
+  "medical": {
+    "title": "Medical review",
+    "intro": "AI-drafted questions in safety-critical courses. A question reaches learners only when two different people have approved it: the content owner and a medical reviewer. Your approval is recorded in the audit log.",
+    "empty": "No question waits for a medical review.",
+    "listLabel": "Questions waiting for a medical review",
+    "approve": "Approve medically",
+    "reject": "Reject",
+    "rejectConfirm": "Reject this question? Both approvals are cleared.",
+    "rejectYes": "Yes, reject",
+    "rejectNo": "Cancel",
+    "ownerApproved": "The content owner has approved. Your approval publishes the question.",
+    "ownerPending": "The content owner has not approved yet. The question stays a draft until both approve.",
+    "note": "You check the medical content against the source page. You cannot edit the question; an instructor edits it, and an edit clears both approvals.",
+    "done": "Approval recorded."
   }
 }
