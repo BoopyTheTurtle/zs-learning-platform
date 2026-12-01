@@ -33,7 +33,8 @@
     "questions": "Jautājumu rinda",
     "courseAdmin": "Kursu pārvaldība",
     "reviews": "Pārskatīšanas rinda",
-    "finalTest": "Noslēguma tests"
+    "finalTest": "Noslēguma tests",
+    "practice": "Treniņš"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -929,6 +930,34 @@
       "locked": "Noslēguma tests atvērsies, kad būs pabeigti visi moduļi. Atgriezieties kursā un pabeidziet moduļus.",
       "exhausted": "Visi mēģinājumi ir izmantoti. Vērsieties pie sava instruktora.",
       "error": "Testu neizdevās ielādēt. Mēģiniet vēlreiz."
+    }
+  },
+  "practice": {
+    "title": "Treniņš",
+    "safe": "Treniņš neietekmē vērtējumu, moduļa pabeigšanu un testa mēģinājumu skaitu.",
+    "moduleHint": "Daži šī moduļa jautājumi pa vienam, ar tūlītēju atbildi.",
+    "courseHint": "Daži jautājumi no visiem kursa moduļiem pa vienam, ar tūlītēju atbildi.",
+    "start": "Trenēties",
+    "startCourse": "Trenēties visā kursā",
+    "starting": "Sagatavo treniņu…",
+    "reason": {
+      "weak_topic": "Izvēlēts, jo šajā tēmā jums ir bijušas kļūdas.",
+      "your_level": "Izvēlēts, jo tas atbilst jūsu līmenim.",
+      "stretch": "Izvēlēts, jo tas ir vienu līmeni augstāk par jūsu līmeni."
+    },
+    "level": "{{level}}. līmenis",
+    "check": "Pārbaudīt atbildi",
+    "next": "Nākamais jautājums",
+    "finish": "Pabeigt treniņu",
+    "end": "Beigt treniņu",
+    "doneTitle": "Treniņš pabeigts",
+    "doneScore": "Pareizi atbildēts: {{correct}} no {{total}}.",
+    "donePending": "Izvērtēšanu gaida atbildes: {{count}}.",
+    "again": "Jauns treniņš",
+    "problem": {
+      "missing": "Treniņam vēl nav apstiprinātu jautājumu, vai šāda moduļa vai kursa nav.",
+      "forbidden": "Trenējas tikai izglītojamie.",
+      "error": "Treniņu neizdevās ielādēt. Mēģiniet vēlreiz."
     }
   },
   "lti": {

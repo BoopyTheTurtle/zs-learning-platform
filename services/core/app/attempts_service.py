@@ -78,18 +78,47 @@ def _used(conn: Connection, learner_id: str, test_id: UUID) -> int:
     ).scalar()
 
 
+def is_practice(attempt: Row) -> bool:
+    """A practice attempt (#225): outside graded tests, it names its course and no test."""
+    return attempt.practice_course_id is not None
+
+
+def practice_level_of(snapshot: dict[str, Any]) -> int:
+    """The level practice counts a question at: one with no level counts as level 1."""
+    return snapshot.get("level") or 1
+
+
+def _question_json(q: Row, lang: str, practice: bool, answer_max_chars: int) -> dict[str, Any]:
+    body = {
+        "id": str(q.question_id),
+        "version": q.question_version,
+        "type": q.snapshot["type"],
+        "text": localized(q.snapshot["text"], lang),
+        "options": [
+            {"id": o["id"], "text": localized(o["text"], lang)} for o in q.snapshot["options"] or []
+        ],
+        "answer_max_chars": answer_max_chars if q.snapshot["type"] == "free_text" else None,
+    }
+    if practice:
+        body |= {"reason": q.reason, "level": practice_level_of(q.snapshot)}
+    return body
+
+
 def attempt_json(
     conn: Connection, attempt: Row, lang: str, default_pass_mark: int, answer_max_chars: int
 ) -> dict[str, Any]:
     """The attempt as its learner sees it: no correct option, no explanation, and no expected
-    point before submit. `answer_max_chars` is the configured limit of a written answer."""
-    test = tests_service.find_test(conn, attempt.test_id)
-    limit = test.max_attempts
+    point before submit. `answer_max_chars` is the configured limit of a written answer. A
+    practice attempt also shows the feedback of the questions answered so far."""
+    practice = is_practice(attempt)
+    test = None if practice else tests_service.find_test(conn, attempt.test_id)
+    limit = None if practice else test.max_attempts
     body = {
         "id": str(attempt.id),
-        "test_id": str(attempt.test_id),
-        "kind": test.kind,
+        "test_id": None if practice else str(attempt.test_id),
+        "kind": "practice" if practice else test.kind,
         "module_id": str(attempt.module_id) if attempt.module_id else None,
+        "course_id": str(attempt.practice_course_id if practice else test.course_id),
         "number": attempt.number,
         "state": attempt.state,
         "started_at": attempt.started_at.isoformat(),
@@ -98,22 +127,12 @@ def attempt_json(
             None if limit is None else max(0, limit - _used(conn, attempt.learner_id, test.id))
         ),
         "questions": [
-            {
-                "id": str(q.question_id),
-                "version": q.question_version,
-                "type": q.snapshot["type"],
-                "text": localized(q.snapshot["text"], lang),
-                "options": [
-                    {"id": o["id"], "text": localized(o["text"], lang)}
-                    for o in q.snapshot["options"] or []
-                ],
-                "answer_max_chars": (
-                    answer_max_chars if q.snapshot["type"] == "free_text" else None
-                ),
-            }
+            _question_json(q, lang, practice, answer_max_chars)
             for q in _attempt_questions(conn, attempt.id)
         ],
     }
+    if practice:
+        body["practice_answers"] = practice_answers_json(conn, attempt, lang)
     if attempt.state == "submitted":
         body["result"] = result_json(conn, attempt, lang, default_pass_mark)
     return body
@@ -198,8 +217,8 @@ def module_of(conn: Connection, attempt: Row) -> Row:
 
 def record_result(conn: Connection, attempt: Row) -> None:
     """A module test's result moves the module's progress. A final test has no progress row:
-    its state is read from its attempts."""
-    if attempt.module_id is not None:
+    its state is read from its attempts. A practice attempt moves nothing (LRN-09)."""
+    if attempt.module_id is not None and not is_practice(attempt):
         course_progress.record_test_result(conn, attempt.learner_id, module_of(conn, attempt))
 
 
@@ -254,11 +273,15 @@ def _store_answers(
 ) -> tuple[Row, list[_Waiting], bool]:
     """Phase one of submit: check and store every answer, grade by rule, score the attempt.
     Returns the attempt, the answers the AI is to grade, and whether the learner is a demo
-    account. Nothing is stored when an answer is refused."""
+    account. Nothing is stored when an answer is refused.
+
+    A practice attempt closes here too (#225): the answers given one at a time stand, a second
+    answer to one of them is refused, and a question left without an answer stores nothing."""
     attempt = own_attempt(conn, learner_id, attempt_id, lock=True)
     if attempt.state != "open":
         raise DomainError(409, "already_submitted", "the attempt was already submitted")
     questions = {q.question_id: q for q in _attempt_questions(conn, attempt.id)}
+    answered = _answered_ids(conn, attempt.id) if is_practice(attempt) else set()
     given: dict[UUID, dict[str, Any]] = {}
     for answer in submitted:
         question_id = UUID(str(answer["question_id"]))
@@ -266,36 +289,47 @@ def _store_answers(
             raise unprocessable("an answer names a question outside the attempt")
         if question_id in given:
             raise unprocessable("a question is answered twice")
+        if question_id in answered:
+            raise already_answered()
         _check_shape(questions[question_id], answer)
         given[question_id] = answer
 
     waiting: list[_Waiting] = []
     for q in questions.values():
-        answer = given.get(q.question_id, {})
-        free = q.snapshot["type"] == "free_text"
-        words = (answer.get("text") or "").strip()
-        waits = free and bool(words)  # waits for the AI's grade or a human's
-        right = None if waits else not free and is_right(q.snapshot, answer.get("option_ids", []))
-        review_reason, for_ai = _review_reason(conn, q.snapshot) if waits else (None, False)
-        answer_id = uuid.uuid4()
-        conn.execute(
-            insert(learning_answers).values(
-                id=answer_id,
-                attempt_id=attempt.id,
-                question_id=q.question_id,
-                question_version=q.question_version,
-                option_ids=None if free else answer.get("option_ids", []),
-                answer_text=words if free else None,
-                correct=right,
-                score=None if waits else all_or_none(right),
-                grade_state="pending" if waits else "graded",
-                review_reason=review_reason,
-            )
-        )
-        if for_ai:
-            waiting.append(_Waiting(answer_id, q, words))
-        if waits:
+        if is_practice(attempt) and q.question_id not in given:
             continue
+        one = _store_answer(conn, attempt, q, given.get(q.question_id, {}))
+        if one is not None:
+            waiting.append(one)
+    _close(conn, attempt)
+    return attempt, waiting, _is_demo(conn, learner_id)
+
+
+def _store_answer(
+    conn: Connection, attempt: Row, q: Row, answer: dict[str, Any]
+) -> _Waiting | None:
+    """Store one checked answer and grade it by rule. Returns it when the AI is to grade it."""
+    free = q.snapshot["type"] == "free_text"
+    words = (answer.get("text") or "").strip()
+    waits = free and bool(words)  # waits for the AI's grade or a human's
+    right = None if waits else not free and is_right(q.snapshot, answer.get("option_ids", []))
+    review_reason, for_ai = _review_reason(conn, q.snapshot) if waits else (None, False)
+    answer_id = uuid.uuid4()
+    conn.execute(
+        insert(learning_answers).values(
+            id=answer_id,
+            attempt_id=attempt.id,
+            question_id=q.question_id,
+            question_version=q.question_version,
+            option_ids=None if free else answer.get("option_ids", []),
+            answer_text=words if free else None,
+            correct=right,
+            score=None if waits else all_or_none(right),
+            grade_state="pending" if waits else "graded",
+            review_reason=review_reason,
+        )
+    )
+    if not waits:
         conn.execute(
             insert(learning_grades).values(
                 id=uuid.uuid4(),
@@ -305,13 +339,69 @@ def _store_answers(
                 evaluated_by="rule",
             )
         )
+    return _Waiting(answer_id, q, words) if for_ai else None
+
+
+def _close(conn: Connection, attempt: Row) -> None:
+    """The attempt becomes `submitted` and gets its score."""
     conn.execute(
         update(learning_test_attempts)
         .where(learning_test_attempts.c.id == attempt.id)
         .values(state="submitted", submitted_at=func.now())
     )
     rescore(conn, attempt)
+
+
+def _answered_ids(conn: Connection, attempt_id: UUID) -> set[UUID]:
+    return set(
+        conn.execute(
+            select(learning_answers.c.question_id).where(
+                learning_answers.c.attempt_id == attempt_id
+            )
+        ).scalars()
+    )
+
+
+def already_answered() -> DomainError:
+    return DomainError(409, "already_answered", "the question already has an answer")
+
+
+def _store_practice_answer(
+    conn: Connection, learner_id: str, attempt_id: str, answer: dict[str, Any]
+) -> tuple[Row, _Waiting | None, bool]:
+    """Phase one of a practice answer: check it, store it, grade it by rule, and close the
+    attempt when it answers the last question. Nothing is stored when the answer is refused."""
+    attempt = own_attempt(conn, learner_id, attempt_id, lock=True)
+    if not is_practice(attempt):
+        raise DomainError(409, "not_practice", "a graded test gives feedback only after submit")
+    if attempt.state != "open":
+        raise DomainError(409, "already_submitted", "the attempt was already submitted")
+    questions = {q.question_id: q for q in _attempt_questions(conn, attempt.id)}
+    question_id = UUID(str(answer["question_id"]))
+    if question_id not in questions:
+        raise unprocessable("an answer names a question outside the attempt")
+    answered = _answered_ids(conn, attempt.id)
+    if question_id in answered:
+        raise already_answered()
+    _check_shape(questions[question_id], answer)
+    waiting = _store_answer(conn, attempt, questions[question_id], answer)
+    if len(answered) + 1 == len(questions):
+        _close(conn, attempt)
     return attempt, waiting, _is_demo(conn, learner_id)
+
+
+def answer_practice(
+    engine: Engine, learner_id: str, attempt_id: str, answer: dict[str, Any], grader: FreeTextGrader
+) -> None:
+    """One practice answer, in the phases of submit (#225, #178): a short transaction stores
+    and rule-grades it, the model grades a free-text answer with no connection held, and a
+    short transaction stores that grade. The answer follows its grader as in a test."""
+    with engine.begin() as conn:
+        attempt, waiting, demo = _store_practice_answer(conn, learner_id, attempt_id, answer)
+    if waiting is not None:
+        outcome = grader.grade(waiting.question.snapshot, waiting.words, demo)
+        with engine.begin() as conn:
+            _store_outcome(conn, attempt, waiting, outcome)
 
 
 def _store_outcome(
@@ -402,7 +492,10 @@ def rescore(conn: Connection, attempt: Row) -> None:
     score, the percent, the pass state, and the status, then recompute the module's progress
     (LRN-09). `correct` counts the answers at full score. While an answer is pending the
     attempt is `awaiting_review` and has no score. Submit and every later grade run it, so an
-    attempt has one way to become final."""
+    attempt has one way to become final.
+
+    A practice attempt (#225) counts its answered questions only, has no pass state, and moves
+    no progress; a grade that arrives while it is still open scores nothing yet."""
     a = learning_answers
     counts = conn.execute(
         select(
@@ -412,6 +505,24 @@ def rescore(conn: Connection, attempt: Row) -> None:
             func.coalesce(func.sum(a.c.score), 0).label("score"),
         ).where(a.c.attempt_id == attempt.id)
     ).one()
+    if is_practice(attempt):
+        known = not counts.pending and counts.total > 0
+        conn.execute(
+            update(learning_test_attempts)
+            .where(
+                learning_test_attempts.c.id == attempt.id,
+                learning_test_attempts.c.state == "submitted",
+            )
+            .values(
+                status="awaiting_review" if counts.pending else "final",
+                total=counts.total,
+                correct=counts.correct,
+                score=None if counts.pending else counts.score,
+                score_percent=percent(counts.score, counts.total) if known else None,
+                passed=None,
+            )
+        )
+        return
     score = None if counts.pending else percent(counts.score, counts.total)
     conn.execute(
         update(learning_test_attempts)
@@ -527,6 +638,45 @@ def graded_answer_json(
     return item
 
 
+def _grades_by_answer(conn: Connection, answer_ids: list[UUID]) -> dict[UUID, list[Row]]:
+    grades: dict[UUID, list[Row]] = {}
+    for grade in conn.execute(
+        select(learning_grades)
+        .where(learning_grades.c.answer_id.in_(answer_ids))
+        .order_by(learning_grades.c.graded_at, learning_grades.c.id)
+    ):
+        grades.setdefault(grade.answer_id, []).append(grade)
+    return grades
+
+
+def practice_answers_json(conn: Connection, attempt: Row, lang: str) -> list[dict[str, Any]]:
+    """The feedback of the practice questions answered so far, in the order answered."""
+    questions = {q.question_id: q for q in _attempt_questions(conn, attempt.id)}
+    answers = list(
+        conn.execute(select(learning_answers).where(learning_answers.c.attempt_id == attempt.id))
+    )
+    answers.sort(key=lambda a: (a.created_at, questions[a.question_id].position))
+    grades = _grades_by_answer(conn, [a.id for a in answers])
+    return [
+        graded_answer_json(a, questions[a.question_id].snapshot, grades.get(a.id, []), lang)
+        for a in answers
+    ]
+
+
+def practice_feedback_json(
+    conn: Connection, attempt: Row, question_id: UUID, lang: str
+) -> dict[str, Any]:
+    """`PracticeFeedback` without the level: the answer just given, and where the attempt
+    stands."""
+    given = practice_answers_json(conn, attempt, lang)
+    total = len(_attempt_questions(conn, attempt.id))
+    return {
+        "answer": next(a for a in given if a["question_id"] == str(question_id)),
+        "state": attempt.state,
+        "remaining": total - len(given),
+    }
+
+
 def result_json(
     conn: Connection, attempt: Row, lang: str, default_pass_mark: int
 ) -> dict[str, Any]:
@@ -544,16 +694,19 @@ def result_json(
     ):
         grades.setdefault(grade.answer_id, []).append(grade)
 
+    practice = is_practice(attempt)
     graded, critical_missed = [], 0
     for q in _attempt_questions(conn, attempt.id):
+        if practice and q.question_id not in answers:
+            continue  # a practice question left without an answer counts nowhere
         answer = answers[q.question_id]
         critical_missed += bool(q.snapshot["critical"]) and answer.correct is False
         graded.append(graded_answer_json(answer, q.snapshot, grades.get(answer.id, []), lang))
     pending = sum(1 for a in answers.values() if a.grade_state == "pending")
     body = {
         "attempt_id": str(attempt.id),
-        "test_id": str(attempt.test_id),
-        "kind": "module" if attempt.module_id else "final",
+        "test_id": None if practice else str(attempt.test_id),
+        "kind": "practice" if practice else "module" if attempt.module_id else "final",
         "number": attempt.number,
         "status": attempt.status,
         "total": attempt.total,
@@ -566,7 +719,7 @@ def result_json(
         "critical_missed": critical_missed,
         "answers": graded,
     }
-    if attempt.module_id is not None:
+    if attempt.module_id is not None and not practice:
         body["module_progress"] = course_progress.modules_progress(
             conn, attempt.learner_id, [module_of(conn, attempt)], default_pass_mark
         )[0]

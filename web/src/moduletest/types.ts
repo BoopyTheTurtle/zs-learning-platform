@@ -20,12 +20,19 @@ export interface TestInfo {
   question_count: number;
 }
 
+/** Why practice drew a question (contract: PracticeReason). */
+export type PracticeReason = "weak_topic" | "your_level" | "stretch";
+
 export interface TestQuestion {
   id: string;
   version: number;
   type: QuestionType;
   text: string;
   options: { id: string; text: string }[];
+  /** Practice attempts only. */
+  reason?: PracticeReason | null;
+  /** Practice attempts only: the level the draw counted the question at. */
+  level?: number | null;
   /** Free text: the most characters the answer may hold, from core's configuration. */
   answer_max_chars?: number | null;
 }
@@ -86,7 +93,8 @@ export interface TestResult {
   score?: number | null;
   /** `score` over `total`. Null while an answer awaits a human. */
   score_percent: number | null;
-  pass_mark_percent: number;
+  /** Null for a practice attempt. */
+  pass_mark_percent: number | null;
   passed: boolean | null;
   pending_answers: number;
   answers: GradedAnswer[];
@@ -95,12 +103,26 @@ export interface TestResult {
 
 export interface TestAttempt {
   id: string;
-  test_id: string;
+  /** Null for a practice attempt, which belongs to no test. */
+  test_id: string | null;
+  kind?: "module" | "final" | "practice";
+  module_id?: string | null;
+  course_id?: string;
   number: number;
   state: "open" | "submitted";
   attempts_left: number | null;
   questions: TestQuestion[];
+  /** Practice attempts only: the feedback of the questions answered so far. */
+  practice_answers?: GradedAnswer[];
   result?: TestResult;
+}
+
+/** The answer to one practice question, with where the session stands (contract: PracticeFeedback). */
+export interface PracticeFeedback {
+  answer: GradedAnswer;
+  state: "open" | "submitted";
+  remaining: number;
+  level: number;
 }
 
 /** What a learner has entered so far, by question id. */

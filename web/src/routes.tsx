@@ -15,6 +15,7 @@ import FinalTestPage from "./pages/FinalTestPage";
 import HomePage from "./pages/HomePage";
 import ModuleTestPage from "./pages/ModuleTestPage";
 import ModulePage from "./pages/ModulePage";
+import PracticePage from "./pages/PracticePage";
 import QuestionQueuePage from "./pages/QuestionQueuePage";
 import ScenariosPage from "./pages/ScenariosPage";
 import ReportsPage from "./pages/ReportsPage";
@@ -49,6 +50,8 @@ export const routes: AppRoute[] = [
   { path: "/courses/:courseId/final-test", labelKey: "nav.finalTest", icon: "book", roles: ["learner"], element: <FinalTestPage /> },
   { path: "/modules/:moduleId", labelKey: "nav.module", icon: "book", roles: ["learner"], element: <ModulePage /> },
   { path: "/modules/:moduleId/test", labelKey: "nav.test", icon: "book", roles: ["learner"], element: <ModuleTestPage /> },
+  { path: "/modules/:moduleId/practice", labelKey: "nav.practice", icon: "book", roles: ["learner"], element: <PracticePage /> },
+  { path: "/courses/:courseId/practice", labelKey: "nav.practice", icon: "book", roles: ["learner"], element: <PracticePage /> },
   { path: "/scenarios", labelKey: "nav.scenarios", icon: "play", roles: ["learner"], element: <ScenariosPage /> },
   { path: "/dashboard", labelKey: "nav.dashboard", icon: "chart", roles: ["instructor"], element: <DashboardPage />, desk: true },
   { path: "/documents", labelKey: "nav.documents", icon: "inbox", roles: ["instructor", "content_owner"], element: <DocumentsPage />, desk: true },

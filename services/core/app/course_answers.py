@@ -1,4 +1,4 @@
-"""Which module test and final test answers count, and what they say per topic (ANA-07, LRN-03).
+"""Which test and practice answers count, and what they say per topic (ANA-07, LRN-03).
 
 The group dashboard and the recommendations read the database courses through this module
 (ADR-0015, #171), so the counting rules of the contract sit in one place:
@@ -6,6 +6,9 @@ The group dashboard and the recommendations read the database courses through th
   replaces an AI grade moves the count.
 - A question left unanswered is stored as a wrong answer at submit, so it counts as wrong.
 - An answer that waits for a human grade counts as neither right nor wrong.
+- A practice answer (#225) counts for the weak-topic rule R7 and nowhere on the dashboard: its
+  `answers`, `misses`, `most_missed`, and `last_answer_at` read graded tests only. A practice
+  question left without an answer stores no answer, so it counts nowhere.
 - An answer counts for the module its question belongs to, also when a final test asked it.
 - Only answers in the courses the caller names count. The caller sets the scope (SEC-19) and
   takes the courses from `published_courses`.
@@ -51,8 +54,12 @@ def published_courses(conn: Connection, group_ids: list[str]) -> list[Row]:
     )
 
 
-def counted_answers(learner_ids: list[str], course_ids: list[UUID]) -> Subquery:
-    """One row per answer that counts: its learner, question, module, snapshot, and `wrong`."""
+def counted_answers(
+    learner_ids: list[str], course_ids: list[UUID], practice: bool = True
+) -> Subquery:
+    """One row per answer that counts: its learner, question, module, snapshot, and `wrong`.
+    `practice=False` leaves practice answers out."""
+    graded_tests = () if practice else (T.c.practice_course_id.is_(None),)
     return (
         select(
             T.c.learner_id,
@@ -74,6 +81,7 @@ def counted_answers(learner_ids: list[str], course_ids: list[UUID]) -> Subquery:
             T.c.state == "submitted",
             A.c.grade_state == "graded",
             M.c.course_id.in_(course_ids),
+            *graded_tests,
         )
         .subquery("counted")
     )
@@ -82,8 +90,8 @@ def counted_answers(learner_ids: list[str], course_ids: list[UUID]) -> Subquery:
 def last_submissions(
     conn: Connection, learner_ids: list[str], course_ids: list[UUID]
 ) -> dict[str, dt.datetime]:
-    """When each learner last submitted an attempt in the courses. An attempt whose answers
-    all wait for a grade counts here: the learner did submit it."""
+    """When each learner last submitted a module test or a final test in the courses. An
+    attempt whose answers all wait for a grade counts here: the learner did submit it."""
     final = learning_final_tests
     rows = conn.execute(
         select(T.c.learner_id, func.max(T.c.submitted_at).label("last"))
@@ -95,6 +103,7 @@ def last_submissions(
         .where(
             T.c.learner_id.in_(learner_ids),
             T.c.state == "submitted",
+            T.c.practice_course_id.is_(None),
             func.coalesce(M.c.course_id, final.c.course_id).in_(course_ids),
         )
         .group_by(T.c.learner_id)
