@@ -24,6 +24,10 @@ router = APIRouter(prefix="/v1", tags=["proposals"])
 PROPOSERS = ("instructor", "content_owner", "ai_service")
 DECIDERS = ("instructor", "content_owner")
 APPROVERS = ("content_owner",)
+# The medical reviewer reads and decides only what needs a medical review (#244, ADR-0011).
+READERS = (*DECIDERS, "medical_reviewer")
+REJECTERS = (*APPROVERS, "medical_reviewer")
+MEDICAL_APPROVERS = ("medical_reviewer",)
 
 Conn = Annotated[Connection, Depends(get_conn)]
 
@@ -46,14 +50,17 @@ class ProposalDecision(Strict):
 
 @router.get("/proposals")
 def list_proposals(
-    _: Annotated[Principal, Depends(require_roles(*DECIDERS))],
+    principal: Annotated[Principal, Depends(require_roles(*READERS))],
     conn: Conn,
     kind: Literal["question", "course_publication", "module_summary"] | None = None,
+    medical_review: Literal["pending", "approved"] | None = None,
     status: Literal["draft", "approved", "rejected"] = "draft",
     course_id: UUID | None = None,
     module_id: UUID | None = None,
 ):
-    return proposals_service.list_proposals(conn, kind, status, course_id, module_id)
+    return proposals_service.list_proposals(
+        conn, principal, kind, status, course_id, module_id, medical_review
+    )
 
 
 @router.post("/proposals", status_code=201)
@@ -86,10 +93,22 @@ def approve_proposal(
     )
 
 
+@router.post("/proposals/{proposal_id}/medical-approval")
+def medical_approval(
+    proposal_id: str,
+    principal: Annotated[Principal, Depends(require_roles(*MEDICAL_APPROVERS))],
+    conn: Conn,
+    body: ProposalDecision | None = None,
+):
+    """The note is accepted, as the contract allows, and not stored: `MedicalReview` has no
+    field for it."""
+    return proposals_service.medical_approve(conn, principal, proposal_id)
+
+
 @router.post("/proposals/{proposal_id}/reject")
 def reject_proposal(
     proposal_id: str,
-    principal: Annotated[Principal, Depends(require_roles(*APPROVERS))],
+    principal: Annotated[Principal, Depends(require_roles(*REJECTERS))],
     conn: Conn,
     body: ProposalDecision | None = None,
 ):

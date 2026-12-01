@@ -140,4 +140,9 @@ proposals = Table(
     Column("decided_by", Text),
     Column("decided_at", DateTime(timezone=True)),
     Column("decision_note", Text),
+    # The medical reviewer's approval of a question proposal (#244, ADR-0011); null until given.
+    # While the proposal is a draft, `decided_by` holds the content owner who approved first.
+    Column("medical_approved_by", Text),
+    Column("medical_approved_at", DateTime(timezone=True)),
+    Column("medical_question_version", Integer),
 )

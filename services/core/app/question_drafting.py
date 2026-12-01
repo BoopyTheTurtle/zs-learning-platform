@@ -391,8 +391,9 @@ def _store(
                 "page": draft.page,
             },
         }
-        # The one place a draft enters the queue: the review step for a safety-critical course
-        # (#244, ADR-0011) hooks in here, before `create_question` files the proposal.
+        # The one place a draft enters the queue. In a safety-critical course its proposal needs
+        # a medical reviewer too (#244, ADR-0011): `medical_review` reads that from the question's
+        # origin and the course, so nothing is stored for it here.
         question = questions_service.create_question(
             conn,
             principal,

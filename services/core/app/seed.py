@@ -46,6 +46,8 @@ DEMO_USERS = (
     DemoUser("zs-e9u4z6m2", "instructor2", ("instructor",), "internal"),
     DemoUser("zs-c7n2x5k8", "owner1", ("content_owner",), "restricted"),
     DemoUser("zs-r5q8w3t6", "admin1", ("admin",), "restricted"),
+    # The second approval of an AI-drafted question in a safety-critical course (#244).
+    DemoUser("zs-m6d2k9w4", "medic1", ("medical_reviewer",), "internal"),
 )
 
 # (group, user id, member role). learner4 sits in both groups; each instructor sees one.

@@ -6,7 +6,7 @@ import { errorKey } from "../questions/errors";
 import QuestionDetail from "../questions/QuestionDetail";
 import type { Actions } from "../questions/QuestionDetail";
 import SuggestionsTab from "../questionstats/SuggestionsTab";
-import { isQuestionProposal } from "../questions/types";
+import { awaitsMedicalReviewer, isQuestionProposal } from "../questions/types";
 import type { Proposal, Question, QuestionPatch, QuestionProposal } from "../questions/types";
 import { localized } from "../ui/code";
 import "../questions.css";
@@ -107,7 +107,12 @@ export default function QuestionQueuePage() {
   const actions: Actions = useMemo(
     () => ({
       approve: async (proposal) => {
-        await post<Proposal>(`/v1/proposals/${proposal.id}/approve`, {});
+        const decided = await post<Proposal>(`/v1/proposals/${proposal.id}/approve`, {});
+        if (decided?.status === "draft" && isQuestionProposal(decided)) {
+          // The question waits for the medical reviewer (#244): it stays here, marked as such.
+          setProposals((list) => list && list.map((p) => (p.id === proposal.id ? decided : p)));
+          return;
+        }
         remove(proposal.id);
       },
       save: async (proposal, body: QuestionPatch) => {
@@ -124,7 +129,7 @@ export default function QuestionQueuePage() {
 
   async function approveChecked() {
     if (!proposals || bulkBusy) return;
-    const batch = proposals.filter((p) => checked.has(p.id));
+    const batch = proposals.filter((p) => checked.has(p.id) && !awaitsMedicalReviewer(p));
     setBulkBusy(true);
     setBulkMessage(null);
     setItemErrors({});
@@ -324,6 +329,7 @@ export default function QuestionQueuePage() {
                           <span className="qq-item-text">{excerpt(q.text.lv)}</span>
                           <span className="qq-item-meta">
                             {q.origin === "ai" && <span className="badge badge-warn">{t("questions.aiDrafted")}</span>}
+                            {awaitsMedicalReviewer(proposal) && <span className="badge">{t("questions.medical.pending")}</span>}
                             <span className="faint small">
                               {t(`questions.type.${q.type}`)} · {t("questions.version", { n: q.version })}
                             </span>

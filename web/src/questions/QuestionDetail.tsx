@@ -6,12 +6,19 @@ import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
 import { errorKey } from "./errors";
 import QuestionEditor from "./QuestionEditor";
 import QuestionExamples from "./QuestionExamples";
+import { awaitsMedicalReviewer } from "./types";
 import type { QuestionPatch, QuestionProposal } from "./types";
 
 export interface Actions {
   approve: (proposal: QuestionProposal) => Promise<void>;
   save: (proposal: QuestionProposal, patch: QuestionPatch) => Promise<void>;
   discard: (proposal: QuestionProposal) => Promise<void>;
+}
+
+/** The medical reviewer's two decisions (#244, ADR-0011). */
+export interface MedicalActions {
+  approve: (proposal: QuestionProposal) => Promise<void>;
+  reject: (proposal: QuestionProposal) => Promise<void>;
 }
 
 interface Props {
@@ -29,6 +36,11 @@ interface Props {
    * (PRN-08). The default follows `canApprove`: the queue is the owner's.
    */
   examples?: boolean;
+  /**
+   * The medical reviewer's view (#244): approve medically or reject, and nothing else. The
+   * reviewer neither edits nor discards, and gives no content owner's approval.
+   */
+  medical?: MedicalActions;
 }
 
 /**
@@ -39,9 +51,12 @@ interface Props {
  * An instructor opens the same detail from the course page without that button: an author edits
  * and discards, and an edit of an approved question returns it to the drafts.
  */
-export default function QuestionDetail({ proposal, actions, note, canApprove = true, examples = canApprove }: Props) {
+export default function QuestionDetail({ proposal, actions, note, canApprove = true, examples = canApprove, medical }: Props) {
   const { t } = useTranslation();
   const q = proposal.question;
+  const review = proposal.medical_review;
+  const awaiting = awaitsMedicalReviewer(proposal);
+  const ownerActions = !medical;
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,6 +101,11 @@ export default function QuestionDetail({ proposal, actions, note, canApprove = t
           <span className="badge">{t(`questions.type.${q.type}`)}</span>
           {q.level != null && <span className="badge">{t(`questions.level.${q.level}`)}</span>}
           {q.critical && <span className="badge badge-crit">{t("questions.critical")}</span>}
+          {review?.required && (
+            <span className={review.state === "approved" ? "badge badge-ok" : "badge badge-warn"}>
+              {t(review.state === "approved" ? "questions.medical.approved" : "questions.medical.pending")}
+            </span>
+          )}
         </div>
         {generation && (
           <p className="faint small">
@@ -97,6 +117,12 @@ export default function QuestionDetail({ proposal, actions, note, canApprove = t
         )}
 
         {q.status === "approved" && <p className="notice warn">{t("questions.editApprovedWarning")}</p>}
+        {medical && (
+          <p className="notice">{t(proposal.decided_by ? "medical.ownerApproved" : "medical.ownerPending")}</p>
+        )}
+        {!medical && canApprove && review?.required && (
+          <p className="notice">{t(awaiting ? "questions.medical.awaiting" : "questions.medical.ownerNote")}</p>
+        )}
 
         {editing ? (
           <QuestionEditor
@@ -140,7 +166,7 @@ export default function QuestionDetail({ proposal, actions, note, canApprove = t
                   ))}
                 </ul>
                 <p className="muted small">{t("questions.graderIs", { grader: t(`questions.grader.${q.grader ?? "human"}`) })}</p>
-                {examples && <QuestionExamples questionId={q.id} />}
+                {examples && !medical && <QuestionExamples questionId={q.id} />}
               </div>
             ) : (
               <div>
@@ -187,9 +213,31 @@ export default function QuestionDetail({ proposal, actions, note, canApprove = t
           </p>
         )}
 
-        {!editing && (
+        {!editing && medical && (
           <div className="qq-actions">
-            {canApprove && (
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(() => medical.approve(proposal))}>
+              {t("medical.approve")}
+            </button>
+            {confirming ? (
+              <span className="qq-confirm" role="group" aria-label={t("medical.rejectConfirm")}>
+                <span>{t("medical.rejectConfirm")}</span>
+                <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => void run(() => medical.reject(proposal))}>
+                  {t("medical.rejectYes")}
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setConfirming(false)}>
+                  {t("medical.rejectNo")}
+                </button>
+              </span>
+            ) : (
+              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setConfirming(true)}>
+                {t("medical.reject")}
+              </button>
+            )}
+          </div>
+        )}
+        {!editing && ownerActions && (
+          <div className="qq-actions">
+            {canApprove && !awaiting && (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -228,7 +276,7 @@ export default function QuestionDetail({ proposal, actions, note, canApprove = t
             )}
           </div>
         )}
-        <p className="faint small">{t(canApprove ? "questions.approveNote" : "questions.authorNote")}</p>
+        <p className="faint small">{t(medical ? "medical.note" : canApprove ? "questions.approveNote" : "questions.authorNote")}</p>
       </section>
 
       <div className="qq-page">

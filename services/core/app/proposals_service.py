@@ -5,6 +5,8 @@ proposal. No instructor, administrator, or AI path sets a course to `published`.
 rejection, and unpublish append an audit event in the same transaction. The question kind
 is decided here too (#104): a content owner's approval sets the question `approved`. A person
 files a question through `POST /v1/modules/{id}/questions`; the AI filing path arrives with #102.
+In a safety-critical course an AI-drafted question needs a medical reviewer's approval as well
+(#244, ADR-0011); `medical_review` holds the rule.
 """
 
 import uuid
@@ -14,13 +16,16 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Connection, Row, func, insert, select, update
 
-from app import audit, questions_service, summaries_service
+from app import audit, medical_review, questions_service, summaries_service
 from app.course_tables import learning_courses, proposals
 from app.courses_service import modules_of, parse_uuid, require_course, require_owner
 from app.deck_client import DeckSource
 from app.errors import DomainError
 from app.identity import Principal
 from app.question_tables import learning_questions
+
+# Roles that read the whole queue; a caller with neither is a medical reviewer (#244).
+QUEUE_ROLES = frozenset({"instructor", "content_owner"})
 
 
 def proposal_json(row: Row) -> dict[str, Any]:
@@ -55,6 +60,7 @@ def proposal_view(conn: Connection, row: Row) -> dict[str, Any]:
             body["summary"] = summary
             if summary.get("generation"):
                 body["generation"] = summary["generation"]
+    body["medical_review"] = medical_review.review_of(conn, row)
     return body
 
 
@@ -82,11 +88,15 @@ def publication_blocker(conn: Connection, course_id: UUID) -> str | None:
 
 def list_proposals(
     conn: Connection,
+    principal: Principal,
     kind: str | None,
     status: str,
     course_id: UUID | None,
     module_id: UUID | None,
+    medical: str | None = None,
 ) -> list[dict[str, Any]]:
+    """The queue. A caller who is only a medical reviewer gets the proposals that need a medical
+    review and nothing else (#244)."""
     query = select(proposals).where(proposals.c.status == status)
     if kind is not None:
         query = query.where(proposals.c.kind == kind)
@@ -94,8 +104,16 @@ def list_proposals(
         query = query.where(proposals.c.course_id == course_id)
     if module_id is not None:
         query = query.where(proposals.c.module_id == module_id)
+    reviewer_only = not principal.roles & QUEUE_ROLES
+    if reviewer_only or medical is not None:
+        query = query.where(proposals.c.kind == "question")
     rows = conn.execute(query.order_by(proposals.c.created_at.desc(), proposals.c.id))
-    return [proposal_view(conn, row) for row in rows]
+    views = [proposal_view(conn, row) for row in rows]
+    if reviewer_only:
+        views = [v for v in views if v["medical_review"]["required"]]
+    if medical is not None:
+        views = [v for v in views if v["medical_review"]["state"] == medical]
+    return views
 
 
 def propose_publication(conn: Connection, principal: Principal, course_id: str) -> dict[str, Any]:
@@ -165,6 +183,8 @@ def approve(
     deck_source: DeckSource | None = None,
 ) -> dict[str, Any]:
     row = _locked_draft(conn, proposal_id)
+    if row.kind == "question" and medical_review.is_required(conn, row):
+        return _approve_with_review(conn, principal, row, note)
     if row.kind == "question":
         questions_service.approve_question(conn, principal, row)
         return _decide(conn, row, principal, "approved", note)
@@ -192,10 +212,104 @@ def approve(
     return _decide(conn, row, principal, "approved", note)
 
 
+def _view(conn: Connection, proposal_id: UUID) -> dict[str, Any]:
+    return proposal_view(
+        conn, conn.execute(select(proposals).where(proposals.c.id == proposal_id)).one()
+    )
+
+
+def _approve_with_review(
+    conn: Connection, principal: Principal, row: Row, note: str | None
+) -> dict[str, Any]:
+    """The content owner's half of a question that needs the medical reviewer too (#244)."""
+    if row.decided_by is not None:
+        raise DomainError(409, "already_approved", "a content owner has approved this version")
+    if row.medical_approved_by == principal.sub:
+        raise DomainError(409, "same_approver", "you gave the medical approval of this proposal")
+    question = conn.execute(
+        select(learning_questions).where(learning_questions.c.id == row.target_id)
+    ).first()
+    if question is None:
+        raise HTTPException(status_code=404, detail="not found")
+    reviewed = medical_review.holds_approval(row, question)
+    questions_service.approve_question(
+        conn, principal, row, medical="approved" if reviewed else "pending"
+    )
+    if reviewed:
+        return _decide(conn, row, principal, "approved", note)
+    conn.execute(
+        update(proposals)
+        .where(proposals.c.id == row.id)
+        .values(decided_by=principal.sub, decided_at=func.now(), decision_note=note)
+    )
+    return _view(conn, row.id)
+
+
+def _newest_of_question(conn: Connection, row: Row) -> bool:
+    newest = conn.execute(
+        select(proposals.c.id)
+        .where(proposals.c.kind == "question", proposals.c.target_id == row.target_id)
+        .order_by(proposals.c.created_at.desc(), proposals.c.id.desc())
+        .limit(1)
+    ).scalar_one()
+    return newest == row.id
+
+
+def medical_approve(conn: Connection, principal: Principal, proposal_id: str) -> dict[str, Any]:
+    """The medical reviewer's approval of an AI-drafted question in a safety-critical course
+    (#244, ADR-0011). It publishes the question when a content owner has approved already."""
+    uid = parse_uuid(proposal_id)
+    row = (
+        None
+        if uid is None
+        else conn.execute(select(proposals).where(proposals.c.id == uid).with_for_update()).first()
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="not found")
+    if row.status == "rejected":
+        raise DomainError(409, "not_draft", "the proposal was rejected")
+    question = conn.execute(
+        select(learning_questions).where(learning_questions.c.id == row.target_id).with_for_update()
+    ).first()
+    if question is None or not medical_review.is_required(conn, row, question):
+        raise DomainError(
+            409, "medical_review_not_required", "this proposal follows the one-approval rule"
+        )
+    if row.status == "approved" and (
+        question.status != "approved" or not _newest_of_question(conn, row)
+    ):
+        # An approval from before the rule counts only while it is the question's latest.
+        raise DomainError(409, "not_draft", "the question has a newer proposal")
+    if row.decided_by == principal.sub:
+        raise DomainError(409, "same_approver", "you gave the content owner's approval")
+    if medical_review.holds_approval(row, question):
+        raise DomainError(409, "already_approved", "a medical reviewer has approved this version")
+    medical_review.record(conn, row.id, principal.sub, question.version)
+    audit.append(
+        conn,
+        principal.sub,
+        "question.medical_approve",
+        f"question/{question.id}",
+        {
+            "question_id": str(question.id),
+            "version": question.version,
+            "reviewer": principal.sub,
+            "proposal": str(row.id),
+        },
+    )
+    if row.status == "draft" and row.decided_by is not None:
+        questions_service.publish_question(conn, question, row.decided_by)
+        conn.execute(update(proposals).where(proposals.c.id == row.id).values(status="approved"))
+    return _view(conn, row.id)
+
+
 def reject(
     conn: Connection, principal: Principal, proposal_id: str, note: str | None
 ) -> dict[str, Any]:
     row = _locked_draft(conn, proposal_id)
+    if "content_owner" not in principal.roles and not medical_review.is_required(conn, row):
+        # A medical reviewer rejects only what waits for a medical review (#244).
+        raise HTTPException(status_code=403, detail="role not permitted")
     audit.append(
         conn,
         principal.sub,
@@ -203,6 +317,8 @@ def reject(
         f"proposal/{row.id}",
         {"kind": row.kind, "course": str(row.course_id)},
     )
+    if row.kind == "question":
+        medical_review.clear(conn, row.id)  # a rejection clears the approvals given so far
     decided = _decide(conn, row, principal, "rejected", note)
     if row.kind == "module_summary":
         summaries_service.discard(conn, row)  # the owner discarded it: the draft goes too

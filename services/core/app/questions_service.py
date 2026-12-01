@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Connection, Row, delete, func, insert, select, update
 
-from app import audit, grade_examples
+from app import audit, grade_examples, medical_review
 from app.course_tables import learning_modules, proposals
 from app.courses_service import not_found, page_in_module, parse_uuid, require_module
 from app.errors import DomainError
@@ -278,8 +278,11 @@ def edit_question(
         question.expected_points,
         _columns(fields)["expected_points"],
     )
-    if open_proposal(conn, question.id) is None:
+    proposal = open_proposal(conn, question.id)
+    if proposal is None:
         _file_proposal(conn, question, module, principal.sub, "human")
+    else:
+        medical_review.clear(conn, proposal.id)  # no changed text passes on an old approval (#244)
     return question_json(conn, _load(conn, question.id))
 
 
@@ -330,26 +333,18 @@ def withdraw_question(conn: Connection, principal: Principal, question: Row) -> 
     return question_json(conn, _load(conn, question.id))
 
 
-def approve_question(conn: Connection, principal: Principal, proposal: Row) -> None:
-    """Set the proposal's question `approved` at its current version (CNT-02)."""
+def approve_question(
+    conn: Connection, principal: Principal, proposal: Row, *, medical: str = "not_required"
+) -> None:
+    """The content owner's approval of the proposal's question at its current version (CNT-02).
+
+    `medical` is the state of the medical review (#244, ADR-0011). While it is `pending` the
+    approval is audited and the question stays a draft until the medical reviewer approves."""
     question = _load(conn, proposal.target_id, lock=True)
-    module = conn.execute(
-        select(learning_modules).where(learning_modules.c.id == question.module_id)
-    ).one()
-    fields = fields_of(question)
-    check_rules(fields)
-    check_source(module, fields["source"])
-    conn.execute(
-        update(learning_questions)
-        .where(learning_questions.c.id == question.id)
-        .values(
-            status="approved",
-            ever_approved=True,
-            approved_by=principal.sub,
-            approved_at=func.now(),
-            updated_at=func.now(),
-        )
-    )
+    if medical != "pending":
+        publish_question(conn, question, principal.sub)
+    else:
+        _check_stored(conn, question)
     audit.append(
         conn,
         principal.sub,
@@ -360,7 +355,33 @@ def approve_question(conn: Connection, principal: Principal, proposal: Row) -> N
             "version": question.version,
             "approver": principal.sub,
             "proposal": str(proposal.id),
+            "medical_review": medical,
         },
+    )
+
+
+def _check_stored(conn: Connection, question: Row) -> None:
+    module = conn.execute(
+        select(learning_modules).where(learning_modules.c.id == question.module_id)
+    ).one()
+    fields = fields_of(question)
+    check_rules(fields)
+    check_source(module, fields["source"])
+
+
+def publish_question(conn: Connection, question: Row, approver: str) -> None:
+    """Set the question `approved`, with the content owner who approved it (CNT-02)."""
+    _check_stored(conn, question)
+    conn.execute(
+        update(learning_questions)
+        .where(learning_questions.c.id == question.id)
+        .values(
+            status="approved",
+            ever_approved=True,
+            approved_by=approver,
+            approved_at=func.now(),
+            updated_at=func.now(),
+        )
     )
 
 

@@ -22,7 +22,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from app.db import SCHEMA, metadata
 
-ROLES = ("learner", "instructor", "content_owner", "admin")
+ROLES = ("learner", "instructor", "content_owner", "admin", "medical_reviewer")
 CLEARANCES = ("public", "internal", "restricted")
 
 users = Table(

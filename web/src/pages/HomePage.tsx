@@ -17,6 +17,7 @@ export default function HomePage() {
   if (hasRole("instructor")) return <Navigate to="/dashboard" replace />;
   if (hasRole("content_owner")) return <Navigate to="/documents" replace />;
   if (hasRole("admin")) return <Navigate to="/admin" replace />;
+  if (hasRole("medical_reviewer")) return <Navigate to="/medical-review" replace />;
   return null;
 }
 

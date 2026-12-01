@@ -18,7 +18,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Connection, Row, delete, func, insert, select, update
 
-from app import audit
+from app import audit, medical_review
 from app.course_tables import (
     learning_course_groups,
     learning_courses,
@@ -244,7 +244,7 @@ def course_json(conn: Connection, course: Row) -> dict[str, Any]:
         "title": course.title,
         "description": course.description,
         "safety_critical": course.safety_critical,
-        "medical_review": course.medical_review,
+        "medical_review": medical_review.course_state(conn, course),
         "status": course.status,
         "group_ids": group_ids_of(conn, course.id),
         "modules": [module_json(m) for m in modules_of(conn, course.id)],
