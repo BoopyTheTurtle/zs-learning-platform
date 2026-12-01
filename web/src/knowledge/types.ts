@@ -110,6 +110,12 @@ export interface ExplanationSentence {
   markers: number[];
 }
 
+/** The document, and the slide, a question is about; narrows retrieval, never widens access. */
+export interface AnswerScope {
+  document_id: string;
+  page?: number;
+}
+
 export interface AnswerResult {
   status: "answered" | "refused";
   /** What the model was allowed to write; absent (a service from before #222) means quotes. */

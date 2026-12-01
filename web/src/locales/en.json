@@ -437,6 +437,14 @@
     "module": "Module {{n}}",
     "backToCourse": "Back to the course",
     "slidesViewed": "{{viewed}} of {{total}} slides viewed",
+    "askSlide": {
+      "title": "Ask about this slide",
+      "hint": "The answer comes from this document, with slide {{page}} first.",
+      "label": "Your question about slide {{page}}",
+      "ask": "Ask",
+      "asking": "Searching the document…",
+      "off": "The administrator has switched the AI features off. The slides stay open."
+    },
     "state": {
       "not_started": "Not started",
       "in_progress": "In progress · {{viewed}} of {{total}} slides",
