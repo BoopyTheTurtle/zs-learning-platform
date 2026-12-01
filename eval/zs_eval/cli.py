@@ -1,4 +1,4 @@
-"""Command line: validate, export, run, retrieval, search, report, review-sheet, review-import."""
+"""Command line: validate, export, run, retrieval, search, production, report, review sheets."""
 
 import argparse
 import sys
@@ -114,6 +114,56 @@ def _search(args: argparse.Namespace) -> int:
     return 2 if any(o.error for o in outcomes) else 0
 
 
+def _production(args: argparse.Namespace) -> int:
+    import os
+
+    from zs_eval import production
+    from zs_eval import run as runner
+
+    try:
+        corpora = [
+            production.load_corpus(Path(p)) for p in args.corpus or [production.DEFAULT_CORPUS]
+        ]
+    except production.CorpusError as error:
+        print("corpus invalid:", error, file=sys.stderr)
+        return 1
+    if not 3 <= args.top_k <= 20:
+        print("--top-k must be 3 to 20: hit@3 needs three results, the contract allows 20")
+        return 1
+    for corpus in corpora:
+        print(f"{corpus.id}: {len(corpus.documents)} documents, {len(corpus.questions)} questions")
+    if args.check:
+        return 0
+    p = runner.load_config()["production"]
+    token = os.environ.get(p["token_env"])
+    stack = production.Stack(
+        url=os.environ.get(p["url_env"], production.DEFAULT_URL),
+        token=token,
+        secret=None if token else runner.find_secret(p["secret_env"]),
+        clearance=os.environ.get(p["clearance_env"], "internal"),
+        sub=p.get("sub", "eval-harness"),
+        roles=tuple(p.get("roles", ["instructor"])),
+        timeout_s=p.get("timeout_s", 120),
+    )
+    code = 0
+    for corpus in corpora:
+        result = production.run(corpus, stack, args.top_k, keep=args.keep)
+        path = Path(args.baseline) if args.baseline else production.baseline_path(corpus)
+        problems = None
+        if args.write_baseline:
+            print(production.write_baseline(result, path))
+        elif path.is_file():
+            problems = production.compare(result.metrics, production.read_baseline(path))
+        sys.stdout.write(production.format_report(result, problems))
+        if not args.no_save:
+            print(production.save(result, stack.url, args.top_k))
+        if problems:
+            code = max(code, 1)
+        if result.metrics["errors"]:
+            code = 2
+    return code
+
+
 def _report(args: argparse.Namespace) -> int:
     from zs_eval import report
 
@@ -181,6 +231,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--check", action="store_true", help="validate the query files; no request")
     p.add_argument("--no-save", action="store_true", help="do not write results/<run>-search.json")
     p.set_defaults(func=_search)
+
+    p = sub.add_parser(
+        "production", help="measure the production upload, search, and answer routes"
+    )
+    p.add_argument(
+        "--corpus", nargs="+", help="corpus directories; default data/production/synthetic"
+    )
+    p.add_argument("--baseline", help="baseline file; default baselines/production-<corpus>.json")
+    p.add_argument("--write-baseline", action="store_true", help="store this run as the baseline")
+    p.add_argument("--keep", action="store_true", help="leave the uploaded documents published")
+    p.add_argument("--top-k", type=int, default=5, help="results to request (3 to 20)")
+    p.add_argument("--check", action="store_true", help="validate the corpora; no request")
+    p.add_argument("--no-save", action="store_true", help="do not write results/<run>-production")
+    p.set_defaults(func=_production)
 
     p = sub.add_parser("report", help="build a Markdown report from results files")
     p.add_argument("results", nargs="+")
