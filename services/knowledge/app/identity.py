@@ -127,3 +127,14 @@ def get_refusal_reader(
     if principal.sub != GAPS_SERVICE:
         raise error(403, "role_not_permitted", "Only core reads gaps with this token.")
     return Principal(sub=principal.sub, roles=principal.roles, clearance="internal")
+
+
+def get_eval_reviewer(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> Principal:
+    """Who reviews outcomes as eval cases (#249): a human content owner. Administrators, other
+    roles, and every service principal get 403."""
+    principal = get_principal(request, settings)
+    if principal.is_service or "content_owner" not in principal.roles:
+        raise error(403, "role_not_permitted", "Only a content owner reviews eval cases.")
+    return principal
