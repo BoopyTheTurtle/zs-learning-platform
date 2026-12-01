@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useCoreGet } from "../auth/useCoreGet";
 import type { CourseProgress, Module, ModuleProgress } from "../courses/types";
+import AskAboutSlide from "../knowledge/AskAboutSlide";
 import PageViewer from "../knowledge/PageViewer";
 import { localized } from "../ui/code";
 import { ArrowBox, Meter } from "../ui/marks";
@@ -83,6 +84,8 @@ export default function ModulePage() {
       </header>
 
       <PageViewer versionId={data.version_id} page={page} onPageChange={onPageChange} reportModuleId={data.id} />
+
+      <AskAboutSlide documentId={data.document_id} page={page} />
 
       <section className="module-test panel" aria-labelledby="module-test-title">
         <h2 id="module-test-title" className="section-title">{t("courses.test.title")}</h2>

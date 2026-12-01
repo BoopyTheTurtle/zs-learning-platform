@@ -433,6 +433,14 @@
     "module": "{{n}}. modulis",
     "backToCourse": "Atpakaļ uz kursu",
     "slidesViewed": "Skatīti {{viewed}} no {{total}} slaidiem",
+    "askSlide": {
+      "title": "Jautāt par šo slaidu",
+      "hint": "Atbilde nāk no šī dokumenta, un {{page}}. slaids ir pirmais.",
+      "label": "Jūsu jautājums par {{page}}. slaidu",
+      "ask": "Jautāt",
+      "asking": "Meklē dokumentā…",
+      "off": "Administrators ir izslēdzis AI funkcijas. Slaidi paliek pieejami."
+    },
     "state": {
       "not_started": "Nav sākts",
       "in_progress": "Procesā · {{viewed}} no {{total}} slaidiem",
