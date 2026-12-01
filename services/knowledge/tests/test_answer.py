@@ -160,12 +160,13 @@ UNANSWERABLE = [  # on topic for the corpus, but the passages hold no answer
 
 
 @pytest.mark.parametrize("question", MEDIC)
-def test_scn05_a_medic_level_question_is_refused_before_retrieval(bleeding, question):
+def test_scn05_a_medic_level_question_is_refused_in_safety_critical_material(bleeding, question):
+    # The corpus is safety-critical, as every document is by default. Since #222 the check
+    # runs after retrieval, because the retrieved passages decide whether it applies.
     body = ask(question).json()
     assert body["status"] == "refused"
     assert body["refusal"]["reason"] == "medic_level"
     assert bleeding.gateway.chat_calls == []
-    assert bleeding.gateway.embed_calls[-1][0] != [question]  # not even embedded
 
 
 @pytest.mark.parametrize("question", OFF_TOPIC)

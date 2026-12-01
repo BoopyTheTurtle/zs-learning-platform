@@ -192,6 +192,30 @@
   border: 1px solid var(--panel-line);
 }
 
+.explanation {
+  display: grid;
+  gap: 0.6rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--panel-line);
+}
+
+.explanation-sentences {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marker-link {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.citations li:target .source {
+  border-left-width: 4px;
+}
+
 .citations {
   display: grid;
   gap: 1rem;

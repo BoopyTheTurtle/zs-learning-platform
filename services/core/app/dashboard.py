@@ -174,7 +174,8 @@ def build(
     courses = course_answers.published_courses(conn, [group_id])
     course_ids = [c.id for c in courses]
 
-    counted = course_answers.counted_answers(learner_ids, course_ids)
+    # Practice changes no count here; it reaches the weak topics only (#225).
+    counted = course_answers.counted_answers(learner_ids, course_ids, practice=False)
     tallies = _tallies(conn, counted)
     last = course_answers.last_submissions(conn, learner_ids, course_ids)
     topics = course_answers.topic_tallies(conn, learner_ids, course_ids)

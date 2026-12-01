@@ -90,7 +90,7 @@ def test_lrn14_a_learner_asks_a_human_to_review_an_ai_grade(
     response = learner.post(f"/v1/answers/{answer['answer_id']}/review-requests")
     assert response.status_code == 201, response.text
     body = response.json()
-    assert body["review"] == {"state": "requested", "reason": "learner_request"}
+    assert body["review"] == {"state": "requested", "reason": "learner_request", "note": None}
     assert body["grade"]["evaluated_by"] == "ai"  # the AI grade stays until a human decides
 
 
@@ -170,7 +170,7 @@ def test_lrn14_a_requested_answer_reaches_the_queue_of_the_learners_instructor(
     learner.post(f"/v1/answers/{answer['answer_id']}/review-requests")
     (item,) = queue(instructor)
     assert item["answer_id"] == answer["answer_id"]
-    assert item["review"] == {"state": "requested", "reason": "learner_request"}
+    assert item["review"] == {"state": "requested", "reason": "learner_request", "note": None}
     assert item["learner_id"] == ID["learner1"]  # a pseudonymous ID, never a name
     assert item["answer"] == {"text": BAD}
     assert item["grade"]["evaluated_by"] == "ai" and item["grade"]["reason"]
@@ -248,7 +248,7 @@ def test_prn08_an_instructor_overrides_an_ai_grade_and_the_history_keeps_it(
     assert history[1]["supersedes"] == history[0]["id"]
     assert history[0]["reason"] and history[0]["verdict"] == "incorrect"  # the AI grade is kept
     assert body["correct"] is True
-    assert body["review"] == {"state": "resolved", "reason": "learner_request"}
+    assert body["review"] == {"state": "resolved", "reason": "learner_request", "note": None}
 
 
 def test_lrn13_the_override_replaces_the_ai_grade_in_the_score_and_in_module_progress(

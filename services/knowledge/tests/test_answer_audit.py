@@ -57,10 +57,10 @@ def test_sec25_the_audit_event_never_carries_the_question_or_the_answer(bleeding
     assert response.json()["answer"] not in dumped
 
 
-def test_sec25_a_refusal_before_retrieval_is_recorded_without_a_model(bleeding):
+def test_sec25_a_refusal_without_a_model_call_is_recorded_without_a_model(bleeding):
     ask("Kāda ir morfija deva?")
     (event,) = ai_answers(bleeding)
-    assert event.detail == {"outcome": "refused", "reason": "medic_level"}
+    assert event.detail == {"outcome": "refused", "reason": "medic_level", "mode": "quotes"}
 
 
 def test_sec25_each_question_writes_exactly_one_event(bleeding):

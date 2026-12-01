@@ -33,7 +33,8 @@
     "questions": "Question queue",
     "courseAdmin": "Course admin",
     "reviews": "Review queue",
-    "finalTest": "Final test"
+    "finalTest": "Final test",
+    "practice": "Practice"
   },
   "roles": {
     "learner": "Learner",
@@ -165,7 +166,25 @@
     "withdrawn": "Version {{version}} is withdrawn.",
     "loadError": "The documents failed to load.",
     "versionsError": "The versions failed to load.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "safety": {
+      "switch": "Safety-critical content",
+      "on": "Safety-critical",
+      "off": "Not safety-critical",
+      "onHint": "Answers from this document are quotes only, and medic-level questions are refused.",
+      "offHint": "The AI may write a short explanation that rests on quotes from this document.",
+      "offConfirm": "Mark this document as not safety-critical? Then the AI may write a short explanation in its own words that rests on quotes from this document, and questions with words such as “deva” or “operācija” are no longer refused as medic-level. Do not turn it off for medical content or content where a mistake can put a person at risk.",
+      "offYes": "Yes, not safety-critical",
+      "offNo": "Cancel",
+      "saving": "Saving…",
+      "changedOff": "The document is no longer marked safety-critical.",
+      "changedOn": "The document is marked safety-critical. Answers from it are quotes only.",
+      "errors": {
+        "role_not_permitted": "The document's uploader or the content owner can change this.",
+        "document_not_found": "Document not found. Refresh the list.",
+        "generic": "Could not save. Try again."
+      }
+    }
   },
   "upload": {
     "heading": "Upload a document",
@@ -242,7 +261,12 @@
     "page": "p. {{pages}}",
     "refusedTitle": "No answer given",
     "hosted": "A hosted model prepared this answer as a demonstration. Public material only.",
-    "off": "The administrator has switched the AI features off. Lessons and tests work as usual."
+    "off": "The administrator has switched the AI features off. Lessons and tests work as usual.",
+    "explanation": "Explanation",
+    "aiWritten": "AI-written",
+    "aiWrittenHint": "The AI wrote these sentences. Each rests on the quotes below; check them in the source.",
+    "sources": "Sources: quotes from the approved documents",
+    "toSource": "Source {{marker}}"
   },
   "search": {
     "title": "Search",
@@ -461,6 +485,8 @@
     "requestReview": "Ask an instructor to review this grade",
     "reviewRequested": "Review requested. An instructor will look at your answer; the AI grade stands until then.",
     "reviewError": "The request did not go through. Try again.",
+    "reviewNote": "What do you think is wrong with the correction? (optional, up to {{max}} characters)",
+    "yourNote": "Your note:",
     "gradedByInstructor": "Graded by an instructor",
     "partly": "Partly right ({{percent}}%)"
   },
@@ -849,6 +875,7 @@
       "emptyResolved": "No resolved reviews yet.",
       "learner": "Learner {{id}}",
       "answer": "Answer",
+      "note": "The learner's note",
       "expected": "Expected points",
       "page": "p. {{page}}",
       "noGrade": "No grade yet. Read the answer and the source page, then grade it.",
@@ -916,6 +943,34 @@
       "locked": "The final test opens when every module is complete. Go back to the course and finish the modules.",
       "exhausted": "Every attempt is used. Ask your instructor.",
       "error": "The test failed to load. Try again."
+    }
+  },
+  "practice": {
+    "title": "Practice",
+    "safe": "Practice changes no score, no module completion, and no test attempt count.",
+    "moduleHint": "A few questions of this module, one at a time, with the answer at once.",
+    "courseHint": "A few questions from every module of the course, one at a time, with the answer at once.",
+    "start": "Practise",
+    "startCourse": "Practise the whole course",
+    "starting": "Preparing practice…",
+    "reason": {
+      "weak_topic": "Chosen because you have missed this topic before.",
+      "your_level": "Chosen because it is at your level.",
+      "stretch": "Chosen because it is one level above yours."
+    },
+    "level": "Level {{level}}",
+    "check": "Check answer",
+    "next": "Next question",
+    "finish": "Finish practice",
+    "end": "End practice",
+    "doneTitle": "Practice finished",
+    "doneScore": "Answered right: {{correct}} of {{total}}.",
+    "donePending": "Answers waiting for evaluation: {{count}}.",
+    "again": "New practice",
+    "problem": {
+      "missing": "Practice has no approved question yet, or no such module or course exists.",
+      "forbidden": "Only learners practise.",
+      "error": "Practice could not be loaded. Try again."
     }
   },
   "lti": {

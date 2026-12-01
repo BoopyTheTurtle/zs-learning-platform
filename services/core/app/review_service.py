@@ -83,8 +83,13 @@ def _reload(conn: Connection, answer_id: UUID) -> Row:
 # --- the learner asks ----------------------------------------------------------------------
 
 
-def request_review(conn: Connection, learner_id: str, answer_id: str, lang: str) -> dict[str, Any]:
+def request_review(
+    conn: Connection, learner_id: str, answer_id: str, note: str | None, lang: str
+) -> dict[str, Any]:
+    """File the request, once per answer. `note` says what the learner thinks is wrong with the
+    correction; it is stored with the answer and named, not quoted, in the audit event."""
     answer, attempt, snapshot = _load(conn, answer_id)
+    note = (note or "").strip() or None
     if attempt.learner_id != learner_id:
         raise not_found()  # another learner's answer does not exist for this caller
     grades = _grades(conn, answer.id)
@@ -96,7 +101,7 @@ def request_review(conn: Connection, learner_id: str, answer_id: str, lang: str)
     conn.execute(
         update(learning_answers)
         .where(learning_answers.c.id == answer.id)
-        .values(review_requested_at=func.now())
+        .values(review_requested_at=func.now(), review_note=note)
     )
     audit.append(
         conn,
@@ -107,6 +112,7 @@ def request_review(conn: Connection, learner_id: str, answer_id: str, lang: str)
             "question_id": str(answer.question_id),
             "question_version": answer.question_version,
             "grade_id": str(current.id),
+            "with_note": note is not None,
         },
     )
     return graded_answer_json(_reload(conn, answer.id), snapshot, grades, lang)
