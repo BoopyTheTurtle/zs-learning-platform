@@ -65,7 +65,7 @@ def test_prn08_the_grade_carries_the_provenance_of_the_gateway():
         "model": "local-model",
         "model_version": None,
         "provider": "openai_compatible",
-        "prompt_version": "grade-free-text-1",
+        "prompt_version": "grade-free-text-2",
         "locality": "local",
     }
 

@@ -509,6 +509,17 @@
       "allModules": "All modules"
     },
     "pointWeight": "weight {{weight}}",
+    "examples": {
+      "title": "Confirmed examples",
+      "intro": "Instructors' decisions on answers to this question. The AI grader sees up to the five newest. An example informs the grader and decides nothing. Delete an example that is wrong.",
+      "by": "Decided by {{who}}, {{when}}.",
+      "delete": "Delete the example",
+      "deleteError": "The example could not be deleted. Try again.",
+      "class": {
+        "public": "A demo account's answer",
+        "restricted": "A real learner's answer: local model only"
+      }
+    },
     "aiDrafted": "AI-drafted",
     "humanDrafted": "Written by a person",
     "version": "Version {{n}}",
@@ -890,6 +901,7 @@
       "markIncorrect": "Mark incorrect",
       "perPoint": "Grade per point: tick the points the answer covers",
       "savePoints": "Save the per-point grade",
+      "reuse": "Remember this decision: the AI grader will see it as an example the next time it grades this question",
       "score": "Score: {{percent}}%",
       "gradeError": "The grade was not saved. Try again.",
       "resolvedAt": "Resolved {{when}}.",

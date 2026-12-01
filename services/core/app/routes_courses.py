@@ -243,6 +243,24 @@ def post_questions_withdraw(question_id: str, principal: ContentOwner, conn: Con
     return questions_service.withdraw_question(conn, principal, question)
 
 
+@router.get("/questions/{question_id}/examples")
+def get_questions_examples(
+    question_id: str,
+    _: ContentOwner,
+    conn: Conn,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    lang: Lang = "lv",
+):
+    return review_service.list_examples(conn, question_id, limit, lang)
+
+
+@router.delete("/questions/{question_id}/examples/{example_id}", status_code=204)
+def delete_questions_examples(
+    question_id: str, example_id: str, principal: ContentOwner, conn: Conn
+):
+    review_service.delete_example(conn, principal, question_id, example_id)
+
+
 @router.get("/modules/{module_id}/test")
 def get_modules_test(module_id: str, principal: Anyone, conn: Conn, settings: Config):
     module, _ = courses_service.require_module(conn, principal, module_id)
@@ -447,7 +465,7 @@ def post_answers_grades(
     answer_id: str, body: HumanGradeWrite, principal: Instructor, conn: Conn, lang: Lang = "lv"
 ):
     return review_service.grade_as_human(
-        conn, principal, answer_id, body.verdict, body.points, body.comment, lang
+        conn, principal, answer_id, body.verdict, body.points, body.comment, lang, body.reuse
     )
 
 

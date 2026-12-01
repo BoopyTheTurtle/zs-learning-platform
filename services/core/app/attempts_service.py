@@ -33,7 +33,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine, Row, func, insert, select, text, update
 
-from app import audit, course_progress, tests_service
+from app import audit, course_progress, grade_examples, tests_service
 from app.ai_grading import AiGrade, FreeTextGrader, NoGrade
 from app.course_tables import learning_modules
 from app.courses_service import not_found, parse_uuid
@@ -399,9 +399,20 @@ def answer_practice(
     with engine.begin() as conn:
         attempt, waiting, demo = _store_practice_answer(conn, learner_id, attempt_id, answer)
     if waiting is not None:
-        outcome = grader.grade(waiting.question.snapshot, waiting.words, demo)
+        outcome = _ai_outcome(engine, grader, waiting, demo)
         with engine.begin() as conn:
             _store_outcome(conn, attempt, waiting, outcome)
+
+
+def _ai_outcome(
+    engine: Engine, grader: FreeTextGrader, waiting: _Waiting, demo: bool
+) -> AiGrade | NoGrade:
+    """Phase two of submit for one answer: read the question's confirmed examples in a short
+    transaction (#235), then ask the model with no connection held (#178)."""
+    q = waiting.question
+    with engine.begin() as conn:
+        examples = grade_examples.for_grading(conn, q.question_id, q.snapshot)
+    return grader.grade(q.snapshot, waiting.words, demo, examples)
 
 
 def _store_outcome(
@@ -459,6 +470,7 @@ def _store_outcome(
             **outcome.generation,
             "verdict": verdict,
             "score": float(score),
+            "example_ids": list(outcome.example_ids),
             "question_id": str(q.question_id),
             "question_version": q.question_version,
             "learner_id": attempt.learner_id,
@@ -482,7 +494,7 @@ def submit_attempt(
     with engine.begin() as conn:
         attempt, waiting, demo = _store_answers(conn, learner_id, attempt_id, submitted)
     for one in waiting:
-        outcome = grader.grade(one.question.snapshot, one.words, demo)
+        outcome = _ai_outcome(engine, grader, one, demo)
         with engine.begin() as conn:
             _store_outcome(conn, attempt, one, outcome)
 
@@ -582,6 +594,7 @@ def _grade_json(grade: Row, snap: dict[str, Any], lang: str) -> dict[str, Any]:
         body |= {
             "graded_by": grade.graded_by,
             "comment": grade.comment,
+            "reuse": grade.reuse is not False,
             # The instructor's judgement per point; empty for a choice answer.
             "points": point_judgements(snap, grade.points, lang),
         }

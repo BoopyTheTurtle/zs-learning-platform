@@ -1356,8 +1356,6 @@ paths:
         "409": {$ref: "#/components/responses/DomainError"}
   /v1/questions/{question_id}/examples:
     get:
-      x-status: planned
-      x-planned-by: "#235"
       summary: List the confirmed examples of a question, newest first (content owners only)
       description: >
         A confirmed example is an instructor's decision on one free-text answer, kept so the
@@ -1401,8 +1399,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/questions/{question_id}/examples/{example_id}:
     delete:
-      x-status: planned
-      x-planned-by: "#235"
       summary: Delete one confirmed example, so the grader no longer sees it (content owners only)
       description: >
         Removes the example; the grade it came from and the learner's score stay as they are.
