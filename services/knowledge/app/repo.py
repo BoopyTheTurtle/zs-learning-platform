@@ -5,7 +5,7 @@ import uuid
 
 from sqlalchemy import Connection, Row, func, insert, select, text, update
 
-from app import indexing
+from app import embedding_store, indexing
 from app.access import Reach, reach
 from app.identity import Principal
 from app.ingestion.pipeline import Ingested
@@ -494,12 +494,7 @@ def replace_embeddings(
     conn: Connection, rows: list[tuple[uuid.UUID, str]], vectors: list[list[float]], model: str
 ) -> None:
     """Swap the embeddings of these chunks for new ones, in the caller's transaction."""
-    conn.execute(
-        text("DELETE FROM chunk_embeddings WHERE chunk_id = ANY(:ids)"),
-        {"ids": [chunk_id for chunk_id, _ in rows]},
-    )
-    if rows:
-        store_embeddings(conn, rows, vectors, model)
+    embedding_store.store(conn, [chunk_id for chunk_id, _ in rows], vectors, model)
 
 
 def published_version_of(conn: Connection, document_id: uuid.UUID) -> Row | None:
@@ -525,24 +520,6 @@ def set_status(conn: Connection, version_id: uuid.UUID, status: str, **columns) 
 def store_embeddings(
     conn: Connection, rows: list[tuple[uuid.UUID, str]], vectors: list[list[float]], model: str
 ) -> None:
-    """One embedding per chunk. The vector travels as pgvector's text form and is cast in SQL, so
-    the service needs no pgvector client library."""
-    conn.execute(
-        text(
-            "INSERT INTO chunk_embeddings (chunk_id, model_id, dimensions, embedding)"
-            " VALUES (:chunk_id, :model_id, :dimensions, CAST(:embedding AS public.vector))"
-        ),
-        [
-            {
-                "chunk_id": chunk_id,
-                "model_id": model,
-                "dimensions": len(vector),
-                "embedding": vector_literal(vector),
-            }
-            for (chunk_id, _), vector in zip(rows, vectors, strict=True)
-        ],
-    )
-
-
-def vector_literal(values: list[float]) -> str:
-    return "[" + ",".join(f"{value:.8g}" for value in values) + "]"
+    """One embedding per chunk, in the table of the model's configuration
+    (`app/embedding_store.py`)."""
+    embedding_store.store(conn, [chunk_id for chunk_id, _ in rows], vectors, model)

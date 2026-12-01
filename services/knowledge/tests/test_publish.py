@@ -37,7 +37,7 @@ def test_doc07_an_upload_is_searchable_without_a_second_step(index_env, role):
     assert version["published_at"]
     assert any("Žņaugu uzliek" in t for t in texts(search("žņaugs")))
     chunks = count(index_env, "SELECT count(*) FROM chunks")
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == chunks > 0
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == chunks > 0
 
 
 @pytest.mark.parametrize("role", ["learner", "ai_service"])
@@ -103,7 +103,7 @@ def test_doc07_an_embedding_failure_publishes_and_stores_nothing(index_env, fail
     index_env.gateway.fail_embeddings = failure
     response = raw_upload(as_user("instructor"), files.make_txt(DUTY), classification="public")
     assert (response.status_code, response.json()["detail"]["code"]) == (status, code)
-    for table in ("documents", "document_versions", "chunks", "chunk_embeddings"):
+    for table in ("documents", "document_versions", "chunks", "active_embeddings"):
         assert count(index_env, f"SELECT count(*) FROM {table}") == 0
     assert not [p for p in index_env.blob_dir.rglob("*") if p.is_file()]
     assert index_env.sink.events == []
@@ -205,7 +205,7 @@ def test_doc08_withdraw_removes_chunks_and_embeddings_from_search_at_once(index_
     assert (
         count(
             index_env,
-            "SELECT count(*) FROM chunk_embeddings e JOIN chunks c "
+            "SELECT count(*) FROM active_embeddings e JOIN chunks c "
             "ON c.id = e.chunk_id WHERE c.version_id = '" + version_id + "'",
         )
         == 0

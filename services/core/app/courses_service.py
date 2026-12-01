@@ -180,8 +180,38 @@ def module_json(module: Row) -> dict[str, Any]:
         "document_id": str(module.document_id),
         "version_id": str(module.version_id),
         "page_count": module.page_count,
+        "first_page": module.first_page,
+        "last_page": module.last_page,
         "test_id": str(module.test_id),
     }
+
+
+def module_pages(module: Row) -> tuple[int, int] | None:
+    """The pages the module covers (#241, ADR-0015): its range, else the whole linked version,
+    else None when the page count is unknown."""
+    if module.first_page is not None:
+        return module.first_page, module.last_page
+    if module.page_count is not None:
+        return 1, module.page_count
+    return None
+
+
+def module_slide_count(module: Row) -> int | None:
+    """The number of slides the module shows and counts: its pages, not the document's."""
+    pages = module_pages(module)
+    return None if pages is None else pages[1] - pages[0] + 1
+
+
+def page_in_module(module: Row, page: int) -> bool:
+    """False for a page outside the module's pages; true when the module's pages are unknown."""
+    pages = module_pages(module)
+    return pages is None or pages[0] <= page <= pages[1]
+
+
+def check_range(first: int | None, last: int | None, page_count: int | None) -> None:
+    """A range lies inside the linked version (422 otherwise)."""
+    if last is not None and page_count is not None and last > page_count:
+        raise HTTPException(status_code=422, detail="last_page is after the document's last page")
 
 
 def module_pass_mark(module: Row, default_percent: int) -> int:
@@ -399,6 +429,7 @@ def _outcomes(value: str | None) -> str | None:
 def add_module(conn: Connection, course: Row, fields: dict[str, Any], linked: LinkedVersion) -> Row:
     if course.status == "published":
         raise course_published()
+    check_range(fields.get("first_page"), fields.get("last_page"), linked.page_count)
     existing = [m.id for m in modules_of(conn, course.id)]
     module_id = uuid.uuid4()
     conn.execute(
@@ -411,6 +442,8 @@ def add_module(conn: Connection, course: Row, fields: dict[str, Any], linked: Li
             document_id=linked.document_id,
             version_id=linked.version_id,
             page_count=linked.page_count,
+            first_page=fields.get("first_page"),
+            last_page=fields.get("last_page"),
             test_id=uuid.uuid4(),
         )
     )
@@ -438,6 +471,16 @@ def edit_module(
             document_id=linked.document_id,
             version_id=linked.version_id,
             page_count=linked.page_count,
+        )
+    if "first_page" in fields:  # both, or neither: the schema checks
+        values.update(first_page=fields["first_page"], last_page=fields["last_page"])
+    if "first_page" in values or linked is not None:
+        # The range that will stand must lie inside the version that will stand.
+        count = linked.page_count if linked is not None else module.page_count
+        check_range(
+            values.get("first_page", module.first_page),
+            values.get("last_page", module.last_page),
+            count,
         )
     if values:
         conn.execute(

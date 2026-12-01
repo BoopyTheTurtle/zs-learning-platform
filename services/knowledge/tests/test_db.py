@@ -7,6 +7,7 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
@@ -49,7 +50,9 @@ def test_upgrade_records_the_head_revision_in_the_knowledge_schema(pg):
     command.upgrade(alembic_config(url), "head")
     with psycopg.connect(url) as conn:
         rows = conn.execute("SELECT version_num FROM knowledge.alembic_version").fetchall()
-    assert rows == [("audience",)]
+    # The head of the migration scripts, so a new migration needs no edit here.
+    head = ScriptDirectory.from_config(alembic_config(url)).get_current_head()
+    assert head is not None and rows == [(head,)]
 
 
 def test_upgrade_can_run_twice(pg):

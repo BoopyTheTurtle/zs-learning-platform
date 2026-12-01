@@ -819,6 +819,7 @@
       "deck": "Deck",
       "slides_one": "{{count}} slide",
       "slides_other": "{{count}} slides",
+      "range": "pages {{first}}–{{last}}",
       "slidesUnknown": "slide count unknown",
       "showSlides": "View slides",
       "hideSlides": "Hide slides",
@@ -940,6 +941,13 @@
       "creating": "Creating…",
       "cancel": "Cancel",
       "titleRequired": "Give the course a Latvian title."
+    },
+    "pages": {
+      "legend": "Page range (optional)",
+      "first": "First page",
+      "last": "Last page",
+      "help": "Leave empty when the module covers the whole document. With a range, one long document becomes several modules.",
+      "invalid": "Give both pages: the first is at least 1 and the last is not before the first."
     },
     "addModule": {
       "open": "Add a module",

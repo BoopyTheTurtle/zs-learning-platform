@@ -86,7 +86,7 @@ def file_report(
     else:
         module, course = courses_service.require_module(conn, principal, target["module_id"])
         page = target["page"]
-        if module.page_count is not None and page > module.page_count:
+        if not courses_service.page_in_module(module, page):
             raise HTTPException(status_code=422, detail="page is outside the module")
     role = reporter_role(principal)
     report_id = uuid4()

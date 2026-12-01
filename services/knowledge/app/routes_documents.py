@@ -376,7 +376,13 @@ def _publish(
     index_texts = [
         indexing.index_text(title, draft.heading_path, draft.text) for draft in ingested.chunks
     ]
-    model, vectors = embed_texts(gateway, index_texts, classification, settings.embed_batch_size)
+    model, vectors = embed_texts(
+        gateway,
+        index_texts,
+        classification,
+        settings.embed_batch_size,
+        settings.embedding_dimensions,
+    )
     version_id = uuid.uuid4()
     key = ""
     written = False

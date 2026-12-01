@@ -235,7 +235,7 @@ def test_rag01_chunks_of_a_version_in_review_never_reach_search_or_answers(index
     assert index_env.gateway.chat_calls == []  # no passage, so the model was never asked
     with index_env.ro_engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM published_chunks")).scalar_one() == 0
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == 0
 
 
 def test_rag01_the_read_only_ai_role_cannot_read_the_review_tables(index_env):
@@ -469,7 +469,7 @@ def test_rag01_a_rejected_version_never_reaches_search_and_cannot_be_approved(in
     reject(version_id)
     assert search("žņaugs").json()["results"] == []
     assert corpus.approve(version_id).status_code == 409
-    assert count(index_env, "SELECT count(*) FROM chunk_embeddings") == 0
+    assert count(index_env, "SELECT count(*) FROM active_embeddings") == 0
     assert count(index_env, "SELECT count(*) FROM chunks") == 0
     detail = owner().get(f"/v1/versions/{version_id}").json()
     assert (detail["status"], detail["reject_reason"]) == ("withdrawn", "content_wrong")

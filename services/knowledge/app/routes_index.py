@@ -78,7 +78,11 @@ def approve_version(
 
     # The model call happens before the transaction opens, so no row stays locked while it runs.
     model, vectors = embed_texts(
-        gateway, [text for _, text in rows], found.classification, settings.embed_batch_size
+        gateway,
+        [text for _, text in rows],
+        found.classification,
+        settings.embed_batch_size,
+        settings.embedding_dimensions,
     )
 
     with engine.begin() as conn:

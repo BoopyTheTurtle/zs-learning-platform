@@ -71,8 +71,8 @@ def index_state(env) -> list:
             conn.execute(
                 text(
                     "SELECT c.id, c.index_text, c.tsv_index::text, c.tsv_folded::text,"
-                    " c.tsv_stem::text, e.model_id, e.dimensions, e.embedding::text"
-                    " FROM chunks c LEFT JOIN chunk_embeddings e ON e.chunk_id = c.id"
+                    " c.tsv_stem::text, e.embedding::text"
+                    " FROM chunks c LEFT JOIN active_embeddings e ON e.chunk_id = c.id"
                     " ORDER BY c.id"
                 )
             )
@@ -93,7 +93,7 @@ def forget_the_index(env) -> None:
             vector = "[" + ",".join(f"{x:.8g}" for x in env.gateway.vector(row.text)) + "]"
             conn.execute(
                 text(
-                    "UPDATE chunk_embeddings SET embedding = CAST(:e AS public.vector)"
+                    "UPDATE active_embeddings SET embedding = CAST(:e AS public.vector)"
                     " WHERE chunk_id = :id"
                 ),
                 {"e": vector, "id": row.id},
@@ -286,13 +286,13 @@ def test_rag03_reindex_touches_published_versions_only(index_env):
     waiting = corpus.upload(corpus.DEPLOYMENT, "public", "Izvietojums")["version"]["id"]
     corpus.leave_in_review(index_env, waiting)
     with index_env.engine.begin() as conn:
-        conn.execute(text("DELETE FROM chunk_embeddings"))
+        conn.execute(text("DELETE FROM active_embeddings"))
     report = reindex.run(index_env.engine, index_env.gateway, index_env.settings)
     assert (report.versions, report.failed) == (1, 0)
     with index_env.engine.connect() as conn:
         embedded = conn.execute(
             text(
-                "SELECT DISTINCT c.version_id::text FROM chunk_embeddings e"
+                "SELECT DISTINCT c.version_id::text FROM active_embeddings e"
                 " JOIN chunks c ON c.id = e.chunk_id"
             )
         ).scalars()
