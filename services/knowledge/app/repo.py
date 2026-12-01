@@ -266,6 +266,13 @@ def set_classification(conn: Connection, document_id: uuid.UUID, classification:
     )
 
 
+def set_safety_critical(conn: Connection, document_id: uuid.UUID, value: bool) -> None:
+    """The flag lives on the document only; the view `published_chunks` reads it from there."""
+    conn.execute(
+        update(documents).where(documents.c.id == document_id).values(safety_critical=value)
+    )
+
+
 def lock_document(conn: Connection, document_id: uuid.UUID) -> None:
     """Serialise publications within one document, so two cannot both supersede the same version."""
     conn.execute(select(documents.c.id).where(documents.c.id == document_id).with_for_update())

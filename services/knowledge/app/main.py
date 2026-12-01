@@ -23,8 +23,9 @@ app = FastAPI(title="knowledge", version="0.1.0", lifespan=lifespan)
 CURATORS = ("content_owner", "admin")
 UPLOADERS = ("instructor", "content_owner", "admin")
 
-# Upload publishes; document list and version list (ADR-0016, tickets 08 and 93).
-app.include_router(build_router(UPLOADERS))
+# Upload publishes; document list, version list, and the safety-critical flag (ADR-0016,
+# tickets 08, 93, and 222).
+app.include_router(build_router(UPLOADERS, CURATORS))
 
 # Withdraw, hybrid search, and the deprecated approve and revoke (tickets 12, 33, and 93).
 app.include_router(build_index_router(CURATORS, UPLOADERS))

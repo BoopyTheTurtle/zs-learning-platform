@@ -166,7 +166,25 @@
     "withdrawn": "Version {{version}} is withdrawn.",
     "loadError": "The documents failed to load.",
     "versionsError": "The versions failed to load.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "safety": {
+      "switch": "Safety-critical content",
+      "on": "Safety-critical",
+      "off": "Not safety-critical",
+      "onHint": "Answers from this document are quotes only, and medic-level questions are refused.",
+      "offHint": "The AI may write a short explanation that rests on quotes from this document.",
+      "offConfirm": "Mark this document as not safety-critical? Then the AI may write a short explanation in its own words that rests on quotes from this document, and questions with words such as “deva” or “operācija” are no longer refused as medic-level. Do not turn it off for medical content or content where a mistake can put a person at risk.",
+      "offYes": "Yes, not safety-critical",
+      "offNo": "Cancel",
+      "saving": "Saving…",
+      "changedOff": "The document is no longer marked safety-critical.",
+      "changedOn": "The document is marked safety-critical. Answers from it are quotes only.",
+      "errors": {
+        "role_not_permitted": "The document's uploader or the content owner can change this.",
+        "document_not_found": "Document not found. Refresh the list.",
+        "generic": "Could not save. Try again."
+      }
+    }
   },
   "upload": {
     "heading": "Upload a document",
@@ -243,7 +261,12 @@
     "page": "p. {{pages}}",
     "refusedTitle": "No answer given",
     "hosted": "A hosted model prepared this answer as a demonstration. Public material only.",
-    "off": "The administrator has switched the AI features off. Lessons and tests work as usual."
+    "off": "The administrator has switched the AI features off. Lessons and tests work as usual.",
+    "explanation": "Explanation",
+    "aiWritten": "AI-written",
+    "aiWrittenHint": "The AI wrote these sentences. Each rests on the quotes below; check them in the source.",
+    "sources": "Sources: quotes from the approved documents",
+    "toSource": "Source {{marker}}"
   },
   "search": {
     "title": "Search",

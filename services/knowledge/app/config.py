@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # it before (finish reason `length`, the answer is refused, never shown).
     answer_top_k: int = 5
     answer_max_tokens: int = 1536
+    # Explanation mode (documents that are not safety-critical): the model writes its quotes and
+    # then up to five sentences, so it needs more room. The call gets the larger of the two
+    # budgets, so raising `answer_max_tokens` for a reasoning model never shrinks this one.
+    answer_explanation_max_tokens: int = 2560
     # Unset by default: a local model that cannot think rejects the option (HTTP 400), and the
     # gateway applies its own default. Set `low` for a hosted reasoning model.
     answer_reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
