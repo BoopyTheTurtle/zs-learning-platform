@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import Feedback from "../moduletest/Feedback";
+import HintSteps from "../moduletest/HintSteps";
 import LevelPicker from "../moduletest/LevelPicker";
 import QuestionField from "../moduletest/QuestionField";
 import { isAnswered } from "../moduletest/types";
@@ -204,6 +205,10 @@ export default function PracticePage() {
             </button>
           )}
         </form>
+      )}
+
+      {attempt && question && !done && !feedback && (
+        <HintSteps key={question.id} attemptId={attempt.id} question={question} lang={lang} disabled={busy} />
       )}
 
       {attempt && feedback && (

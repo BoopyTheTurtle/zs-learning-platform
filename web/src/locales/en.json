@@ -1000,7 +1000,21 @@
     "levelLocked": "An instructor set this level. Only an instructor can change it.",
     "levelFloor": "Your group has a lowest level: {{level}}.",
     "levelBelowFloor": "This level is below the lowest level set for your group.",
-    "levelChanged": "The new level applies from the next practice."
+    "levelChanged": "The new level applies from the next practice.",
+    "assisted": "Assisted",
+    "hint": {
+      "title": "Help",
+      "step1": "1. Hint",
+      "step2": "2. Slide",
+      "step3": "3. Explanation",
+      "step3Note": "After the explanation the answer is marked as assisted.",
+      "aiWritten": "AI-written",
+      "topics": "Topics: {{list}}",
+      "noTopics": "This question names no topics.",
+      "outcome": "Learning outcome: {{outcome}}",
+      "slide": "The answer is on page {{page}}.",
+      "assistedNote": "This answer does not move your level."
+    }
   },
   "lti": {
     "reopen": "The page failed to open, or the session has ended. Open the link from the learning platform again.",

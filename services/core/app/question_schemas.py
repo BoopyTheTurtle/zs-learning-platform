@@ -109,6 +109,12 @@ class PracticeStart(Strict):
     count: int | None = Field(default=None, ge=1, le=20)
 
 
+class HintRequest(Strict):
+    """1 the nudge, 2 the slide, 3 the approved explanation."""
+
+    step: int = Field(ge=1, le=3, strict=True)
+
+
 class AttemptSubmit(Strict):
     answers: list[AttemptAnswer]
 
