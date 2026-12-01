@@ -133,9 +133,20 @@ def chunk_units(units: list[Unit]) -> Chunked:
     chunks: list[ChunkDraft] = []
     # (level, title, id, index of the heading unit) of the headings above the current text
     path: list[tuple[int, str, str, int]] = []
-    stack: list[tuple[int, UnitStart]] = []  # numbered units inside the current heading
+    stack: list[
+        tuple[int, UnitStart, str]
+    ] = []  # (rank, unit, its id part)  # numbered units inside the current heading
     covered: set[int] = set()  # headings that some chunk's path shows
     seen: set[str] = set()  # unit ids met, to count them
+    taken: dict[str, int] = {}  # id paths given out, so a repeated number stays distinct
+
+    def distinct(parent: list[str], part: str) -> str:
+        """`part`, or `part~2`, `part~3` when the same number repeats under the same parent
+        (a numbering that restarts), so two units never share an id."""
+        key = "/".join([*parent, part])
+        taken[key] = taken.get(key, 0) + 1
+        return part if taken[key] == 1 else f"{part}~{taken[key]}"
+
     headings = 0  # headings seen so far
     preamble = False  # text came before the first heading
     pieces: list[tuple[str, int | None]] = []  # (text, page) of the chunk being built
@@ -144,7 +155,7 @@ def chunk_units(units: list[Unit]) -> Chunked:
     core = 0  # non-space characters added since the last chunk
 
     def unit_id() -> str:
-        parts = [entry[2] for entry in path] + [start.id for _, start in stack]
+        parts = [entry[2] for entry in path] + [ident for _, _, ident in stack]
         return "/".join(parts) or "preamble"
 
     def emit() -> str:
@@ -162,7 +173,7 @@ def chunk_units(units: list[Unit]) -> Chunked:
                 page_end=max(pages) if pages else None,
                 section_index=max(1, headings + (1 if preamble else 0)),
                 heading_path=tuple(entry[1] for entry in path)
-                + tuple(start.label for _, start in stack),
+                + tuple(start.label for _, start, _ in stack),
                 token_estimate=estimate_tokens(text),
                 unit_id=current,
                 core_chars=core,
@@ -192,7 +203,14 @@ def chunk_units(units: list[Unit]) -> Chunked:
             stack.clear()
             while path and path[-1][0] >= unit.level:
                 path.pop()
-            path.append((unit.level, unit.text, heading_id(unit.text), number))
+            path.append(
+                (
+                    unit.level,
+                    unit.text,
+                    distinct([entry[2] for entry in path], heading_id(unit.text)),
+                    number,
+                )
+            )
             heading_chars[number] = non_space(unit.text)
             headings += 1
             continue
@@ -206,7 +224,13 @@ def chunk_units(units: list[Unit]) -> Chunked:
             close_section()
             while stack and stack[-1][0] >= start.rank:
                 stack.pop()
-            stack.append((start.rank, start))
+            stack.append(
+                (
+                    start.rank,
+                    start,
+                    distinct([e[2] for e in path] + [i for _, _, i in stack], start.id),
+                )
+            )
         for piece in split_long(unit.text):
             size = estimate_tokens(piece)
             while pieces and (
