@@ -7,7 +7,7 @@ holds a name or an answer: a post carries a pseudonymous learner ID, a percent, 
 (SEC-25).
 
 Revision ID: lti_grade_return
-Revises: merge_examples_and_levels
+Revises: practice_hints
 Create Date: 2026-12-02 01:00
 """
 
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 revision = "lti_grade_return"
-down_revision = "merge_examples_and_levels"
+down_revision = "practice_hints"
 branch_labels = None
 depends_on = None
 
