@@ -5,6 +5,7 @@
 - no vendor AI SDK is imported outside ai-gateway providers (PRN-01)
 - every service has a matching contract file (PRN-02)
 - core and knowledge each have exactly one alembic migration head
+- every setting of a service appears in .env.example and in a compose file, or is allow-listed
 """
 
 import ast
@@ -65,6 +66,60 @@ def migration_heads(versions: Path) -> list[str]:
     return sorted(revisions - parents)
 
 
+# Settings that an operator never sets: compose fixes them, an overlay owns them, or a test does.
+INTERNAL_SETTINGS = {
+    "CORE_DATABASE_URL",  # compose builds the connection strings from the DB passwords
+    "CORE_MIGRATION_DATABASE_URL",
+    "CORE_KNOWLEDGE_URL",  # service addresses are compose's
+    "CORE_GATEWAY_URL",
+    "CORE_LTI_DEV_PLATFORM_INTERNAL_URL",  # the stand-in platform's own loopback address
+    "KNOWLEDGE_ENV",  # all three services take CORE_ENV
+    "GATEWAY_ENV",
+    "KNOWLEDGE_DATABASE_URL_RW",
+    "KNOWLEDGE_DATABASE_URL_AI_RO",
+    "KNOWLEDGE_GATEWAY_URL",
+    "KNOWLEDGE_CORE_URL",
+    "KNOWLEDGE_AUDIT_SINK",
+    "KNOWLEDGE_BLOB_DIR",  # the volume's mount point
+    "KNOWLEDGE_QUERY_CLASSIFICATION",  # only the showcase overlay sets it (ADR-0014)
+    "KNOWLEDGE_ANSWER_REASONING_EFFORT",  # the showcase overlay's
+}
+CONFIGS = {"core": "CORE_", "knowledge": "KNOWLEDGE_", "ai-gateway": "GATEWAY_"}
+
+
+def setting_names(config: Path, prefix: str) -> list[str]:
+    """Environment names of the fields of `Settings`, read from the source (stdlib only)."""
+    names = []
+    for node in ast.parse(config.read_text(encoding="utf-8")).body:
+        if not (isinstance(node, ast.ClassDef) and node.name == "Settings"):
+            continue
+        for item in node.body:
+            if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                alias = None
+                if isinstance(item.value, ast.Call):
+                    for kw in item.value.keywords:
+                        if kw.arg == "validation_alias" and isinstance(kw.value, ast.Constant):
+                            alias = kw.value.value
+                names.append(alias or prefix + item.target.id.upper())
+    return names
+
+
+def unpassed_settings() -> list[str]:
+    """Settings that a service reads but .env.example or compose leaves out."""
+    example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    compose = "".join(p.read_text(encoding="utf-8") for p in ROOT.glob("docker-compose*.yml"))
+    errors = []
+    for service, prefix in CONFIGS.items():
+        for name in setting_names(ROOT / "services" / service / "app" / "config.py", prefix):
+            if name in INTERNAL_SETTINGS:
+                continue
+            if not re.search(rf"^#?\s*{name}=", example, re.M):
+                errors.append(f"{service}: setting {name} is missing from .env.example")
+            if name not in compose:
+                errors.append(f"{service}: setting {name} is not passed in any compose file")
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
     files = tracked_files()
@@ -106,6 +161,8 @@ def main() -> int:
                 f"{service}: {len(heads)} alembic heads ({', '.join(heads) or 'none'}); "
                 "update from main and add a merge revision (alembic merge)"
             )
+
+    errors += unpassed_settings()
 
     for e in errors:
         print("FAIL:", e)
