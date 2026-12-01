@@ -118,6 +118,20 @@ class Settings(BaseSettings):
     # After this many failed tries a score post is `failed` and waits for no further retry.
     lti_grade_max_tries: int = Field(default=6, ge=1, le=20)
 
+    # Suggestions of what to fix (#248, ANA-03). The job raises one when a number passes its
+    # threshold with at least the minimum sample, never below it. A person decides every one.
+    suggestion_min_answers: int = Field(default=20, ge=1)
+    suggestion_miss_rate_percent: int = Field(default=60, ge=1, le=100)
+    suggestion_min_ai_grades: int = Field(default=10, ge=1)
+    suggestion_override_rate_percent: int = Field(default=30, ge=1, le=100)
+    suggestion_dead_min_answers: int = Field(default=50, ge=1)
+    suggestion_dead_share_percent: int = Field(default=2, ge=1, le=100)  # chosen in under this
+    suggestion_topic_min_refusals: int = Field(default=5, ge=1)
+    suggestion_topic_window_days: int = Field(default=30, ge=1)
+    # The job's loop: every so many seconds core raises suggestions. 0 turns the loop off;
+    # `python -m app.suggestions_job` then runs one pass by hand.
+    suggestion_job_interval_s: int = Field(default=3600, ge=0)
+
     @field_validator("lti_registrations", mode="before")
     @classmethod
     def _registrations_from_json(cls, value):

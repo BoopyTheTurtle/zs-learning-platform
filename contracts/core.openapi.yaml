@@ -2045,8 +2045,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
   /v1/suggestions:
     get:
-      x-status: planned
-      x-planned-by: "#248"
       summary: Suggestions of what to fix, raised from use (content owners only)
       description: >
         A suggestion points a content owner at something the numbers single out (ANA-03).
@@ -2093,8 +2091,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/suggestions/{suggestion_id}/accept:
     post:
-      x-status: planned
-      x-planned-by: "#248"
       summary: Accept a suggestion; the content owner then edits the item (content owners only)
       description: >
         Records that a content owner took the suggestion up. It changes no content: the
@@ -2117,8 +2113,6 @@ paths:
         "409": {$ref: "#/components/responses/DomainError"}
   /v1/suggestions/{suggestion_id}/dismiss:
     post:
-      x-status: planned
-      x-planned-by: "#248"
       summary: Dismiss a suggestion with a reason (content owners only)
       description: >
         Closes the suggestion and changes no content. Writes a `suggestion.dismiss` audit

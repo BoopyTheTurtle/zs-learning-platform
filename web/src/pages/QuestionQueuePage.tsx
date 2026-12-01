@@ -5,6 +5,7 @@ import type { Course, CourseSummary } from "../courses/types";
 import { errorKey } from "../questions/errors";
 import QuestionDetail from "../questions/QuestionDetail";
 import type { Actions } from "../questions/QuestionDetail";
+import SuggestionsTab from "../questionstats/SuggestionsTab";
 import { isQuestionProposal } from "../questions/types";
 import type { Proposal, Question, QuestionPatch, QuestionProposal } from "../questions/types";
 import { localized } from "../ui/code";
@@ -41,6 +42,9 @@ export default function QuestionQueuePage() {
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMessage, setBulkMessage] = useState<string | null>(null);
+  const [tab, setTab] = useState<"drafts" | "suggestions">(() =>
+    new URLSearchParams(window.location.search).get("tab") === "suggestions" ? "suggestions" : "drafts",
+  );
 
   useEffect(() => {
     get<CourseSummary[]>("/v1/catalog/courses")
@@ -185,6 +189,25 @@ export default function QuestionQueuePage() {
       <h1>{t("questions.title")}</h1>
       <p className="muted">{t("questions.intro")}</p>
 
+      <div role="tablist" className="qq-tabs" aria-label={t("questions.tabs.label")}>
+        {(["drafts", "suggestions"] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            className={tab === name ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+            onClick={() => setTab(name)}
+          >
+            {t(`questions.tabs.${name}`)}
+          </button>
+        ))}
+      </div>
+
+      {tab === "suggestions" ? (
+        <SuggestionsTab />
+      ) : (
+        <>
       <div className="qq-filters">
         <label>
           <span>{t("questions.filter.course")}</span>
@@ -324,6 +347,8 @@ export default function QuestionQueuePage() {
             />
           )}
         </div>
+      )}
+        </>
       )}
     </>
   );
