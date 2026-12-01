@@ -32,7 +32,7 @@ def upload_pdf(pages=PDF_PAGES, name="atskaite.pdf", classification="public"):
         data={"classification": classification, "title": "PDF dokuments"},
         files={"file": (name, files.make_pdf(pages), "application/pdf")},
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     return response.json()
 
 

@@ -10,13 +10,14 @@ of published chunks. `approve` and `revoke` stay as thin wrappers until the web 
 
 import logging
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Engine, func
 
-from app import repo
+from app import ingest_jobs, repo
 from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
 from app.config import Settings, get_settings
 from app.core_client import AiSwitch, get_ai_switch, require_ai
@@ -70,7 +71,8 @@ def approve_version(
             raise error(404, "version_not_found", "No such version.")
         if found.status == "published":
             return VersionOut.model_validate(found, from_attributes=True)
-        if found.status != "processed":
+        # A version in the background pipeline (#254) is not in review: its job publishes it.
+        if found.status != "processed" or found.ingestion_state is not None:
             raise error(
                 409, "version_not_in_review", "Only a version that is in review can be approved."
             )
@@ -133,7 +135,10 @@ def withdraw_version(
         is_uploader = found.created_by == principal.sub
         if not principal.roles.intersection(curators) and not is_uploader:
             raise error(403, "role_not_permitted", "Only the uploader or a curator may withdraw.")
-        if found.status != "published":
+        # A version still being processed stops with its job; the worker publishes nothing
+        # (#254). A version stored before background ingestion has no job.
+        in_progress = found.status in ingest_jobs.IN_PROGRESS and ingest_jobs.stop(conn, version_id)
+        if found.status != "published" and not in_progress:
             raise error(409, "version_not_published", "Only a published version can be withdrawn.")
         removed = repo.drop_from_index(conn, version_id)
         repo.set_status(
@@ -248,6 +253,32 @@ def build_index_router(curators: tuple[str, ...], uploaders: tuple[str, ...]) ->
         sink: Annotated[AuditSink, Depends(get_audit_sink)],
     ):
         return withdraw_version(engine, sink, principal, parse_version_id(version_id), curators)
+
+    @router.post(
+        "/v1/versions/{version_id}/ingestion/retry", status_code=202, response_model=VersionOut
+    )
+    def retry_ingestion(
+        version_id: str,
+        principal: Withdrawer,
+        engine: Annotated[Engine, Depends(get_engine)],
+        kick: Annotated[Callable[[uuid.UUID], None], Depends(ingest_jobs.get_kick)],
+    ):
+        """Queue a failed ingestion again; it resumes at the stage that failed (#254). Whoever may
+        read the version may retry it: a curator, or the instructor who uploaded it. The version
+        comes through the access predicate, so one outside the caller's reach is missing."""
+        parsed = parse_version_id(version_id)
+        with engine.begin() as conn:
+            found = repo.get_version(conn, parsed, principal, lock=True)
+            if found is None:
+                raise error(404, "version_not_found", "No such version.")
+            if not principal.roles.intersection(curators) and found.created_by != principal.sub:
+                raise error(
+                    403, "role_not_permitted", "Only the uploader or a curator may retry this."
+                )
+            ingest_jobs.retry(conn, parsed)
+            out = _version_out(conn, principal, parsed)
+        kick(parsed)
+        return out
 
     @router.post("/v1/versions/{version_id}/approve", response_model=VersionOut, deprecated=True)
     def approve(

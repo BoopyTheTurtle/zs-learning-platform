@@ -122,6 +122,11 @@ BY_ID = {
         f"/v1/versions/{v}/approve",
         {},
     ),
+    ("post", "/v1/versions/{version_id}/ingestion/retry"): lambda d, v: (
+        "POST",
+        f"/v1/versions/{v}/ingestion/retry",
+        {},
+    ),
     ("post", "/v1/versions/{version_id}/withdraw"): lambda d, v: (
         "POST",
         f"/v1/versions/{v}/withdraw",
@@ -189,9 +194,7 @@ NO_CONTENT = {
     ("put", "/v1/answer-outcomes/{outcome_id}/eval-case"),
 }
 # Planned operations, not served yet. Each must join one of the sets above when it is served.
-PLANNED_BY_OTHERS = {
-    ("post", "/v1/versions/{version_id}/ingestion/retry"),
-}
+PLANNED_BY_OTHERS: set[tuple[str, str]] = set()
 
 
 def contract_operations() -> set[tuple[str, str]]:
@@ -564,7 +567,7 @@ def test_doc06_the_upload_names_the_audience_and_writes_the_event(index_env):
     response = instructor.post(
         "/v1/documents", data=form, files={"file": ("a.txt", files.make_txt(SECRET_DOC))}
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     document = response.json()["document"]
     assert document["audience"] == ["grp-a"]
     [event] = events(index_env)

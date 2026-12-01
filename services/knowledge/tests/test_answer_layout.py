@@ -51,7 +51,7 @@ def upload_deck(classification="public", doc_title="TCCC modulis 1"):
         data={"classification": classification, "title": doc_title, "language": "lv"},
         files={"file": ("modulis.pptx", deck())},
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     return response.json()
 
 

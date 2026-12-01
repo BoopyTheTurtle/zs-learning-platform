@@ -153,6 +153,7 @@
     "status": {
       "uploaded": "Augšupielādēts",
       "scanned": "Pārbaudīts",
+      "processed": "Apstrādāts",
       "extracted": "Teksts iegūts",
       "in_review": "Gaida pārskatīšanu",
       "approved": "Apstiprināts",
@@ -234,7 +235,7 @@
   },
   "upload": {
     "heading": "Augšupielādēt dokumentu",
-    "intro": "Pēc augšupielādes dokuments tiek pārbaudīts un sadalīts fragmentos. Ja pārbaudes ir izturētas, tas uzreiz ir publicēts un meklējams.",
+    "intro": "Pēc augšupielādes fails tiek apstrādāts fonā: pārbaudīts, nolasīts, uzzīmēts lapās un indeksēts. Lapu var pamest. Kad pēdējais posms izdodas, dokuments tiek publicēts un kļūst meklējams.",
     "title": "Nosaukums",
     "file": "Datne",
     "fileHint": "PDF, DOCX, PPTX, TXT vai HTML, līdz 25 MB (DOCX un PPTX līdz 100 MB).",
@@ -272,7 +273,41 @@
       "scanner_unavailable": "Ļaunprātīgas programmatūras pārbaude šobrīd nav pieejama. Mēģiniet vēlāk.",
       "storage_unavailable": "Datņu krātuve šobrīd nav pieejama. Mēģiniet vēlāk.",
       "audience_group_not_allowed": "Dokumentu drīkst ierobežot tikai savām grupām.",
-      "audience_invalid": "Izvēlieties ne vairāk kā 50 dažādas grupas."
+      "audience_invalid": "Izvēlieties ne vairāk kā 50 dažādas grupas.",
+      "embedding_unavailable": "Iegulšanas modelis nav pieejams. Mēģiniet vēlāk.",
+      "embedding_policy_refused": "Modeļu vārteja nedrīkst saņemt dokumentu ar šādu klasifikāciju.",
+      "render_failed": "Lapu attēlus neizdevās uzzīmēt.",
+      "render_timeout": "Lapu zīmēšana ilga pārāk ilgi, tāpēc tā tika apturēta.",
+      "render_page_mismatch": "Faila lapu skaits neatbilst uzzīmētajām lapām. Augšupielādējiet to kā PDF.",
+      "active_content_rejected": "Prezentācija satur aktīvu saturu, tāpēc netika pieņemta.",
+      "worker_interrupted": "Pakalpojums apstājās, kamēr posms darbojās. Mēģiniet vēlreiz.",
+      "internal_error": "Pakalpojums kļūdījās, apstrādājot failu. Mēģiniet vēlreiz."
+    },
+    "stages": {
+      "heading": "Apstrādes posmi",
+      "scan": "Pārbaude",
+      "extract": "Teksta izvilkšana",
+      "render": "Lapu attēli",
+      "index": "Indeksēšana",
+      "status": {
+        "pending": "Gaida",
+        "running": "Notiek",
+        "done": "Pabeigts",
+        "failed": "Neizdevās"
+      },
+      "queued": "Fails gaida savu kārtu. Šo lapu var pamest; apstrāde turpinās.",
+      "stopped": "Atsaukts, pirms tika publicēts. Nekas netika publicēts.",
+      "failedAt": "Posms “{{stage}}” neizdevās.",
+      "anotherFile": "Atkārtošana te nepalīdzēs. Augšupielādējiet citu failu.",
+      "retry": "Mēģināt vēlreiz",
+      "retrying": "Ievieto rindā…",
+      "retryErrors": {
+        "generic": "Atkārtošana nesākās. Mēģiniet vēlreiz.",
+        "ingestion_not_failed": "Šīs versijas apstrāde nav beigusies ar kļūdu.",
+        "ingestion_not_retryable": "Atkārtošana te nepalīdzēs. Augšupielādējiet citu failu.",
+        "role_not_permitted": "Atkārtot var augšupielādētājs vai satura īpašnieks.",
+        "version_not_found": "Versija netika atrasta."
+      }
     },
     "donePublished": "Dokuments “{{title}}”, versija {{version}}, ir augšupielādēts un publicēts.",
     "next": "Ko darīt tālāk?",

@@ -379,7 +379,7 @@ def upload_file(name, data, classification="public", title="Lapas", content_type
         data={"classification": classification, "title": title},
         files={"file": (name, data, content_type)},
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     return response.json()["version"]
 
 
@@ -511,7 +511,7 @@ def test_doc11_a_duplicate_version_leaves_no_rendered_files_behind(pages_env):
         data={"classification": "public", "title": "Pirmā"},
         files={"file": ("lapas.pdf", data, "application/pdf")},
     )
-    assert first.status_code == 201
+    assert first.status_code == 202
     before = sorted(p for p in pages_env.blob_dir.rglob("*") if p.is_file())
     again = as_user("instructor", sub="instr1").post(
         f"/v1/documents/{first.json()['document']['id']}/versions",

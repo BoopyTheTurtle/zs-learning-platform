@@ -210,7 +210,7 @@ def test_rag01_doc03_an_answer_in_section_14_3_and_in_an_annex_is_found(index_en
         data={"classification": "public", "title": "Garais standarts"},
         files={"file": ("long.txt", raw.encode())},
     )
-    assert result.status_code == 201, result.text
+    assert result.status_code == 202, result.text
     version_id = result.json()["version"]["id"]
 
     with index_env.engine.connect() as conn:
@@ -263,7 +263,7 @@ def test_doc10_a_pdf_page_with_no_text_is_counted_and_the_version_still_publishe
         data={"classification": "public", "title": "Ar tukšu lapu"},
         files={"file": ("a.pdf", pdf)},
     )
-    assert result.status_code == 201, result.text
+    assert result.status_code == 202, result.text
     with index_env.engine.connect() as conn:
         row = conn.execute(text("SELECT empty_pages, status FROM document_versions")).one()
     assert row.status == "published"

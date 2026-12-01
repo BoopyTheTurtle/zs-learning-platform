@@ -46,7 +46,7 @@ def upload(items, classification="public", title="Dokuments", document_id=None, 
         response = client.post(
             f"/v1/documents/{document_id}/versions", data=form, files={"file": (name, data)}
         )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     return response.json()
 
 
@@ -68,6 +68,14 @@ def leave_in_review(env, version_id=None):
             text(
                 "UPDATE document_versions SET status = 'processed'"
                 " WHERE CAST(:v AS uuid) IS NULL OR id = CAST(:v AS uuid)"
+            ),
+            {"v": version_id},
+        )
+        # A version from before background ingestion (#254) has no job.
+        conn.execute(
+            text(
+                "DELETE FROM version_ingestion"
+                " WHERE CAST(:v AS uuid) IS NULL OR version_id = CAST(:v AS uuid)"
             ),
             {"v": version_id},
         )

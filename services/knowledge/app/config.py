@@ -107,6 +107,16 @@ class Settings(BaseSettings):
     extract_memory_mb: int = 1024  # address-space cap for the child, where the OS supports it
     max_units: int = 50_000  # headings and paragraphs per document
 
+    # Background ingestion (#254). An upload stores the file and returns; a worker thread in this
+    # service runs the stages. It looks for queued work every `ingest_poll_s` seconds (an upload
+    # wakes it at once). A job that stays `running` longer than `ingest_lease_s` seconds lost its
+    # worker (a restart, a crash): it returns to the queue, and after `ingest_max_attempts` claims
+    # it fails with a retry offered, so no job stays stuck. Turn the worker off only in tests.
+    ingest_worker_enabled: bool = True
+    ingest_poll_s: float = Field(default=2.0, gt=0)
+    ingest_lease_s: int = Field(default=1800, ge=1)
+    ingest_max_attempts: int = Field(default=3, ge=1)
+
     # Rendering (DOC-11): every document becomes a PDF and one image per page. LibreOffice
     # converts PPTX, DOCX, TXT, and HTML inside this container with no network; pdfium draws the
     # pages. Both run in child processes under a wall-clock limit and an address-space cap.

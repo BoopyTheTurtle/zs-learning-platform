@@ -151,6 +151,7 @@
     "status": {
       "uploaded": "Uploaded",
       "scanned": "Scanned",
+      "processed": "Processed",
       "extracted": "Text extracted",
       "in_review": "Waiting for review",
       "approved": "Approved",
@@ -230,7 +231,7 @@
   },
   "upload": {
     "heading": "Upload a document",
-    "intro": "After upload the document is checked and split into chunks. When the checks pass, it is published and searchable at once.",
+    "intro": "After upload the file is processed in the background: scanned, read, drawn as pages, and indexed. You can leave the page. When the last stage succeeds, the document is published and searchable.",
     "title": "Title",
     "file": "File",
     "fileHint": "PDF, DOCX, PPTX, TXT, or HTML, up to 25 MB (100 MB for DOCX and PPTX).",
@@ -268,7 +269,41 @@
       "scanner_unavailable": "The malware scanner is unavailable. Try again later.",
       "storage_unavailable": "The file store is unavailable. Try again later.",
       "audience_group_not_allowed": "You may restrict a document only to groups you belong to.",
-      "audience_invalid": "Choose up to 50 different groups."
+      "audience_invalid": "Choose up to 50 different groups.",
+      "embedding_unavailable": "The embedding model is unavailable. Try again later.",
+      "embedding_policy_refused": "The model gateway may not receive a document with this classification.",
+      "render_failed": "The page images could not be drawn.",
+      "render_timeout": "Drawing the pages took too long, so it was stopped.",
+      "render_page_mismatch": "The page count of the file differs from the drawn pages. Upload it as a PDF.",
+      "active_content_rejected": "The presentation holds active content, so it was not accepted.",
+      "worker_interrupted": "The service stopped while the stage ran. Try again.",
+      "internal_error": "The service failed while processing the file. Try again."
+    },
+    "stages": {
+      "heading": "Processing stages",
+      "scan": "Scan",
+      "extract": "Text extraction",
+      "render": "Page images",
+      "index": "Indexing",
+      "status": {
+        "pending": "Waiting",
+        "running": "Running",
+        "done": "Done",
+        "failed": "Failed"
+      },
+      "queued": "The file waits for its turn. You can leave this page; processing goes on.",
+      "stopped": "Withdrawn before it was published. Nothing was published.",
+      "failedAt": "The “{{stage}}” stage failed.",
+      "anotherFile": "A retry cannot cure this. Upload another file.",
+      "retry": "Try again",
+      "retrying": "Queuing…",
+      "retryErrors": {
+        "generic": "The retry did not start. Try again.",
+        "ingestion_not_failed": "The processing of this version has not failed.",
+        "ingestion_not_retryable": "A retry cannot cure this. Upload another file.",
+        "role_not_permitted": "The uploader or the content owner can retry.",
+        "version_not_found": "The version was not found."
+      }
     },
     "donePublished": "Document “{{title}}”, version {{version}}, is uploaded and published.",
     "next": "What next?",
