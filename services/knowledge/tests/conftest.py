@@ -101,7 +101,11 @@ def upload_env(migrated, tmp_path):
 
     engine = make_engine(migrated.url_for("knowledge_rw"))
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE chunks, document_versions, documents CASCADE"))
+        conn.execute(
+            text(
+                "TRUNCATE chunks, document_versions, documents, answer_outcomes, search_events CASCADE"
+            )
+        )
     settings = Settings(jwt_secret=SECRET, blob_dir=str(tmp_path / "blobs"))
     gateway, sink = FakeGateway(), ListSink()
     app.dependency_overrides[get_settings] = lambda: settings

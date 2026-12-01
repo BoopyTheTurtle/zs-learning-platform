@@ -35,7 +35,8 @@
     "courseAdmin": "Kursu pārvaldība",
     "reviews": "Pārskatīšanas rinda",
     "finalTest": "Noslēguma tests",
-    "practice": "Treniņš"
+    "practice": "Treniņš",
+    "gaps": "Materiāla nepilnības"
   },
   "roles": {
     "learner": "Audzēknis",
@@ -287,7 +288,13 @@
     "aiWritten": "MI rakstīts",
     "aiWrittenHint": "Šos teikumus uzrakstīja MI. Katrs balstās uz zemāk redzamajiem citātiem; pārbaudiet tos avotā.",
     "sources": "Avoti: citāti no apstiprinātajiem dokumentiem",
-    "toSource": "{{marker}}. avots"
+    "toSource": "{{marker}}. avots",
+    "rateQuestion": "Vai atbilde palīdzēja?",
+    "rateHelpful": "Palīdzēja",
+    "rateNotHelpful": "Nepalīdzēja",
+    "rateThanks": "Paldies, novērtējums saglabāts.",
+    "rateAlready": "Šo atbildi jau esat novērtējis.",
+    "rateFailed": "Novērtējumu neizdevās saglabāt."
   },
   "search": {
     "title": "Meklēšana",
@@ -684,7 +691,48 @@
     "statusDraft": "Melnraksts",
     "editApprovedWarning": "Šis jautājums ir apstiprināts. Pēc labojuma tas atgriežas melnrakstos un pazūd no testiem, līdz satura atbildīgā persona to apstiprina no jauna.",
     "authorNote": "Jautājumu apstiprina satura atbildīgā persona savā rindā. Jūs varat to labot vai atmest.",
-    "savedAuthor": "Labojums saglabāts. Jautājums ir melnraksts, līdz satura atbildīgā persona to apstiprina."
+    "savedAuthor": "Labojums saglabāts. Jautājums ir melnraksts, līdz satura atbildīgā persona to apstiprina.",
+    "tabs": {
+      "label": "Skats",
+      "drafts": "Melnraksti",
+      "suggestions": "Ieteikumi"
+    },
+    "suggestions": {
+      "intro": "Sistēma ieteic, kurus jautājumus labot, pēc atbilžu skaitļiem. Ieteikums neko nemaina: jūs to pieņemat vai noraidāt.",
+      "empty": "Nav atvērtu ieteikumu.",
+      "unknownQuestion": "Jautājums",
+      "accept": "Pieņemt",
+      "dismiss": "Noraidīt",
+      "cancel": "Atcelt",
+      "confirmDismiss": "Noraidīt ieteikumu",
+      "reason": "Iemesls",
+      "note": "Piezīme (neobligāta)",
+      "accepted": "Ieteikums pieņemts: {{title}}. Saturs nav mainīts.",
+      "open": {
+        "question": "Atvērt kursa redaktoru",
+        "topic": "Atvērt dokumentus"
+      },
+      "error": "Lēmumu neizdevās saglabāt. Mēģiniet vēlreiz.",
+      "kind": {
+        "high_miss_rate": "Daudz kļūdu",
+        "ai_overridden": "MI vērtējumu bieži maina",
+        "dead_distractor": "Neviens neizvēlas variantu",
+        "unanswered_topic": "Tēma bez avota"
+      },
+      "evidence": {
+        "high_miss_rate": "{{misses}} no {{answers}} atbildēm nepareizas ({{miss_rate_percent}}%). Slieksnis: {{threshold_percent}}%.",
+        "ai_overridden": "Pasniedzēji mainīja MI punktus {{ai_overrides}} no {{ai_grades}} MI vērtējumiem ({{override_rate_percent}}%). Slieksnis: {{threshold_percent}}%.",
+        "dead_distractor": "Variantu {{option_id}} izvēlējās {{chosen}} no {{answers}} atbildēm ({{share_percent}}%). Slieksnis: zem {{threshold_percent}}%.",
+        "unanswered_topic": "Asistents {{window_days}} dienās atteicās {{refusals}} reizes; {{not_helpful}} atbildes novērtētas kā nelietderīgas."
+      },
+      "reasons": {
+        "not_a_problem": "Nav problēmas",
+        "already_fixed": "Jau labots",
+        "intended": "Tā ir paredzēts",
+        "too_few_answers": "Par maz atbilžu",
+        "other": "Cits"
+      }
+    }
   },
   "courseAdmin": {
     "title": "Kursu pārvaldība",
@@ -1170,5 +1218,31 @@
       "line_item_missing": "Platformas žurnālā nav šī testa ailes",
       "score_refused": "Platforma noraidīja vērtējumu"
     }
+  },
+  "gaps": {
+    "title": "Materiāla nepilnības",
+    "intro": "Jautājumi, uz kuriem asistents neatbildēja, un meklējumi bez rezultāta. Skaitļi bez lietotājiem un bez jautājumu teksta.",
+    "refusals": "Atteikumi pa tēmām",
+    "reasonHeading": "Iemesli",
+    "notHelpful": "Atzīmēti kā nepalīdzēja",
+    "topic": "Tēma",
+    "totals": "{{refusals}} atteikumi no {{answers}} atbildēm",
+    "noRefusals": "Šajā periodā atteikumu nav.",
+    "emptySearches": "Meklējumi bez rezultāta",
+    "searchTotals": "{{empty}} meklējumi bez rezultāta no {{searches}}",
+    "noEmpty": "Šajā periodā tukšu meklējumu nav.",
+    "terms": "Vārdi",
+    "searches": "Meklējumi",
+    "loading": "Ielādē…",
+    "failed": "Skaitļus neizdevās ielādēt.",
+    "reason": {
+      "medic_level": "Medicīnas līmenis",
+      "off_topic": "Ārpus tēmas",
+      "no_source": "Nav avota",
+      "invalid_answer": "Atbilde neizturēja pārbaudi",
+      "answer_incomplete": "Atbilde nepabeigta",
+      "ai_unavailable": "MI nav pieejams"
+    },
+    "count": "Skaits"
   }
 }

@@ -1,0 +1,48 @@
+{
+  "corpus_id": "public-long",
+  "metrics": {
+    "questions": 38,
+    "answerable": 35,
+    "should_refuse": 3,
+    "errors": 0,
+    "hit_at_1": 0.3429,
+    "hit_at_3": 0.4286,
+    "citation_validity": 0.88,
+    "refusal_accuracy": 1.0,
+    "over_refusal": 0.2857,
+    "over_refusal_by_category": {
+      "deep_paragraph": {
+        "asked": 12,
+        "refused": 2
+      },
+      "annex": {
+        "asked": 20,
+        "refused": 8
+      },
+      "glossary_deep": {
+        "asked": 3,
+        "refused": 0
+      }
+    },
+    "by_document": {
+      "ajp3": {
+        "asked": 15,
+        "hit_at_1": 7,
+        "hit_at_3": 8
+      },
+      "ajp32": {
+        "asked": 17,
+        "hit_at_1": 4,
+        "hit_at_3": 5
+      },
+      "aap06": {
+        "asked": 3,
+        "hit_at_1": 1,
+        "hit_at_3": 2
+      }
+    },
+    "unit_questions": 32,
+    "unit_hit_at_1": 0.2188,
+    "unit_hit_at_3": 0.2188
+  }
+}

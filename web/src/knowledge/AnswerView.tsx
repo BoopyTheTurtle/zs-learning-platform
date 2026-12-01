@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import RateAnswer from "./RateAnswer";
 import type { AnswerResult } from "./types";
 
 function pages(start: number | null, end: number | null): string | null {
@@ -81,6 +82,7 @@ export default function AnswerView({ result }: { result: AnswerResult }) {
           <p>{result.refusal.message}</p>
         </section>
       )}
+      {result.answer_id && <RateAnswer key={result.answer_id} answerId={result.answer_id} />}
     </>
   );
 }

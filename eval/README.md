@@ -55,6 +55,25 @@ The run uploads as an instructor (`EVAL_PRODUCTION_TOKEN` supplies a ready token
 
 CI runs the same mode in `services/knowledge/tests/test_eval_production.py`: the harness drives the service's real routes in process, the fake gateway replays the replies recorded in the manifest, and no model is called. The test fails when a rate falls below the stored baseline or over-refusal rises.
 
+### Long public documents (#270; AST-01, AST-07, RAG-06)
+
+Two corpora test documents whose answers sit deep or in annexes. Scores are by document and by unit (`expect.units`: several acceptable units per question), with over-refusal as before ([format](data/production/FORMAT.md)).
+
+- `synthetic-long` is an invented regulation of 40 chapters and three annexes, in git (`scripts/make_long_document.py` writes it). CI runs it on the fake gateway, with its baseline `baselines/production-synthetic-long.json`.
+- `public-long` lists three public NATO publications (two doctrine volumes and the glossary) in its manifest, with 38 questions: 32 deep ones with named units, 3 glossary definitions, and 3 that the documents do not answer. The files stay out of git. It never runs in CI.
+
+Fetch and run the public corpus, on demand, on a machine with a network (never in closed mode; the fetch refuses when `ZS_CLOSED_MODE` is set):
+
+```bash
+cd eval
+uv run python -m zs_eval fetch --corpus data/production/public-long --dest ../../zs-corpus   # outside the repo
+export ZS_CORPUS_DIR=../../zs-corpus JWT_SECRET=...            # the knowledge service's secret
+uv run python -m zs_eval production --corpus data/production/public-long --check    # checks sizes and sha256
+uv run python -m zs_eval production --corpus data/production/public-long --baseline baselines/live-public-long.json --write-baseline
+```
+
+The upload takes minutes: the glossary has 299 pages, and the service stops a read that exceeds `KNOWLEDGE_EXTRACT_TIMEOUT_S` (30 s by default). Raise it for this run if the glossary fails with `extraction_timeout`. The questions are English, as the documents are. `baselines/production-public-long.json` comes from the fake gateway on the in-process service (`ZS_CORPUS_DIR=<files> uv run pytest tests/test_eval_production.py -k public_corpus`, in `services/knowledge`).
+
 ### Swap the model (PRN-04)
 
 The model is the gateway's setting, not the harness's. Change one line in `.env`, restart the gateway, rerun:

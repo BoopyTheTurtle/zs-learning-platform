@@ -35,7 +35,8 @@
     "courseAdmin": "Course admin",
     "reviews": "Review queue",
     "finalTest": "Final test",
-    "practice": "Practice"
+    "practice": "Practice",
+    "gaps": "Gaps in the material"
   },
   "roles": {
     "learner": "Learner",
@@ -284,7 +285,13 @@
     "aiWritten": "AI-written",
     "aiWrittenHint": "The AI wrote these sentences. Each rests on the quotes below; check them in the source.",
     "sources": "Sources: quotes from the approved documents",
-    "toSource": "Source {{marker}}"
+    "toSource": "Source {{marker}}",
+    "rateQuestion": "Did the answer help?",
+    "rateHelpful": "Helpful",
+    "rateNotHelpful": "Not helpful",
+    "rateThanks": "Thanks, your rating is saved.",
+    "rateAlready": "You have rated this answer already.",
+    "rateFailed": "The rating could not be saved."
   },
   "search": {
     "title": "Search",
@@ -678,7 +685,48 @@
     "statusDraft": "Draft",
     "editApprovedWarning": "This question is approved. After an edit it returns to the drafts and leaves the tests until the content owner approves it again.",
     "authorNote": "The content owner approves the question in the queue. You can edit or discard it.",
-    "savedAuthor": "Edit saved. The question is a draft until the content owner approves it."
+    "savedAuthor": "Edit saved. The question is a draft until the content owner approves it.",
+    "tabs": {
+      "label": "View",
+      "drafts": "Drafts",
+      "suggestions": "Suggestions"
+    },
+    "suggestions": {
+      "intro": "The system suggests which questions to fix, from the numbers. A suggestion changes nothing: you accept or dismiss it.",
+      "empty": "No open suggestions.",
+      "unknownQuestion": "Question",
+      "accept": "Accept",
+      "dismiss": "Dismiss",
+      "cancel": "Cancel",
+      "confirmDismiss": "Dismiss the suggestion",
+      "reason": "Reason",
+      "note": "Note (optional)",
+      "accepted": "Suggestion accepted: {{title}}. No content changed.",
+      "open": {
+        "question": "Open the course editor",
+        "topic": "Open the documents"
+      },
+      "error": "The decision could not be saved. Try again.",
+      "kind": {
+        "high_miss_rate": "Many wrong answers",
+        "ai_overridden": "AI grade often overridden",
+        "dead_distractor": "Nobody picks an option",
+        "unanswered_topic": "Topic without a source"
+      },
+      "evidence": {
+        "high_miss_rate": "{{misses}} of {{answers}} answers wrong ({{miss_rate_percent}}%). Threshold: {{threshold_percent}}%.",
+        "ai_overridden": "Instructors changed the AI's score on {{ai_overrides}} of {{ai_grades}} AI grades ({{override_rate_percent}}%). Threshold: {{threshold_percent}}%.",
+        "dead_distractor": "Option {{option_id}} was chosen in {{chosen}} of {{answers}} answers ({{share_percent}}%). Threshold: under {{threshold_percent}}%.",
+        "unanswered_topic": "The assistant refused {{refusals}} times in {{window_days}} days; {{not_helpful}} answers were rated not helpful."
+      },
+      "reasons": {
+        "not_a_problem": "Not a problem",
+        "already_fixed": "Already fixed",
+        "intended": "Intended",
+        "too_few_answers": "Too few answers",
+        "other": "Other"
+      }
+    }
   },
   "courseAdmin": {
     "title": "Course admin",
@@ -1156,5 +1204,31 @@
       "line_item_missing": "The platform's gradebook has no column for this test",
       "score_refused": "The platform refused the grade"
     }
+  },
+  "gaps": {
+    "title": "Gaps in the material",
+    "intro": "Questions the assistant did not answer, and searches that found nothing. Counts only: no users, no question text.",
+    "refusals": "Refusals by topic",
+    "reasonHeading": "Reasons",
+    "notHelpful": "Rated not helpful",
+    "topic": "Topic",
+    "totals": "{{refusals}} refusals out of {{answers}} answers",
+    "noRefusals": "No refusals in this period.",
+    "emptySearches": "Searches that found nothing",
+    "searchTotals": "{{empty}} empty searches out of {{searches}}",
+    "noEmpty": "No empty searches in this period.",
+    "terms": "Terms",
+    "searches": "Searches",
+    "loading": "Loading…",
+    "failed": "The counts could not be loaded.",
+    "reason": {
+      "medic_level": "Medic level",
+      "off_topic": "Off topic",
+      "no_source": "No source",
+      "invalid_answer": "Answer failed the check",
+      "answer_incomplete": "Answer cut off",
+      "ai_unavailable": "AI unavailable"
+    },
+    "count": "Count"
   }
 }

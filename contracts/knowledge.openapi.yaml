@@ -684,8 +684,6 @@ paths:
         "503": {$ref: "#/components/responses/Error"}
   /v1/answers/{answer_id}/rating:
     post:
-      x-status: planned
-      x-planned-by: "#247"
       summary: Rate an answer helpful or not helpful (its asker, once)
       description: >
         One rating per answer, stored with the answer's outcome (ANA-03). An answer and a
@@ -718,8 +716,6 @@ paths:
         "422": {description: "`rating` is missing or not one of the two values"}
   /v1/gaps/refusals:
     get:
-      x-status: planned
-      x-planned-by: "#247"
       summary: What the assistant could not answer, as counts by topic and reason (content owners, administrators, and core)
       description: >
         The gaps in the material (ANA-03). The service records one outcome per answer and
@@ -758,8 +754,6 @@ paths:
         "422": {description: A parameter is out of range or not a known reason}
   /v1/gaps/empty-searches:
     get:
-      x-status: planned
-      x-planned-by: "#247"
       summary: Searches that found nothing, as counts of normalized terms (content owners and administrators)
       description: >
         What people look for and do not find (ANA-03). The service records each search with
