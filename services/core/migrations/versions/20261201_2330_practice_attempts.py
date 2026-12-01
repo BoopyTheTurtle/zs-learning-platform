@@ -12,8 +12,8 @@
 No table is new, so `core_app` needs no new grant.
 
 Revision ID: practice_attempts
-Revises: drop_lesson_model
-Create Date: 2026-12-01 09:00
+Revises: lti_launch
+Create Date: 2026-12-01 23:30
 """
 
 import sqlalchemy as sa
@@ -21,7 +21,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "practice_attempts"
-down_revision = "drop_lesson_model"
+down_revision = "lti_launch"
 branch_labels = None
 depends_on = None
 
