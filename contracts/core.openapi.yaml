@@ -1217,7 +1217,9 @@ paths:
         module, 503 with code `ai_disabled` while the AI switch is off, and 503 with code
         `ai_unavailable` when the gateway fails. It writes a `summary.draft` audit event with
         the module, the counts, and the model, provider, and prompt version. Learners,
-        administrators, and the AI service principal get 403.
+        administrators, and the AI service principal get 403. When knowledge refuses the
+        caller the module's deck text, it answers 403 with code `deck_not_readable`; when the
+        module's pages hold no text, 422 with code `deck_empty` (ticket #341).
       security: [{bearer: []}]
       parameters:
         - {$ref: "#/components/parameters/ModuleId"}
@@ -1236,6 +1238,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/DomainError"}
+        "422": {$ref: "#/components/responses/DomainError"}
         "503": {$ref: "#/components/responses/DomainError"}
   /v1/modules/{module_id}/summary:
     get:
@@ -3710,8 +3713,12 @@ components:
           properties:
             code:
               type: string
-              enum: [ai_disabled, ai_unavailable, interrupted, unknown_document]
-              description: "interrupted - core restarted while the job was queued or running"
+              enum: [ai_disabled, ai_unavailable, interrupted, unknown_document, deck_not_readable, deck_empty]
+              description: >
+                interrupted - core restarted while the job was queued or running;
+                deck_not_readable - knowledge refused the requester the module's deck text
+                (from ticket #341); deck_empty - the module's document, or the pages asked for,
+                hold no text to draft from (from ticket #341)
     SummarySentence:
       x-added-by: "#239"
       type: object
