@@ -100,6 +100,16 @@ export default function CoursePage() {
         })}
       </ol>
 
+      {data.modules.length > 0 && (
+        <section className="module-test panel" aria-labelledby="course-practice-title">
+          <h2 id="course-practice-title" className="section-title">{t("practice.title")}</h2>
+          <p className="muted small">{t("practice.courseHint")} {t("practice.safe")}</p>
+          <Link className="btn btn-secondary btn-block" to={`/courses/${data.id}/practice`}>
+            {t("practice.startCourse")}
+          </Link>
+        </section>
+      )}
+
       {data.final_test_id && <FinalTestPanel courseId={data.id} finalTestId={data.final_test_id} progress={progress} />}
     </>
   );

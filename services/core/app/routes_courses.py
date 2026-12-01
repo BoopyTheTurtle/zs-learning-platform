@@ -21,6 +21,7 @@ from app import (
     attempts_service,
     course_progress,
     courses_service,
+    practice_service,
     proposals_service,
     question_drafting,
     questions_service,
@@ -36,9 +37,11 @@ from app.gateway_client import Gateway, get_gateway
 from app.identity import Principal, bearer_token, get_principal, require_roles
 from app.knowledge_client import KnowledgeCatalog, get_knowledge_catalog
 from app.question_schemas import (
+    AttemptAnswer,
     AttemptSubmit,
     FinalTestWrite,
     HumanGradeWrite,
+    PracticeStart,
     QuestionPatch,
     QuestionWrite,
     TestPatch,
@@ -318,6 +321,81 @@ def post_test_attempts_submit(
     with engine.begin() as conn:
         attempt = attempts_service.own_attempt(conn, learner_id, attempt_id)
         return attempts_service.result_json(conn, attempt, lang, settings.module_pass_mark_percent)
+
+
+def _practice_count(body: PracticeStart | None, settings: Settings) -> int:
+    return (body.count if body else None) or settings.practice_question_count
+
+
+@router.post("/modules/{module_id}/practice-attempts", status_code=201)
+def post_modules_practice_attempts(
+    module_id: str,
+    response: Response,
+    scope: Acting,
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+    body: PracticeStart | None = None,
+    lang: Lang = "lv",
+):
+    module, course = courses_service.require_module(conn, principal, module_id)
+    attempt, created = practice_service.start_practice(
+        conn,
+        scope.learner_id,
+        course.id,
+        module,
+        _practice_count(body, settings),
+        settings.weak_topic_misses,
+    )
+    if not created:
+        response.status_code = 200
+    return attempts_service.attempt_json(conn, attempt, lang, settings.module_pass_mark_percent)
+
+
+@router.post("/courses/{course_id}/practice-attempts", status_code=201)
+def post_courses_practice_attempts(
+    course_id: str,
+    response: Response,
+    scope: Acting,
+    principal: Anyone,
+    conn: Conn,
+    settings: Config,
+    body: PracticeStart | None = None,
+    lang: Lang = "lv",
+):
+    course = courses_service.require_course(conn, principal, course_id)
+    attempt, created = practice_service.start_practice(
+        conn,
+        scope.learner_id,
+        course.id,
+        None,
+        _practice_count(body, settings),
+        settings.weak_topic_misses,
+    )
+    if not created:
+        response.status_code = 200
+    return attempts_service.attempt_json(conn, attempt, lang, settings.module_pass_mark_percent)
+
+
+@router.post("/test-attempts/{attempt_id}/answers", status_code=201)
+def post_test_attempts_answers(
+    attempt_id: str,
+    body: AttemptAnswer,
+    principal: Anyone,
+    engine: Annotated[Engine, Depends(get_db)],
+    grader: Grader,
+    lang: Lang = "lv",
+):
+    # No request transaction here: the model may grade a free-text answer for minutes (#178).
+    with engine.begin() as conn:
+        learner_id = acting_scope(conn, principal).learner_id
+    answer = body.model_dump(mode="json")
+    attempts_service.answer_practice(engine, learner_id, attempt_id, answer, grader)
+    with engine.begin() as conn:
+        attempt = attempts_service.own_attempt(conn, learner_id, attempt_id)
+        feedback = attempts_service.practice_feedback_json(conn, attempt, body.question_id, lang)
+        level = practice_service.learner_level(conn, learner_id, attempt.practice_course_id)
+        return feedback | {"level": level}
 
 
 @router.post("/answers/{answer_id}/review-requests", status_code=201)

@@ -97,6 +97,14 @@ export default function ModulePage() {
           <ArrowBox />
         </Link>
       </section>
+
+      <section className="module-test panel" aria-labelledby="module-practice-title">
+        <h2 id="module-practice-title" className="section-title">{t("practice.title")}</h2>
+        <p className="muted small">{t("practice.moduleHint")} {t("practice.safe")}</p>
+        <Link className="btn btn-secondary btn-block" to={`/modules/${data.id}/practice`}>
+          {t("practice.start")}
+        </Link>
+      </section>
     </>
   );
 }

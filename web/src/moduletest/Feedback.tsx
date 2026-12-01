@@ -12,7 +12,8 @@ interface Props {
   /** The module's document version; the source page of every answer is a page of it. */
   versionId: string;
   /** A final test completes no module: its banner speaks of the test and the course (LRN-09, LRN-13). */
-  kind?: "module" | "final";
+  /** Practice shows the answers alone: no score banner and no numbering (#225). */
+  kind?: "module" | "final" | "practice";
 }
 
 /**
@@ -24,6 +25,7 @@ interface Props {
 export default function Feedback({ result, questions, versionId, kind = "module" }: Props) {
   const { t } = useTranslation();
   const final = kind === "final";
+  const practice = kind === "practice";
   const heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState<{ answerId: string; version: string; page: number } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -46,7 +48,7 @@ export default function Feedback({ result, questions, versionId, kind = "module"
   const tone = waiting ? "waiting" : complete ? "passed" : "failed";
   return (
     <div className="stack-lg">
-      <section className={`quiz-banner ${tone}`} aria-labelledby="mt-result-title">
+      <section className={`quiz-banner ${tone}`} aria-labelledby="mt-result-title" hidden={practice}>
         <h2 id="mt-result-title" ref={heading} tabIndex={-1}>
           {waiting ? t("moduleTest.waitingTitle") : complete ? t(final ? "finalTest.completeTitle" : "moduleTest.completeTitle") : t("moduleTest.notYetTitle")}
         </h2>
@@ -82,7 +84,7 @@ export default function Feedback({ result, questions, versionId, kind = "module"
               className={answer.correct === null ? "waiting" : answer.correct ? "right" : "wrong"}
               data-question-id={answer.question_id}
             >
-              <p className="muted">{t("quiz.questionOf", { n: i + 1, total: result.answers.length })}</p>
+              {!practice && <p className="muted">{t("quiz.questionOf", { n: i + 1, total: result.answers.length })}</p>}
               <p className="quiz-text">{question?.text ?? answer.question_id}</p>
               <p className="mt-verdict">
                 <strong>

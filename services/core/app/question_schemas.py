@@ -95,6 +95,12 @@ class AttemptAnswer(Strict):
     text: str | None = Field(default=None, max_length=2000)
 
 
+class PracticeStart(Strict):
+    """`count` unset draws the setting's default (`CORE_PRACTICE_QUESTION_COUNT`)."""
+
+    count: int | None = Field(default=None, ge=1, le=20)
+
+
 class AttemptSubmit(Strict):
     answers: list[AttemptAnswer]
 

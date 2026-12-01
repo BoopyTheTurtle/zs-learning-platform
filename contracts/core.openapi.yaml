@@ -1644,8 +1644,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/modules/{module_id}/practice-attempts:
     post:
-      x-status: planned
-      x-planned-by: "#225"
       summary: Start a practice attempt on one module, or resume the open one (learners only)
       description: >
         Practice is an attempt of kind `practice` (LRN-01, LRN-04). It changes no score, no pass
@@ -1699,8 +1697,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/courses/{course_id}/practice-attempts:
     post:
-      x-status: planned
-      x-planned-by: "#225"
       summary: Start a practice attempt across one course, or resume the open one (learners only)
       description: >
         As `POST /v1/modules/{module_id}/practice-attempts`, drawing from the approved
@@ -1734,8 +1730,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/test-attempts/{attempt_id}/answers:
     post:
-      x-status: planned
-      x-planned-by: "#225"
       summary: Answer one question of an open practice attempt and get its feedback at once (learners only)
       description: >
         Practice attempts only; an attempt of kind `module` or `final` answers 409 with code

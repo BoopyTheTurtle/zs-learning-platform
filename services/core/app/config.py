@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # Rule R7 (spec 7, LRN-03): wrong answers on one topic that put it on the weak list.
     weak_topic_misses: int = Field(default=2, ge=1)
 
+    # Practice (#225): how many questions a session draws when the learner names no count.
+    practice_question_count: int = Field(default=5, ge=1, le=20)
+
     # Dev identity provider only (ADR-0006). All seeded users share this password.
     dev_user_password: str = Field(default="change-me-dev", validation_alias="DEV_USER_PASSWORD")
 
