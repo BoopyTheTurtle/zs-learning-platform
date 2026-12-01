@@ -34,6 +34,10 @@ interface Props {
   canAuthor: boolean;
   /** Reload the module's questions after a change, so the list and the counts follow. */
   onChanged: (moduleId: string) => void;
+  /** Ask the AI for one more like this question, harder, or easier (AUT-02). */
+  onSeed?: (question: Question, direction: "similar" | "harder" | "easier") => void;
+  /** A drafting run is going. */
+  seedBusy?: boolean;
 }
 
 /**
@@ -42,7 +46,7 @@ interface Props {
  * (PATCH /v1/questions/{id}) and discards a draft (DELETE /v1/questions/{id}); nothing here
  * approves. An edit of an approved question returns it to the drafts, and the detail says so.
  */
-export default function ModuleQuestions({ module, questions, canAuthor, onChanged }: Props) {
+export default function ModuleQuestions({ module, questions, canAuthor, onChanged, onSeed, seedBusy = false }: Props) {
   const { t } = useTranslation();
   const { patch, del, hasRole } = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -103,6 +107,15 @@ export default function ModuleQuestions({ module, questions, canAuthor, onChange
       {discarded && (
         <p className="notice" role="status">
           {t("courseAdmin.questions.discarded")}
+        </p>
+      )}
+      {open && canAuthor && onSeed && (
+        <p className="ca-meta">
+          {(["similar", "harder", "easier"] as const).map((direction) => (
+            <button key={direction} type="button" className="btn btn-secondary btn-sm" disabled={seedBusy} onClick={() => onSeed(open, direction)}>
+              {t(`courseAdmin.questions.seed.${direction}`)}
+            </button>
+          ))}
         </p>
       )}
       {open && <QuestionDetail key={open.id} proposal={asProposal(open, module)} actions={actions} canApprove={false} examples={hasRole("content_owner")} />}

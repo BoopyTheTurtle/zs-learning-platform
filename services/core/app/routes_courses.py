@@ -56,6 +56,7 @@ from app.question_schemas import (
     HintRequest,
     HumanGradeWrite,
     PracticeStart,
+    QuestionDraftRequest,
     QuestionPatch,
     QuestionWrite,
     ReviewRequestWrite,
@@ -241,10 +242,11 @@ def post_modules_question_drafts(
     settings: Config,
     deck_source: Annotated[DeckSource, Depends(get_deck_source)],
     gateway: Annotated[Gateway, Depends(get_gateway)],
+    body: QuestionDraftRequest | None = None,
 ):
     # No `Conn` here: this route calls a model and holds no transaction while it works (#176).
     return question_drafting.draft_questions(
-        engine, principal, token, module_id, settings, deck_source, gateway
+        engine, principal, token, module_id, settings, deck_source, gateway, body
     )
 
 

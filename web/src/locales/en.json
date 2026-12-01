@@ -809,7 +809,9 @@
         "source_page_missing": "the source slide is not in the document",
         "quote_not_found": "the correct answer is not quoted from the slide",
         "expected_points_missing": "a free-text question lacks expected points",
-        "malformed": "the draft was malformed"
+        "malformed": "the draft was malformed",
+        "duplicate": "the module already has this question",
+        "page_out_of_range": "the source slide is outside the requested pages"
       },
       "model": "Model: {{model}} ({{provider}})",
       "questions": "Questions of the module",
@@ -844,7 +846,37 @@
       "removeYes": "Yes, remove",
       "removed": "Module removed.",
       "lockedInstructor": "The modules of a published course cannot change. Ask the content owner to unpublish it, then add, edit, or reorder modules.",
-      "noneInstructor": "The course has no modules yet. Add the first one from a published document."
+      "noneInstructor": "The course has no modules yet. Add the first one from a published document.",
+      "steer": {
+        "title": "Steer the drafting",
+        "count": "Number of questions (1 to 20)",
+        "freeText": "Of them free-text",
+        "levels": "Levels",
+        "level": {
+          "1": "1 remember",
+          "2": "2 understand",
+          "3": "3 apply"
+        },
+        "pages": "Slides",
+        "first": "From",
+        "last": "To",
+        "pagesHelp": "Leave both empty to draft from the whole deck.",
+        "run": "Draft with these settings",
+        "problem": {
+          "count": "The number of questions is 1 to 20.",
+          "freeText": "The free-text number is 0 up to the number of questions.",
+          "levels": "Pick at least one level.",
+          "pages": "Give both slide numbers, the first not above the last, inside the deck."
+        }
+      },
+      "result": {
+        "rejectedDrafts_one": "{{count}} rejected draft, with its reason",
+        "rejectedDrafts_other": "{{count}} rejected drafts, with their reasons",
+        "page": "slide {{page}}",
+        "noText": "(no question text)",
+        "pagesSent": "Slides the AI read: {{pages}}.",
+        "pagesNotSent": "Slides with no text, not sent: {{pages}}."
+      }
     },
     "notYours": "Only the course's owner or a content owner changes this course. You can read it here.",
     "error": {
@@ -913,7 +945,12 @@
       "pageInvalidUnknown": "Give a slide number, starting at 1.",
       "create": "Save the draft",
       "created": "Question saved as a draft. The content owner will see it in the queue.",
-      "discarded": "Draft discarded."
+      "discarded": "Draft discarded.",
+      "seed": {
+        "similar": "One more like this",
+        "harder": "Harder",
+        "easier": "Easier"
+      }
     },
     "test": {
       "open": "Test settings",

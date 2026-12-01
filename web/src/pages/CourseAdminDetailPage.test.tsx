@@ -22,6 +22,7 @@ const auth = vi.hoisted(() => ({
   post: vi.fn(),
   patch: vi.fn(),
   hasRole: vi.fn(),
+  knowledge: vi.fn(() => new Promise(() => undefined)), // the question detail's slide: loading, forever
   user: undefined as { sub: string; roles: string[]; clearance: string } | undefined,
 }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
@@ -215,6 +216,86 @@ describe("drafting questions", () => {
     await open();
     await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/pakalpojums nav pieejams/);
+  });
+
+  it("AUT-02: sends the count, free-text count, levels, and pages the instructor sets", async () => {
+    setRoles("instructor");
+    auth.post.mockResolvedValueOnce(result);
+    await open();
+    const card = moduleCard(/1\. modulis/);
+    await userEvent.click(within(card).getByText("Vadīt sagatavošanu"));
+    await userEvent.clear(within(card).getByLabelText("Jautājumu skaits (1 līdz 20)"));
+    await userEvent.type(within(card).getByLabelText("Jautājumu skaits (1 līdz 20)"), "5");
+    await userEvent.clear(within(card).getByLabelText("No tiem brīvās atbildes"));
+    await userEvent.type(within(card).getByLabelText("No tiem brīvās atbildes"), "1");
+    await userEvent.click(within(card).getByLabelText("1 atcerēties"));
+    await userEvent.type(within(card).getByLabelText("No"), "2");
+    await userEvent.type(within(card).getByLabelText("Līdz"), "4");
+    await userEvent.click(within(card).getByRole("button", { name: "Sagatavot ar šiem iestatījumiem" }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith(`/v1/modules/${MODULE_1}/question-drafts`, {
+        count: 5,
+        free_text_count: 1,
+        levels: [2, 3],
+        pages: { first: 2, last: 4 },
+      }),
+    );
+  });
+
+  it("AUT-02: refuses a free-text count above the count, and a page range outside the deck, before any call", async () => {
+    setRoles("instructor");
+    await open();
+    const card = moduleCard(/1\. modulis/);
+    await userEvent.click(within(card).getByText("Vadīt sagatavošanu"));
+    await userEvent.clear(within(card).getByLabelText("No tiem brīvās atbildes"));
+    await userEvent.type(within(card).getByLabelText("No tiem brīvās atbildes"), "9");
+    await userEvent.click(within(card).getByRole("button", { name: "Sagatavot ar šiem iestatījumiem" }));
+    expect((await within(card).findByRole("alert")).textContent).toContain("Brīvo atbilžu skaits");
+    await userEvent.clear(within(card).getByLabelText("No tiem brīvās atbildes"));
+    await userEvent.type(within(card).getByLabelText("No tiem brīvās atbildes"), "2");
+    await userEvent.type(within(card).getByLabelText("No"), "1");
+    await userEvent.type(within(card).getByLabelText("Līdz"), "13");
+    await userEvent.click(within(card).getByRole("button", { name: "Sagatavot ar šiem iestatījumiem" }));
+    expect((await within(card).findByRole("alert")).textContent).toContain("slaidu numurus");
+    expect(auth.post).not.toHaveBeenCalled();
+  });
+
+  it("AUT-04, CNT-03: shows the pages the AI read, the pages it did not, and each rejected draft", async () => {
+    auth.post.mockResolvedValueOnce({
+      ...result,
+      rejected: [{ code: "duplicate", count: 1 }],
+      rejected_drafts: [{ code: "duplicate", page: 3, text: "Kas jādara vispirms?" }],
+      pages_sent: [
+        { first: 1, last: 2 },
+        { first: 4, last: 4 },
+      ],
+      pages_not_sent: [3],
+    });
+    await open();
+    await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
+    expect(await screen.findByText("MI izlasītie slaidi: 1–2, 4.")).toBeTruthy();
+    expect(screen.getByText("Slaidi bez teksta, nav nosūtīti: 3.")).toBeTruthy();
+    const list = screen.getByText("1 noraidīts melnraksts ar iemeslu").closest("details")!;
+    expect(list.textContent).toContain("modulim jau ir šāds jautājums");
+    expect(list.textContent).toContain("3. slaids");
+    expect(list.textContent).toContain("Kas jādara vispirms?");
+  });
+
+  it("AUT-02: asks for one more like a question, harder, or easier, by its seed", async () => {
+    setRoles("instructor");
+    auth.post.mockResolvedValueOnce(result);
+    await open();
+    const card = moduleCard(/1\. modulis/);
+    await userEvent.click(within(card).getByText(/Moduļa jautājumi \(3\)/));
+    const item = within(card).getByText("Jautājums 2").closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Atvērt" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Grūtāks" }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith(`/v1/modules/${MODULE_1}/question-drafts`, {
+        count: 1,
+        seed: { question_id: state.questions[MODULE_1][1].id, direction: "harder" },
+      }),
+    );
   });
 });
 
