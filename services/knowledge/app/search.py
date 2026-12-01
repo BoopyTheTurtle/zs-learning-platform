@@ -4,9 +4,11 @@ published, current text can come back (RAG-01, ticket 33), and the clearance fil
 same statement (RAG-04).
 
 Keyword search reads the index of each chunk (`app/indexing.py`): the document title, the heading
-path, and the text, as written and diacritic-folded. A chunk matches when the folded query meets
-its folded vector. Words that also match as written score higher, and a match in the title or the
-heading path is a ranking of its own in the fusion, so it leads a match in the body (AST-07).
+path, and the text, as written, diacritic-folded, and stemmed (`app/stemmer.py`). A chunk matches
+when the stemmed query meets its stemmed vector, so another case form of a word matches and a
+different word with the same first letters does not. Words that also match as written score
+higher, and a match in the title or the heading path is a ranking of its own in the fusion, so it
+leads a match in the body (AST-07).
 """
 
 import re
@@ -20,6 +22,7 @@ from app.gateway import Embeddings
 from app.identity import CLEARANCES
 from app.repo import vector_literal, visible_classifications
 from app.scope import fold
+from app.stemmer import stem as stem_word
 
 RRF_K = 60  # the usual reciprocal-rank-fusion constant
 WORD = re.compile(r"[^\W_]+")
@@ -86,19 +89,19 @@ SHORT_STOPWORDS = frozenset(
 FOLDED_SHORT_STOPWORDS = frozenset(fold(word) for word in SHORT_STOPWORDS)
 
 
-def content_stems(query: str, stem_length: int) -> list[str]:
-    """The prefix of every content word. Words shorter than four letters (Latvian function words
-    such as `un`, `ir`, `kā`, `kad`) and the stop words, with or without their diacritics, are
-    dropped unless they hold a digit."""
+def content_stems(query: str) -> list[str]:
+    """The stem of every content word, folded (`app/stemmer.py`). Words shorter than four letters
+    (Latvian function words such as `un`, `ir`, `kā`, `kad`) and the stop words, with or without
+    their diacritics, are dropped unless they hold a digit."""
     stems: list[str] = []
     for word in WORD.findall(query.lower()):
         if len(word) < 4 and not any(ch.isdigit() for ch in word):
             continue
         if word in STOPWORDS or fold(word) in FOLDED_STOPWORDS:
             continue
-        stem = word[:stem_length]
-        if stem not in stems:
-            stems.append(stem)
+        stemmed = stem_word(fold(word))
+        if stemmed not in stems:
+            stems.append(stemmed)
     return stems
 
 
@@ -117,18 +120,29 @@ def short_tokens(query: str) -> list[str]:
     return tokens
 
 
-def keyword_query(query: str, stem_length: int) -> str:
-    """A tsquery that ORs the stems, as prefixes, and the abbreviations, as whole words. Only
-    letters and digits survive, so the string cannot carry tsquery syntax."""
-    terms = [f"{stem}:*" for stem in content_stems(query, stem_length)]
+def keyword_query(query: str) -> str:
+    """A tsquery that ORs the stems and the abbreviations, as whole words, for the stemmed
+    vector. Only letters and digits survive, so the string cannot carry tsquery syntax."""
+    folded = [fold(token) for token in short_tokens(query)]
+    return " | ".join(content_stems(query) + list(dict.fromkeys(folded)))
+
+
+def written_keyword_query(query: str) -> str:
+    """A tsquery over the vector of words as written: each content word cut to the length of its
+    stem, as a prefix, and the abbreviations. A word typed with its diacritics scores here; one
+    typed without them does not, so text as written ranks above text that matches only folded."""
+    terms: list[str] = []
+    for word in WORD.findall(query.lower()):
+        if len(word) < 4 and not any(ch.isdigit() for ch in word):
+            continue
+        if word in STOPWORDS or fold(word) in FOLDED_STOPWORDS:
+            continue
+        folded = fold(word)
+        size = len(stem_word(folded)) if len(folded) == len(word) else len(word)
+        term = f"{word[:size]}:*"
+        if term not in terms:
+            terms.append(term)
     return " | ".join(terms + short_tokens(query))
-
-
-def folded_keyword_query(query: str, stem_length: int) -> str:
-    """`keyword_query` of the query with its diacritics removed, for the folded vector. Folding
-    comes first, so the prefix of `žņaugs` and the prefix of `znaugs` are one term."""
-    terms = [f"{stem}:*" for stem in content_stems(fold(query), stem_length)]
-    return " | ".join(terms + list(dict.fromkeys(fold(t) for t in short_tokens(query))))
 
 
 def excerpt(text: str, stems: list[str], limit: int = SNIPPET_MAX) -> tuple[str, float]:
@@ -226,20 +240,20 @@ def search_passages(
     # A chunk matches when the folded query meets its folded vector; every word that matches as
     # written matches folded too. The rank adds the two, so text as written leads text that
     # matches only when folded. `head` is the rank of the title and heading path alone.
-    tsquery = folded_keyword_query(query, settings.stem_length)
-    written = keyword_query(query, settings.stem_length) or tsquery
+    tsquery = keyword_query(query)
+    written = written_keyword_query(query) or tsquery
     keyword_order: list[uuid.UUID] = []
     head_order: list[uuid.UUID] = []
     if tsquery:
         rows = conn.execute(
             text(
                 "SELECT chunk_id,"
-                " ts_rank_cd(tsv_index, w) + ts_rank_cd(tsv_folded, q) AS rank,"
+                " ts_rank_cd(tsv_index, w) + ts_rank_cd(tsv_stem, q) AS rank,"
                 f" ts_rank_cd('{HEAD_ONLY}', tsv_index, w)"
-                f" + ts_rank_cd('{HEAD_ONLY}', tsv_folded, q) AS head"
+                f" + ts_rank_cd('{HEAD_ONLY}', tsv_stem, q) AS head"
                 " FROM published_chunks, to_tsquery('simple', :tsq) AS q,"
                 " to_tsquery('simple', :written) AS w"
-                f" WHERE classification = ANY(:classes) AND tsv_folded @@ q {scope}"
+                f" WHERE classification = ANY(:classes) AND tsv_stem @@ q {scope}"
                 " ORDER BY rank DESC, chunk_id LIMIT :n"
             ),
             {**base, "tsq": tsquery, "written": written},
@@ -259,7 +273,7 @@ def search_passages(
     best = sorted(scores, key=lambda cid: (-scores[cid], str(cid)))[:top_k]
 
     # Fetch the winners with the clearance filter applied again; the match flag is exact.
-    match = "coalesce(tsv_folded @@ to_tsquery('simple', :tsq), false)" if tsquery else "false"
+    match = "coalesce(tsv_stem @@ to_tsquery('simple', :tsq), false)" if tsquery else "false"
     details = conn.execute(
         text(
             "SELECT chunk_id, document_id, document_title, version_id, version_number,"
@@ -271,7 +285,7 @@ def search_passages(
         {"ids": best, "classes": classes, **({"tsq": tsquery} if tsquery else {})},
     )
     by_id = {row.chunk_id: row for row in details}
-    stems = content_stems(fold(query), settings.stem_length) + short_tokens(query)
+    stems = content_stems(query) + short_tokens(query)
     passages = []
     for cid in best:
         row = by_id.get(cid)

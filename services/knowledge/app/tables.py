@@ -137,7 +137,7 @@ chunks = Table(
     Column("classification", Text, nullable=False),
     Column("source_sha256", Text, nullable=False),  # of the original file
     Column("token_estimate", Integer, nullable=False),
-    # Keyword index. The 'simple' configuration keeps Latvian word forms; search matches by prefix.
+    # Keyword index. The 'simple' configuration keeps Latvian word forms; search reads tsv_stem.
     Column("tsv", TSVECTOR, Computed("to_tsvector('simple', text)", persisted=True)),
     # What search and the embedding read: title, heading path, then the text; and the keyword
     # vectors of those parts, as written and diacritic-folded. Written at publication
@@ -145,11 +145,13 @@ chunks = Table(
     Column("index_text", Text),
     Column("tsv_index", TSVECTOR),
     Column("tsv_folded", TSVECTOR),
+    Column("tsv_stem", TSVECTOR),  # stems of the folded words (app/stemmer.py); search matches it
     UniqueConstraint("version_id", "ordinal", name="uq_chunks_version_ordinal"),
     CheckConstraint(_in("classification", CLASSIFICATIONS), name="ck_chunks_classification"),
     Index("ix_chunks_document", "document_id"),
     Index("ix_chunks_tsv_index", "tsv_index", postgresql_using="gin"),
     Index("ix_chunks_tsv_folded", "tsv_folded", postgresql_using="gin"),
+    Index("ix_chunks_tsv_stem", "tsv_stem", postgresql_using="gin"),
 )
 
 # One embedding per chunk, written when the version is published and deleted with its chunk.

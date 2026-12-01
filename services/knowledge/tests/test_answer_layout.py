@@ -241,8 +241,8 @@ ABBREVIATIONS = [
 def test_ast01_a_capitalised_token_of_two_or_three_letters_reaches_keyword_search():
     assert short_tokens("Kas ir ZS, NBS un CLS?") == ["zs", "nbs", "cls"]
     assert short_tokens("KAS IR ŽŅAUGS? Kas ir zs?") == []
-    assert keyword_query("Kas ir ZS?", 5) == "zs"
-    assert keyword_query("Kādi ir ZS uzdevumi?", 5) == "uzdev:* | zs"
+    assert keyword_query("Kas ir ZS?") == "zs"
+    assert keyword_query("Kādi ir ZS uzdevumi?") == "uzdevum | zs"
 
 
 def test_ast01_a_question_made_only_of_short_words_is_answered(index_env):
@@ -258,7 +258,7 @@ def test_ast01_a_question_made_only_of_short_words_is_answered(index_env):
 
 def test_ast06_short_function_words_in_capitals_match_nothing(index_env):
     corpus.upload_and_approve(ABBREVIATIONS, "public", "Saīsinājumi")
-    assert keyword_query("KAS IR TAS?", 5) == ""
+    assert keyword_query("KAS IR TAS?") == ""
     assert ask("KAS IR TAS?").json()["refusal"]["reason"] == "off_topic"
 
 

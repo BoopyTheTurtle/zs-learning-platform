@@ -4,18 +4,20 @@ A chunk's `text` stays as extracted: a quote is validated against it. The index 
 document title, the heading path, then the text. A section whose text never repeats its heading
 is then found by that heading, in every format.
 
-Two keyword vectors hold the three parts. `tsv_index` has the words as written. `tsv_folded` has
+Keyword vectors hold the three parts. `tsv_index` has the words as written. `tsv_folded` has
 them with diacritics removed and case folded (`fold`), and the query is folded the same way, so a
 query typed without Latvian letters finds text with them, and the reverse. Folding happens here,
-in Python, on both sides; the database needs no extension for it. In both vectors the heading
-path carries weight A, the title B, and the body the default, so a heading or title match
-outranks a body match.
+in Python, on both sides; the database needs no extension for it. A third vector,
+`tsv_stem`, holds the stems of the folded words (`app/stemmer.py`), so one case form of a word
+finds the others; keyword matching reads it. In every vector the heading path carries weight A,
+the title B, and the body the default, so a heading or title match outranks a body match.
 """
 
 import uuid
 from dataclasses import dataclass
 
 from app.scope import fold
+from app.stemmer import stem_text
 
 
 @dataclass(frozen=True)
@@ -58,10 +60,11 @@ def _vector(prefix: str) -> str:
     )
 
 
-# One statement writes all three columns of a chunk, so they cannot drift apart.
+# One statement writes all four columns of a chunk, so they cannot drift apart.
 WRITE_SQL = (
     "UPDATE chunks SET index_text = :index_text,"
-    f" tsv_index = {_vector('')}, tsv_folded = {_vector('f_')} WHERE id = :id"
+    f" tsv_index = {_vector('')}, tsv_folded = {_vector('f_')},"
+    f" tsv_stem = {_vector('s_')} WHERE id = :id"
 )
 
 
@@ -75,4 +78,7 @@ def parameters(item: IndexEntry) -> dict:
         "f_title": fold(item.title),
         "f_headings": fold(item.headings),
         "f_body": fold(item.body),
+        "s_title": stem_text(item.title),
+        "s_headings": stem_text(item.headings),
+        "s_body": stem_text(item.body),
     }

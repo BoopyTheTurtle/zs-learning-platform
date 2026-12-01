@@ -2,7 +2,7 @@
 
 from app.search import content_stems, excerpt, page_of
 
-STEMS = content_stems("žņaugs", 5)
+STEMS = content_stems("žņaugs")
 
 
 def test_ast07_private_use_bullet_glyphs_are_stripped_from_a_snippet():
@@ -31,7 +31,7 @@ def test_ast07_a_long_text_is_cut_at_word_boundaries_around_the_match():
 
 
 def test_ast07_the_window_prefers_the_passage_that_holds_more_of_the_query():
-    stems = content_stems("žņaugs brūce", 5)
+    stems = content_stems("žņaugs brūce")
     text = "Žņaugs ir svarīgs. " + "pildviela " * 80 + "Žņaugs un brūce kopā."
     snippet, _ = excerpt(text, stems)
     assert "Žņaugs un brūce kopā." in snippet
