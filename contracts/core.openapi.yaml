@@ -4693,7 +4693,7 @@ components:
         event_id: {type: string, format: uuid, description: Idempotency key; the sender keeps it across retries}
         action:
           type: string
-          enum: [version.upload, version.withdraw, version.approve, version.supersede, version.revoke, version.classify, version.reject, document.safety_critical, document.audience, search.query, ai.answer]
+          enum: [version.upload, version.withdraw, version.approve, version.supersede, version.revoke, version.classify, version.reject, document.safety_critical, document.audience, search.query, ai.answer, eval_case.mark, eval_case.unmark, eval.export]
           description: >
             The allow-list. Core's own codes (`ai.switch`, `user.access`, `content.approve`) are
             not on it. Upload publishes a version (ADR-0016) and withdraw removes it from the index;
@@ -4712,10 +4712,14 @@ components:
             results (a count), mode (hybrid or keyword), and never the query or its terms; ai.answer - outcome (answered or refused),
             reason (the refusal code), mode (quotes or explanation), prompt_version (a version
             code, same pattern as model_version), model, model_version, locality, showcase,
-            document_ids, version_ids. An `ai.answer` entry never carries the question or the
-            answer text. The action `document.safety_critical` and the keys `mode` and
+            document_ids, version_ids; eval_case.mark and eval_case.unmark - eval_case (a
+            boolean; the target is the answer outcome ID); eval.export - cases (a count),
+            clearance (public, internal, or restricted; the target is `eval-export`). An
+            `ai.answer` entry never carries the question or the answer text, and an `eval_case.*`
+            entry never carries the question either. The action `document.safety_critical` and the keys `mode` and
             `prompt_version` entered the contract with ticket #219 (knowledge spec #210), and
-            `document.audience` and `search.query` with ticket #250 (spec #215); core refuses
+            `document.audience` and `search.query` with ticket #250 (spec #215), and `eval_case.mark`, `eval_case.unmark`, and
+            `eval.export` with ticket #249 (spec #214); core refuses
             them until its allow-list holds them.
         actor: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "Pseudonymous ID of the person who acted, or service:<name>"}
         target: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_.:-]+$", description: "ID of the thing acted on (a version ID for version.*; a document ID for document.*; the asker's pseudonymous ID for ai.answer and search.query)"}
