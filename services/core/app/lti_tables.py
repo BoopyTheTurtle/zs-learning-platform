@@ -1,0 +1,76 @@
+"""Tables of the LTI 1.3 tool (#257). The migration `lti_launch` creates them.
+
+No column holds a name or an e-mail address (ADR-0012). `lti_identities` keeps the platform's
+issuer and subject, which is all core knows about where a launched user came from.
+"""
+
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Table, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+from app.db import SCHEMA, metadata
+
+# One login initiation: the state core sent to the platform (as a hash) and the nonce the id
+# token must carry. `used_at` makes the nonce single-use.
+lti_states = Table(
+    "lti_states",
+    metadata,
+    Column("state_hash", Text, primary_key=True),
+    Column("nonce", Text, nullable=False),
+    Column("registration_id", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("used_at", DateTime(timezone=True)),
+)
+
+# The origin of a launched user: the registration that first saw it, and the platform's issuer
+# and subject. One issuer and subject is one user.
+lti_identities = Table(
+    "lti_identities",
+    metadata,
+    Column("user_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), primary_key=True),
+    Column("registration_id", Text, nullable=False),
+    Column("issuer", Text, nullable=False),
+    Column("subject", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint("issuer", "subject", name="uq_lti_identities_issuer_subject"),
+)
+
+# The platform's course (the LTI context) of a registration, and the group it maps to.
+lti_contexts = Table(
+    "lti_contexts",
+    metadata,
+    Column(
+        "group_id", Text, ForeignKey(f"{SCHEMA}.groups.id", ondelete="CASCADE"), primary_key=True
+    ),
+    Column("registration_id", Text, nullable=False),
+    Column("context_id", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint("registration_id", "context_id", name="uq_lti_contexts_registration_context"),
+)
+
+# A verified launch waiting for the web app: a single-use code (as a hash), valid 60 seconds.
+lti_launch_codes = Table(
+    "lti_launch_codes",
+    metadata,
+    Column("code_hash", Text, primary_key=True),
+    Column("user_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False),
+    Column("launch", JSONB, nullable=False),  # the contract's `LtiLaunchContext`
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("used_at", DateTime(timezone=True)),
+)
+
+# A deep-linking request, kept for the response that ticket #259 builds.
+lti_deep_link_requests = Table(
+    "lti_deep_link_requests",
+    metadata,
+    Column("id", UUID(as_uuid=False), primary_key=True),
+    Column("user_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False),
+    Column("registration_id", Text, nullable=False),
+    Column("deployment_id", Text, nullable=False),
+    Column("return_url", Text, nullable=False),
+    Column("data", Text),  # the platform's opaque value, sent back unchanged
+    Column("accept_multiple", Boolean, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("used_at", DateTime(timezone=True)),
+)

@@ -1,8 +1,10 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from app import lti_config
 
 # Values that ship in the repo or in `.env.example`. Any deployment that is not `dev` refuses them.
 KNOWN_DEFAULT_SECRETS = frozenset({"dev-only-secret-change-me-0123456789"})
@@ -69,6 +71,43 @@ class Settings(BaseSettings):
         default="dev-only-secret-change-me-0123456789",
         validation_alias="JWT_SECRET",
     )
+
+    # LTI 1.3 tool (#257, ADR-0006): the platforms that may launch core, as a JSON list in the
+    # variable, in a file, or both. Empty means off: every `/v1/lti` route answers 404. The shape
+    # of one registration is `app.lti_config.Registration`; the operator's guide is
+    # docs/integration/lti-tool-setup.md.
+    lti_registrations: Annotated[list[lti_config.Registration], NoDecode] = []
+    lti_registrations_file: str = ""
+    # Where browsers reach core and the web app from outside, without a trailing slash.
+    lti_tool_url: str = ""
+    lti_web_url: str = ""
+    # Our RSA signing key as PEM text, or the path of a PEM file. A deployment secret, never in
+    # git. `dev` generates one per process when both are empty.
+    lti_private_key: str = ""
+    lti_private_key_file: str = ""
+    # Public keys we no longer sign with, as a PEM file: they stay in our key set after a rotation.
+    lti_retired_public_keys_file: str = ""
+
+    @field_validator("lti_registrations", mode="before")
+    @classmethod
+    def _registrations_from_json(cls, value):
+        return lti_config.decode(value)
+
+    @model_validator(mode="after")
+    def _lti_is_complete(self) -> "Settings":
+        self.lti_registrations = lti_config.with_file(
+            self.lti_registrations, self.lti_registrations_file
+        )
+        self.lti_tool_url = self.lti_tool_url.rstrip("/")
+        self.lti_web_url = self.lti_web_url.rstrip("/")
+        lti_config.check(
+            self.lti_registrations,
+            tool_url=self.lti_tool_url,
+            web_url=self.lti_web_url,
+            env=self.env,
+            has_key=bool(self.lti_private_key or self.lti_private_key_file),
+        )
+        return self
 
     @field_validator("question_draft_reasoning_effort", mode="before")
     @classmethod

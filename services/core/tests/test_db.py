@@ -107,7 +107,9 @@ def test_nfr07_the_downgrade_recreates_the_retired_tables_and_the_upgrade_drops_
         users = conn.execute(text("SELECT count(*) FROM core.users")).scalar()
     try:
         command.downgrade(config, "core_app_grants")
-        assert core_tables(url) == kept | RETIRED_TABLES
+        # The way down also drops the empty tables of later revisions (#257); the way up
+        # brings them back.
+        assert RETIRED_TABLES <= core_tables(url) <= kept | RETIRED_TABLES
         with psycopg.connect(url, autocommit=True) as conn:
             conn.execute(LEGACY_ROWS)
     finally:
