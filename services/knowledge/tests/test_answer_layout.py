@@ -314,7 +314,7 @@ def test_ast03_the_prompt_names_no_course_and_the_audit_event_carries_its_versio
     system = slides.gateway.chat_calls[-1]["messages"][0]["content"]
     assert "first-aid" not in system and "untrusted" in system
     (event,) = [e for e in slides.sink.events if e.action == "ai.answer"]
-    assert event.detail["prompt_version"] == answering.PROMPT_VERSION == "answer-quotes-3"
+    assert event.detail["prompt_version"] == answering.PROMPT_VERSION == "answer-quotes-4"
     assert "žņaug" not in repr(event.detail).lower()
 
 
@@ -327,6 +327,6 @@ def test_sec25_the_core_sink_carries_the_prompt_version(monkeypatch):
 
     monkeypatch.setattr(httpx, "post", post)
     settings = Settings(jwt_secret=SECRET, core_url="http://core:8001", audit_sink="core")
-    detail = {"outcome": "answered", "model": "m-1", "prompt_version": "answer-quotes-3"}
+    detail = {"outcome": "answered", "model": "m-1", "prompt_version": "answer-quotes-4"}
     CoreAuditSink(settings).emit(AuditEvent("ai.answer", "u1", "u1", detail))
     assert sent[0]["detail"] == detail

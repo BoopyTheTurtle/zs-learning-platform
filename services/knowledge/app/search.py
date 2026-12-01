@@ -66,6 +66,14 @@ class Passage:
     # The flag of the passage's document (ADR-0011). The answer route reads it; search results
     # do not carry it.
     safety_critical: bool = True
+    # Where the chunk sits in its version: its position, from 0, and its section. The answer
+    # route orders passages by them and fetches neighbours with them; search results do not
+    # carry them.
+    ordinal: int = 0
+    section_index: int = 0
+    # Set on a chunk the answer route fetched as the neighbour of a retrieved passage: that
+    # passage's chunk.
+    neighbour_of: uuid.UUID | None = None
 
 
 # Short function words. A question typed in capitals must not turn them into search terms.
@@ -256,6 +264,7 @@ def search_passages(
         text(
             "SELECT chunk_id, document_id, document_title, version_id, version_number,"
             " classification, page_start, page_end, heading_path, text, safety_critical,"
+            " ordinal, section_index,"
             f" {match} AS keyword_match FROM published_chunks"
             " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
         ),
@@ -289,6 +298,65 @@ def search_passages(
                 dense_similarity=dense.get(cid),
                 keyword_match=bool(row.keyword_match),
                 safety_critical=bool(row.safety_critical),
+                ordinal=row.ordinal,
+                section_index=row.section_index,
             )
         )
     return passages
+
+
+def neighbours(
+    conn: Connection, *, chunk_ids: list[uuid.UUID], clearance: str
+) -> dict[uuid.UUID, list[Passage]]:
+    """For each given chunk, the previous and the next chunk of its section: the same version,
+    the same section, the adjacent position. Previous first. `conn` should belong to the
+    read-only role.
+
+    One statement, and it carries the clearance filter for the given chunk and for the neighbour
+    (RAG-04, SEC-03): a neighbour above the caller's clearance is not returned, and a chunk the
+    caller may not read brings no neighbour. Both sides read `published_chunks`, so a neighbour
+    is published text of the current version (RAG-01)."""
+    if clearance not in CLEARANCES or not chunk_ids:
+        return {}
+    rows = conn.execute(
+        text(
+            "SELECT p.chunk_id AS of_chunk, n.chunk_id, n.document_id, n.document_title,"
+            " n.version_id, n.version_number, n.classification, n.page_start, n.page_end,"
+            " n.heading_path, n.text, n.safety_critical, n.ordinal, n.section_index"
+            " FROM published_chunks p JOIN published_chunks n"
+            " ON n.version_id = p.version_id AND n.section_index = p.section_index"
+            " AND n.ordinal IN (p.ordinal - 1, p.ordinal + 1)"
+            " WHERE p.chunk_id = ANY(:ids) AND p.classification = ANY(:classes)"
+            " AND n.classification = ANY(:classes)"
+            " ORDER BY n.ordinal"
+        ),
+        {"ids": chunk_ids, "classes": visible_classifications(clearance)},
+    )
+    found: dict[uuid.UUID, list[Passage]] = {}
+    for row in rows:
+        page = page_of(row.page_start, row.page_end, 0.0)
+        found.setdefault(row.of_chunk, []).append(
+            Passage(
+                chunk_id=row.chunk_id,
+                document_id=row.document_id,
+                document_title=row.document_title,
+                version_id=row.version_id,
+                version_number=row.version_number,
+                classification=row.classification,
+                page=page,
+                page_start=row.page_start,
+                page_end=row.page_end,
+                snippet="",
+                page_image_url=f"/v1/versions/{row.version_id}/pages/{page}/image",
+                heading_path=list(row.heading_path),
+                text=row.text,
+                score=0.0,
+                dense_similarity=None,
+                keyword_match=False,
+                safety_critical=bool(row.safety_critical),
+                ordinal=row.ordinal,
+                section_index=row.section_index,
+                neighbour_of=row.of_chunk,
+            )
+        )
+    return found

@@ -291,11 +291,11 @@ def test_sec25_the_audit_event_carries_the_mode_and_the_prompt_version(service):
     ask("Cik ilgi ilgst mācību operācija?")
     ask("Kā uzcept šokolādes kūku?")
     explained, fell_back, refused = (e.detail for e in answers(service))
-    assert (explained["mode"], explained["prompt_version"]) == ("explanation", "answer-explain-1")
+    assert (explained["mode"], explained["prompt_version"]) == ("explanation", "answer-explain-2")
     # The fallback names the prompt the model got, and the mode the caller got.
-    assert (fell_back["mode"], fell_back["prompt_version"]) == ("quotes", "answer-explain-1")
+    assert (fell_back["mode"], fell_back["prompt_version"]) == ("quotes", "answer-explain-2")
     assert refused == {"outcome": "refused", "reason": "off_topic", "mode": "quotes"}
-    assert answering.EXPLAIN_PROMPT_VERSION == "answer-explain-1"
+    assert answering.EXPLAIN_PROMPT_VERSION == "answer-explain-2"
     for detail in (explained, fell_back):
         assert "operācij" not in repr(detail).lower() and "atsauces" not in repr(detail)
 
@@ -306,7 +306,7 @@ def test_sec25_a_quotes_answer_names_the_quotes_prompt(index_env):
     index_env.gateway.replies = [quoting("žņaugu")]
     ask("Kā lietot žņaugu?")
     (event,) = answers(index_env)
-    assert (event.detail["mode"], event.detail["prompt_version"]) == ("quotes", "answer-quotes-3")
+    assert (event.detail["mode"], event.detail["prompt_version"]) == ("quotes", "answer-quotes-4")
 
 
 # --- the prompt: what the material says about the subject (#218, real-model finding) ---
