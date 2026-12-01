@@ -50,11 +50,11 @@ On an NVIDIA GPU add `-f docker-compose.gpu.yml` to the compose commands. Changi
 
 Hosted showcase (public content only, labeled, off by default): see [ADR-0014](docs/adr/0014-hosted-showcase-exception.md) and `docker-compose.showcase.yml`.
 
-Search reads each passage with its document title and heading path, and ignores missing diacritics. Documents uploaded before that change (#221), or before a change of the embedding model, gain it when a command indexes and embeds the published versions again. It changes no text, status, or classification, and a second run writes the same index:
+Search reads each passage with its document title and heading path, and ignores missing diacritics. Documents uploaded before that change (#221), or before a change of the embedding model, gain it when a command chunks the published versions again from their stored originals, then indexes and embeds them (#312). It keeps every version id, page, safety-critical mark, and classification, stores each version's coverage, and a second run writes the same chunks and index:
 
 ```bash
 docker compose exec knowledge uv run --no-dev python -m app.tools.reindex --dry-run   # count the versions
-docker compose exec knowledge uv run --no-dev python -m app.tools.reindex             # index and embed them again
+docker compose exec knowledge uv run --no-dev python -m app.tools.reindex             # chunk, index, and embed them again
 ```
 
 Add the stack's `-p <project> --env-file <file>` and overlays as you start it. The command needs the gateway and its embedding model, and exits 1 when a version could not be embedded; that version stays as it was.

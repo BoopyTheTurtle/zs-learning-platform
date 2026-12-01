@@ -121,6 +121,23 @@ describe("documents and their versions (DOC-05)", () => {
   });
 });
 
+describe("the coverage of a version (DOC-10)", () => {
+  it("DOC-10 shows each version's coverage and its warnings in the versions table", async () => {
+    const user = userEvent.setup();
+    state.versions["d-1"][0] = {
+      ...state.versions["d-1"][0],
+      coverage: { sections: 7, chars_extracted: 5000, chars_indexed: 4000, empty_pages: [3], warnings: ["shortfall", "empty_pages"] },
+    } as ReturnType<typeof version>;
+    open();
+    const card = await versionsOf(user, "Sardzes pamati");
+    const newest = within(row(card, 2));
+    expect(newest.getByText(/atrastas 7 sadaļas/)).toBeTruthy();
+    expect(newest.getAllByRole("alert")).toHaveLength(2);
+    // The older version was stored before the count.
+    expect(within(row(card, 1)).getByText(/Aptvērums nav saskaitīts/)).toBeTruthy();
+  });
+});
+
 describe("withdrawing a published version (DOC-08)", () => {
   it("DOC-05 DOC-08 lets the uploader withdraw a published version through the current route", async () => {
     const user = userEvent.setup();

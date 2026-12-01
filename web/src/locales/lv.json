@@ -199,6 +199,14 @@
       }
     }
   },
+  "coverage": {
+    "none": "Aptvērums nav saskaitīts. Versiju, kas augšupielādēta pirms skaitīšanas, saskaita komanda reindex, kad tā sadala tekstu no jauna.",
+    "summary": "Aptvērums: atrastas {{sections}} sadaļas; iegūtas {{extracted}} rakstzīmes, indeksētas {{indexed}}.",
+    "shortfall": "Indeksā trūkst {{missing}} no {{extracted}} iegūtajām rakstzīmēm. Daļa teksta nav meklējama; pārbaudiet datni.",
+    "emptyPages_zero": "{{count}} lapu bez teksta (lapas {{pages}}). Tās var būt skenējums vai attēls; no turienes nekas nav meklējams.",
+    "emptyPages_one": "{{count}} lapa bez teksta (lapa {{pages}}). Tā var būt skenējums vai attēls; no turienes nekas nav meklējams.",
+    "emptyPages_other": "{{count}} lapas bez teksta (lapas {{pages}}). Tās var būt skenējums vai attēls; no turienes nekas nav meklējams."
+  },
   "upload": {
     "heading": "Augšupielādēt dokumentu",
     "intro": "Pēc augšupielādes dokuments tiek pārbaudīts un sadalīts fragmentos. Ja pārbaudes ir izturētas, tas uzreiz ir publicēts un meklējams.",
