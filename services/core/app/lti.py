@@ -27,7 +27,7 @@ import jwt
 from sqlalchemy import Connection, delete, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app import access, audit, dev_idp, lti_config, lti_grades, lti_keys
+from app import access, audit, dev_idp, lti_config, lti_grades, lti_keys, lti_services
 from app.config import Settings
 from app.course_tables import learning_course_groups, learning_courses, learning_modules
 from app.lti_config import Registration
@@ -42,6 +42,7 @@ from app.models import groups, memberships, users
 
 CLAIM = "https://purl.imsglobal.org/spec/lti/claim/"
 DEEP_LINK_SETTINGS = "https://purl.imsglobal.org/spec/lti-dl/claim/deep_linking_settings"
+NRPS_CLAIM = "https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice"
 MESSAGE_TYPES = ("LtiResourceLinkRequest", "LtiDeepLinkingRequest")
 LTI_VERSION = "1.3.0"
 
@@ -313,11 +314,49 @@ def _lock(conn: Connection, *parts: str) -> None:
     conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
 
 
+def lock_user(conn: Connection, registration: Registration, subject: str) -> None:
+    _lock(conn, "lti-user", registration.issuer, subject)
+
+
+def lock_context(conn: Connection, registration: Registration, context_id: str) -> None:
+    """A launch takes this lock before its user's, and the roster sync before it changes the
+    group, so neither waits for the other in the opposite order."""
+    _lock(conn, "lti-context", registration.id, context_id)
+
+
+def create_user(
+    conn: Connection, registration: Registration, subject: str, roles: list[str]
+) -> str:
+    """A new pseudonymous user for an issuer and subject core has not seen. The caller holds
+    `lock_user` and has looked the subject up. A launch and the roster sync (#261) call it."""
+    user_id = _new_id(conn, "zs-", 8, users.c.id)
+    conn.execute(
+        insert(users).values(
+            id=user_id,
+            # No one signs in with these: the handle is opaque and the hash matches nothing.
+            username=f"lti-{user_id}",
+            password_hash="!",
+            roles=roles,
+            clearance="public",
+            demo=False,
+        )
+    )
+    conn.execute(
+        insert(lti_identities).values(
+            user_id=user_id,
+            registration_id=registration.id,
+            issuer=registration.issuer,
+            subject=subject,
+        )
+    )
+    return user_id
+
+
 def _find_or_create_user(
     conn: Connection, registration: Registration, subject: str, roles: list[str]
 ) -> tuple[str, bool]:
     """Map issuer and subject to a user. Returns the user's ID and whether this launch made it."""
-    _lock(conn, "lti-user", registration.issuer, subject)
+    lock_user(conn, registration, subject)
     user = conn.execute(
         select(users.c.id, users.c.active, users.c.roles, users.c.clearance)
         .join(lti_identities, lti_identities.c.user_id == users.c.id)
@@ -325,27 +364,7 @@ def _find_or_create_user(
         .with_for_update(of=users)
     ).first()
     if user is None:
-        user_id = _new_id(conn, "zs-", 8, users.c.id)
-        conn.execute(
-            insert(users).values(
-                id=user_id,
-                # No one signs in with these: the handle is opaque and the hash matches nothing.
-                username=f"lti-{user_id}",
-                password_hash="!",
-                roles=roles,
-                clearance="public",
-                demo=False,
-            )
-        )
-        conn.execute(
-            insert(lti_identities).values(
-                user_id=user_id,
-                registration_id=registration.id,
-                issuer=registration.issuer,
-                subject=subject,
-            )
-        )
-        return user_id, True
+        return create_user(conn, registration, subject, roles), True
     if not user.active:
         raise Refusal(
             403, "lti_user_inactive", issuer=registration.issuer, registration=registration
@@ -369,6 +388,13 @@ def _find_or_create_user(
     return user.id, False
 
 
+def _context_id(context: Any) -> str | None:
+    context_id = context.get("id") if isinstance(context, dict) else None
+    if not isinstance(context_id, str) or not 0 < len(context_id) <= MAX_ID_LENGTH:
+        return None
+    return context_id
+
+
 def _join_group(
     conn: Connection, registration: Registration, context: Any, user_id: str, roles: list[str]
 ) -> tuple[str | None, bool]:
@@ -376,12 +402,12 @@ def _join_group(
 
     Returns the group and whether the user's membership changed. This is the launch's own
     membership only. Members who never launch, and members the platform removed, are the roster
-    sync's work (#261).
+    sync's work (#261, `app.lti_roster`).
     """
-    context_id = context.get("id") if isinstance(context, dict) else None
-    if not isinstance(context_id, str) or not 0 < len(context_id) <= MAX_ID_LENGTH:
+    context_id = _context_id(context)
+    if context_id is None:
         return None, False
-    _lock(conn, "lti-context", registration.id, context_id)
+    lock_context(conn, registration, context_id)
     group_id = conn.execute(
         select(lti_contexts.c.group_id).where(
             lti_contexts.c.registration_id == registration.id,
@@ -416,6 +442,33 @@ def _join_group(
         .returning(memberships.c.member_role)
     ).all()
     return group_id, bool(left or joined)
+
+
+def _remember_roster(
+    conn: Connection, registration: Registration, claim: Any, group_id: str, instructor: bool
+) -> None:
+    """Keep the roster service a launch named for its course (#261), and mark the course due
+    when an instructor launched: the worker (`app.lti_worker`) syncs it at its next pass. A URL
+    on a host outside the registration is refused and audited; the launch goes on."""
+    url = claim.get("context_memberships_url") if isinstance(claim, dict) else None
+    values: dict[str, Any] = {}
+    if url is not None:
+        if lti_services.is_allowed(registration, url):
+            values["memberships_url"] = url
+        else:
+            audit.append(
+                conn,
+                AUDIT_ACTOR,
+                "lti.service_refused",
+                registration.id,
+                {"service": "nrps", "code": "lti_service_host"},
+            )
+    if instructor:
+        values["sync_requested"] = True
+    if values:
+        conn.execute(
+            update(lti_contexts).where(lti_contexts.c.group_id == group_id).values(**values)
+        )
 
 
 def _assign_course(conn: Connection, target: dict[str, str], group_id: str, user_id: str) -> None:
@@ -529,6 +582,10 @@ def accept_launch(
     if not roles:
         raise refuse(403, "lti_no_role")
 
+    context_id = _context_id(claims.get(CLAIM + "context"))
+    if context_id is not None:
+        # The course before the user: the roster sync takes its locks in this order too (#261).
+        lock_context(conn, registration, context_id)
     user_id, created = _find_or_create_user(conn, registration, subject, roles)
     group_id, joined = _join_group(
         conn, registration, claims.get(CLAIM + "context"), user_id, roles
@@ -537,6 +594,10 @@ def accept_launch(
         # The user's tokens no longer name their groups (SEC-19, #251). A user made by this
         # launch has no token yet, so a stamp would only delay their first session.
         access.stamp(conn, user_id)
+    if group_id is not None:
+        _remember_roster(
+            conn, registration, claims.get(NRPS_CLAIM), group_id, "instructor" in roles
+        )
     if target is not None and group_id is not None and "instructor" in roles:
         _assign_course(conn, target, group_id, user_id)
     if target is not None:

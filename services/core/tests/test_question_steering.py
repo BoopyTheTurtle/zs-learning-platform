@@ -10,6 +10,7 @@ from app.question_prompts import NEWEST, PROMPTS
 from tests import courses_helpers
 from tests import test_question_drafting as base
 from tests.courses_helpers import audit_entries
+from tests.drafting_helpers import settle
 from tests.questions_helpers import add_module, make_course
 
 catalog = courses_helpers.catalog
@@ -73,7 +74,7 @@ def gateway(db_app):
 
 
 def draft(client, module, body=None):
-    return client.post(f"/v1/modules/{module['id']}/question-drafts", json=body)
+    return settle(client, client.post(f"/v1/modules/{module['id']}/question-drafts", json=body))
 
 
 def user_prompt(gateway, call=0):

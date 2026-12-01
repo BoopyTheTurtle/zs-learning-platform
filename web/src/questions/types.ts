@@ -65,9 +65,36 @@ export interface Question {
   approved_at?: string | null;
 }
 
+/** One sentence of a module summary and the quote that carries it (`SummarySentence`). */
+export interface SummarySentence {
+  /** Null in a safety-critical course: the quote is the sentence (ADR-0011). */
+  text: Bilingual | null;
+  quote: string;
+  page: number;
+}
+
+export interface KeyTerm {
+  term: Bilingual;
+  definition: Bilingual | null;
+  quote: string;
+  page: number;
+}
+
+/** The staff view of a module's summary and key terms (`ModuleSummary`). */
+export interface ModuleSummary {
+  id: string;
+  module_id: string;
+  version: number;
+  status: "draft" | "approved";
+  origin: "ai" | "human";
+  proposal_id: string | null;
+  sentences: SummarySentence[];
+  terms: KeyTerm[];
+}
+
 export interface Proposal {
   id: string;
-  kind: "question" | "course_publication";
+  kind: "question" | "course_publication" | "module_summary";
   status: "draft" | "approved" | "rejected";
   origin: "human" | "ai";
   proposed_by: string;
@@ -75,6 +102,7 @@ export interface Proposal {
   course_id: string;
   module_id?: string | null;
   question?: Question;
+  summary?: ModuleSummary;
   generation?: GenerationInfo;
   created_at: string;
   decided_by?: string | null;

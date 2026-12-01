@@ -530,6 +530,11 @@
       "awaitingReview": "Daļa atbilžu gaida cilvēka vērtējumu.",
       "take": "Kārtot testu",
       "again": "Kārtot testu vēlreiz"
+    },
+    "summary": {
+      "title": "Kopsavilkums",
+      "terms": "Galvenie jēdzieni",
+      "slide": "{{page}}. slaids"
     }
   },
   "moduleTest": {
@@ -874,6 +879,7 @@
       "draftQuestions": "Sagatavot jautājumu melnrakstus",
       "drafting": "Sagatavo…",
       "draftingHelp": "Mākslīgais intelekts izlasa moduļa prezentāciju un sagatavo melnrakstus. Tas var aizņemt dažas minūtes. Neviens jautājums netiek apstiprināts automātiski.",
+      "draftingProgress": "Apstrādāti {{done}} no {{total}} slaidu posmiem.",
       "saved_zero": "Saglabāti {{count}} melnraksti.",
       "saved_one": "Saglabāts {{count}} melnraksts.",
       "saved_other": "Saglabāti {{count}} melnraksti.",
@@ -963,6 +969,8 @@
       "gone": "Šī vairs nav, vai jums nav tiesību to redzēt. Atjaunojiet lapu.",
       "aiDisabled": "Mākslīgā intelekta slēdzis ir izslēgts, tāpēc melnrakstus sagatavot nevar.",
       "aiUnavailable": "Mākslīgā intelekta pakalpojums nav pieejams. Mēģiniet vēlāk.",
+      "draftingInProgress": "Šim modulim melnraksti jau tiek gatavoti. Pagaidiet, līdz tas beidzas.",
+      "draftInterrupted": "Pakalpojums tika pārstartēts, kamēr melnraksti tika gatavoti. Pieprasiet vēlreiz.",
       "alreadyProposed": "Šim kursam publicēšana jau ir pieprasīta.",
       "published": "Kurss jau ir publicēts. Vispirms atsauciet publicēšanu.",
       "notPublished": "Kurss jau ir melnraksts.",
@@ -1113,6 +1121,31 @@
         "hasAttempts": "Testu nevar dzēst: kāds audzēknis to jau ir kārtojis. Jūs varat mainīt tā sastāvu.",
         "invalid": "Testu nevar saglabāt ar šādu sastāvu. Izvēlieties apstiprinātus šī kursa jautājumus."
       }
+    },
+    "summary": {
+      "title": "Kopsavilkums un galvenie jēdzieni",
+      "help": "MI sagatavo kopsavilkumu un jēdzienus no moduļa slaidiem; katram teikumam un jēdzienam ir citāts un slaids. Apmācāmie to redz tikai pēc satura īpašnieka apstiprinājuma.",
+      "ask": "Sagatavot kopsavilkumu",
+      "drafting": "MI lasa moduli…",
+      "none": "Nekas neizturēja pārbaudi ({{count}} noraidīti); nekas netika saglabāts.",
+      "rejected_one": "{{count}} noraidīts",
+      "rejected_other": "{{count}} noraidīti",
+      "reason": {
+        "source_page_missing": "Lapas nav",
+        "quote_not_found": "Citāta lapā nav",
+        "page_out_of_range": "Lapa ārpus moduļa",
+        "model_text_not_allowed": "Modeļa teksts drošības kursā nav atļauts",
+        "malformed": "Nederīgs ieraksts"
+      },
+      "page": "{{page}}. slaids",
+      "draftLabel": "Kopsavilkuma melnraksts",
+      "draftBadge": "Melnraksts, gaida apstiprinājumu",
+      "sentence": "{{n}}. teikums",
+      "approve": "Apstiprināt",
+      "edit": "Labot",
+      "save": "Saglabāt",
+      "discard": "Atmest",
+      "approved": "Kopsavilkums apstiprināts; apmācāmie to redz moduļa lapā."
     }
   },
   "reviews": {

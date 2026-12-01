@@ -196,3 +196,6 @@ def validate(
     if not is_latvian(" ".join(spoken)):
         raise Rejected(MALFORMED)
     return Draft(fields, page, quote.strip())
+
+
+quoted = _quoted  # the summary validator checks its quotes the same way (#243)

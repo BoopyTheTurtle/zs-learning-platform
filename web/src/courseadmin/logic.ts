@@ -54,12 +54,22 @@ export function linkable(doc: Doc): boolean {
   return doc.latest_version.status === "published" || doc.latest_version.status === "approved";
 }
 
+/** The i18n key under `courseAdmin.error` for the error code of a failed drafting job (#242). */
+export function jobErrorKey(code: string): string {
+  if (code === "ai_disabled") return "aiDisabled";
+  if (code === "ai_unavailable") return "aiUnavailable";
+  if (code === "interrupted") return "draftInterrupted";
+  if (code === "unknown_document") return "unknownDocument";
+  return "generic";
+}
+
 /** The i18n key under `courseAdmin.error` for a failed operation. */
 export function errorKey(error: unknown): string {
   if (error instanceof ApiError) {
     const code = error.body?.code;
     if (error.status === 503 && code === "ai_disabled") return "aiDisabled";
     if (error.status === 503 && code === "ai_unavailable") return "aiUnavailable";
+    if (error.status === 409 && code === "drafting_in_progress") return "draftingInProgress";
     if (error.status === 409 && code === "already_proposed") return "alreadyProposed";
     if (error.status === 409 && code === "course_published") return "published";
     if (error.status === 409 && code === "not_published") return "notPublished";

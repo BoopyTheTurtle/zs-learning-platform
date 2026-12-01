@@ -26,6 +26,22 @@ export interface QuestionDraftResult {
   generation: GenerationInfo;
 }
 
+/** `DraftingJob` of the contract: one run of question drafting (#242). */
+export interface DraftingJob {
+  id: string;
+  module_id: string;
+  kind: "questions";
+  status: "queued" | "running" | "done" | "failed";
+  request: QuestionDraftRequest | null;
+  requested_by: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  progress: { ranges_total: number; ranges_done: number } | null;
+  result: QuestionDraftResult | null;
+  error: { code: "ai_disabled" | "ai_unavailable" | "interrupted" | "unknown_document" } | null;
+}
+
 /** `QuestionDraftRequest` of the contract: how to steer one drafting run. */
 export interface QuestionDraftRequest {
   count?: number;
@@ -58,4 +74,12 @@ export interface FinalTest {
 export interface Counts {
   draft: number;
   approved: number;
+}
+
+/** `SummaryDraftResult` of the contract: POST /v1/modules/{id}/summary-drafts (#243). */
+export interface SummaryDraftResult {
+  proposal: Proposal | null;
+  rejected: { item: "sentence" | "term"; code: string; page: number | null; text: string | null }[];
+  pages_sent: PageRange[];
+  generation: GenerationInfo;
 }

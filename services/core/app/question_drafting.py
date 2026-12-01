@@ -13,6 +13,7 @@ provider, and prompt version.
 
 import logging
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -210,6 +211,45 @@ class Outcome:
     seeded: bool
 
 
+def precheck(
+    engine: Engine,
+    principal: Principal,
+    module_id: str,
+    settings: Settings,
+    request: QuestionDraftRequest | None,
+) -> None:
+    """The checks that need no model and no deck: the prompt, the roles, the AI switch, the
+    seed, the counts. A job runs them before it is created, so a bad request answers at once
+    (#242)."""
+    request = request or QuestionDraftRequest()
+    _check_prompt(settings, request)
+    with engine.begin() as conn:
+        module = _allowed_module(conn, principal, module_id)
+        seed = _seed_of(conn, module, request)
+        _check_pages(request, module)
+    _count_and_free(request, settings, seed)
+
+
+def _check_pages(request: QuestionDraftRequest, module: Row) -> None:
+    """A requested range outside the module's pages answers 422 before a job is filed."""
+    if request.pages is None:
+        return
+    pages = courses_service.module_pages(module)
+    first, last = pages if pages is not None else (1, module.page_count)
+    if request.pages.first < first or request.pages.last > last:
+        raise DomainError(422, "pages_out_of_module", "the page range is outside the module")
+
+
+def _check_prompt(settings: Settings, request: QuestionDraftRequest) -> None:
+    version = settings.question_prompt_version
+    if not known_version(version):
+        raise _unavailable("CORE_QUESTION_PROMPT_VERSION names no prompt")
+    if (request.levels or request.seed) and not steers(version):
+        raise DomainError(
+            422, "prompt_cannot_steer", f"prompt version {version} takes no levels or seed"
+        )
+
+
 def draft_questions(
     engine: Engine,
     principal: Principal,
@@ -219,21 +259,17 @@ def draft_questions(
     deck_source: DeckSource,
     gateway: Gateway,
     request: QuestionDraftRequest | None = None,
+    progress: Callable[[int, int], None] | None = None,
 ) -> dict[str, Any]:
     """Draft, validate, and store the questions of one module. Returns the contract's result.
 
     Two short transactions, and none while the deck is read and the model works (#176): a slow
     model holds no database connection and no lock. The second transaction checks again what
-    the first one checked, because minutes may have passed.
+    the first one checked, because minutes may have passed. `progress(total, done)` reports the
+    page groups asked so far (#242).
     """
     request = request or QuestionDraftRequest()
-    version = settings.question_prompt_version
-    if not known_version(version):
-        raise _unavailable("CORE_QUESTION_PROMPT_VERSION names no prompt")
-    if (request.levels or request.seed) and not steers(version):
-        raise DomainError(
-            422, "prompt_cannot_steer", f"prompt version {version} takes no levels or seed"
-        )
+    _check_prompt(settings, request)
     with engine.begin() as conn:
         module = _allowed_module(conn, principal, module_id)
         seed = _seed_of(conn, module, request)
@@ -254,6 +290,8 @@ def draft_questions(
     )
     raw_questions: list = []
     info = None
+    if progress:
+        progress(len(parts), 0)
     for index, group in enumerate(parts):
         raw, info = _ask(
             gateway,
@@ -265,6 +303,8 @@ def draft_questions(
             module.outcomes,
         )
         raw_questions.extend(raw)
+        if progress:
+            progress(len(parts), index + 1)
     generation = generation_info(info, settings)
     outcome = Outcome(
         plan=plan,

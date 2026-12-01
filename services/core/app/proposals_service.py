@@ -14,9 +14,10 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Connection, Row, func, insert, select, update
 
-from app import audit, questions_service
+from app import audit, questions_service, summaries_service
 from app.course_tables import learning_courses, proposals
 from app.courses_service import modules_of, parse_uuid, require_course, require_owner
+from app.deck_client import DeckSource
 from app.errors import DomainError
 from app.identity import Principal
 from app.question_tables import learning_questions
@@ -48,6 +49,12 @@ def proposal_view(conn: Connection, row: Row) -> dict[str, Any]:
             body["question"] = question
             if question.get("generation"):
                 body["generation"] = question["generation"]
+    elif row.kind == "module_summary":
+        summary = summaries_service.summary_of(conn, row)
+        if summary is not None:
+            body["summary"] = summary
+            if summary.get("generation"):
+                body["generation"] = summary["generation"]
     return body
 
 
@@ -150,11 +157,21 @@ def _decide(
 
 
 def approve(
-    conn: Connection, principal: Principal, proposal_id: str, note: str | None
+    conn: Connection,
+    principal: Principal,
+    proposal_id: str,
+    note: str | None,
+    token: str = "",
+    deck_source: DeckSource | None = None,
 ) -> dict[str, Any]:
     row = _locked_draft(conn, proposal_id)
     if row.kind == "question":
         questions_service.approve_question(conn, principal, row)
+        return _decide(conn, row, principal, "approved", note)
+    if row.kind == "module_summary":
+        if deck_source is None:
+            raise DomainError(503, "ai_unavailable", "no deck source to check the quotes")
+        summaries_service.approve(conn, principal, row, token, deck_source)
         return _decide(conn, row, principal, "approved", note)
     blocker = publication_blocker(conn, row.course_id)
     if blocker is not None:
@@ -186,7 +203,11 @@ def reject(
         f"proposal/{row.id}",
         {"kind": row.kind, "course": str(row.course_id)},
     )
-    return _decide(conn, row, principal, "rejected", note)
+    decided = _decide(conn, row, principal, "rejected", note)
+    if row.kind == "module_summary":
+        summaries_service.discard(conn, row)  # the owner discarded it: the draft goes too
+        decided.pop("summary", None)
+    return decided
 
 
 def unpublish(conn: Connection, principal: Principal, course_id: str) -> Row:

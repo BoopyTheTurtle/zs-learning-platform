@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     question_prompt_version: str = (
         "v5"  # the newest; a test keeps it equal to question_prompts.NEWEST
     )
+    # AI summary and key terms of a module (#243, AUT-03). The prompt version is a setting; the
+    # model and provider are the gateway's.
+    summary_prompt_version: str = "v1"
     # A reasoning model spends part of the budget on thinking before the answer; 4096 ran out on a
     # module of eight questions. The gateway's own ceiling (GATEWAY_MAX_TOKENS_PER_REQUEST) must be
     # at least this.
@@ -126,6 +129,23 @@ class Settings(BaseSettings):
     lti_worker_interval_s: int = Field(default=60, ge=0)
     # After this many failed tries a score post is `failed` and waits for no further retry.
     lti_grade_max_tries: int = Field(default=6, ge=1, le=20)
+    # The roster sync (#261, `app.lti_roster`): the worker reads a course's members again once
+    # its last try is this many seconds old, and at its next pass after an instructor's launch.
+    # 0: only an instructor's launch, or `python -m app.lti_worker rosters --every`, syncs.
+    lti_roster_interval_s: int = Field(default=900, ge=0)
+
+    # Learning events as xAPI statements (#263, `app.xapi`). Off while the endpoint is empty:
+    # nothing is queued and nothing is sent. The store is outside core's networks, so the
+    # operator opens a route to it by hand; closed mode has none. The key and secret are the
+    # store's Basic credentials. The salt keys the learner pseudonym in every statement: keep
+    # it private and never change it, or one learner becomes two. The worker is `app.lti_worker`.
+    xapi_endpoint: str = ""
+    xapi_key: str = ""
+    xapi_secret: str = ""
+    xapi_actor_salt: str = ""
+    xapi_actor_homepage: str = "urn:zs:learner"
+    # After this many failed tries a statement is `failed` and waits for no further retry.
+    xapi_max_tries: int = Field(default=6, ge=1, le=20)
 
     # Suggestions of what to fix (#248, ANA-03). The job raises one when a number passes its
     # threshold with at least the minimum sample, never below it. A person decides every one.
@@ -145,6 +165,16 @@ class Settings(BaseSettings):
     @classmethod
     def _registrations_from_json(cls, value):
         return lti_config.decode(value)
+
+    @model_validator(mode="after")
+    def _xapi_is_complete(self) -> "Settings":
+        self.xapi_endpoint = self.xapi_endpoint.strip().rstrip("/")
+        if self.xapi_endpoint:
+            if not lti_config.is_http_url(self.xapi_endpoint):
+                raise ValueError("CORE_XAPI_ENDPOINT must be an http(s) URL")
+            if len(self.xapi_actor_salt) < 16:
+                raise ValueError("CORE_XAPI_ACTOR_SALT must hold 16+ characters with an endpoint")
+        return self
 
     @model_validator(mode="after")
     def _lti_is_complete(self) -> "Settings":

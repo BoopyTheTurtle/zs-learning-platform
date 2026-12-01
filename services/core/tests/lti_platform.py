@@ -215,6 +215,10 @@ SCOPE_SCORE = AGS + "scope/score"
 SCOPE_LINEITEM = AGS + "scope/lineitem"
 SCORE_TYPE = "application/vnd.ims.lis.v1.score+json"
 LINEITEM_TYPE = "application/vnd.ims.lis.v2.lineitem+json"
+NRPS = "https://purl.imsglobal.org/spec/lti-nrps/"
+NRPS_CLAIM = NRPS + "claim/namesroleservice"
+SCOPE_NRPS = NRPS + "scope/contextmembership.readonly"
+MEMBERS_TYPE = "application/vnd.ims.lti-nrps.v2.membershipcontainer+json"
 
 
 @dataclass
@@ -228,9 +232,10 @@ class Call:
 
 class Services:
     """The platform's side of the services core calls: the token endpoint, the line items and
-    scores of Assignment and Grade Services 2.0. It stands in for core's `PlatformHttp`, so no
-    call leaves the process. A test can take the platform down, make the token endpoint or the
-    score endpoint answer any status, and read everything core sent.
+    scores of Assignment and Grade Services 2.0, and the course rosters of Names and Role
+    Provisioning Services 2.0. It stands in for core's `PlatformHttp`, so no call leaves the
+    process. A test can take the platform down, make the token, score, or roster endpoint answer
+    any status, and read everything core sent.
     """
 
     def __init__(self, platform: Platform, client: TestClient) -> None:
@@ -244,6 +249,11 @@ class Services:
         self.token_status = 200
         self.score_status: int | None = None
         self.expires_in = 3600
+        self.members: dict[str, list] = {}  # context -> the roster, as the platform sends it
+        self.page_size: int | None = None  # None: the whole roster on one page
+        self.fail_page: int | None = None  # this page (from 1) answers 500
+        self.next_link: str | None = None  # the `next` link of page 1, in place of page 2's
+        self.roster_status: int | None = None
 
     # -- what a launch tells the tool --
 
@@ -267,6 +277,37 @@ class Services:
             )
             claim["lineitem"] = url
         return {**claim, **overrides}
+
+    def memberships_url(self, context: str = "context-1") -> str:
+        return f"{self.platform.issuer}/nrps/{context}/memberships"
+
+    def nrps_claim(self, context: str = "context-1") -> dict:
+        return {
+            "context_memberships_url": self.memberships_url(context),
+            "service_versions": ["2.0"],
+        }
+
+    def enrol(self, sub: str, *roles: str, status: str = "Active", context: str = "context-1"):
+        """Put a member on the course's roster, or replace their entry. The platform sends a
+        name, an e-mail address, and a picture with each, as real ones do (ADR-0012)."""
+        self.drop(sub, context)
+        self.members.setdefault(context, []).append(
+            {
+                "status": status,
+                "name": f"Jānis Bērziņš {sub}",
+                "given_name": "Jānis",
+                "family_name": "Bērziņš",
+                "email": f"{sub}@platform.test",
+                "picture": f"{self.platform.issuer}/avatar/{sub}.png",
+                "lis_person_sourcedid": f"lis-person-{sub}",
+                "user_id": sub,
+                "roles": list(roles),
+            }
+        )
+
+    def drop(self, sub: str, context: str = "context-1") -> None:
+        roster = self.members.get(context, [])
+        roster[:] = [m for m in roster if not (isinstance(m, dict) and m.get("user_id") == sub)]
 
     # -- what core reads back in a test --
 
@@ -298,6 +339,8 @@ class Services:
             return self._score(path.removesuffix("/scores"), headers, body, scope, Reply)
         if path.endswith("/lineitems"):
             return self._line_items(method, path, query, headers, body, scope, Reply)
+        if path.endswith("/memberships") and method == "GET":
+            return self._roster(path, query, headers, scope, Reply)
         return Reply(404, None)
 
     def _token(self, form, Reply):
@@ -345,6 +388,31 @@ class Services:
         assert headers["Content-Type"] == SCORE_TYPE
         self.scores.append((line_item, body))
         return Reply(204, None)
+
+    def _roster(self, path, query, headers, scope, Reply):
+        if self.roster_status is not None:
+            return Reply(self.roster_status, {"detail": "Jānis Bērziņš is not listed"})
+        if SCOPE_NRPS not in scope.split():
+            return Reply(403, None)
+        assert headers["Accept"] == MEMBERS_TYPE
+        context = path.removesuffix("/memberships").rsplit("/", 1)[1]
+        roster = self.members.get(context, [])
+        page = int(parse_qs(query).get("page", ["1"])[0])
+        if page == self.fail_page:
+            return Reply(500, None)
+        size = self.page_size or max(len(roster), 1)
+        body = {
+            "id": path,
+            "context": {"id": context, "label": "C1", "title": "Course one"},
+            "members": roster[(page - 1) * size : page * size],
+        }
+        following = None
+        if page * size < len(roster):
+            following = (
+                self.next_link if page == 1 and self.next_link else f"{path}?page={page + 1}"
+            )
+        links = {"Link": f'<{following}>; rel="next"'} if following else {}
+        return Reply(200, body, {"Content-Type": MEMBERS_TYPE, **links})
 
     def _line_items(self, method, path, query, headers, body, scope, Reply):
         if SCOPE_LINEITEM not in scope.split():

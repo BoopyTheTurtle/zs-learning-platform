@@ -1,20 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext";
 import type { Module } from "../courses/types";
 import PageViewer from "../knowledge/PageViewer";
 import type { Question } from "../questions/types";
 import { localized } from "../ui/code";
-import { coreDetail, countQuestions, errorKey } from "./logic";
+import { coreDetail, countQuestions, errorKey, jobErrorKey } from "./logic";
 import ModuleEditor from "./ModuleEditor";
 import type { ModuleManage } from "./ModuleEditor";
 import ModuleQuestions from "./ModuleQuestions";
 import ModuleTestSettings from "./ModuleTestSettings";
+import SummaryPanel from "./SummaryPanel";
 import NewQuestionForm from "./NewQuestionForm";
 import DraftResult from "./DraftResult";
 import DraftSteerForm from "./DraftSteerForm";
-import type { QuestionDraftRequest, QuestionDraftResult } from "./types";
+import type { QuestionDraftRequest } from "./types";
+import { useDraftingJob } from "./useDraftingJob";
 
 interface Props {
   module: Module;
@@ -41,10 +42,7 @@ interface Props {
 export default function ModuleCard({ module, questions, showQueueLink, onDrafted, manage, canAuthor = false, canSetTest = false }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
-  const { post } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<QuestionDraftResult | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
+  const { job, busy, failure, start } = useDraftingJob(module.id, canAuthor, () => onDrafted(module.id));
   const [slides, setSlides] = useState(false);
   const ranged = module.first_page != null && module.last_page != null;
   const [page, setPage] = useState(module.first_page ?? 1);
@@ -54,20 +52,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
   const counts = questions ? countQuestions(questions) : null;
   const headingId = `ca-module-${module.id}`;
 
-  async function draft(body?: QuestionDraftRequest) {
-    setBusy(true);
-    setResult(null);
-    setFailure(null);
-    const path = `/v1/modules/${module.id}/question-drafts`;
-    try {
-      setResult(body ? await post<QuestionDraftResult>(path, body) : await post<QuestionDraftResult>(path));
-      onDrafted(module.id);
-    } catch (error) {
-      setFailure(error);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const draft = (body?: QuestionDraftRequest) => void start(body);
 
   return (
     <section className="panel ca-module" aria-labelledby={headingId}>
@@ -109,7 +94,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
 
       <div className="ca-actions">
         {canAuthor && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void draft()}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => draft()}>
             {busy ? t("courseAdmin.modules.drafting") : t("courseAdmin.modules.draftQuestions")}
           </button>
         )}
@@ -131,8 +116,15 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
           </Link>
         )}
       </div>
-      {canAuthor && <DraftSteerForm busy={busy} pageCount={module.page_count} firstPage={module.first_page ?? null} lastPage={module.last_page ?? null} onDraft={(body) => void draft(body)} />}
-      {busy && <p className="muted small">{t("courseAdmin.modules.draftingHelp")}</p>}
+      {canAuthor && <DraftSteerForm busy={busy} pageCount={module.page_count} firstPage={module.first_page ?? null} lastPage={module.last_page ?? null} onDraft={draft} />}
+      {busy && (
+        <p className="muted small" role="status">
+          {t("courseAdmin.modules.draftingHelp")}
+          {job?.progress && job.progress.ranges_total > 1 && (
+            <> {t("courseAdmin.modules.draftingProgress", { done: job.progress.ranges_done, total: job.progress.ranges_total })}</>
+          )}
+        </p>
+      )}
       {writing && (
         <NewQuestionForm
           module={module}
@@ -149,9 +141,15 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
           {t("courseAdmin.questions.created")}
         </p>
       )}
+      {canAuthor && <SummaryPanel module={module} canDecide={showQueueLink} />}
       {canSetTest && <ModuleTestSettings module={module} />}
 
-      {result && <DraftResult result={result} />}
+      {job?.status === "done" && job.result && <DraftResult result={job.result} />}
+      {job?.status === "failed" && job.error && (
+        <p role="alert" className="error">
+          {t(`courseAdmin.error.${jobErrorKey(job.error.code)}`)}
+        </p>
+      )}
       {failure !== null && (
         <p role="alert" className="error">
           {t(`courseAdmin.error.${errorKey(failure)}`)}
@@ -165,7 +163,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
           questions={questions}
           canAuthor={canAuthor}
           onChanged={onDrafted}
-          onSeed={(question, direction) => void draft({ count: 1, seed: { question_id: question.id, direction } })}
+          onSeed={(question, direction) => draft({ count: 1, seed: { question_id: question.id, direction } })}
           seedBusy={busy}
         />
       )}
