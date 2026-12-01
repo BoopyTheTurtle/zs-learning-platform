@@ -3,11 +3,11 @@
     python -m app.tools.reindex            # every published version
     python -m app.tools.reindex --dry-run  # count them and change nothing
 
-Run it once after a change to what the index reads (`app/indexing.py`) or to the embedding model,
-so documents already uploaded gain the change. For each published version it rebuilds the index
-text and both keyword vectors of the chunks and replaces their embeddings, computed from the
-index text. A chunk keeps its id, its text, and its classification; no version changes status,
-and nothing is published, withdrawn, or reclassified.
+Run it once after a change to what the index reads (`app/indexing.py`, `app/stemmer.py`) or to
+the embedding model, so documents already uploaded gain the change. For each published
+version it rebuilds the index text and the keyword vectors of the chunks and replaces their
+embeddings, computed from the index text. A chunk keeps its id, its text, and its
+classification; no version changes status, and nothing is published, withdrawn, or reclassified.
 
 One version is one transaction. A version the gateway cannot embed stays exactly as it was and
 is reported; the run goes on and exits 1. A second run writes the same index again, so the

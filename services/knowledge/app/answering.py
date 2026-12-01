@@ -402,7 +402,7 @@ def grounded(
     nothing with the question does not answer it. A neighbour is also grounded by the retrieved
     passage it stands beside: it was fetched because that passage relates to the question, and
     it need not repeat the question's words."""
-    stems = content_stems(fold(question), settings.stem_length)
+    stems = content_stems(question)
     if stems:
         words = "|".join(re.escape(s) for s in stems)
         pattern = re.compile(rf"(?<![^\W_])(?:{words})", re.IGNORECASE)
