@@ -78,10 +78,12 @@ export default function Feedback({ result, questions, versionId, kind = "module"
         {result.answers.map((answer, i) => {
           const question = questions.find((q) => q.id === answer.question_id);
           const isOpen = open?.answerId === answer.answer_id;
+          // A partly right answer has credit and is not `correct` (LRN-14).
+          const partly = typeof answer.score === "number" && answer.score > 0 && answer.score < 1;
           return (
             <li
               key={answer.answer_id}
-              className={answer.correct === null ? "waiting" : answer.correct ? "right" : "wrong"}
+              className={answer.correct === null || partly ? "waiting" : answer.correct ? "right" : "wrong"}
               data-question-id={answer.question_id}
             >
               {!practice && <p className="muted">{t("quiz.questionOf", { n: i + 1, total: result.answers.length })}</p>}
@@ -90,9 +92,11 @@ export default function Feedback({ result, questions, versionId, kind = "module"
                 <strong>
                   {answer.correct === null
                     ? t("moduleTest.awaiting")
-                    : answer.correct
-                      ? t("quiz.right")
-                      : t("quiz.wrong")}
+                    : partly
+                      ? t("moduleTest.partly", { percent: Math.round((answer.score ?? 0) * 100) })
+                      : answer.correct
+                        ? t("quiz.right")
+                        : t("quiz.wrong")}
                 </strong>
               </p>
               <Chosen label={t("moduleTest.yourAnswerIs")} answer={answer} question={question} />
@@ -118,10 +122,13 @@ export default function Feedback({ result, questions, versionId, kind = "module"
                 </>
               )}
               {answer.grade?.evaluated_by === "human" && (
-                <p className="notice mt-note">
-                  <span className="badge">{t("moduleTest.gradedByInstructor")}</span>{" "}
-                  {answer.grade.comment ?? ""}
-                </p>
+                <>
+                  <p className="notice mt-note">
+                    <span className="badge">{t("moduleTest.gradedByInstructor")}</span>{" "}
+                    {answer.grade.comment ?? ""}
+                  </p>
+                  <Points points={answer.grade.points} />
+                </>
               )}
               {answer.explanation && (
                 <p>

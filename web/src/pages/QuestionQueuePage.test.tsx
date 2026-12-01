@@ -191,6 +191,42 @@ describe("question queue", () => {
     expect(screen.getByText("3 jautājumi")).toBeTruthy();
   });
 
+  it("LRN-14 gives an expected point a weight from 1 to 10 and saves it", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: /Jautājums 2/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Labot" }));
+    const weight = screen.getByLabelText("1. punkta svars (1 līdz 10)") as HTMLInputElement;
+    expect(weight.value).toBe("1");
+    expect([weight.min, weight.max]).toEqual(["1", "10"]);
+    await userEvent.clear(weight);
+    await userEvent.type(weight, "3");
+    await userEvent.click(screen.getByRole("button", { name: "Saglabāt" }));
+    await waitFor(() => expect(auth.patch).toHaveBeenCalledTimes(1));
+    const [, body] = auth.patch.mock.calls[0] as [string, { expected_points: unknown[] }];
+    expect(body.expected_points).toEqual([{ lv: "Pirmais punkts", weight: 3 }]);
+  });
+
+  it("LRN-14 keeps a weight inside 1 to 10 whatever is typed", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: /Jautājums 2/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Labot" }));
+    const weight = screen.getByLabelText("1. punkta svars (1 līdz 10)") as HTMLInputElement;
+    await userEvent.clear(weight);
+    await userEvent.type(weight, "40");
+    await userEvent.click(screen.getByRole("button", { name: "Saglabāt" }));
+    await waitFor(() => expect(auth.patch).toHaveBeenCalledTimes(1));
+    const [, body] = auth.patch.mock.calls[0] as [string, { expected_points: { weight: number }[] }];
+    expect(body.expected_points[0].weight).toBe(10);
+  });
+
+  it("LRN-14 shows the weight of a point that counts more than one", async () => {
+    drafts[1].question!.expected_points = [{ lv: "Pirmais punkts", weight: 3 }, { lv: "Otrais punkts", weight: 1 }];
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: /Jautājums 2/ }));
+    expect(await screen.findByText("svars 3")).toBeTruthy();
+    expect(screen.queryByText("svars 1")).toBeNull();
+  });
+
   it("sets the level of a draft through the edit form and sends only what changed", async () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Labot" }));

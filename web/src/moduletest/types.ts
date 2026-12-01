@@ -67,8 +67,10 @@ export interface GradedAnswer {
   question_id: string;
   type: QuestionType;
   answer: { option_ids?: string[]; text?: string };
-  /** Null while the answer awaits a human. */
+  /** True only at full score; null while the answer awaits a human. */
   correct: boolean | null;
+  /** The share of the answer that is right, 0 to 1; null while it awaits a human. */
+  score?: number | null;
   correct_option_ids?: string[];
   explanation?: string;
   source: SourceRef;
@@ -87,7 +89,9 @@ export interface TestResult {
   status: "final" | "awaiting_review";
   total: number;
   correct: number;
-  /** Null while an answer awaits a human. */
+  /** The sum of the answers' scores; null while an answer awaits a human. */
+  score?: number | null;
+  /** `score` over `total`. Null while an answer awaits a human. */
   score_percent: number | null;
   /** Null for a practice attempt. */
   pass_mark_percent: number | null;

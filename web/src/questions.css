@@ -203,5 +203,11 @@
 }
 
 .qq-point-row {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 4.5rem auto;
+}
+
+/* The weight of an expected point: a short number field beside the text. */
+.qq-weight {
+  min-width: 0;
+  text-align: right;
 }

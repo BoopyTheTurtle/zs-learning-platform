@@ -8,6 +8,14 @@ export interface Bilingual {
 
 export type QuestionType = "single" | "multi" | "free_text";
 
+/** One thing a correct written answer must contain; a point without a weight counts 1. */
+export interface ExpectedPoint extends Bilingual {
+  weight?: number;
+}
+
+export const WEIGHT_MIN = 1;
+export const WEIGHT_MAX = 10;
+
 export interface ChoiceOption {
   id: string;
   text: Bilingual;
@@ -45,7 +53,7 @@ export interface Question {
   text: Bilingual;
   explanation: Bilingual;
   options?: ChoiceOption[];
-  expected_points?: Bilingual[];
+  expected_points?: ExpectedPoint[];
   grader?: "ai" | "human";
   source: SourceRef;
   topics: string[];
@@ -86,7 +94,7 @@ export interface QuestionPatch {
   text: Bilingual;
   explanation: Bilingual;
   options?: { id?: string; text: Bilingual; correct: boolean }[];
-  expected_points?: Bilingual[];
+  expected_points?: ExpectedPoint[];
   grader?: "ai" | "human";
   /** Null clears the level. */
   level?: QuestionLevel | null;

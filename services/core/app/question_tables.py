@@ -14,6 +14,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Numeric,
     SmallInteger,
     Table,
     Text,
@@ -44,7 +45,7 @@ learning_questions = Table(
     Column("text", JSONB, nullable=False),
     Column("explanation", JSONB, nullable=False),
     Column("options", JSONB),  # [{id, text, correct}], choice questions only
-    Column("expected_points", JSONB),  # [{lv, en}], free text only
+    Column("expected_points", JSONB),  # [{lv, en, weight}], free text only; no weight reads as 1
     Column("grader", Text, nullable=False, server_default="human"),
     Column("source_document_id", UUID(as_uuid=True), nullable=False),
     Column("source_version_id", UUID(as_uuid=True), nullable=False),
@@ -113,8 +114,9 @@ learning_test_attempts = Table(
     Column("submitted_at", DateTime(timezone=True)),
     Column("status", Text),  # 'final' or 'awaiting_review' once submitted
     Column("total", Integer),
-    Column("correct", Integer),
-    Column("score_percent", Integer),
+    Column("correct", Integer),  # answers at full score
+    Column("score", Numeric(9, 4)),  # the sum of the answers' scores; null while awaiting review
+    Column("score_percent", Integer),  # `score` over `total`
     Column("passed", Boolean),
 )
 
@@ -149,7 +151,8 @@ learning_answers = Table(
     Column("question_version", Integer, nullable=False),
     Column("option_ids", JSONB),
     Column("answer_text", Text),
-    Column("correct", Boolean),  # null while the answer awaits a grade
+    Column("correct", Boolean),  # true only at score 1; null while the answer awaits a grade
+    Column("score", Numeric(5, 4)),  # 0 to 1, of the current grade; null while it awaits one
     Column("grade_state", Text, nullable=False),  # 'graded' or 'pending' (free text, #105)
     # Why a pending answer waits: 'grader_human', 'ai_off', or 'ai_unverified'.
     Column("review_reason", Text),
@@ -169,16 +172,18 @@ learning_grades = Table(
         ForeignKey(f"{SCHEMA}.learning_answers.id", ondelete="CASCADE"),
         nullable=False,
     ),
-    Column("verdict", Text, nullable=False),  # 'correct' or 'incorrect'
+    Column("verdict", Text, nullable=False),  # 'correct' (score 1) or 'incorrect'
+    Column("score", Numeric(5, 4), nullable=False),  # 0 to 1 (#233)
     Column("evaluated_by", Text, nullable=False),  # 'rule', 'ai', or 'human'
     Column("graded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("current", Boolean, nullable=False, server_default="true"),
     Column("supersedes", UUID(as_uuid=True)),
-    # An AI grade (#105) always has these five; any other grade has none.
+    # An AI grade (#105) always has these five; a human grade of a written answer has `points`.
     Column("reason", Text),
     Column("quote", Text),
     Column("source_page", Integer),
-    Column("points", JSONB),  # what the model judged, one boolean per expected point
+    # One boolean per expected point: what the model judged, or what the instructor did (#233).
+    Column("points", JSONB),
     Column("generation", JSONB),  # model, model_version, provider, prompt_version, locality
     # A human grade (#106) always names the instructor; any other grade has neither field.
     Column("graded_by", Text),

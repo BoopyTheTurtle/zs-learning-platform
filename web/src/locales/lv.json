@@ -430,7 +430,7 @@
     },
     "answerCount": "{{used}} no {{max}} rakstzīmēm",
     "points": {
-      "title": "Gaidītie punkti",
+      "title": "Sagaidāmie punkti",
       "covered": "Minēts",
       "missing": "Trūkst"
     },
@@ -465,7 +465,8 @@
     "requestReview": "Lūgt instruktoram pārskatīt šo vērtējumu",
     "reviewRequested": "Pārskatīšana pieprasīta. Instruktors apskatīs jūsu atbildi; līdz tam spēkā ir MI vērtējums.",
     "reviewError": "Pieprasījumu neizdevās nosūtīt. Mēģiniet vēlreiz.",
-    "gradedByInstructor": "Novērtēja instruktors"
+    "gradedByInstructor": "Novērtēja instruktors",
+    "partly": "Daļēji pareizi ({{percent}}%)"
   },
   "questions": {
     "title": "Jautājumu rinda",
@@ -486,6 +487,7 @@
       "allCourses": "Visi kursi",
       "allModules": "Visi moduļi"
     },
+    "pointWeight": "svars {{weight}}",
     "aiDrafted": "MI sagatavots melnraksts",
     "humanDrafted": "Cilvēka rakstīts",
     "version": "{{n}}. versija",
@@ -544,6 +546,8 @@
       "removeOption": "Noņemt",
       "points": "Ko atbildē jāiekļauj",
       "pointText": "{{n}}. punkts",
+      "pointWeight": "{{n}}. punkta svars (1 līdz 10)",
+      "weightHint": "Svars nosaka, cik punkts sver vērtējumā: minēto punktu svars pret visu punktu svaru. Parasti 1.",
       "addPoint": "Pievienot punktu",
       "removePoint": "Noņemt",
       "grader": "Kas vērtē atbildi",
@@ -871,6 +875,9 @@
       "comment": "Komentārs (nav obligāts, līdz 1000 rakstzīmēm)",
       "markCorrect": "Atzīmēt kā pareizu",
       "markIncorrect": "Atzīmēt kā nepareizu",
+      "perPoint": "Vērtēt pa punktiem: atzīmējiet punktus, kas atbildē ir minēti",
+      "savePoints": "Saglabāt vērtējumu pa punktiem",
+      "score": "Vērtējums: {{percent}}%",
       "gradeError": "Vērtējumu neizdevās saglabāt. Mēģiniet vēlreiz.",
       "resolvedAt": "Izskatīts {{when}}.",
       "reason": {

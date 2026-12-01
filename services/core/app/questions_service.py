@@ -20,6 +20,7 @@ from app.courses_service import not_found, parse_uuid, require_module
 from app.errors import DomainError
 from app.identity import Principal
 from app.question_tables import learning_answers, learning_questions
+from app.scoring import point_weight
 
 CHOICE = ("single", "multi")
 AI_AUTHOR = "service:drafter"  # the author recorded on a draft the AI wrote
@@ -78,6 +79,13 @@ def check_source(module: Row, source: dict[str, Any]) -> None:
         raise unprocessable("the source page does not exist in the linked version")
 
 
+def with_weights(points: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """Every expected point with its weight: one written before weights existed counts 1."""
+    if points is None:
+        return None
+    return [{**point, "weight": point_weight(point)} for point in points]
+
+
 def fields_of(row: Row) -> dict[str, Any]:
     """A stored question in the shape the write schemas use."""
     return {
@@ -88,7 +96,7 @@ def fields_of(row: Row) -> dict[str, Any]:
         "text": row.text,
         "explanation": row.explanation,
         "options": row.options,
-        "expected_points": row.expected_points,
+        "expected_points": with_weights(row.expected_points),
         "grader": row.grader,
         "source": {
             "document_id": str(row.source_document_id),

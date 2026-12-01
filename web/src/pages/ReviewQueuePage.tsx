@@ -4,30 +4,42 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import PageViewer from "../knowledge/PageViewer";
+import { Points } from "../moduletest/Feedback";
 import { COMMENT_MAX } from "../reviews/types";
 import type { ReviewItem } from "../reviews/types";
 import { localized } from "../ui/code";
+import "../moduletest.css";
 import "../reviews.css";
 
 type Lang = "lv" | "en";
 type State = "open" | "resolved";
 
-function GradeForm({ item, onGraded }: { item: ReviewItem; onGraded: () => void }) {
+/**
+ * The instructor's grade (LRN-13, LRN-14): a plain right or wrong, or, for a written answer with
+ * several expected points, a judgement per point. The boxes start from what the current grade
+ * judged, so the instructor changes only what the AI got wrong.
+ */
+function GradeForm({ item, lang, onGraded }: { item: ReviewItem; lang: Lang; onGraded: () => void }) {
   const { t } = useTranslation();
   const { post } = useAuth();
+  const expected = item.question.type === "free_text" ? item.question.expected_points ?? [] : [];
+  const perPoint = expected.length > 1;
+  const [covered, setCovered] = useState<boolean[]>(() =>
+    expected.map((_, i) => item.grade?.points?.[i]?.covered ?? false),
+  );
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
-  async function grade(event: FormEvent, verdict: "correct" | "incorrect") {
+  async function grade(event: FormEvent, decision: { verdict: "correct" | "incorrect" } | { points: boolean[] }) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await post(`/v1/answers/${item.answer_id}/grades`, {
-        verdict,
+        ...decision,
         ...(comment.trim() ? { comment: comment.trim() } : {}),
       });
       onGraded();
@@ -41,6 +53,27 @@ function GradeForm({ item, onGraded }: { item: ReviewItem; onGraded: () => void 
 
   return (
     <form className="review-form" onSubmit={(event) => event.preventDefault()} noValidate>
+      {perPoint && (
+        <fieldset className="review-points">
+          <legend>{t("reviews.queue.perPoint")}</legend>
+          {expected.map((point, i) => (
+            <label key={i} className="review-point">
+              <input
+                type="checkbox"
+                checked={covered[i]}
+                disabled={busy}
+                onChange={(event) => setCovered((list) => list.map((c, j) => (j === i ? event.target.checked : c)))}
+              />
+              <span>{localized(point, lang)}</span>
+            </label>
+          ))}
+          <div>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={(e) => grade(e, { points: covered })}>
+              {t("reviews.queue.savePoints")}
+            </button>
+          </div>
+        </fieldset>
+      )}
       <label>
         <span>{t("reviews.queue.comment")}</span>
         <textarea
@@ -57,10 +90,15 @@ function GradeForm({ item, onGraded }: { item: ReviewItem; onGraded: () => void 
         </p>
       )}
       <div className="row wrap">
-        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={(e) => grade(e, "correct")}>
+        <button
+          type="button"
+          className={perPoint ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
+          disabled={busy}
+          onClick={(e) => grade(e, { verdict: "correct" })}
+        >
           {t("reviews.queue.markCorrect")}
         </button>
-        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={(e) => grade(e, "incorrect")}>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={(e) => grade(e, { verdict: "incorrect" })}>
           {t("reviews.queue.markIncorrect")}
         </button>
       </div>
@@ -172,8 +210,12 @@ export default function ReviewQueuePage() {
                       {grade.evaluated_by === "ai" ? t("moduleTest.aiEvaluated") : t("reviews.queue.byInstructor")}
                     </span>{" "}
                     <strong>{t(`reviews.queue.verdict.${grade.verdict}`)}</strong>
+                    {typeof grade.score === "number" && grade.score > 0 && grade.score < 1 && (
+                      <> {t("reviews.queue.score", { percent: Math.round(grade.score * 100) })}</>
+                    )}
                   </p>
                   {grade.reason && <p>{grade.reason}</p>}
+                  <Points points={grade.points} />
                   {grade.quote && (
                     <p>
                       <q>{grade.quote}</q>
@@ -215,7 +257,7 @@ export default function ReviewQueuePage() {
                 />
               )}
               {state === "open" || item.review.state !== "resolved" ? (
-                <GradeForm item={item} onGraded={refresh} />
+                <GradeForm item={item} lang={lang} onGraded={refresh} />
               ) : (
                 <p className="muted small">{t("reviews.queue.resolvedAt", { when: new Date(item.resolved_at ?? "").toLocaleString(i18n.language) })}</p>
               )}

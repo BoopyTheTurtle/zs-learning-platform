@@ -8,7 +8,7 @@ starts as a draft and only an approved proposal changes that (CNT-02, PRN-07).
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from app.course_schemas import Strict
 
@@ -19,6 +19,13 @@ Level = Annotated[int, Field(strict=True, ge=1, le=3)]
 class BilingualText(Strict):
     lv: str = Field(min_length=1)
     en: str = ""
+
+
+class ExpectedPointWrite(BilingualText):
+    """One thing a correct written answer must contain. The weight says how much the point
+    counts in the score: covered weight over total weight (#233)."""
+
+    weight: int = Field(default=1, ge=1, le=10, strict=True)
 
 
 class ChoiceOptionWrite(Strict):
@@ -41,7 +48,7 @@ class QuestionWrite(Strict):
     text: BilingualText
     explanation: BilingualText
     options: list[ChoiceOptionWrite] | None = None
-    expected_points: list[BilingualText] | None = None
+    expected_points: list[ExpectedPointWrite] | None = None
     grader: Literal["ai", "human"] = "human"
     source: SourceRef
     topics: list[str] = Field(default_factory=list)
@@ -55,7 +62,7 @@ class QuestionPatch(Strict):
     text: BilingualText | None = None
     explanation: BilingualText | None = None
     options: list[ChoiceOptionWrite] | None = None
-    expected_points: list[BilingualText] | None = None
+    expected_points: list[ExpectedPointWrite] | None = None
     grader: Literal["ai", "human"] | None = None
     source: SourceRef | None = None
     topics: list[str] | None = None
@@ -109,5 +116,16 @@ class AttemptSubmit(Strict):
 class HumanGradeWrite(Strict):
     """There is no field for `evaluated_by`: a grade made through the API is always human."""
 
-    verdict: Literal["correct", "incorrect"]
+    verdict: Literal["correct", "incorrect"] | None = None
+    # A written answer only: one judgement per expected point, in order (#233).
+    points: list[StrictBool] | None = Field(default=None, min_length=1)
     comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _verdict_or_points(self) -> "HumanGradeWrite":
+        if self.verdict is None and self.points is None:
+            raise ValueError("a grade holds `verdict`, `points`, or both")
+        if self.verdict is not None and self.points is not None:
+            if (self.verdict == "correct") != all(self.points):
+                raise ValueError("`verdict` is `correct` exactly when every point is covered")
+        return self
