@@ -5,8 +5,11 @@ from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException, Request
+from sqlalchemy import Engine
 
+from app import access
 from app.config import Settings, get_settings
+from app.deps import get_db
 
 
 @dataclass(frozen=True)
@@ -14,6 +17,7 @@ class Principal:
     sub: str
     roles: frozenset[str]
     clearance: str = "public"
+    groups: frozenset[str] = frozenset()  # the token's `groups` claim (#251)
 
     @property
     def is_service(self) -> bool:
@@ -32,13 +36,16 @@ def principal_from_claims(claims: dict) -> Principal:
     sub = claims.get("sub")
     roles = claims.get("roles", [])
     clearance = claims.get("clearance", "public")
+    groups = claims.get("groups", [])  # a token from before #251 has none
     if not isinstance(sub, str) or not sub:
         raise _invalid()
     if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles):
         raise _invalid()
     if clearance not in CLEARANCES:
         raise _invalid()
-    return Principal(sub=sub, roles=frozenset(roles), clearance=clearance)
+    if not isinstance(groups, list) or not all(isinstance(group, str) for group in groups):
+        raise _invalid()
+    return Principal(sub=sub, roles=frozenset(roles), clearance=clearance, groups=frozenset(groups))
 
 
 def verified_claims(request: Request, settings: Settings) -> dict:
@@ -58,9 +65,20 @@ def verified_claims(request: Request, settings: Settings) -> dict:
 
 
 def get_principal(
-    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    engine: Annotated[Engine, Depends(get_db)],
 ) -> Principal:
-    return principal_from_claims(verified_claims(request, settings))
+    """The caller, from a verified token that is not older than the user's access stamp.
+
+    The stamp check reads one row on a short connection of its own, so a route that holds no
+    transaction while a model works (`get_db`) still holds none.
+    """
+    claims = verified_claims(request, settings)
+    principal = principal_from_claims(claims)
+    if not principal.is_service:
+        access.refuse_stale(engine, principal.sub, claims["iat"])
+    return principal
 
 
 def bearer_token(request: Request) -> str:

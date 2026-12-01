@@ -59,4 +59,5 @@ def me(principal: Annotated[Principal, Depends(get_principal)]) -> dict:
         "sub": principal.sub,
         "roles": sorted(principal.roles),
         "clearance": principal.clearance,
+        "groups": sorted(principal.groups),
     }
