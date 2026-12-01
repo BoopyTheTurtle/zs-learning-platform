@@ -241,7 +241,12 @@ def test_int01_a_valid_launch_yields_a_session_for_a_pseudonymous_learner(
     assert session["launch"]["group_id"].startswith("grp-")
 
     me = client.get("/v1/me", headers={"Authorization": f"Bearer {session['access_token']}"})
-    assert me.json() == {"sub": claims["sub"], "roles": ["learner"], "clearance": "public"}
+    assert me.json() == {
+        "sub": claims["sub"],
+        "roles": ["learner"],
+        "clearance": "public",
+        "groups": [session["launch"]["group_id"]],
+    }
 
 
 def test_int01_a_successful_launch_writes_its_audit_event(configure, platform, core_engine):

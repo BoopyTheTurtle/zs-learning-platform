@@ -2656,8 +2656,6 @@ paths:
         "403": {description: Caller is not an administrator; the AI service principal never is}
   /v1/users/{user_id}/access-stamp:
     get:
-      x-status: planned
-      x-planned-by: "#251"
       summary: When a user's access last changed, for a service that checks token freshness (service principals only)
       description: >
         Core sets a user's stamp to the current time whenever what a token says about them

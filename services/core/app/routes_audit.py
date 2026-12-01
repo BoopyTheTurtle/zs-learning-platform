@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from app import audit, audit_ingest
+from app import access, audit, audit_ingest
 from app.deps import get_conn
 from app.identity import Principal, get_principal, require_roles
 from app.models import CLEARANCES, ROLES, app_settings, users
@@ -104,6 +104,8 @@ def change_access(user_id: str, body: AccessChange, admin: Admin, conn: Conn) ->
     conn.execute(
         update(users).where(users.c.id == user_id).values(roles=roles, clearance=body.clearance)
     )
+    if roles != sorted(old.roles) or body.clearance != old.clearance:
+        access.stamp(conn, user_id)  # tokens issued before now are stale (SEC-19, #251)
     audit.append(
         conn,
         admin.sub,

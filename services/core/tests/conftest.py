@@ -7,6 +7,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app import seed
 from app.config import Settings, get_settings
@@ -87,6 +88,12 @@ def db_app(core_engine):
     app.dependency_overrides[get_conn] = connection
     app.dependency_overrides[get_db] = lambda: core_engine
     yield app
+    # The database is shared by the suite. An access change stamps its user (#251), and a token
+    # the next test mints within the same second would be stale; clear the stamps.
+    with core_engine.begin() as conn:
+        conn.execute(
+            text("UPDATE users SET access_changed_at = NULL WHERE access_changed_at IS NOT NULL")
+        )
 
 
 @pytest.fixture

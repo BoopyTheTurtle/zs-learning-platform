@@ -37,6 +37,9 @@ users = Table(
     # A fake learner of the showcase: its answers may reach the labeled hosted model (ADR-0014).
     Column("demo", Boolean, nullable=False, server_default=false()),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # When clearance, roles, or group membership last changed; a token issued before is stale
+    # (SEC-19, #251). Null: nothing changed since the user was created. Set by `access.stamp`.
+    Column("access_changed_at", DateTime(timezone=True), nullable=True),
 )
 
 groups = Table(
