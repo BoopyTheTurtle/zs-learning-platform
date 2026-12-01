@@ -430,7 +430,8 @@ def test_sec03_every_statement_that_reads_document_content_carries_the_predicate
     reads = [s for s in seen if s.lstrip().upper().startswith("SELECT")]
     content = [s for s in reads if CONTENT_RELATION.search(s)]
     assert len(content) > 30  # the routes above did read content
-    for statement in ("published_chunks", "tsv_stem @@", "embedding_model", "document_title"):
+    # `active_embeddings`: the dense ranker's statement over chunks (#253).
+    for statement in ("published_chunks", "tsv_stem @@", "active_embeddings", "document_title"):
         assert any(statement in s for s in content), statement
     assert [s for s in content if "document_reach" not in s] == []
 

@@ -48,9 +48,18 @@ bash scripts/gateway-smoke.sh                    # chat, embeddings, limits, aud
 
 On an NVIDIA GPU add `-f docker-compose.gpu.yml` to the compose commands. Changing the model is a config change: edit the model names in `.env`, pull them, and run `docker compose up -d ai-gateway`.
 
+Each embedding model gets its own table: a vector column of fixed size and an approximate index (#253). `KNOWLEDGE_EMBEDDING_DIMENSIONS` gives that size, and knowledge refuses a vector of any other size. To swap the embedding model, set the new model name and its size in `.env`, restart the gateway and knowledge, then build the new table and switch search to it:
+
+```bash
+docker compose exec knowledge uv run --no-dev python -m app.tools.embeddings --dry-run   # name the model, count the chunks
+docker compose exec knowledge uv run --no-dev python -m app.tools.embeddings             # build, embed, switch
+```
+
+Until the command creates the new table, uploads answer 503; until it switches, search runs on keywords. The command switches only when every published chunk has its vector, drops the old table, and embeds only what is missing on a second run.
+
 Hosted showcase (public content only, labeled, off by default): see [ADR-0014](docs/adr/0014-hosted-showcase-exception.md) and `docker-compose.showcase.yml`.
 
-Search reads each passage with its document title and heading path, and ignores missing diacritics. Documents uploaded before that change (#221), or before a change of the embedding model, gain it when a command chunks the published versions again from their stored originals, then indexes and embeds them (#312). It keeps every version id, page, safety-critical mark, and classification, stores each version's coverage, and a second run writes the same chunks and index:
+Search reads each passage with its document title and heading path, and ignores missing diacritics. Documents uploaded before that change (#221) gain it when a command chunks the published versions again from their stored originals, then indexes and embeds them (#312). It keeps every version id, page, safety-critical mark, and classification, stores each version's coverage, and a second run writes the same chunks and index:
 
 ```bash
 docker compose exec knowledge uv run --no-dev python -m app.tools.reindex --dry-run   # count the versions

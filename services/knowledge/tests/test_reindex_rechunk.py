@@ -139,7 +139,7 @@ def test_rag01_reindex_chunks_a_stored_version_again_and_keeps_what_citations_re
             {"v": version_id},
         ).one()
         classes = set(conn.execute(text("SELECT DISTINCT classification FROM chunks")).scalars())
-        embedded = conn.execute(text("SELECT count(*) FROM chunk_embeddings")).scalar_one()
+        embedded = conn.execute(text("SELECT count(*) FROM active_embeddings")).scalar_one()
     assert (row.status, row.document) == ("published", document_id)
     assert row.chunk_count == len(fresh) == embedded
     assert row.sections >= 1 and row.chars_extracted == row.chars_indexed > 0

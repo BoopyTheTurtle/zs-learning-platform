@@ -25,7 +25,6 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
-from sqlalchemy.types import UserDefinedType
 
 from app.db import SCHEMA, metadata
 
@@ -48,15 +47,6 @@ REJECT_REASONS = (
     "other",
 )
 FORMATS = ("pdf", "docx", "pptx", "txt", "html")
-
-
-class Vector(UserDefinedType):
-    """pgvector's `vector` type. Reads and writes go through text casts in app/index.py."""
-
-    cache_ok = True
-
-    def get_col_spec(self, **kw) -> str:
-        return "public.vector"
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -166,21 +156,20 @@ chunks = Table(
     Index("ix_chunks_tsv_stem", "tsv_stem", postgresql_using="gin"),
 )
 
-# One embedding per chunk, written when the version is published and deleted with its chunk.
-chunk_embeddings = Table(
-    "chunk_embeddings",
+# The embedding configurations (#253): the model the gateway reported and the size of its
+# vectors. Configuration `n` keeps one embedding per chunk in the table `embeddings_<n>`, created
+# at run time with a `vector(<dimensions>)` column and an HNSW index; the view
+# `active_embeddings` reads the active one (app/embedding_store.py).
+embedding_configs = Table(
+    "embedding_configs",
     metadata,
-    Column(
-        "chunk_id",
-        UUID(as_uuid=True),
-        ForeignKey(f"{SCHEMA}.chunks.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column("model_id", Text, nullable=False),  # the model the gateway reported
+    Column("id", Integer, primary_key=True),
+    Column("model_id", Text, nullable=False),
     Column("dimensions", Integer, nullable=False),
-    Column("embedding", Vector, nullable=False),
+    Column("status", Text, nullable=False),  # building, active, retired
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Index("ix_chunk_embeddings_model", "model_id"),
+    Column("activated_at", DateTime(timezone=True)),
+    UniqueConstraint("model_id", "dimensions", name="uq_embedding_configs_model"),
 )
 
 # One row per answer or refusal, with no user ID (#247, ANA-03, SEC-23). `answer_id` is the random

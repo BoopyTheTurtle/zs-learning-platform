@@ -4,9 +4,10 @@ DOC-10).
     python -m app.tools.reindex            # every published version
     python -m app.tools.reindex --dry-run  # count them and change nothing
 
-Run it once after a change to the chunker (`app/ingestion/`), to what the index reads
-(`app/indexing.py`, `app/stemmer.py`), or to the embedding model, so documents already uploaded
-gain the change. For each published version it reads the stored original from the blob store
+Run it once after a change to the chunker (`app/ingestion/`) or to what the index reads
+(`app/indexing.py`, `app/stemmer.py`), so documents already uploaded gain the change. A new
+embedding model needs its own table first: `python -m app.tools.embeddings` builds it and
+switches to it (#253). For each published version it reads the stored original from the blob store
 and chunks it with the current chunker. The version keeps its id, status, classification, and
 document, so a safety-critical mark (which sits on the document) and every citation of the
 version stay as they are. The chunks keep the page numbers the stored rendering gives them. The
@@ -41,6 +42,7 @@ from sqlalchemy import Engine, Row
 from app import indexing, repo
 from app.config import Settings, get_settings
 from app.db import get_rw_engine
+from app.embedding_store import EmbeddingTableError
 from app.gateway import Gateway, GatewayError, HttpGateway
 from app.ingestion import render
 from app.ingestion.blobstore import BlobError, BlobStore, build_blob_store
@@ -163,24 +165,31 @@ def run(
                 [item.index_text for item in entries],
                 version.classification,
                 settings.embed_batch_size,
+                settings.embedding_dimensions,
             )
         except GatewayError as exc:
             report.failed += 1
             say(f"FAILED {name}: {exc}")
             continue
-        with engine.begin() as conn:
-            # A version withdrawn or superseded since the list was read has lost its chunks.
-            if not repo.lock_published_version(conn, version.id):
-                report.skipped += 1
-                say(f"skipped {name}: no longer published")
-                continue
-            if replace:
-                repo.replace_chunks(conn, version.id, rows, version.title)
-            else:
-                repo.write_index(conn, entries)
-            if new is not None:
-                repo.set_coverage(conn, version.id, new.coverage, len(entries))
-            repo.replace_embeddings(conn, to_embed, vectors, model)
+        try:
+            with engine.begin() as conn:
+                # A version withdrawn or superseded since the list was read has lost its chunks.
+                if not repo.lock_published_version(conn, version.id):
+                    report.skipped += 1
+                    say(f"skipped {name}: no longer published")
+                    continue
+                if replace:
+                    repo.replace_chunks(conn, version.id, rows, version.title)
+                else:
+                    repo.write_index(conn, entries)
+                if new is not None:
+                    repo.set_coverage(conn, version.id, new.coverage, len(entries))
+                repo.replace_embeddings(conn, to_embed, vectors, model)
+        except EmbeddingTableError as exc:
+            # The gateway serves another model than the active table holds (#253).
+            report.failed += 1
+            say(f"FAILED {name}: {exc}")
+            continue
         report.versions += 1
         report.chunks += len(entries)
         report.rechunked += int(replace)
