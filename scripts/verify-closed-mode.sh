@@ -108,7 +108,7 @@ closed_checks() {
   [ "$code" = "404" ] && ok "SEC-21 /api/gateway/v1/chat/completions -> 404" || bad "SEC-21 /api/gateway/v1/chat/completions -> $code"
 
   headers=$(curl -s -D - -o /dev/null localhost:5173/ | tr -d '\r' | tr '[:upper:]' '[:lower:]')
-  for header in "x-content-type-options: nosniff" "x-frame-options: deny" "referrer-policy: no-referrer"; do
+  for header in "x-content-type-options: nosniff" "x-frame-options: deny" "referrer-policy: no-referrer" "content-security-policy: frame-ancestors 'none'"; do
     echo "$headers" | grep -qx "$header" && ok "SEC-21 index page sends $header" || bad "SEC-21 index page lacks $header"
   done
   cache=$(echo "$headers" | grep '^cache-control:')

@@ -32,6 +32,8 @@ interface Auth {
   sessionEnded: boolean;
   hasRole: (...roles: Role[]) => boolean;
   login: (username: string, password: string) => Promise<void>;
+  /** Keep a session that core issued by another road (an LTI launch, #258), as a sign-in is kept. */
+  adopt: (issued: TokenResponse) => Promise<void>;
   logout: () => void;
   /** GET a core path with the bearer token. A 401 ends the session. */
   get: <T>(path: string) => Promise<T>;
@@ -214,6 +216,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [keep, loadUser],
   );
 
+  const adopt = useCallback(
+    async (issued: TokenResponse) => {
+      keep(issued);
+      setSessionEnded(false);
+      await loadUser(true);
+    },
+    [keep, loadUser],
+  );
+
   const get = useCallback(
     async <T,>(path: string) => {
       try {
@@ -317,6 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionEnded,
       hasRole: (...roles) => roles.some((role) => user?.roles.includes(role)),
       login,
+      adopt,
       logout,
       get,
       post,
@@ -327,7 +339,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       knowledge,
       knowledgeBlob,
     }),
-    [status, user, sessionEnded, login, logout, get, post, put, patch, del, getBlob, knowledge, knowledgeBlob],
+    [status, user, sessionEnded, login, adopt, logout, get, post, put, patch, del, getBlob, knowledge, knowledgeBlob],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

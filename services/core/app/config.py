@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     lti_private_key_file: str = ""
     # Public keys we no longer sign with, as a PEM file: they stay in our key set after a rotation.
     lti_retired_public_keys_file: str = ""
+    # A stand-in platform for demos (#258, `app.lti_dev_platform`): a page of launch links and
+    # its own registration. `dev` only; any other deployment refuses to start with it.
+    lti_dev_platform: bool = False
 
     @field_validator("lti_registrations", mode="before")
     @classmethod
@@ -103,6 +106,17 @@ class Settings(BaseSettings):
         )
         self.lti_tool_url = self.lti_tool_url.rstrip("/")
         self.lti_web_url = self.lti_web_url.rstrip("/")
+        if self.lti_dev_platform:
+            if self.env != "dev":
+                raise ValueError("CORE_LTI_DEV_PLATFORM is allowed only when CORE_ENV is dev")
+            if not lti_config.is_http_url(self.lti_tool_url):
+                raise ValueError("CORE_LTI_TOOL_URL must be set with CORE_LTI_DEV_PLATFORM")
+            from app import lti_dev_platform  # late: that module reads this one
+
+            self.lti_registrations = [
+                *self.lti_registrations,
+                lti_dev_platform.registration(self.lti_tool_url),
+            ]
         lti_config.check(
             self.lti_registrations,
             tool_url=self.lti_tool_url,
