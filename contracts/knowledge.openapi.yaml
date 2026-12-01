@@ -1011,6 +1011,38 @@ components:
           description: >
             The background processing of the version. Null or absent for a version stored
             before ticket #254, which was processed inside its upload request.
+        coverage:
+          x-added-by: "#312"
+          oneOf:
+            - {$ref: "#/components/schemas/Coverage"}
+            - {type: "null"}
+          description: >
+            What the version's extraction covered. Null or absent for a version stored before
+            ticket #268, until a reindex chunks it again. It also appears in the upload result.
+    Coverage:
+      x-added-by: "#312"
+      type: object
+      description: >
+        What went in and what the index holds (DOC-10). Characters are those other than
+        whitespace, so joining and splitting lines does not count as a loss.
+      required: [sections, chars_extracted, chars_indexed, empty_pages, warnings]
+      properties:
+        sections:
+          type: integer
+          minimum: 0
+          description: Sections (numbered units, or headed blocks) the chunker found
+        chars_extracted: {type: integer, minimum: 0}
+        chars_indexed: {type: integer, minimum: 0, description: Characters held by the chunks and their headings}
+        empty_pages:
+          type: array
+          items: {type: integer, minimum: 1}
+          description: Pages or slides (counted from 1) that hold no extracted text
+        warnings:
+          type: array
+          items: {type: string, enum: [shortfall, empty_pages]}
+          description: >
+            `shortfall` when more than 1 percent of the extracted characters are missing from the
+            index; `empty_pages` when `empty_pages` is not empty. Empty when neither holds.
     RejectReason:
       type: string
       enum: [content_wrong, extraction_poor, outdated, duplicate, out_of_scope, other]
