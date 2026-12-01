@@ -489,6 +489,11 @@
       "awaitingReview": "Some answers wait for a human grade.",
       "take": "Take the test",
       "again": "Take the test again"
+    },
+    "summary": {
+      "title": "Summary",
+      "terms": "Key terms",
+      "slide": "slide {{page}}"
     }
   },
   "moduleTest": {
@@ -1065,6 +1070,31 @@
         "hasAttempts": "The test cannot be deleted: a learner has already taken it. You can change its composition.",
         "invalid": "The test cannot be saved with this composition. Pick approved questions of this course."
       }
+    },
+    "summary": {
+      "title": "Summary and key terms",
+      "help": "The AI drafts a summary and key terms from the module's slides; each sentence and term carries a quote and a slide. Learners see it only after a content owner approves it.",
+      "ask": "Draft a summary",
+      "drafting": "The AI is reading the module…",
+      "none": "Nothing passed the check ({{count}} rejected); nothing was saved.",
+      "rejected_one": "{{count}} rejected",
+      "rejected_other": "{{count}} rejected",
+      "reason": {
+        "source_page_missing": "No such page",
+        "quote_not_found": "Quote is not on the page",
+        "page_out_of_range": "Page outside the module",
+        "model_text_not_allowed": "Model text is not allowed in a safety-critical course",
+        "malformed": "Unusable entry"
+      },
+      "page": "slide {{page}}",
+      "draftLabel": "Summary draft",
+      "draftBadge": "Draft, waiting for approval",
+      "sentence": "Sentence {{n}}",
+      "approve": "Approve",
+      "edit": "Edit",
+      "save": "Save",
+      "discard": "Discard",
+      "approved": "Summary approved; learners see it on the module page."
     }
   },
   "reviews": {

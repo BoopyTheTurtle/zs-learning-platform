@@ -20,6 +20,7 @@ from app.routes_proposals import router as proposals_router
 from app.routes_question_stats import router as question_stats_router
 from app.routes_reports import router as reports_router
 from app.routes_suggestions import router as suggestions_router
+from app.routes_summaries import router as summaries_router
 from app.routes_tutor import router as tutor_router
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ app.include_router(courses_router)
 app.include_router(reports_router)
 app.include_router(question_stats_router)
 app.include_router(suggestions_router)
+app.include_router(summaries_router)
 app.include_router(dashboard_router)
 app.include_router(levels_router)
 app.include_router(tutor_router)
