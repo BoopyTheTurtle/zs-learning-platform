@@ -421,8 +421,15 @@
     "hint": {
       "single": "Choose one answer.",
       "multi": "Select all that apply. The answer counts only if you choose every correct option and no other.",
-      "free_text": "Write the answer in your own words (up to 2000 characters). An evaluator reads it after you submit."
+      "free_text": "Write the answer in your own words (up to {{max}} characters). An evaluator reads it after you submit."
     },
+    "answerCount": "{{used}} of {{max}} characters",
+    "points": {
+      "title": "Expected points",
+      "covered": "Covered",
+      "missing": "Missing"
+    },
+    "quote": "The passage of the source page (page {{page}}) behind this correction",
     "yourAnswerIs": "Your answer",
     "correctAnswerIs": "Correct answer",
     "noAnswer": "No answer",

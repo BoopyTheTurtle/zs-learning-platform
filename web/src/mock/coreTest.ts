@@ -293,6 +293,7 @@ function view(attempt: Attempt, lang: Lang) {
       type: q.type,
       text: q.text[lang],
       options: q.options.map((o) => ({ id: o.id, text: o.text[lang] })),
+      answer_max_chars: q.type === "free_text" ? 6000 : null,
     })),
     ...(attempt.submitted ? { result: result(attempt, lang) } : {}),
   };
