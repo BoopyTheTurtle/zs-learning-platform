@@ -250,14 +250,9 @@ def rechunk(
     return Rechunked(chunks, coverage)
 
 
-def ingest(
-    data: bytes,
-    filename: str,
-    *,
-    scanner: Scanner,
-    config: IngestConfig = DEFAULT_CONFIG,
-    language: str | None = None,
-) -> Ingested:
+def check_upload(data: bytes, filename: str, config: IngestConfig) -> tuple[str, Format]:
+    """The cheap checks that need no scan: a file that is not empty, within the size limits, of a
+    supported type whose name and content agree. Returns the safe file name and the format."""
     filename = safe_filename(filename)
     if not data:
         raise IngestError(422, "file_required", "The file is empty.")
@@ -282,21 +277,26 @@ def ingest(
     limit = config.max_office_bytes if detected in OFFICE_FORMATS else config.max_bytes
     if len(data) > limit:
         raise too_large(limit)
+    return filename, detected
 
-    if detected in OFFICE_FORMATS:
-        # Judge the container from its headers before anything inflates a member, the scanner
-        # included.
+
+def check_archives(fmt: Format, data: bytes, config: IngestConfig) -> None:
+    """Judge an Office container from its headers before anything inflates a member, the scanner
+    included."""
+    if fmt in OFFICE_FORMATS:
         try:
             check_archive(data, config.zip_budget)
         except ArchiveRejected as exc:
             raise IngestError(422, "archive_rejected", str(exc)) from exc
-    if detected == Format.PPTX:
+    if fmt == Format.PPTX:
         try:
             check_package(data, config.zip_budget)
         except ArchiveRejected as exc:
             raise IngestError(422, "active_content_rejected", str(exc)) from exc
 
-    times = {"uploaded": _now()}
+
+def scan_file(data: bytes, filename: str, scanner: Scanner) -> ScanResult:
+    """The malware scan. A flagged file or an unavailable scanner raises."""
     try:
         scan = scanner.scan(data, filename)
     except ScannerUnavailable as exc:
@@ -311,11 +311,15 @@ def ingest(
             "malware_detected",
             f"The malware scanner flagged this file ({scan.signature}). It was not stored.",
         )
-    times["scanned"] = _now()
+    return scan
 
+
+def extract_checked(fmt: Format, data: bytes, config: IngestConfig):
+    """Extract the text in the isolated child; refuse a file with no text or a state-secret
+    marking."""
     try:
         extracted = extract_isolated(
-            detected,
+            fmt,
             data,
             config.extract_limits,
             timeout_s=config.extract_timeout_s,
@@ -332,8 +336,6 @@ def ingest(
             "The file holds no extractable text. Scanned images need OCR, "
             "which is not available yet.",
         )
-    times["extracted"] = _now()
-
     marking = classified.find_marking(extracted.lines())
     if marking:
         raise IngestError(
@@ -341,33 +343,93 @@ def ingest(
             "classified_material_rejected",
             "The document carries a state-secret marking. State secrets never enter the platform.",
         )
+    return extracted
 
+
+def render_pages(
+    fmt: Format, data: bytes, extracted, config: IngestConfig
+) -> tuple[Rendered | None, list[Unit], int | None]:
+    """Draw the PDF and page images and give the units their pages. Without a render
+    configuration it draws nothing and the units keep the extractor's pages. The caller closes
+    the returned `Rendered`."""
+    units, page_count = extracted.units, extracted.page_count
+    if config.render is None:
+        return None, units, page_count
     rendered = None
-    units = extracted.units
-    page_count = extracted.page_count
-    if config.render is not None:
-        try:
-            rendered = render(detected, data, config.render)
-            units, page_count = _place_on_pages(
-                detected, units, extracted.page_count, rendered.page_count, rendered.page_texts
-            )
-        except RenderError as exc:
-            if rendered is not None:
-                rendered.close()
-            raise IngestError(exc.status, exc.code, exc.message) from exc
-        except BaseException:
-            if rendered is not None:
-                rendered.close()
-            raise
-        times["rendered"] = _now()
-
-    chunks, coverage = _chunk_with_coverage(
-        detected, units, page_count, rendered.page_texts if rendered is not None else None
-    )
-    if not chunks:
+    try:
+        rendered = render(fmt, data, config.render)
+        units, page_count = _place_on_pages(
+            fmt, units, extracted.page_count, rendered.page_count, rendered.page_texts
+        )
+    except RenderError as exc:
         if rendered is not None:
             rendered.close()
+        raise IngestError(exc.status, exc.code, exc.message) from exc
+    except BaseException:
+        if rendered is not None:
+            rendered.close()
+        raise
+    return rendered, units, page_count
+
+
+def place_units(
+    fmt: Format, extracted, page_texts: list[str] | None
+) -> tuple[list[Unit], int | None]:
+    """The units with the pages of a rendering drawn earlier (`page_texts`, in page order), for a
+    stage that resumes after the render stage. Without page texts the units keep the extractor's
+    pages."""
+    if page_texts is None:
+        return extracted.units, extracted.page_count
+    try:
+        return _place_on_pages(
+            fmt, extracted.units, extracted.page_count, len(page_texts), page_texts
+        )
+    except RenderError as exc:
+        raise IngestError(exc.status, exc.code, exc.message) from exc
+
+
+def chunk_pages(
+    fmt: Format, units: list[Unit], page_count: int | None, page_texts: list[str] | None
+) -> tuple[list[ChunkDraft], Coverage]:
+    """Chunk the placed units; a file with headings and no body text is refused."""
+    chunks, coverage = _chunk_with_coverage(fmt, units, page_count, page_texts)
+    if not chunks:
         raise IngestError(422, "no_text", "The file holds headings but no body text.")
+    return chunks, coverage
+
+
+def ingest(
+    data: bytes,
+    filename: str,
+    *,
+    scanner: Scanner,
+    config: IngestConfig = DEFAULT_CONFIG,
+    language: str | None = None,
+) -> Ingested:
+    """Every stage in one call, as before background ingestion (#254): the service runs the
+    stages one by one (`app/ingest_jobs.py`); this call serves the tests of the pipeline."""
+    filename, detected = check_upload(data, filename, config)
+    check_archives(detected, data, config)
+
+    times = {"uploaded": _now()}
+    scan = scan_file(data, filename, scanner)
+    times["scanned"] = _now()
+
+    extracted = extract_checked(detected, data, config)
+    times["extracted"] = _now()
+
+    rendered, units, page_count = render_pages(detected, data, extracted, config)
+    if rendered is not None:
+        times["rendered"] = _now()
+
+    try:
+        chunks, coverage = chunk_pages(
+            detected, units, page_count, rendered.page_texts if rendered is not None else None
+        )
+    except BaseException:
+        if rendered is not None:
+            rendered.close()
+        raise
     times["in_review"] = _now()
 
     return Ingested(

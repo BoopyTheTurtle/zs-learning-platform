@@ -51,7 +51,7 @@ def upload_file(name: str, data: bytes, doc_title: str, classification: str = "p
         data={"classification": classification, "title": doc_title},
         files={"file": (name, data)},
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     return response.json()
 
 

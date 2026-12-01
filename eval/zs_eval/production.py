@@ -220,7 +220,7 @@ class Stack:
             if version["status"] in ("withdrawn", "deleted"):
                 raise RuntimeError(f"version {version_id} is {version['status']}")
             ingestion = version.get("ingestion") or {}
-            if ingestion.get("status") == "failed" or time.monotonic() > deadline:
+            if ingestion.get("state") in ("failed", "stopped") or time.monotonic() > deadline:
                 raise RuntimeError(f"version {version_id} did not publish: {ingestion}")
             self._sleep(2)
 

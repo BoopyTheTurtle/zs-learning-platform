@@ -432,7 +432,7 @@ def post(client, data, name="modulis.pptx"):
 def test_doc01_the_upload_route_stores_a_deck_and_reports_its_slides(curator, upload_env):
     deck = make_pptx([[title("Žņaugs"), shape("Teksts")], [picture()], [title("Pārsējs")]])
     response = post(curator, deck)
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     version = response.json()["version"]
     assert (version["format"], version["page_count"], version["status"]) == ("pptx", 3, "published")
     assert version["chunk_count"] == 2
@@ -459,7 +459,7 @@ def test_doc01_the_route_accepts_a_deck_above_the_default_limit_but_not_above_th
     deck = lv_deck()
     upload_env.settings.max_upload_bytes = 1000
     upload_env.settings.max_upload_bytes_office = len(deck) + 10
-    assert post(curator, deck).status_code == 201
+    assert post(curator, deck).status_code == 202
     upload_env.settings.max_upload_bytes_office = len(deck) - 10
     response = post(curator, deck, "citsmodulis.pptx")
     assert (response.status_code, response.json()["detail"]["code"]) == (413, "file_too_large")
@@ -469,6 +469,8 @@ def test_sec01_a_deck_with_a_macro_is_refused_by_the_route_and_nothing_is_stored
     curator, upload_env
 ):
     response = post(curator, make_pptx([[title("X")]], extra=[("ppt/vbaProject.bin", b"x")]))
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "active_content_rejected"
-    assert list(upload_env.blob_dir.rglob("*")) == [] if upload_env.blob_dir.exists() else True
+    assert response.status_code == 202
+    ingestion = response.json()["version"]["ingestion"]
+    failed = next(s for s in ingestion["stages"] if s["status"] == "failed")
+    assert (failed["stage"], failed["error"]["code"]) == ("scan", "active_content_rejected")
+    assert response.json()["version"]["chunk_count"] == 0

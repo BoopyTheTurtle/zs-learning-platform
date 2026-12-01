@@ -7,6 +7,7 @@ import type { Group } from "../auth/types";
 import { useCoreGet } from "../auth/useCoreGet";
 import { DocumentAudience } from "../knowledge/Audience";
 import CoverageNote from "../knowledge/CoverageNote";
+import IngestionProgress from "../knowledge/IngestionProgress";
 import UploadForm from "../knowledge/UploadForm";
 import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
 import type { Doc, DocVersion } from "../knowledge/types";
@@ -196,7 +197,9 @@ function Versions({ documentId, onChanged }: { documentId: string; onChanged: ()
     );
   }
   // A content owner curates every document; an instructor withdraws only what they uploaded.
-  const mayWithdraw = (v: DocVersion) => v.status === "published" && (hasRole("content_owner") || v.created_by === user?.sub);
+  // A version still in the pipeline can be withdrawn too: its job stops and nothing is published (#254).
+  const open = (v: DocVersion) => v.ingestion?.state === "queued" || v.ingestion?.state === "running" || v.ingestion?.state === "failed";
+  const mayWithdraw = (v: DocVersion) => (v.status === "published" || open(v)) && (hasRole("content_owner") || v.created_by === user?.sub);
   const anyAction = versions.data.some(mayWithdraw);
   return (
     <>
@@ -230,7 +233,11 @@ function Versions({ documentId, onChanged }: { documentId: string; onChanged: ()
                   <span className="muted">
                     ({v.format.toUpperCase()}, {formatSize(v.size_bytes)})
                   </span>
-                  <CoverageNote coverage={v.coverage} />
+                  {v.ingestion && v.ingestion.state !== "done" && v.ingestion.state !== "stopped" ? (
+                    <IngestionProgress key={`${v.id}-${v.status}-${v.ingestion.state}`} version={v} onChange={(next) => next.ingestion?.state === "done" && onChanged()} />
+                  ) : (
+                    <CoverageNote coverage={v.coverage} />
+                  )}
                 </td>
                 <td className="mono">{v.chunk_count}</td>
                 <td className="nowrap">{new Date(v.created_at).toLocaleString(i18n.language)}</td>

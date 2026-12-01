@@ -4,8 +4,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.config import get_settings
+from app.audit import build_audit_sink
+from app.config import Settings, get_settings
+from app.db import get_rw_engine
 from app.embedding_store import EmbeddingTableError
+from app.gateway import HttpGateway
+from app.ingest_jobs import Processor, Worker
+from app.ingestion.blobstore import build_blob_store
+from app.ingestion.scanner import build_scanner
 from app.routes_answer import build_answer_router
 from app.routes_documents import build_router
 from app.routes_index import build_index_router
@@ -13,10 +19,32 @@ from app.routes_pages import build_pages_router
 from app.routes_review import build_review_router
 
 
+def start_worker(settings: Settings) -> Worker | None:
+    """The ingestion worker (#254), in a thread of this service. Without a database URL there is
+    nothing to claim."""
+    if not settings.ingest_worker_enabled or not settings.database_url_rw:
+        return None
+    worker = Worker(
+        Processor(
+            get_rw_engine(),
+            build_scanner(settings),
+            build_blob_store(settings),
+            HttpGateway(settings),
+            build_audit_sink(settings),
+            settings,
+        )
+    )
+    worker.start()
+    return worker
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    get_settings()  # refuse to start with unsafe settings outside dev
+    settings = get_settings()  # refuse to start with unsafe settings outside dev
+    worker = start_worker(settings)
     yield
+    if worker is not None:
+        worker.stop()
 
 
 app = FastAPI(title="knowledge", version="0.1.0", lifespan=lifespan)

@@ -30,7 +30,7 @@ def upload_pdf(pages=PAGES, title="Rikojums", classification="internal") -> dict
         data={"classification": classification, "title": title},
         files={"file": ("a.pdf", files.make_pdf(pages))},
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     return response.json()
 
 
@@ -242,7 +242,7 @@ def test_rag01_reindex_chunks_a_version_without_pages_again(index_env, name):
         data={"classification": "public", "title": "Noteikumi"},
         files={"file": (name, data)},
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     version_id = response.json()["version"]["id"]
     fresh = shape(index_env, version_id)
     as_stored_before_268(index_env, version_id)

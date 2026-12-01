@@ -52,7 +52,7 @@ def instructor(upload_env):
 def test_doc04_upload_without_a_classification_is_internal(instructor, upload_env):
     for index, value in enumerate((None, "", "   ")):
         response = upload(instructor, TXT + b"\n" * index, classification=value)
-        assert response.status_code == 201, response.text
+        assert response.status_code == 202, response.text
         assert response.json()["document"]["classification"] == "internal"
     with upload_env.engine.connect() as conn:
         levels = conn.execute(text("SELECT DISTINCT classification FROM chunks")).scalars().all()
@@ -75,7 +75,7 @@ def test_doc01_each_format_is_published_with_chunks_carrying_their_metadata(
         "txt": (TXT, "kurss.txt"),
     }[fmt]
     response = upload(instructor, data, name, classification="restricted")
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     body = response.json()
     assert body["version"]["status"] == "published"
     assert body["version"]["published_by"] == "u1"
@@ -101,11 +101,28 @@ def test_doc01_each_format_is_published_with_chunks_carrying_their_metadata(
     assert "asiņošanu" in " ".join(row.text for row in rows)
 
 
-def test_doc02_a_file_the_scanner_flags_is_rejected_and_nothing_is_stored(instructor, upload_env):
-    response = upload(instructor, files.EICAR_TEXT.encode(), "tests.txt")
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "malware_detected"
-    assert count(upload_env, "documents") == 0
+def failed_stage(response) -> tuple[str, str]:
+    """The upload is answered at once (#254); its ingestion failed at this stage with this code."""
+    assert response.status_code == 202, response.text
+    ingestion = response.json()["version"]["ingestion"]
+    assert ingestion["state"] == "failed", ingestion
+    stage = next(s for s in ingestion["stages"] if s["status"] == "failed")
+    return stage["stage"], stage["error"]["code"]
+
+
+def test_doc02_a_file_the_scanner_flags_publishes_nothing_and_its_file_is_deleted(
+    instructor, upload_env, monkeypatch
+):
+    from app import ingest_jobs
+    from app.ingestion.pipeline import IngestError
+
+    def flagged(*args, **kwargs):
+        raise IngestError(422, "malware_detected", "The malware scanner flagged this file.")
+
+    monkeypatch.setattr(ingest_jobs, "scan_file", flagged)
+    response = upload(instructor, TXT, "tests.txt")
+    assert failed_stage(response) == ("scan", "malware_detected")
+    assert response.json()["version"]["ingestion"]["retryable"] is False
     assert count(upload_env, "chunks") == 0
     assert blobs(upload_env) == []
 
@@ -125,7 +142,7 @@ def test_doc05_a_new_upload_becomes_the_next_version_and_old_ones_stay(instructo
     document_id = first["document"]["id"]
     second = add_version(instructor, document_id, TXT + b"\n\nPapildinajums.")
     third = add_version(instructor, document_id, TXT + b"\n\nVelreiz papildinajums.")
-    assert [r.status_code for r in (second, third)] == [201, 201]
+    assert [r.status_code for r in (second, third)] == [202, 202]
     assert [r.json()["version"]["version_number"] for r in (second, third)] == [2, 3]
     assert second.json()["document"]["version_count"] == 2
     listed = instructor.get(f"/v1/documents/{document_id}/versions").json()
@@ -162,7 +179,7 @@ def test_doc05_a_new_version_keeps_the_documents_classification(instructor, uplo
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "classification_mismatch"
     absent = add_version(instructor, document_id, TXT + b"x", classification=None)
-    assert absent.status_code == 201, absent.text
+    assert absent.status_code == 202, absent.text
     assert absent.json()["document"]["classification"] == "internal"
 
 
@@ -182,7 +199,7 @@ def test_doc05_two_uploads_at_once_take_different_version_numbers(upload_env):
         return add_version(client, document_id, TXT + str(n).encode()).status_code
 
     with ThreadPoolExecutor(4) as pool:
-        assert list(pool.map(go, range(4))) == [201] * 4
+        assert list(pool.map(go, range(4))) == [202] * 4
     numbers = [
         v["version_number"] for v in client.get(f"/v1/documents/{document_id}/versions").json()
     ]
@@ -207,8 +224,8 @@ def test_sec01_a_state_secret_classification_is_rejected_outright(instructor, up
 
 def test_sec01_a_state_secret_marking_in_the_text_is_rejected(instructor, upload_env):
     response = upload(instructor, b"PILNIGI SLEPENI\n\nTeksts.", "dok.txt")
-    assert response.json()["detail"]["code"] == "classified_material_rejected"
-    assert count(upload_env, "documents") == 0 and blobs(upload_env) == []
+    assert failed_stage(response) == ("extract", "classified_material_rejected")
+    assert count(upload_env, "chunks") == 0 and blobs(upload_env) == []
 
 
 def test_doc04_a_title_is_required(instructor):
@@ -291,7 +308,7 @@ def test_uploading_needs_a_token(upload_env):
 
 @pytest.mark.parametrize("role", ["instructor", "content_owner", "admin"])
 def test_uploader_roles_may_upload(upload_env, role):
-    assert upload(as_user(role)).status_code == 201
+    assert upload(as_user(role)).status_code == 202
 
 
 def test_sec01_you_cannot_upload_above_your_clearance(upload_env):
@@ -299,7 +316,7 @@ def test_sec01_you_cannot_upload_above_your_clearance(upload_env):
     response = upload(low, classification="restricted")
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "classification_above_clearance"
-    assert upload(low, classification="internal").status_code == 201
+    assert upload(low, classification="internal").status_code == 202
 
 
 def test_sec01_the_list_shows_only_documents_at_or_below_clearance(upload_env):
@@ -365,7 +382,7 @@ def test_doc01_a_chunked_body_over_the_limit_is_stopped_mid_stream(instructor, u
 def test_doc01_a_chunked_body_within_the_limit_still_works(instructor, upload_env):
     body, headers = chunked_multipart(128 * 1024)
     response = instructor.post("/v1/documents", content=body, headers=headers)
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
 
 
 def test_sec01_an_anonymous_upload_is_refused_before_the_body_is_read(upload_env):
@@ -392,7 +409,7 @@ def test_doc01_the_version_route_counts_bytes_too(instructor, upload_env):
 
 def test_doc04_control_characters_in_the_title_are_stripped(instructor, upload_env):
     response = upload(instructor, title="Žņaugs\x00 un\x07 \x1bpārsējs")
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     assert response.json()["document"]["title"] == "Žņaugs un pārsējs"
 
 
@@ -420,30 +437,27 @@ def test_a_database_value_error_is_a_422_not_a_500(instructor, upload_env, monke
 def test_doc01_a_zip_bomb_is_rejected_over_http(instructor, upload_env):
     bomb = files.minimal_docx(extra=[("word/b.bin", b"\x00" * 5_000_000)])
     response = upload(instructor, bomb, "a.docx")
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "archive_rejected"
-    assert count(upload_env, "documents") == 0
+    assert failed_stage(response) == ("scan", "archive_rejected")
+    assert count(upload_env, "chunks") == 0
 
 
 def test_doc01_a_stuck_extraction_is_a_422_over_http(instructor, upload_env, stuck_worker):
     upload_env.settings.extract_timeout_s = 0.5
     response = upload(instructor)
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "extraction_timeout"
-    assert count(upload_env, "documents") == 0 and blobs(upload_env) == []
+    assert failed_stage(response) == ("extract", "extraction_timeout")
+    assert count(upload_env, "chunks") == 0
 
 
 def test_sec01_a_marking_in_a_docx_header_is_rejected_over_http(instructor, upload_env):
     header = ("word/header1.xml", files.part(files.para("SLEPENI"), "w:hdr"))
     response = upload(instructor, files.minimal_docx(extra=[header]), "a.docx")
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "classified_material_rejected"
-    assert count(upload_env, "documents") == 0 and blobs(upload_env) == []
+    assert failed_stage(response) == ("extract", "classified_material_rejected")
+    assert count(upload_env, "chunks") == 0 and blobs(upload_env) == []
 
 
 def test_a_100k_character_token_uploads_as_bounded_chunks(instructor, upload_env):
     response = upload(instructor, b"a" * 100_000)
-    assert response.status_code == 201, response.text
+    assert response.status_code == 202, response.text
     with upload_env.engine.connect() as conn:
         biggest = conn.execute(text("SELECT max(token_estimate) FROM chunks")).scalar_one()
     assert biggest <= 800
