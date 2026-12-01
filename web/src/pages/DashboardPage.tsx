@@ -6,6 +6,7 @@ import type { Group } from "../auth/types";
 import { useCoreGet } from "../auth/useCoreGet";
 import { useCorePoll } from "../auth/useCorePoll";
 import type { CourseProgress } from "../courses/types";
+import { GroupFloorControl, LearnerLevelControl } from "../dashboard/LevelControls";
 import type { DashboardCourse, DashboardLearner, GroupDashboard, InstructorRecommendation, ModuleRef } from "../dashboard/types";
 import { displayCode, localized } from "../ui/code";
 import { Meter } from "../ui/marks";
@@ -184,6 +185,18 @@ function Board({ groupId }: { groupId: string }) {
         )}
       </section>
 
+      {board.courses.length > 0 && (
+        <section className="panel" aria-labelledby="practice-level-title">
+          <h2 id="practice-level-title">{t("dashboard.level.title")}</h2>
+          <p className="small muted">{t("dashboard.level.note")}</p>
+          <ul className="plain-list">
+            {board.courses.map((course) => (
+              <GroupFloorControl key={course.id} groupId={groupId} course={course} lang={lang} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="stack" aria-labelledby="learners-title">
         <h2 id="learners-title">{t("dashboard.learners")}</h2>
         {board.learners.length === 0 ? (
@@ -210,7 +223,10 @@ function Board({ groupId }: { groupId: string }) {
                     </td>
                     <td>
                       {board.courses.map((course) => (
-                        <CourseLine key={course.id} course={course} progress={learner.courses.find((p) => p.course_id === course.id)} lang={lang} />
+                        <span key={course.id} className="block">
+                          <CourseLine course={course} progress={learner.courses.find((p) => p.course_id === course.id)} lang={lang} />
+                          <LearnerLevelControl learnerId={learner.id} course={course} lang={lang} />
+                        </span>
                       ))}
                     </td>
                     <td className="nowrap">{t("dashboard.answersOf", { misses: learner.misses, answers: learner.answers })}</td>

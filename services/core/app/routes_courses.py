@@ -21,6 +21,7 @@ from app import (
     attempts_service,
     course_progress,
     courses_service,
+    level_service,
     practice_service,
     proposals_service,
     question_drafting,
@@ -47,6 +48,7 @@ from app.question_schemas import (
     TestPatch,
 )
 from app.routes_dashboard import instructor_scope
+from app.routes_levels import runs_of
 from app.visibility import LearnerScope, acting_learner, acting_scope, instructed_group
 
 router = APIRouter(prefix="/v1")
@@ -354,6 +356,7 @@ def post_modules_practice_attempts(
         module,
         _practice_count(body, settings),
         settings.weak_topic_misses,
+        level_service.current(conn, scope.learner_id, course.id, runs_of(settings)),
     )
     if not created:
         response.status_code = 200
@@ -381,6 +384,7 @@ def post_courses_practice_attempts(
         None,
         _practice_count(body, settings),
         settings.weak_topic_misses,
+        level_service.current(conn, scope.learner_id, course.id, runs_of(settings)),
     )
     if not created:
         response.status_code = 200
@@ -411,7 +415,10 @@ def post_test_attempts_answers(
     with engine.begin() as conn:
         attempt = attempts_service.own_attempt(conn, learner_id, attempt_id)
         feedback = attempts_service.practice_feedback_json(conn, attempt, body.question_id, lang)
-        level = practice_service.learner_level(conn, learner_id, attempt.practice_course_id)
+        # The rule reads the answer just given, so the level here is the level after it (#226).
+        level = level_service.current(
+            conn, learner_id, attempt.practice_course_id, runs_of(settings)
+        )
         return feedback | {"level": level}
 
 

@@ -81,8 +81,8 @@ export function storedLaunchLocale(): "lv" | "en" | null {
 }
 
 /**
- * The page of a launch, or null when the app has no page for it yet: practice (its page comes
- * with the practice tickets) and the content picker of a deep-linking request (#259). The target
+ * The page of a launch, or null when the app has no page for it yet: the content picker of a
+ * deep-linking request (#259). Practice opens on one module, or on the whole course. The target
  * grants nothing: the page and the server check the role as for any session.
  */
 export function targetPath(launch: LaunchContext): string | null {
@@ -97,6 +97,9 @@ export function targetPath(launch: LaunchContext): string | null {
       return `/modules/${target.module_id}/test`;
     case "final_test":
       return `/courses/${target.course_id}/final-test`;
+    case "practice":
+      if (target.module_id) return `/modules/${target.module_id}/practice`;
+      return target.course_id ? `/courses/${target.course_id}/practice` : null;
     case "assistant":
       return "/assistant";
     case "search":
