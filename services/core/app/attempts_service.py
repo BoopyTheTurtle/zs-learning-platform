@@ -33,7 +33,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine, Row, func, insert, select, text, update
 
-from app import audit, course_progress, grade_examples, lti_grades, tests_service
+from app import audit, course_progress, grade_examples, lti_grades, tests_service, xapi
 from app.ai_grading import AiGrade, FreeTextGrader, NoGrade
 from app.course_tables import learning_modules
 from app.courses_service import not_found, parse_uuid
@@ -354,6 +354,15 @@ def _close(conn: Connection, attempt: Row) -> None:
         .values(state="submitted", submitted_at=func.now())
     )
     rescore(conn, attempt)
+    if not is_practice(attempt):
+        scored = conn.execute(
+            select(
+                learning_test_attempts.c.status,
+                learning_test_attempts.c.score_percent,
+                learning_test_attempts.c.passed,
+            ).where(learning_test_attempts.c.id == attempt.id)
+        ).one()
+        xapi.attempt_submitted(conn, attempt, scored)  # the record store follows (#263)
 
 
 def _answered_ids(conn: Connection, attempt_id: UUID) -> set[UUID]:
@@ -465,6 +474,8 @@ def _store_outcome(
     )
     # The attempt before the audit log, as a human grade takes them: one lock order for both.
     rescore(conn, attempt)
+    if not is_practice(attempt):
+        xapi.grade_recorded(conn, attempt, answer.id, score, "ai", overridden=False)
     audit.append(
         conn,
         "service:core",

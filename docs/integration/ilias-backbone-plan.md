@@ -70,7 +70,7 @@ The instructor adds these items by picking from a list of our content inside ILI
 | 4 | Test results reach the gradebook, and corrections follow | #260 | No, then yes |
 | 5 | ILIAS course members are our group | #261 | No, then yes |
 | 6 | An ILIAS instance beside the platform, a setup script, and a recorded manual pass | #262 | Yes |
-| 7 | Learning events as xAPI statements | #263 | No |
+| 7 | Learning events as xAPI statements (see `xapi-setup.md`) | #263 | No |
 
 Phases 1 and 2 give a working "open from ILIAS" demo. Phases 3 to 5 make it usable in daily work. Phase 6 proves it on a real ILIAS.
 

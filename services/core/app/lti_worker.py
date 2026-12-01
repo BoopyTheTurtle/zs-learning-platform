@@ -1,5 +1,5 @@
-"""The background work of the LTI services (spec #216): scores that wait in the outbox (#260),
-and the rosters of the platform's courses (#261).
+"""The background work of the integration services (spec #216): scores that wait in the outbox
+(#260), the rosters of the platform's courses (#261), and xAPI statements (#263).
 
 Core had no background work before this. The worker is a small loop inside the core process: it
 starts with the app when a platform is registered and `CORE_LTI_WORKER_INTERVAL_S` is above 0,
@@ -25,14 +25,14 @@ import logging
 
 from sqlalchemy import Engine
 
-from app import lti_grades, lti_roster, lti_services
+from app import lti_grades, lti_roster, lti_services, xapi
 from app.config import Settings, get_settings
 from app.db import get_engine
 from app.lti_services import PlatformHttp
 
 log = logging.getLogger(__name__)
 
-KINDS = ("grades", "rosters")
+KINDS = ("grades", "rosters", "xapi")
 
 
 def run_once(
@@ -49,12 +49,16 @@ def run_once(
         done["grades"] = lti_grades.send_due(engine, settings, http)
     if "rosters" in kinds:
         done["rosters"] = lti_roster.sync_due(engine, settings, http, every=every_roster)
+    if "xapi" in kinds and xapi.enabled(settings):  # a pass without a store reports no xapi
+        done["xapi"] = xapi.send_due(engine, settings, http)
     return done
 
 
 def should_run(settings: Settings) -> bool:
-    """The loop runs only where a platform is registered and the interval is not 0."""
-    return bool(settings.lti_registrations) and settings.lti_worker_interval_s > 0
+    """The loop runs only where a platform is registered or a record store is configured, and
+    the interval is not 0."""
+    work = bool(settings.lti_registrations) or xapi.enabled(settings)
+    return work and settings.lti_worker_interval_s > 0
 
 
 async def run_forever(engine: Engine, settings: Settings, http: PlatformHttp) -> None:
