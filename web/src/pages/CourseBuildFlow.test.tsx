@@ -70,7 +70,7 @@ interface FakeCourse {
   final_test_id: null;
 }
 
-let state: { courses: FakeCourse[]; questions: Record<string, Question[]>; docs: ReturnType<typeof doc>[]; proposals: unknown[] };
+let state: { courses: FakeCourse[]; questions: Record<string, Question[]>; docs: ReturnType<typeof doc>[]; proposals: unknown[]; job?: Record<string, unknown> };
 
 function setRoles(...roles: Role[]) {
   auth.hasRole.mockImplementation((...wanted: Role[]) => wanted.some((r) => roles.includes(r)));
@@ -106,6 +106,7 @@ function installCore() {
     const asked = path.match(/^\/v1\/modules\/([^/]+)\/questions$/);
     if (asked) return state.questions[asked[1]] ?? [];
     if (path.startsWith("/v1/proposals?")) return state.proposals;
+    if (state.job && (path === "/v1/drafting-jobs/j-1" || path.endsWith("/drafting-job"))) return state.job;
     throw new ApiError(404, "not found");
   });
   auth.post.mockImplementation(async (path: string, body?: Record<string, unknown>) => {
@@ -145,7 +146,9 @@ function installCore() {
     const drafts = path.match(/^\/v1\/modules\/([^/]+)\/question-drafts$/);
     if (drafts) {
       state.questions[drafts[1]] = [question(1, drafts[1], "draft"), question(2, drafts[1], "draft")];
-      return { proposals: [{ id: "p-1" }, { id: "p-2" }], rejected: [], generation: { model: "sample-model", provider: "sample-provider", locality: "local" } };
+      const result = { proposals: [{ id: "p-1" }, { id: "p-2" }], rejected: [], generation: { model: "sample-model", provider: "sample-provider", locality: "local" } };
+      state.job = { id: "j-1", module_id: drafts[1], kind: "questions", status: "done", request: null, requested_by: "u-1", progress: null, result, error: null };
+      return { ...state.job, status: "queued", result: null };
     }
     if (path === "/v1/proposals") {
       const proposal = { id: "p-pub", kind: "course_publication", status: "draft", course_id: body!.course_id };

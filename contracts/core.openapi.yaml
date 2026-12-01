@@ -1150,8 +1150,6 @@ paths:
         "503": {$ref: "#/components/responses/DomainError"}
   /v1/modules/{module_id}/drafting-job:
     get:
-      x-status: planned
-      x-planned-by: "#242"
       summary: The module's latest drafting job (instructors and content owners)
       description: >
         Lets a page find the job again after a reload. Answers the job most recently created
@@ -1171,8 +1169,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
   /v1/drafting-jobs/{job_id}:
     get:
-      x-status: planned
-      x-planned-by: "#242"
       summary: The status of one drafting job, with its result when done (instructors and content owners)
       description: >
         The page polls this route. `status` moves from `queued` to `running` to `done` or

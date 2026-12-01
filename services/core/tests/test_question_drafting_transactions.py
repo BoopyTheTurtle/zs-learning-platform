@@ -99,10 +99,12 @@ def test_aut02_the_ai_switch_turned_off_while_the_model_works_stores_nothing(
         admin.put("/v1/admin/ai", json={"enabled": True})
 
 
-def test_aut02_a_module_deleted_while_the_model_works_answers_404(
+def test_aut02_a_module_deleted_while_the_model_works_leaves_no_job_and_no_drafts(
     instructor, module, deck_source, watched, core_engine
 ):
     watched.inside = lambda: instructor.delete(f"/v1/modules/{module['id']}")
-    response = base.draft(instructor, module)
-    assert response.status_code == 404, response.text
+    response = instructor.post(f"/v1/modules/{module['id']}/question-drafts")
+    assert response.status_code == 202, response.text
+    # The job went with its module (cascade); nothing was filed or audited.
+    assert instructor.get(f"/v1/drafting-jobs/{response.json()['id']}").status_code == 404
     assert audit_entries(core_engine, "question.draft", f"module/{module['id']}") == []
