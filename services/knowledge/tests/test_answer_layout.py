@@ -318,7 +318,7 @@ def test_ast03_the_prompt_names_no_course_and_the_audit_event_carries_its_versio
     assert "žņaug" not in repr(event.detail).lower()
 
 
-def test_sec25_the_core_sink_leaves_out_the_key_cores_contract_does_not_list(monkeypatch):
+def test_sec25_the_core_sink_carries_the_prompt_version(monkeypatch):
     sent = []
 
     def post(url, **kwargs):
@@ -329,4 +329,4 @@ def test_sec25_the_core_sink_leaves_out_the_key_cores_contract_does_not_list(mon
     settings = Settings(jwt_secret=SECRET, core_url="http://core:8001", audit_sink="core")
     detail = {"outcome": "answered", "model": "m-1", "prompt_version": "answer-quotes-2"}
     CoreAuditSink(settings).emit(AuditEvent("ai.answer", "u1", "u1", detail))
-    assert sent[0]["detail"] == {"outcome": "answered", "model": "m-1"}
+    assert sent[0]["detail"] == detail

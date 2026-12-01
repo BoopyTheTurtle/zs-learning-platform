@@ -183,6 +183,9 @@ ACCEPTED = [
     ),
     ("ai.answer", ANSWER),
     ("ai.answer", {"outcome": "refused", "reason": "off_topic"}),
+    ("ai.answer", {**ANSWER, "mode": "explanation", "prompt_version": "answer-explain-1"}),
+    ("ai.answer", {"outcome": "refused", "reason": "medic_level", "mode": "quotes"}),
+    ("document.safety_critical", {"from": True, "to": False}),
     (
         "version.upload",
         {
@@ -228,6 +231,42 @@ def test_sec25_an_answer_event_carries_model_name_and_version(db_app, core_engin
     _, rows = entries(core_engine)
     detail = rows[-1]["detail"]
     assert (detail["model"], detail["model_version"]) == ("ministral-3:3b", "dev-1")
+
+
+def test_sec25_an_answer_event_carries_its_mode_and_prompt_version(db_app, core_engine):
+    detail = {**ANSWER, "mode": "quotes", "prompt_version": "answer-quotes-2"}
+    assert post(db_app, event("ai.answer", detail)).status_code == 201
+    _, rows = entries(core_engine)
+    logged = rows[-1]["detail"]
+    assert (logged["mode"], logged["prompt_version"]) == ("quotes", "answer-quotes-2")
+
+
+def test_adr0011_a_safety_critical_change_is_recorded_with_both_positions(db_app, core_engine):
+    body = event("document.safety_critical", {"from": True, "to": False}, target=DOC)
+    assert post(db_app, body).status_code == 201
+    _, rows = entries(core_engine)
+    assert rows[-1]["action"] == "document.safety_critical"
+    assert rows[-1]["target"] == DOC
+    assert (rows[-1]["detail"]["from"], rows[-1]["detail"]["to"]) == (True, False)
+
+
+@pytest.mark.parametrize(
+    ("action", "detail"),
+    [
+        ("ai.answer", {"outcome": "answered", "mode": "summary"}),
+        ("ai.answer", {"outcome": "answered", "mode": "a free sentence"}),
+        ("ai.answer", {"outcome": "answered", "prompt_version": "a prompt with spaces"}),
+        ("ai.answer", {"outcome": "answered", "prompt_version": "x" * 101}),
+        ("document.safety_critical", {"from": "yes", "to": False}),
+        ("document.safety_critical", {"from": True, "to": 0}),
+        ("document.safety_critical", {"from": True, "to": False, "note": "legal text"}),
+        ("document.safety_critical", {"from": True, "to": False, "document_id": DOC}),
+    ],
+)
+def test_sec25_the_new_keys_take_codes_and_flags_only(db_app, core_engine, action, detail):
+    before, _ = entries(core_engine)
+    assert post(db_app, event(action, detail)).status_code == 422
+    assert entries(core_engine)[0] == before
 
 
 # --- what it refuses -------------------------------------------------------------------------
