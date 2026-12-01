@@ -187,6 +187,32 @@ def page_of(page_start: int | None, page_end: int | None, position: float) -> in
     return min(last, page_start + int(position * (last - page_start + 1)))
 
 
+def best_per_unit(conn: Connection, ranked: list[uuid.UUID], classes: list[str]) -> list[uuid.UUID]:
+    """The ranked chunks with each unit kept once, at its best window (#268). Windows of one
+    unit share a `unit_id`; a chunk with none stands for itself. The statement applies the
+    clearance filter, so a chunk the caller may not read drops out here too."""
+    rows = conn.execute(
+        text(
+            "SELECT chunk_id, version_id, unit_id FROM published_chunks"
+            " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
+        ),
+        {"ids": ranked, "classes": classes},
+    )
+    units = {row.chunk_id: (row.version_id, row.unit_id) for row in rows}
+    seen: set[tuple[uuid.UUID, str]] = set()
+    best = []
+    for cid in ranked:
+        if cid not in units:
+            continue
+        version_id, unit_id = units[cid]
+        if unit_id:
+            if (version_id, unit_id) in seen:
+                continue
+            seen.add((version_id, unit_id))
+        best.append(cid)
+    return best
+
+
 def search_passages(
     conn: Connection,
     *,
@@ -256,7 +282,8 @@ def search_passages(
             scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (RRF_K + position)
     if not scores:
         return []
-    best = sorted(scores, key=lambda cid: (-scores[cid], str(cid)))[:top_k]
+    ranked = sorted(scores, key=lambda cid: (-scores[cid], str(cid)))
+    best = best_per_unit(conn, ranked, classes)[:top_k]
 
     # Fetch the winners with the clearance filter applied again; the match flag is exact.
     match = "coalesce(tsv_folded @@ to_tsquery('simple', :tsq), false)" if tsquery else "false"

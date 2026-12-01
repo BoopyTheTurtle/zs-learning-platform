@@ -17,7 +17,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 
 from app.config import Settings
 from app.ingestion import classified
-from app.ingestion.chunker import ChunkDraft, chunk
+from app.ingestion.chunker import ChunkDraft, chunk_units, non_space
 from app.ingestion.extractors import ExtractionError, ExtractLimits, Unit
 from app.ingestion.filetype import EXTENSIONS, OFFICE_FORMATS, Format, detect_format
 from app.ingestion.isolated import ExtractionTimeout, extract_isolated
@@ -77,6 +77,36 @@ class IngestError(Exception):
         self.message = message
 
 
+# A shortfall of more than this share of the extracted characters raises the warning.
+SHORTFALL_LIMIT = 0.01
+
+
+@dataclass(frozen=True)
+class Coverage:
+    """What went in and what the index holds (DOC-10): the uploader sees the numbers, and a
+    shortfall or a page without text raises a warning. Characters are those other than
+    whitespace, so joining and splitting lines does not count as a loss."""
+
+    pages: int | None
+    sections: int
+    chars_extracted: int
+    chars_indexed: int
+    empty_pages: tuple[int, ...] = ()
+
+    @property
+    def shortfall(self) -> int:
+        return max(0, self.chars_extracted - self.chars_indexed)
+
+    @property
+    def warnings(self) -> list[str]:
+        out = []
+        if self.shortfall > SHORTFALL_LIMIT * max(1, self.chars_extracted):
+            out.append("shortfall")
+        if self.empty_pages:
+            out.append("empty_pages")
+        return out
+
+
 @dataclass
 class Ingested:
     format: Format
@@ -89,6 +119,7 @@ class Ingested:
     scan: ScanResult
     stage_times: dict[str, str] = field(default_factory=dict)  # lifecycle stage -> UTC time
     rendered: Rendered | None = None  # the PDF and page images; None when rendering is off
+    coverage: Coverage | None = None
 
     def close(self) -> None:
         """Drop the temporary page images. Safe to call twice."""
@@ -144,6 +175,19 @@ def _place_on_pages(
         return units, rendered.page_count
     texts = dict(enumerate(rendered.page_texts, start=1))
     return assign_pages(units, texts), rendered.page_count
+
+
+def _empty_pages(
+    fmt: Format, units: list[Unit], page_count: int | None, rendered: Rendered | None
+) -> tuple[int, ...]:
+    """The pages with no text. The drawn PDF knows each page's text; without it only a PDF or
+    a PPTX numbers its units, and a page none of them sits on is empty."""
+    if rendered is not None:
+        return tuple(n for n, text in enumerate(rendered.page_texts, start=1) if not text.strip())
+    if fmt in (Format.PDF, Format.PPTX) and page_count:
+        used = {unit.page for unit in units if unit.text.strip()}
+        return tuple(n for n in range(1, page_count + 1) if n not in used)
+    return ()
 
 
 def ingest(
@@ -255,7 +299,9 @@ def ingest(
             raise
         times["rendered"] = _now()
 
-    chunks = chunk(sanitize_units(units))
+    units = sanitize_units(units)
+    chunked = chunk_units(units)
+    chunks = chunked.chunks
     if not chunks:
         if rendered is not None:
             rendered.close()
@@ -273,4 +319,11 @@ def ingest(
         scan=scan,
         stage_times=times,
         rendered=rendered,
+        coverage=Coverage(
+            pages=page_count,
+            sections=chunked.units,
+            chars_extracted=sum(non_space(unit.text) for unit in units),
+            chars_indexed=sum(c.core_chars for c in chunks) + chunked.heading_chars,
+            empty_pages=_empty_pages(detected, units, page_count, rendered),
+        ),
     )

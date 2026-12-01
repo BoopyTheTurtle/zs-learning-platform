@@ -53,6 +53,18 @@ def has_version_with_hash(conn: Connection, document_id: uuid.UUID, sha256: str)
     return found is not None
 
 
+def _coverage_columns(ingested: Ingested) -> dict:
+    coverage = ingested.coverage
+    if coverage is None:
+        return {}
+    return {
+        "sections": coverage.sections,
+        "chars_extracted": coverage.chars_extracted,
+        "chars_indexed": coverage.chars_indexed,
+        "empty_pages": list(coverage.empty_pages),
+    }
+
+
 def insert_version(
     conn: Connection,
     *,
@@ -86,6 +98,7 @@ def insert_version(
             language=ingested.language,
             page_count=ingested.page_count,
             chunk_count=len(ingested.chunks),
+            **_coverage_columns(ingested),
             scanner=ingested.scan.scanner,
             blob_key=blob_key,
             stage_times=ingested.stage_times,
@@ -109,6 +122,7 @@ def insert_version(
             "classification": classification,
             "source_sha256": ingested.sha256,
             "token_estimate": draft.token_estimate,
+            "unit_id": draft.unit_id,
         }
         for draft in ingested.chunks
     ]

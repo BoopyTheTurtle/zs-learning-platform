@@ -6,6 +6,13 @@ roughly 400 to 800 tokens. A paragraph over 800 tokens splits on sentences. When
 more than one chunk, each new chunk repeats the last 10% of the one before, so a fact that
 straddles the cut stays whole in at least one chunk.
 
+A numbered unit of a regulation or standard (`app/ingestion/units.py`: pants, punkts, pārejas
+noteikumi, pielikums, decimal sections, annexes) closes the chunk the same way, and its number and
+title join the heading path. A unit that fits is one chunk. A longer unit splits into windows with
+overlap, all with the same path (so each carries the head in its index text) and the same
+`unit_id`. Each chunk counts the characters it adds (`core_chars`), so the characters indexed can
+be compared with the characters extracted.
+
 Token counts are estimates (`text.estimate_tokens`); no tokenizer is loaded. A short section
 yields a short chunk, because mixing two headings in one chunk would give it a wrong path.
 """
@@ -15,6 +22,7 @@ from dataclasses import dataclass
 
 from app.ingestion.extractors import Unit
 from app.ingestion.text import CHARS_PER_TOKEN, estimate_tokens
+from app.ingestion.units import RANK_SUB, UnitStart, heading_id, prepare, unit_start
 
 MIN_TOKENS = 400
 TARGET_TOKENS = 600
@@ -33,6 +41,12 @@ class ChunkDraft:
     section_index: int  # 1-based count of sections; text before the first heading is section 1
     heading_path: tuple[str, ...]
     token_estimate: int
+    # The unit the chunk belongs to: the ids of the headings above it and of the numbered units
+    # inside them, joined by "/". Every window of one unit has the same id.
+    unit_id: str = ""
+    # Characters other than whitespace that this chunk holds and the one before it does not:
+    # the text without the overlap. Their sum is the coverage count.
+    core_chars: int = 0
 
 
 def _split_words(text: str, max_chars: int) -> list[str]:
@@ -97,18 +111,49 @@ def overlap_tail(text: str, tokens: int) -> str:
     return tail[space + 1 :] if space >= 0 else ""
 
 
+def non_space(text: str) -> int:
+    """Characters other than whitespace: the measure of coverage, which whitespace handling
+    (joining lines, splitting on spaces) leaves alone."""
+    return sum(1 for ch in text if not ch.isspace())
+
+
+@dataclass(frozen=True)
+class Chunked:
+    chunks: list[ChunkDraft]
+    heading_chars: int  # non-space characters of headings that sit in some chunk's path
+    units: int  # numbered units and sections found
+
+
 def chunk(units: list[Unit]) -> list[ChunkDraft]:
+    return chunk_units(units).chunks
+
+
+def chunk_units(units: list[Unit]) -> Chunked:
+    units, points = prepare(units)
     chunks: list[ChunkDraft] = []
-    path: list[tuple[int, str]] = []  # (level, title) of the headings above the current text
+    # (level, title, id, index of the heading unit) of the headings above the current text
+    path: list[tuple[int, str, str, int]] = []
+    stack: list[tuple[int, UnitStart]] = []  # numbered units inside the current heading
+    covered: set[int] = set()  # headings that some chunk's path shows
+    seen: set[str] = set()  # unit ids met, to count them
     headings = 0  # headings seen so far
     preamble = False  # text came before the first heading
     pieces: list[tuple[str, int | None]] = []  # (text, page) of the chunk being built
     fresh = False  # the chunk holds text not already in the previous chunk
     tokens = 0
+    core = 0  # non-space characters added since the last chunk
+
+    def unit_id() -> str:
+        parts = [entry[2] for entry in path] + [start.id for _, start in stack]
+        return "/".join(parts) or "preamble"
 
     def emit() -> str:
+        nonlocal core
         text = "\n\n".join(piece for piece, _ in pieces)
         pages = [page for _, page in pieces if page is not None]
+        covered.update(entry[3] for entry in path)
+        current = unit_id()
+        seen.add(current)
         chunks.append(
             ChunkDraft(
                 ordinal=len(chunks),
@@ -116,10 +161,14 @@ def chunk(units: list[Unit]) -> list[ChunkDraft]:
                 page_start=min(pages) if pages else None,
                 page_end=max(pages) if pages else None,
                 section_index=max(1, headings + (1 if preamble else 0)),
-                heading_path=tuple(title for _, title in path),
+                heading_path=tuple(entry[1] for entry in path)
+                + tuple(start.label for _, start in stack),
                 token_estimate=estimate_tokens(text),
+                unit_id=current,
+                core_chars=core,
             )
         )
+        core = 0
         return text
 
     def close_section() -> None:
@@ -136,15 +185,28 @@ def chunk(units: list[Unit]) -> list[ChunkDraft]:
         pieces = [(tail, page)] if tail else []
         fresh, tokens = False, estimate_tokens(tail) if tail else 0
 
-    for unit in units:
+    heading_chars: dict[int, int] = {}
+    for number, unit in enumerate(units):
         if unit.kind == "heading":
             close_section()
+            stack.clear()
             while path and path[-1][0] >= unit.level:
                 path.pop()
-            path.append((unit.level, unit.text))
+            path.append((unit.level, unit.text, heading_id(unit.text), number))
+            heading_chars[number] = non_space(unit.text)
             headings += 1
             continue
         preamble = preamble or headings == 0
+        start = unit_start(unit.text, points=points)
+        if start is not None and start.rank == RANK_SUB:
+            # An apakšpunkts stays in its point. It is the preferred place to cut a long one.
+            if fresh and tokens >= MIN_TOKENS:
+                close_for_size()
+        elif start is not None:
+            close_section()
+            while stack and stack[-1][0] >= start.rank:
+                stack.pop()
+            stack.append((start.rank, start))
         for piece in split_long(unit.text):
             size = estimate_tokens(piece)
             while pieces and (
@@ -157,6 +219,11 @@ def chunk(units: list[Unit]) -> list[ChunkDraft]:
                     pieces, tokens = [], 0
             pieces.append((piece, unit.page))
             tokens += size
+            core += non_space(piece)
             fresh = True
     close_section()
-    return chunks
+    return Chunked(
+        chunks=chunks,
+        heading_chars=sum(size for number, size in heading_chars.items() if number in covered),
+        units=len(seen),
+    )
