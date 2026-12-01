@@ -1193,8 +1193,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
   /v1/modules/{module_id}/summary-drafts:
     post:
-      x-status: planned
-      x-planned-by: "#243"
       summary: Ask the AI to draft the module's summary and key terms (instructors and content owners)
       description: >
         Study material beyond the slides (AUT-03). Core reads the page text of the module's
@@ -1243,8 +1241,6 @@ paths:
         "503": {$ref: "#/components/responses/DomainError"}
   /v1/modules/{module_id}/summary:
     get:
-      x-status: planned
-      x-planned-by: "#243"
       summary: The module's approved summary and key terms, in the requested language
       description: >
         The study material a learner sees on the module page. It holds the approved summary
@@ -1266,8 +1262,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/module-summaries/{summary_id}:
     patch:
-      x-status: planned
-      x-planned-by: "#243"
       summary: Edit a module summary (instructors and content owners)
       description: >
         Replaces the sentences, the terms, or both. The validator of the draft route applies
@@ -1297,8 +1291,6 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/module-summaries/{summary_id}/withdraw:
     post:
-      x-status: planned
-      x-planned-by: "#243"
       summary: Pull an approved summary back to draft without changing it (content owners only)
       description: >
         The summary leaves the module page at once and returns only through a new approval.

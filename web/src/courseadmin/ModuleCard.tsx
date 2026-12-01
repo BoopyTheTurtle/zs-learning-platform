@@ -10,6 +10,7 @@ import ModuleEditor from "./ModuleEditor";
 import type { ModuleManage } from "./ModuleEditor";
 import ModuleQuestions from "./ModuleQuestions";
 import ModuleTestSettings from "./ModuleTestSettings";
+import SummaryPanel from "./SummaryPanel";
 import NewQuestionForm from "./NewQuestionForm";
 import DraftResult from "./DraftResult";
 import DraftSteerForm from "./DraftSteerForm";
@@ -140,6 +141,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
           {t("courseAdmin.questions.created")}
         </p>
       )}
+      {canAuthor && <SummaryPanel module={module} canDecide={showQueueLink} />}
       {canSetTest && <ModuleTestSettings module={module} />}
 
       {job?.status === "done" && job.result && <DraftResult result={job.result} />}

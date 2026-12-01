@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     question_prompt_version: str = (
         "v5"  # the newest; a test keeps it equal to question_prompts.NEWEST
     )
+    # AI summary and key terms of a module (#243, AUT-03). The prompt version is a setting; the
+    # model and provider are the gateway's.
+    summary_prompt_version: str = "v1"
     # A reasoning model spends part of the budget on thinking before the answer; 4096 ran out on a
     # module of eight questions. The gateway's own ceiling (GATEWAY_MAX_TOKENS_PER_REQUEST) must be
     # at least this.

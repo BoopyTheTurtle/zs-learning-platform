@@ -75,3 +75,11 @@ export interface Counts {
   draft: number;
   approved: number;
 }
+
+/** `SummaryDraftResult` of the contract: POST /v1/modules/{id}/summary-drafts (#243). */
+export interface SummaryDraftResult {
+  proposal: Proposal | null;
+  rejected: { item: "sentence" | "term"; code: string; page: number | null; text: string | null }[];
+  pages_sent: PageRange[];
+  generation: GenerationInfo;
+}

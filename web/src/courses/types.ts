@@ -112,3 +112,12 @@ export interface CourseProgress {
   modules_total: number;
   rule_complete: boolean;
 }
+
+/** `ModuleSummaryView`: the approved summary and key terms of a module, in the asked language (#243). */
+export interface ModuleSummaryView {
+  module_id: string;
+  version: number;
+  approved_at: string;
+  sentences: { text: string | null; quote: string; source: { page: number } }[];
+  terms: { term: string; definition: string | null; quote: string; source: { page: number } }[];
+}

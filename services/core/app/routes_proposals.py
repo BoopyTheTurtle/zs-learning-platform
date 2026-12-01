@@ -14,8 +14,9 @@ from sqlalchemy import Connection
 
 from app import proposals_service
 from app.course_schemas import Strict
+from app.deck_client import DeckSource, get_deck_source
 from app.deps import get_conn
-from app.identity import Principal, require_roles
+from app.identity import Principal, bearer_token, require_roles
 
 router = APIRouter(prefix="/v1", tags=["proposals"])
 
@@ -47,7 +48,7 @@ class ProposalDecision(Strict):
 def list_proposals(
     _: Annotated[Principal, Depends(require_roles(*DECIDERS))],
     conn: Conn,
-    kind: Literal["question", "course_publication"] | None = None,
+    kind: Literal["question", "course_publication", "module_summary"] | None = None,
     status: Literal["draft", "approved", "rejected"] = "draft",
     course_id: UUID | None = None,
     module_id: UUID | None = None,
@@ -76,9 +77,13 @@ def approve_proposal(
     proposal_id: str,
     principal: Annotated[Principal, Depends(require_roles(*APPROVERS))],
     conn: Conn,
+    token: Annotated[str, Depends(bearer_token)],
+    deck_source: Annotated[DeckSource, Depends(get_deck_source)],
     body: ProposalDecision | None = None,
 ):
-    return proposals_service.approve(conn, principal, proposal_id, body.note if body else None)
+    return proposals_service.approve(
+        conn, principal, proposal_id, body.note if body else None, token, deck_source
+    )
 
 
 @router.post("/proposals/{proposal_id}/reject")

@@ -495,6 +495,11 @@
       "awaitingReview": "Daļa atbilžu gaida cilvēka vērtējumu.",
       "take": "Kārtot testu",
       "again": "Kārtot testu vēlreiz"
+    },
+    "summary": {
+      "title": "Kopsavilkums",
+      "terms": "Galvenie jēdzieni",
+      "slide": "{{page}}. slaids"
     }
   },
   "moduleTest": {
@@ -1081,6 +1086,31 @@
         "hasAttempts": "Testu nevar dzēst: kāds audzēknis to jau ir kārtojis. Jūs varat mainīt tā sastāvu.",
         "invalid": "Testu nevar saglabāt ar šādu sastāvu. Izvēlieties apstiprinātus šī kursa jautājumus."
       }
+    },
+    "summary": {
+      "title": "Kopsavilkums un galvenie jēdzieni",
+      "help": "MI sagatavo kopsavilkumu un jēdzienus no moduļa slaidiem; katram teikumam un jēdzienam ir citāts un slaids. Apmācāmie to redz tikai pēc satura īpašnieka apstiprinājuma.",
+      "ask": "Sagatavot kopsavilkumu",
+      "drafting": "MI lasa moduli…",
+      "none": "Nekas neizturēja pārbaudi ({{count}} noraidīti); nekas netika saglabāts.",
+      "rejected_one": "{{count}} noraidīts",
+      "rejected_other": "{{count}} noraidīti",
+      "reason": {
+        "source_page_missing": "Lapas nav",
+        "quote_not_found": "Citāta lapā nav",
+        "page_out_of_range": "Lapa ārpus moduļa",
+        "model_text_not_allowed": "Modeļa teksts drošības kursā nav atļauts",
+        "malformed": "Nederīgs ieraksts"
+      },
+      "page": "{{page}}. slaids",
+      "draftLabel": "Kopsavilkuma melnraksts",
+      "draftBadge": "Melnraksts, gaida apstiprinājumu",
+      "sentence": "{{n}}. teikums",
+      "approve": "Apstiprināt",
+      "edit": "Labot",
+      "save": "Saglabāt",
+      "discard": "Atmest",
+      "approved": "Kopsavilkums apstiprināts; apmācāmie to redz moduļa lapā."
     }
   },
   "reviews": {
