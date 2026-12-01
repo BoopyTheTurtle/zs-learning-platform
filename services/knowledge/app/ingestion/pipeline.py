@@ -157,7 +157,8 @@ def _place_on_pages(
     fmt: Format,
     units: list[Unit],
     native_pages: int | None,
-    rendered: Rendered,
+    rendered_pages: int,
+    page_texts: list[str],
 ) -> tuple[list[Unit], int]:
     """The units with the rendered PDF's page numbers, and the page count.
 
@@ -165,29 +166,88 @@ def _place_on_pages(
     pages must match that count, or a citation would show the wrong page. DOCX, TXT, and HTML
     have no pages of their own, so the rendered PDF's text says where each unit lands."""
     if fmt in (Format.PDF, Format.PPTX):
-        if native_pages != rendered.page_count:
+        if native_pages != rendered_pages:
             what = "slides" if fmt == Format.PPTX else "pages"
             raise RenderError(
                 "render_page_mismatch",
-                f"The file has {native_pages} {what}, but {rendered.page_count} were drawn. "
+                f"The file has {native_pages} {what}, but {rendered_pages} were drawn. "
                 "Upload it as a PDF.",
             )
-        return units, rendered.page_count
-    texts = dict(enumerate(rendered.page_texts, start=1))
-    return assign_pages(units, texts), rendered.page_count
+        return units, rendered_pages
+    return assign_pages(units, dict(enumerate(page_texts, start=1))), rendered_pages
 
 
 def _empty_pages(
-    fmt: Format, units: list[Unit], page_count: int | None, rendered: Rendered | None
+    fmt: Format, units: list[Unit], page_count: int | None, page_texts: list[str] | None
 ) -> tuple[int, ...]:
     """The pages with no text. The drawn PDF knows each page's text; without it only a PDF or
     a PPTX numbers its units, and a page none of them sits on is empty."""
-    if rendered is not None:
-        return tuple(n for n, text in enumerate(rendered.page_texts, start=1) if not text.strip())
+    if page_texts is not None:
+        return tuple(n for n, text in enumerate(page_texts, start=1) if not text.strip())
     if fmt in (Format.PDF, Format.PPTX) and page_count:
         used = {unit.page for unit in units if unit.text.strip()}
         return tuple(n for n in range(1, page_count + 1) if n not in used)
     return ()
+
+
+def _chunk_with_coverage(
+    fmt: Format, units: list[Unit], page_count: int | None, page_texts: list[str] | None
+) -> tuple[list[ChunkDraft], Coverage]:
+    """Chunk the units and count what went in and what the index holds."""
+    units = sanitize_units(units)
+    chunked = chunk_units(units)
+    coverage = Coverage(
+        pages=page_count,
+        sections=chunked.units,
+        chars_extracted=sum(non_space(unit.text) for unit in units),
+        chars_indexed=sum(c.core_chars for c in chunked.chunks) + chunked.heading_chars,
+        empty_pages=_empty_pages(fmt, units, page_count, page_texts),
+    )
+    return chunked.chunks, coverage
+
+
+@dataclass(frozen=True)
+class Rechunked:
+    chunks: list[ChunkDraft]
+    coverage: Coverage
+
+
+def rechunk(
+    fmt: Format,
+    data: bytes,
+    *,
+    config: IngestConfig = DEFAULT_CONFIG,
+    page_texts: list[str] | None = None,
+) -> Rechunked:
+    """Chunk a stored, already scanned original again with the current chunker (#312).
+
+    The scan, the archive guards, and the state-secret check ran when the file was uploaded;
+    the extractor still runs in its isolated child. `page_texts` is the text of each page of the
+    stored PDF, in order; with it the units get the rendered pages as they did at upload."""
+    try:
+        extracted = extract_isolated(
+            fmt,
+            data,
+            config.extract_limits,
+            timeout_s=config.extract_timeout_s,
+            memory_mb=config.extract_memory_mb,
+        )
+    except ExtractionTimeout as exc:
+        raise IngestError(422, "extraction_timeout", str(exc)) from exc
+    except ExtractionError as exc:
+        raise IngestError(422, "extraction_failed", str(exc)) from exc
+    if not extracted.has_text:
+        raise IngestError(422, "no_text", "The file holds no extractable text.")
+    units, page_count = extracted.units, extracted.page_count
+    if page_texts is not None:
+        try:
+            units, page_count = _place_on_pages(fmt, units, page_count, len(page_texts), page_texts)
+        except RenderError as exc:
+            raise IngestError(exc.status, exc.code, exc.message) from exc
+    chunks, coverage = _chunk_with_coverage(fmt, units, page_count, page_texts)
+    if not chunks:
+        raise IngestError(422, "no_text", "The file holds headings but no body text.")
+    return Rechunked(chunks, coverage)
 
 
 def ingest(
@@ -288,7 +348,9 @@ def ingest(
     if config.render is not None:
         try:
             rendered = render(detected, data, config.render)
-            units, page_count = _place_on_pages(detected, units, extracted.page_count, rendered)
+            units, page_count = _place_on_pages(
+                detected, units, extracted.page_count, rendered.page_count, rendered.page_texts
+            )
         except RenderError as exc:
             if rendered is not None:
                 rendered.close()
@@ -299,9 +361,9 @@ def ingest(
             raise
         times["rendered"] = _now()
 
-    units = sanitize_units(units)
-    chunked = chunk_units(units)
-    chunks = chunked.chunks
+    chunks, coverage = _chunk_with_coverage(
+        detected, units, page_count, rendered.page_texts if rendered is not None else None
+    )
     if not chunks:
         if rendered is not None:
             rendered.close()
@@ -319,11 +381,5 @@ def ingest(
         scan=scan,
         stage_times=times,
         rendered=rendered,
-        coverage=Coverage(
-            pages=page_count,
-            sections=chunked.units,
-            chars_extracted=sum(non_space(unit.text) for unit in units),
-            chars_indexed=sum(c.core_chars for c in chunks) + chunked.heading_chars,
-            empty_pages=_empty_pages(detected, units, page_count, rendered),
-        ),
+        coverage=coverage,
     )

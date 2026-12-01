@@ -306,6 +306,23 @@ describe("an instructor builds a course from an uploaded document (CNT-01)", () 
     expect(auth.post).toHaveBeenCalledWith("/v1/proposals", { kind: "course_publication", course_id: COURSE });
   });
 
+  it("DOC-10 shows the coverage of the new version in the upload result", async () => {
+    const user = userEvent.setup();
+    const original = auth.knowledge.getMockImplementation()!;
+    auth.knowledge.mockImplementation(async (path: string, init?: RequestInit) => {
+      const result = (await original(path, init)) as { version?: object };
+      if (path === "/v1/documents" && init?.method === "POST") {
+        const coverage = { sections: 9, chars_extracted: 4000, chars_indexed: 4000, empty_pages: [4], warnings: ["empty_pages"] };
+        return { ...result, version: { ...result.version, coverage } };
+      }
+      return result;
+    });
+    app("/documents/upload");
+    await upload(user);
+    expect(await screen.findByText(/atrastas 9 sadaļas/)).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/1 lapa bez teksta \(lapa 4\)/);
+  });
+
   it("CNT-01 offers a module in an existing course after an upload", async () => {
     const user = userEvent.setup();
     seedCourse([]);

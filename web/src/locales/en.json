@@ -198,6 +198,13 @@
       }
     }
   },
+  "coverage": {
+    "none": "Coverage not counted. A version uploaded before the count is counted when the reindex command chunks it again.",
+    "summary": "Coverage: {{sections}} sections found; {{extracted}} characters extracted, {{indexed}} indexed.",
+    "shortfall": "The index lacks {{missing}} of {{extracted}} extracted characters. Part of the text is not searchable; check the file.",
+    "emptyPages_one": "{{count}} page has no text (page {{pages}}). A scan or a picture may hold it; nothing from there is searchable.",
+    "emptyPages_other": "{{count}} pages have no text (pages {{pages}}). A scan or a picture may hold them; nothing from there is searchable."
+  },
   "upload": {
     "heading": "Upload a document",
     "intro": "After upload the document is checked and split into chunks. When the checks pass, it is published and searchable at once.",

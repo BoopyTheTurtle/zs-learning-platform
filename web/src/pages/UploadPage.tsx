@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import CoverageNote from "../knowledge/CoverageNote";
 import UploadForm from "../knowledge/UploadForm";
 import type { UploadResult } from "../knowledge/types";
 
@@ -32,6 +33,7 @@ export default function UploadPage() {
                 {t("upload.toList")}
               </Link>
             </p>
+            <CoverageNote coverage={done.version.coverage} />
             {published && hasRole("instructor") && (
               <>
                 <p>{t("upload.next")}</p>

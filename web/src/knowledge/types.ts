@@ -16,6 +16,15 @@ export type VersionStatus =
   | "rejected"
   | "deleted";
 
+/** What a version's ingestion counted (DOC-10). Null or absent for a version stored before #268. */
+export interface Coverage {
+  sections: number;
+  chars_extracted: number;
+  chars_indexed: number;
+  empty_pages: number[];
+  warnings: ("shortfall" | "empty_pages")[];
+}
+
 export interface DocVersion {
   id: string;
   document_id: string;
@@ -38,6 +47,7 @@ export interface DocVersion {
   rejected_at: string | null;
   rejected_by: string | null;
   reject_reason: string | null;
+  coverage?: Coverage | null;
 }
 
 export interface Doc {

@@ -192,6 +192,7 @@ function versionOf(doc: SampleDoc): DocVersion {
     rejected_at: null,
     rejected_by: null,
     reject_reason: null,
+    coverage: { sections: doc.pages.length, chars_extracted: 900 * doc.pages.length, chars_indexed: 900 * doc.pages.length, empty_pages: [], warnings: [] },
   };
 }
 

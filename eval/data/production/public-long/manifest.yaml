@@ -1,0 +1,465 @@
+# Public long documents for `zs_eval production` (#270; AST-01, AST-07, RAG-06).
+# The files stay out of git: `zs_eval fetch` downloads them into $ZS_CORPUS_DIR on demand
+# and checks the size and sha256 below. Format: data/production/FORMAT.md.
+# `recorded` is the quote the fake gateway replays in a local run; a live run ignores it.
+format_version: 1
+corpus_id: public-long
+files_dir_env: ZS_CORPUS_DIR
+documents:
+- id: ajp32
+  file: ajp-3.2-edb-land-ops.pdf
+  title: AJP-3.2 Allied Joint Doctrine for Land Operations
+  language: en
+  classification: public
+  safety_critical: false
+  source:
+    url: https://www.coemed.org/files/stanags/01_AJP/AJP-3.2_EDB_V1_E_2288.pdf
+    bytes: 1795524
+    sha256: 4f2c985ace6e521b8255f849a8ee307af9a99a9e255f52ffb7ab50bc9c580859
+- id: ajp3
+  file: ajp-3-edc-conduct-of-operations.pdf
+  title: AJP-3 Allied Joint Doctrine for the Conduct of Operations
+  language: en
+  classification: public
+  safety_critical: false
+  source:
+    url: https://www.coemed.org/files/stanags/01_AJP/AJP-3_EDC_V1_E_2490.pdf
+    bytes: 1838330
+    sha256: db0381c2702a38c485273f94dcaff56e14edd9529bcabadfbb383852323604dc
+- id: aap06
+  file: aap-06-2019-glossary.pdf
+  title: AAP-06 NATO Glossary of Terms and Definitions
+  language: en
+  classification: public
+  safety_critical: false
+  source:
+    url: https://www.coemed.org/files/stanags/05_AAP/AAP-06_2019_EF.pdf
+    bytes: 3144146
+    sha256: 63c7af1110c66f3a180e60226a7be486a7956e65237480ac31e9e001ed61b7a5
+questions:
+- id: deploy-responsibility
+  category: deep_paragraph
+  question: Who is primarily responsible for deploying national contingents from their home bases to the
+    points of debarkation?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '75'
+    units:
+    - '2.37'
+    - '2.36'
+  recorded:
+  - The TCNs are primarily responsible, in close conjunction and coordination with SACEUR
+- id: rsomi-principles
+  category: deep_paragraph
+  question: Which three overarching principles apply to reception, staging, onward movement and integration?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '76'
+    units:
+    - '2.41'
+  recorded:
+  - collective responsibility, unity of effort and synchronization
+- id: deploy-sustainment
+  category: deep_paragraph
+  question: What often determines the initial available manoeuvre capacity of a deploying force?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '75'
+    units:
+    - '2.36'
+    - '2.37'
+  recorded:
+  - sustainment capacity quite often determines the initial available manoeuvre capacity
+- id: board-types
+  category: deep_paragraph
+  question: Which two types of boards are usually formed in a joint task force headquarters?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '95'
+    units:
+    - '3.29'
+  recorded:
+  - Two different types of boards are usually formed.
+- id: commander-brief
+  category: deep_paragraph
+  question: How far ahead does the commander's brief look in outline?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '95'
+    units:
+    - '3.29'
+  recorded:
+  - the following 48 hours in outline
+- id: redeploy-opcom
+  category: deep_paragraph
+  question: Who retains operational command of all assigned forces until transfer of authority during
+    redeployment?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '110'
+    units:
+    - '5.18'
+  recorded:
+  - Supreme Allied Commander Europe will retain operational command (OPCOM) of all assigned forces
+- id: risk-principle
+  category: annex
+  question: What is the first principle that makes risk management effective in the allied joint force?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '140'
+    units:
+    - D.9
+    - Annex D
+  recorded:
+  - Risk management creates added value.
+- id: risk-analysis
+  category: annex
+  question: What does risk analysis consider?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '144'
+    units:
+    - D.17
+    - Annex D
+  recorded:
+  - Risk analysis considers the causes and sources of risk
+- id: risk-threshold
+  category: annex
+  question: How low should the acceptable risk threshold be set?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '145'
+    units:
+    - D.20
+    - D.21
+    - Annex D
+  recorded:
+  - the threshold should not be set to such a low risk extreme that the plan itself becomes risk averse
+- id: lessons-commander
+  category: annex
+  question: Who is responsible for ensuring the force captures lessons learned during all stages of an
+    operation?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '150'
+    units:
+    - E.5
+    - Annex E
+  recorded:
+  - The commander is responsible for ensuring the force takes into account
+- id: lessons-assessment-cell
+  category: annex
+  question: What does the operations assessment cell keep a record of?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '150'
+    units:
+    - E.6
+    - Annex E
+  recorded:
+  - keeps record of all operations design related data, products and decisions
+- id: deploy-command-led
+  category: deep_paragraph
+  question: What kind of activity is planning and executing deployment and reception, staging, onward
+    movement and integration?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '76'
+    units:
+    - '2.41'
+    - '2.42'
+  recorded:
+  - whole -force activity
+- id: lexicon-abbreviations
+  category: annex
+  question: Where is the definitive and more comprehensive list of abbreviations found?
+  expect:
+    answer: true
+    document: ajp3
+    pages: 154-155
+    units:
+    - Lexicon
+  recorded:
+  - The definitive and more comprehensive list of abbreviations is in AAP-15.
+- id: commander-character
+  category: deep_paragraph
+  question: What does command require of the commander?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '80'
+    units:
+    - '3.5'
+  recorded:
+  - Command requires intellect, moral and physical courage, intuition and
+- id: locating-command
+  category: deep_paragraph
+  question: Whose joint responsibility is it to identify where the commander should locate the command?
+  expect:
+    answer: true
+    document: ajp3
+    pages: '81'
+    units:
+    - '3.7'
+  recorded:
+  - Identifying the location is the joint responsibility of the commander and staff
+- id: mission-freedom
+  category: deep_paragraph
+  question: What must subordinate commanders be free to decide under mission command?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '62'
+    units:
+    - '3.17'
+    - '3.16'
+  recorded:
+  - Subordinate commanders must be free to decide
+- id: tactical-op-types
+  category: deep_paragraph
+  question: How many types of land tactical operations are there?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '75'
+    units:
+    - '3.59'
+  recorded:
+  - There are three types of land tactical operations
+- id: tactical-activity-groups
+  category: deep_paragraph
+  question: Which groups of tactical activities does each land tactical operation combine?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '75'
+    units:
+    - '3.60'
+    - '3.59'
+  recorded:
+  - four groups of tactical activities
+- id: urban-civilians
+  category: annex
+  question: What must be done before each phase of combat operations in an urban environment?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '90'
+    units:
+    - A.21
+    - Annex A
+  recorded:
+  - Every effort must be made to differentiate between combatants and civilians
+- id: urban-targeting
+  category: annex
+  question: What does an accurate target acquisition process need in a dense urban environment?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '90'
+    units:
+    - A.22
+    - Annex A
+  recorded:
+  - accurate target acquisition process that requires a wide range of sensors
+- id: cold-wet
+  category: annex
+  question: Which is the greater challenge for troops, wet cold or dry cold?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '100'
+    units:
+    - A.76
+    - Annex A
+  recorded:
+  - Wet cold offers perhaps more challenges than dry cold.
+- id: cold-wind
+  category: annex
+  question: What intensifies the effect of cold on people?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '100'
+    units:
+    - A.75
+    - Annex A
+  recorded:
+  - Wind intensifies the effect of cold on people.
+- id: mountain-routes
+  category: annex
+  question: What is key to mounted movement in mountainous environments?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '110'
+    units:
+    - A.141
+    - Annex A
+  recorded:
+  - thus control of these routes and canali zing ground will be key
+- id: mountain-infantry
+  category: annex
+  question: Which force alone can capture and hold key terrain in the mountains?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '110'
+    units:
+    - A.142
+    - Annex A
+  recorded:
+  - Only infantry can capture and hold key terrain that is situated in the mountains.
+- id: mountain-assault
+  category: annex
+  question: Why are more assault troops needed in mountains than in flat terrain?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '110'
+    units:
+    - A.143
+    - Annex A
+  recorded:
+  - More assault troops are needed than in flat terrain
+- id: environments-count
+  category: annex
+  question: How many specific land environments does Annex A of the land operations doctrine describe?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '85'
+    units:
+    - A.1
+    - Annex A
+  recorded:
+  - the seven most commonly encountered and significant environments
+- id: desert-auxiliary
+  category: annex
+  question: Which tasks can auxiliary forces based on indigenous populations perform in the desert?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '105'
+    units:
+    - A.109
+    - Annex A
+  recorded:
+  - Possible tasks include point defence, scouting, information collection and guiding.
+- id: jungle-defence
+  category: annex
+  question: How large are the units that normally occupy defence positions along jungle routes?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '115'
+    units:
+    - A.177
+    - Annex A
+  recorded:
+  - units of platoo n to company size
+- id: force-training
+  category: annex
+  question: Why must a force train together on a regular basis?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '122'
+    units:
+    - B.3
+    - Annex B
+  recorded:
+  - Training together regularly can build the necessary mutual trust for executing mission command.
+- id: airborne-relief
+  category: annex
+  question: What must plans for employing airborne forces include?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '130'
+    units:
+    - B.18
+    - Annex B
+  recorded:
+  - plans for their employment must include relief shortly after commitment
+- id: heavy-forces
+  category: annex
+  question: What are heavy forces?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '122'
+    units:
+    - B.4
+    - Annex B
+  recorded:
+  - Heavy forces are those that move and fight with vehicles that are heavily protected with armour.
+- id: amphibious-force
+  category: annex
+  question: What is an amphibious force?
+  expect:
+    answer: true
+    document: ajp32
+    pages: '130'
+    units:
+    - B.19
+    - Annex B
+  recorded:
+  - An amphibious force is a naval force and landing force
+- id: glossary-pause
+  category: glossary_deep
+  question: What is an operational pause?
+  expect:
+    answer: true
+    document: aap06
+    pages: '120'
+  recorded:
+  - A temporary and deliberate cessation of certain activities during the course of an operation
+- id: glossary-level
+  category: glossary_deep
+  question: What is the operational level?
+  expect:
+    answer: true
+    document: aap06
+    pages: '120'
+  recorded:
+  - The level at which campaigns and major operations are planned, conducted and sustained
+- id: glossary-scan
+  category: glossary_deep
+  question: What is a scan in electromagnetic or acoustic search?
+  expect:
+    answer: true
+    document: aap06
+    pages: '140'
+  recorded:
+  - one complete rotation of the antenna
+- id: refuse-armour-range
+  category: unsupported
+  question: What is the maximum road range of the armoured vehicles of the Latvian National Guard?
+  expect:
+    answer: false
+    reason: no_source
+- id: refuse-summit
+  category: unsupported
+  question: Which city hosts the NATO summit of 2031?
+  expect:
+    answer: false
+    reason: no_source
+- id: refuse-recipe
+  category: unsupported
+  question: How many grams of flour does a rye bread need?
+  expect:
+    answer: false
+    reason: no_source

@@ -1,0 +1,34 @@
+{
+  "corpus_id": "synthetic-long",
+  "metrics": {
+    "questions": 14,
+    "answerable": 12,
+    "should_refuse": 2,
+    "errors": 0,
+    "hit_at_1": 1.0,
+    "hit_at_3": 1.0,
+    "citation_validity": 1.0,
+    "refusal_accuracy": 1.0,
+    "over_refusal": 0.0,
+    "over_refusal_by_category": {
+      "long_document": {
+        "asked": 7,
+        "refused": 0
+      },
+      "annex": {
+        "asked": 5,
+        "refused": 0
+      }
+    },
+    "by_document": {
+      "rules": {
+        "asked": 12,
+        "hit_at_1": 12,
+        "hit_at_3": 12
+      }
+    },
+    "unit_questions": 12,
+    "unit_hit_at_1": 0.6667,
+    "unit_hit_at_3": 1.0
+  }
+}

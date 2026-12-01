@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
+import CoverageNote from "../knowledge/CoverageNote";
 import UploadForm from "../knowledge/UploadForm";
 import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
 import type { Doc, DocVersion } from "../knowledge/types";
@@ -226,6 +227,7 @@ function Versions({ documentId, onChanged }: { documentId: string; onChanged: ()
                   <span className="muted">
                     ({v.format.toUpperCase()}, {formatSize(v.size_bytes)})
                   </span>
+                  <CoverageNote coverage={v.coverage} />
                 </td>
                 <td className="mono">{v.chunk_count}</td>
                 <td className="nowrap">{new Date(v.created_at).toLocaleString(i18n.language)}</td>
@@ -259,6 +261,7 @@ function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
   const [adding, setAdding] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [coverage, setCoverage] = useState<DocVersion["coverage"]>(null);
 
   return (
     <li className="panel">
@@ -287,14 +290,16 @@ function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
             setShowVersions(true);
             setRefresh((n) => n + 1);
             setMessage(t("upload.doneVersion", { version: result.version.version_number }));
+            setCoverage(result.version.coverage);
             onChanged();
           }}
         />
       )}
       {message && (
-        <p role="status" className="notice">
-          {message}
-        </p>
+        <div role="status" className="notice">
+          <p>{message}</p>
+          <CoverageNote coverage={coverage} />
+        </div>
       )}
       {showVersions && <Versions key={refresh} documentId={doc.id} onChanged={onChanged} />}
     </li>

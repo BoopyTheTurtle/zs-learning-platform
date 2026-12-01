@@ -317,10 +317,16 @@ def test_rag03_the_command_reports_what_it_did_and_exits_zero(index_env, monkeyp
     monkeypatch.setattr(reindex, "get_rw_engine", lambda: index_env.engine)
     monkeypatch.setattr(reindex, "HttpGateway", lambda settings: index_env.gateway)
     assert reindex.main(["--dry-run"]) == 0
-    assert "would index 1 versions (1 chunks); skipped 0; failed 0" in capsys.readouterr().out
+    assert (
+        "would index 1 versions (1 chunks); chunked again 0; not chunked again 0; skipped 0; failed 0"
+        in capsys.readouterr().out
+    )
     assert reindex.main([]) == 0
     out = capsys.readouterr().out
-    assert "indexed 1 versions (1 chunks); skipped 0; failed 0" in out
+    assert (
+        "indexed 1 versions (1 chunks); chunked again 0; not chunked again 0; skipped 0; failed 0"
+        in out
+    )
     assert "embedding model fake-embed-1" in out and "Pirmā" not in out  # ids only, no titles
 
 
