@@ -6,16 +6,18 @@ registration configured every route answers 404 `lti_disabled` and writes nothin
 
 from typing import Annotated
 from urllib.parse import parse_qs
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
 
-from app import lti, lti_keys
+from app import lti, lti_deep_link, lti_keys
 from app.config import Settings, get_settings
 from app.deps import get_conn
 from app.errors import DomainError
+from app.identity import Principal, require_roles
 
 router = APIRouter()
 
@@ -49,6 +51,21 @@ class SessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: str = Field(min_length=20, max_length=200)
+
+
+class DeepLinkItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The contract's `LtiTarget`, checked by `lti.parse_target` as a launch checks it.
+    target: dict[str, str]
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class DeepLinkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    deep_link_id: UUID
+    items: list[DeepLinkItem] = Field(min_length=1, max_length=20)
 
 
 def _refused(conn: Connection, refusal: lti.Refusal) -> JSONResponse:
@@ -128,3 +145,15 @@ def jwks(settings: LtiSettings) -> Response:
     return JSONResponse(
         lti_keys.our_key_set(settings), headers={"Cache-Control": "public, max-age=300"}
     )
+
+
+@router.post("/v1/lti/deep-link-response")
+def deep_link_response(
+    body: DeepLinkRequest,
+    settings: LtiSettings,
+    conn: Conn,
+    principal: Annotated[Principal, Depends(require_roles("instructor", "content_owner"))],
+) -> dict[str, str]:
+    """The signed answer to the caller's deep-linking request (#259)."""
+    items = [item.model_dump() for item in body.items]
+    return lti_deep_link.respond(conn, settings, principal, str(body.deep_link_id), items)

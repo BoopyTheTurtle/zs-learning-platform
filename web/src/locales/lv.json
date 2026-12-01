@@ -934,9 +934,35 @@
   "lti": {
     "reopen": "Lapu neizdevās atvērt vai sesija ir beigusies. Atveriet saiti no mācību platformas vēlreiz.",
     "noPage": "Šī lapa vēl nav pieejama. Atgriezieties mācību platformā.",
-    "noPicker": "Satura izvēle vēl nav pieejama. Atgriezieties mācību platformā.",
     "newTabNote": "Šī lapa atveras jaunā cilnē.",
     "openTab": "Atvērt jaunā cilnē",
-    "openedInTab": "Lapa ir atvērta jaunā cilnē. Šo logu var aizvērt."
+    "openedInTab": "Lapa ir atvērta jaunā cilnē. Šo logu var aizvērt.",
+    "picker": {
+      "title": "Izvēlieties saturu",
+      "introOne": "Izvēlieties, ko pievienot mācību platformas kursam. Platforma saglabās saiti uz izvēlēto lapu.",
+      "introMany": "Izvēlieties, ko pievienot mācību platformas kursam. Var izvēlēties vairākas lapas; platforma saglabās saiti uz katru.",
+      "tools": "Rīki",
+      "moduleTest": "{{title}}: tests",
+      "finalTest": "{{title}}: noslēguma tests",
+      "tool": {
+        "assistant": "AI palīgs",
+        "search": "Meklēšana",
+        "review_queue": "Pārskatīšanas rinda",
+        "dashboard": "Grupas panelis",
+        "course_admin": "Kursu pārvaldība"
+      },
+      "noCourses": "Nav neviena publicēta kursa. Var pievienot rīkus.",
+      "loadError": "Kursu sarakstu neizdevās ielādēt. Atveriet satura izvēli no mācību platformas vēlreiz.",
+      "submit_zero": "Pievienot",
+      "submit_one": "Pievienot {{count}} saiti",
+      "submit_other": "Pievienot {{count}} saites",
+      "returning": "Izvēle tiek nodota mācību platformai.",
+      "continue": "Turpināt",
+      "error": {
+        "used": "Šī izvēle jau ir nodota platformai. Atveriet satura izvēli no mācību platformas vēlreiz.",
+        "expired": "Satura izvēles laiks ir beidzies. Atveriet satura izvēli no mācību platformas vēlreiz.",
+        "other": "Izvēli neizdevās nodot. Mēģiniet vēlreiz."
+      }
+    }
   }
 }

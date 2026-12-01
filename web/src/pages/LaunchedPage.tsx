@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router-dom";
 import { request } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
+import DeepLinkPicker from "../lti/DeepLinkPicker";
 import { framed } from "../lti/frame";
 import { setLaunch, targetPath, useLaunch } from "../lti/launch";
 import type { LtiSession } from "../lti/launch";
@@ -146,9 +147,11 @@ export default function LaunchedPage() {
   if (phase === "open" && status === "authenticated" && launch) {
     const path = targetPath(launch);
     if (path) return <Navigate to={path} replace />;
+    // A deep-linking request names no page: the instructor picks one (#259).
+    if (!launch.target && launch.deep_link) return <DeepLinkPicker deepLink={launch.deep_link} />;
     return (
       <main className="launched-note">
-        <p role="status">{launch.target ? t("lti.noPage") : t("lti.noPicker")}</p>
+        <p role="status">{t("lti.noPage")}</p>
       </main>
     );
   }
