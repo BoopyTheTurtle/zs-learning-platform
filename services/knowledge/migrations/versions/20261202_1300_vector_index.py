@@ -17,15 +17,15 @@ table; the first publication creates it.
 `active_embeddings` instead.
 
 Revision ID: vector_index
-Revises: answer_outcomes
-Create Date: 2026-12-02 11:00
+Revises: audience
+Create Date: 2026-12-02 13:00
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "vector_index"
-down_revision = "answer_outcomes"
+down_revision = "audience"
 branch_labels = None
 depends_on = None
 

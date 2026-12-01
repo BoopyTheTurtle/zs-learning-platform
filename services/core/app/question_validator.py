@@ -24,10 +24,14 @@ SOURCE_PAGE_MISSING = "source_page_missing"
 QUOTE_NOT_FOUND = "quote_not_found"
 EXPECTED_POINTS_MISSING = "expected_points_missing"
 MALFORMED = "malformed"
+DUPLICATE = "duplicate"
+PAGE_OUT_OF_RANGE = "page_out_of_range"
 
 MIN_QUOTE_CHARS = 12  # after normalisation; a shorter quote proves nothing
 MAX_OPTIONS = 8
 LEVELS = (1, 2, 3)
+MAX_TOPICS = 3
+MAX_TOPIC_CHARS = 60
 NON_WORD = re.compile(r"[\W_]+")
 
 
@@ -114,10 +118,38 @@ def _level(raw: Any, required: bool) -> int | None:
     return raw
 
 
-def validate(raw: Any, deck: Deck, page_count: int | None, *, require_level: bool = False) -> Draft:
+def _topics(raw: Any) -> list[str]:
+    """One to three short topics, spacing mended, repeats dropped."""
+    if not isinstance(raw, list):
+        raise Rejected(MALFORMED)
+    topics: list[str] = []
+    for item in raw:
+        if not isinstance(item, str) or not item.strip():
+            raise Rejected(MALFORMED)
+        topic = " ".join(item.split())
+        if len(topic) > MAX_TOPIC_CHARS or not is_latvian(topic):
+            raise Rejected(MALFORMED)
+        if normalize(topic) not in {normalize(t) for t in topics}:
+            topics.append(topic)
+    if not 1 <= len(topics) <= MAX_TOPICS:
+        raise Rejected(MALFORMED)
+    return topics
+
+
+def validate(
+    raw: Any,
+    deck: Deck,
+    page_count: int | None,
+    *,
+    require_level: bool = False,
+    require_topics: bool = False,
+    pages: tuple[int, int] | None = None,
+) -> Draft:
     """The draft as a `Draft`, or raise `Rejected` with the code of the first rule it breaks.
 
-    `require_level` is set for a prompt that asks the model to state a level."""
+    `require_level` is set for a prompt that asks the model to state a level, `require_topics`
+    for one that asks for topics, and `pages` (first, last) when the run drafts from a page
+    range: a source page outside it is dropped."""
     if not isinstance(raw, dict):
         raise Rejected(MALFORMED)
     kind = raw.get("type")
@@ -133,6 +165,8 @@ def validate(raw: Any, deck: Deck, page_count: int | None, *, require_level: boo
     last_page = page_count if page_count is not None else deck.last_page
     if not 1 <= page <= last_page:
         raise Rejected(SOURCE_PAGE_MISSING)
+    if pages is not None and not pages[0] <= page <= pages[1]:
+        raise Rejected(PAGE_OUT_OF_RANGE)
     if not _quoted(quote, deck.page_text(page)):
         raise Rejected(QUOTE_NOT_FOUND)
 
@@ -142,6 +176,8 @@ def validate(raw: Any, deck: Deck, page_count: int | None, *, require_level: boo
         "text": _bilingual(raw.get("text")),
         "explanation": _bilingual(raw.get("explanation")),
     }
+    if require_topics:
+        fields["topics"] = _topics(raw.get("topics"))
     if kind == "free_text":
         if raw.get("options"):
             raise Rejected(MALFORMED)
@@ -156,6 +192,7 @@ def validate(raw: Any, deck: Deck, page_count: int | None, *, require_level: boo
     spoken = [fields["text"]["lv"], fields["explanation"]["lv"]]
     spoken += [o["text"]["lv"] for o in fields.get("options", [])]
     spoken += [p["lv"] for p in fields.get("expected_points", [])]
+    spoken += fields.get("topics", [])
     if not is_latvian(" ".join(spoken)):
         raise Rejected(MALFORMED)
     return Draft(fields, page, quote.strip())

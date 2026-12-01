@@ -11,9 +11,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
 from app import embedding_store, search
+from app.access import reach
 from app.gateway import Embeddings, GatewayError, get_gateway
+from app.identity import Principal
 from app.main import app
-from app.repo import visible_classifications
 from app.tools import embeddings as embeddings_tool
 from tests import corpus, files
 from tests.conftest import FakeGateway
@@ -111,12 +112,17 @@ def test_nfr01_the_dense_statement_uses_the_approximate_index_on_a_seeded_corpus
     texts = seed(index_env)
     table = active(index_env).table
     vector = embedding_store.vector_literal(query_vector(texts, 1))
+    allowed = reach(Principal("learner1", frozenset({"learner"}), "public"))
     with index_env.ro_engine.connect() as conn:
+        # On 2,000 rows a sequential scan costs about as little as the index, and pgvector
+        # versions weigh the two differently. Taking the sequential scan off the table shows
+        # what matters on every version: the index serves the statement as written.
+        conn.execute(text("SET LOCAL enable_seqscan = off"))
         nearest = plan(conn, search.NEAREST_SQL, {"q": vector, "m": 80})
         exact = plan(
             conn,
-            search.EXACT_SQL,
-            {"q": vector, "classes": ["public"], "doc": None, "n": 20},
+            search.exact_sql(allowed),
+            {**allowed.params, "q": vector, "doc": None, "n": 20},
         )
     assert f"Index Scan using ix_{table}_hnsw" in nearest, nearest
     assert "hnsw" not in exact  # the comparison below is against a true exact scan
@@ -133,16 +139,16 @@ def test_rag07_sec03_the_index_returns_the_exact_scans_top_results(
     exact_ranking = search.exact_ranking
     # The answer must come from the index, not from the exact scan it falls back to.
     monkeypatch.setattr(search, "exact_ranking", lambda *a, **k: pytest.fail("exact scan used"))
-    classes = visible_classifications(clearance)
+    allowed = reach(Principal("learner1", frozenset({"learner"}), clearance))
     limit = 20
     with index_env.ro_engine.connect() as conn:
         for number in range(3):
             query = query_vector(texts, number)
             found = search.dense_ranking(
-                conn, Embeddings(FakeGateway.MODEL, [query]), classes=classes, limit=limit
+                conn, Embeddings(FakeGateway.MODEL, [query]), allowed=allowed, limit=limit
             )
             exact = exact_ranking(
-                conn, embedding_store.vector_literal(query), classes=classes, limit=limit
+                conn, embedding_store.vector_literal(query), allowed=allowed, limit=limit
             )
             assert len(found) == limit  # a full page, also for the public caller
             assert [round(s, 6) for _, s in found] == [round(s, 6) for _, s in exact]
@@ -347,7 +353,7 @@ def test_rag07_the_migration_keeps_the_vectors_search_used_on_a_populated_databa
     corpus.upload(BLEEDING, title="Pirmā palīdzība")
     corpus.upload(DUTY, "internal", "Dienests")
     config = alembic_config(migrated.url_for("knowledge_rw"))
-    command.downgrade(config, "answer_outcomes")
+    command.downgrade(config, "audience")
     # As before #253: one table holds every model's vectors, of no fixed size.
     with index_env.engine.begin() as conn:
         total = conn.execute(text("SELECT count(*) FROM chunk_embeddings")).scalar_one()

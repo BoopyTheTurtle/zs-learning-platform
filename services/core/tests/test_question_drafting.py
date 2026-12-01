@@ -104,6 +104,12 @@ def answer(questions):
 
 @pytest.fixture
 def deck_source(db_app):
+    """The deck; also pins prompt v1, which the tests of the first drafting ticket expect. The
+    newest prompt (the default since #240) is tested in test_question_steering."""
+    settings = db_app.dependency_overrides[get_settings]().model_copy(
+        update={"question_prompt_version": "v1"}
+    )
+    db_app.dependency_overrides[get_settings] = lambda: settings
     fake = FakeDeckSource()
     db_app.dependency_overrides[get_deck_source] = lambda: fake
     return fake
@@ -195,7 +201,9 @@ def test_aut02_model_provider_and_prompt_version_are_recorded_from_configuration
         "requested": 8,
         "drafted": 8,
         "rejected": {},
-        "pages_sent": 3,
+        "pages_sent": [{"first": 1, "last": 3}],
+        "pages_not_sent": [],
+        "seeded": False,
         "outcomes_sent": False,
         "model": "fake-model",
         "provider": "fake-provider",
@@ -237,7 +245,7 @@ def test_aut02_a_repeated_question_is_dropped(instructor, module, deck_source, g
     questions[1]["text"] = questions[0]["text"]
     gateway.answer = answer(questions)
     body = draft(instructor, module).json()
-    assert len(body["proposals"]) == 7 and body["rejected"] == [{"code": "malformed", "count": 1}]
+    assert len(body["proposals"]) == 7 and body["rejected"] == [{"code": "duplicate", "count": 1}]
 
 
 def test_aut02_the_number_per_module_is_a_setting(db_app, instructor, module, deck_source, gateway):

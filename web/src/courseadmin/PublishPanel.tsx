@@ -14,6 +14,8 @@ interface Props {
   open: Proposal | null;
   /** The content owner approves; an instructor only asks. */
   isOwner: boolean;
+  /** An instructor who does not own the course may not ask (#305). */
+  canRequest?: boolean;
   /** Reload the course and its request after a change. */
   onChanged: () => void;
 }
@@ -25,7 +27,7 @@ interface Props {
  * writes the audit event. The button stays disabled, with the reason beside it, while a module
  * lacks an approved question.
  */
-export default function PublishPanel({ course, counts, open, isOwner, onChanged }: Props) {
+export default function PublishPanel({ course, counts, open, isOwner, canRequest = true, onChanged }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "lv";
   const { post } = useAuth();
@@ -112,15 +114,17 @@ export default function PublishPanel({ course, counts, open, isOwner, onChanged 
                 {t("courseAdmin.publish.publish")}
               </button>
             ) : (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy || !loaded || blocked || open !== null}
-                aria-describedby={blocked ? "ca-publish-reason" : undefined}
-                onClick={() => void request()}
-              >
-                {t("courseAdmin.publish.request")}
-              </button>
+              canRequest && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy || !loaded || blocked || open !== null}
+                  aria-describedby={blocked ? "ca-publish-reason" : undefined}
+                  onClick={() => void request()}
+                >
+                  {t("courseAdmin.publish.request")}
+                </button>
+              )
             )}
           </div>
         </>

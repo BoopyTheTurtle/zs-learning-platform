@@ -225,11 +225,19 @@ def test_int03_a_score_returns_to_the_stand_in_platforms_gradebook(
     client, db_app, core_engine, login_as, catalog
 ):
     lti_services.forget_tokens()
-    course = build_course(login_as("instructor1"), login_as("owner1"), [[["a"], ["b"]]])
+    owner = login_as("owner1")
+    course = build_course(login_as("instructor1"), owner, [[["a"], ["b"]]])
     app.dependency_overrides[get_settings] = lambda: settings()  # the logins above reset it
     module = course.modules[0]
     link = {"target": "module_test", "module_id": module["id"]}
-    run_launch(client, role="instructor", **link)  # assigns the course to the platform's group
+    # The platform's instructor owns the course (#305), so their launch assigns it to the
+    # platform's group. The first launch creates them; a content owner hands them the course.
+    first = run_launch(client, role="instructor", **link)
+    teacher = client.post("/v1/lti/session", json={"code": code_of(first)}).json()
+    sub = jwt.decode(teacher["access_token"], SECRET, algorithms=["HS256"])["sub"]
+    moved = owner.put(f"/v1/courses/{course.id}/owner", json={"owner_id": sub})
+    assert moved.status_code == 200, moved.text
+    run_launch(client, role="instructor", **link)
     launched = run_launch(client, role="learner", **link)
     session = client.post("/v1/lti/session", json={"code": code_of(launched)}).json()
     learner = TestClient(db_app, headers={"Authorization": f"Bearer {session['access_token']}"})

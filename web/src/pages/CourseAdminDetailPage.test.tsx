@@ -21,7 +21,10 @@ const auth = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
+  knowledge: vi.fn(),
   hasRole: vi.fn(),
+  knowledge: vi.fn(() => new Promise(() => undefined)), // the question detail's slide: loading, forever
+  user: undefined as { sub: string; roles: string[]; clearance: string } | undefined,
 }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("../knowledge/PageViewer", () => ({
@@ -70,7 +73,14 @@ const GROUPS = [
   { id: "g-2", label: "Grupa Bravo", member_role: "instructor" },
 ];
 
-let state: { course: ReturnType<typeof course>; questions: Record<string, Question[]>; open: Proposal[]; groups: typeof GROUPS };
+let state: {
+  course: ReturnType<typeof course>;
+  questions: Record<string, Question[]>;
+  open: Proposal[];
+  groups: typeof GROUPS;
+  /** The document service's documents, by ID, with their audiences (DOC-06). */
+  audiences: Record<string, string[]>;
+};
 
 function setRoles(...roles: Role[]) {
   auth.hasRole.mockImplementation((...wanted: Role[]) => wanted.some((r) => roles.includes(r)));
@@ -86,7 +96,12 @@ beforeEach(() => {
     },
     open: [],
     groups: GROUPS,
+    audiences: { "d-1": [], "d-2": [] },
   };
+  auth.knowledge.mockImplementation(async (path: string) => {
+    if (path === "/v1/documents") return Object.entries(state.audiences).map(([id, audience]) => ({ id, audience }));
+    throw new ApiError(404, "not found");
+  });
   auth.get.mockImplementation(async (path: string) => {
     if (path === `/v1/courses/${COURSE}`) return state.course;
     if (path === "/v1/groups") return state.groups;
@@ -214,6 +229,86 @@ describe("drafting questions", () => {
     await open();
     await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/pakalpojums nav pieejams/);
+  });
+
+  it("AUT-02: sends the count, free-text count, levels, and pages the instructor sets", async () => {
+    setRoles("instructor");
+    auth.post.mockResolvedValueOnce(result);
+    await open();
+    const card = moduleCard(/1\. modulis/);
+    await userEvent.click(within(card).getByText("Vadīt sagatavošanu"));
+    await userEvent.clear(within(card).getByLabelText("Jautājumu skaits (1 līdz 20)"));
+    await userEvent.type(within(card).getByLabelText("Jautājumu skaits (1 līdz 20)"), "5");
+    await userEvent.clear(within(card).getByLabelText("No tiem brīvās atbildes"));
+    await userEvent.type(within(card).getByLabelText("No tiem brīvās atbildes"), "1");
+    await userEvent.click(within(card).getByLabelText("1 atcerēties"));
+    await userEvent.type(within(card).getByLabelText("No"), "2");
+    await userEvent.type(within(card).getByLabelText("Līdz"), "4");
+    await userEvent.click(within(card).getByRole("button", { name: "Sagatavot ar šiem iestatījumiem" }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith(`/v1/modules/${MODULE_1}/question-drafts`, {
+        count: 5,
+        free_text_count: 1,
+        levels: [2, 3],
+        pages: { first: 2, last: 4 },
+      }),
+    );
+  });
+
+  it("AUT-02: refuses a free-text count above the count, and a page range outside the deck, before any call", async () => {
+    setRoles("instructor");
+    await open();
+    const card = moduleCard(/1\. modulis/);
+    await userEvent.click(within(card).getByText("Vadīt sagatavošanu"));
+    await userEvent.clear(within(card).getByLabelText("No tiem brīvās atbildes"));
+    await userEvent.type(within(card).getByLabelText("No tiem brīvās atbildes"), "9");
+    await userEvent.click(within(card).getByRole("button", { name: "Sagatavot ar šiem iestatījumiem" }));
+    expect((await within(card).findByRole("alert")).textContent).toContain("Brīvo atbilžu skaits");
+    await userEvent.clear(within(card).getByLabelText("No tiem brīvās atbildes"));
+    await userEvent.type(within(card).getByLabelText("No tiem brīvās atbildes"), "2");
+    await userEvent.type(within(card).getByLabelText("No"), "1");
+    await userEvent.type(within(card).getByLabelText("Līdz"), "13");
+    await userEvent.click(within(card).getByRole("button", { name: "Sagatavot ar šiem iestatījumiem" }));
+    expect((await within(card).findByRole("alert")).textContent).toContain("slaidu numurus");
+    expect(auth.post).not.toHaveBeenCalled();
+  });
+
+  it("AUT-04, CNT-03: shows the pages the AI read, the pages it did not, and each rejected draft", async () => {
+    auth.post.mockResolvedValueOnce({
+      ...result,
+      rejected: [{ code: "duplicate", count: 1 }],
+      rejected_drafts: [{ code: "duplicate", page: 3, text: "Kas jādara vispirms?" }],
+      pages_sent: [
+        { first: 1, last: 2 },
+        { first: 4, last: 4 },
+      ],
+      pages_not_sent: [3],
+    });
+    await open();
+    await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
+    expect(await screen.findByText("MI izlasītie slaidi: 1–2, 4.")).toBeTruthy();
+    expect(screen.getByText("Slaidi bez teksta, nav nosūtīti: 3.")).toBeTruthy();
+    const list = screen.getByText("1 noraidīts melnraksts ar iemeslu").closest("details")!;
+    expect(list.textContent).toContain("modulim jau ir šāds jautājums");
+    expect(list.textContent).toContain("3. slaids");
+    expect(list.textContent).toContain("Kas jādara vispirms?");
+  });
+
+  it("AUT-02: asks for one more like a question, harder, or easier, by its seed", async () => {
+    setRoles("instructor");
+    auth.post.mockResolvedValueOnce(result);
+    await open();
+    const card = moduleCard(/1\. modulis/);
+    await userEvent.click(within(card).getByText(/Moduļa jautājumi \(3\)/));
+    const item = within(card).getByText("Jautājums 2").closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Atvērt" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Grūtāks" }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith(`/v1/modules/${MODULE_1}/question-drafts`, {
+        count: 1,
+        seed: { question_id: state.questions[MODULE_1][1].id, direction: "harder" },
+      }),
+    );
   });
 });
 
@@ -384,6 +479,78 @@ describe("groups", () => {
     expect(screen.getByText(/Grupas, kuras jūs nevadāt: g-far/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Saglabāt grupas" }));
     await waitFor(() => expect(auth.patch).toHaveBeenCalledWith(`/v1/courses/${COURSE}`, { group_ids: ["g-1"] }));
+  });
+
+  it("DOC-06 warns when a ticked group is outside a module's document audience", async () => {
+    setRoles("instructor");
+    state.audiences = { "d-1": ["g-1"], "d-2": [] };
+    await open();
+    await userEvent.click(screen.getByLabelText("Grupa Alfa"));
+    expect(screen.queryByRole("list", { name: "Dokumenti ārpus kursa grupām" })).toBeNull();
+    await userEvent.click(screen.getByLabelText("Grupa Bravo"));
+    const warnings = await screen.findByRole("list", { name: "Dokumenti ārpus kursa grupām" });
+    expect(within(warnings).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "1. modulis “Pirmais modulis”: tā dokuments nav pieejams grupām Grupa Bravo. Šo grupu dalībnieki neredzēs slaidus, kamēr dokumenta auditorija tās neietvers.",
+    ]);
+    // The warning informs; saving still works.
+    await userEvent.click(screen.getByRole("button", { name: "Saglabāt grupas" }));
+    await waitFor(() => expect(auth.patch).toHaveBeenCalledWith(`/v1/courses/${COURSE}`, { group_ids: ["g-1", "g-2"] }));
+  });
+
+  it("DOC-06 says when a module's document cannot be checked", async () => {
+    setRoles("instructor");
+    state.audiences = { "d-1": [] };
+    state.course = course({ group_ids: ["g-1"] });
+    await open();
+    const warnings = await screen.findByRole("list", { name: "Dokumenti ārpus kursa grupām" });
+    expect(within(warnings).getByText(/2\. modulis “Otrais modulis”: jūs neredzat tā dokumentu/)).toBeTruthy();
+  });
+
+  it("DOC-06 does not ask the document service for the owner, who assigns no groups", async () => {
+    state.course = course({ group_ids: ["g-1"] });
+    await open();
+    expect(auth.knowledge).not.toHaveBeenCalled();
+  });
+});
+
+// SEC-19, #305: core lets only the course's owner or a content owner change it; the page offers
+// no control that core would refuse.
+describe("ownership", () => {
+  const EDITS = ["Pieprasīt publicēšanu", "Saglabāt grupas", "Sagatavot jautājumu melnrakstus", "Rakstīt jautājumu"];
+
+  afterEach(() => {
+    auth.user = undefined;
+  });
+
+  it("gives an instructor who does not own the course no edit control, and says why", async () => {
+    setRoles("instructor");
+    auth.user = { sub: "zs-me", roles: ["instructor"], clearance: "internal" };
+    state.course = course({ owner_id: "zs-other" });
+    state.questions[MODULE_2] = [question(4, MODULE_2, "approved")];
+    await open();
+    expect(screen.getByText(/Šo kursu maina tikai tam piešķirtais instruktors/)).toBeTruthy();
+    for (const name of EDITS) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Labot/ })).toBeNull();
+  });
+
+  it("gives the instructor who owns the course every edit control", async () => {
+    setRoles("instructor");
+    auth.user = { sub: "zs-me", roles: ["instructor"], clearance: "internal" };
+    state.course = course({ owner_id: "zs-me" });
+    state.questions[MODULE_2] = [question(4, MODULE_2, "approved")];
+    await open();
+    expect(screen.queryByText(/Šo kursu maina tikai tam piešķirtais instruktors/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Pieprasīt publicēšanu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Saglabāt grupas" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Rakstīt jautājumu" }).length).toBe(2);
+  });
+
+  it("lets a content owner author questions on any course", async () => {
+    auth.user = { sub: "zs-owner", roles: ["content_owner"], clearance: "restricted" };
+    state.course = course({ owner_id: "zs-other" });
+    await open();
+    expect(screen.queryByText(/Šo kursu maina tikai tam piešķirtais instruktors/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Rakstīt jautājumu" }).length).toBe(2);
   });
 });
 

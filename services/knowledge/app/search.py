@@ -1,7 +1,9 @@
 """Hybrid search over published chunks: dense vectors plus keyword matching, fused by rank
 (RAG-03). Every query reads the view `published_chunks` through the read-only role, so only
-published, current text can come back (RAG-01, ticket 33), and the clearance filter sits in the
-same statement (RAG-04).
+published, current text can come back (RAG-01, ticket 33), and the access predicate sits in the
+same statement (RAG-04, DOC-06, SEC-03): the clearance and the document's audience
+(`app/access.py`). A document outside the caller's audience never comes back, never leads, and
+brings no neighbour.
 
 Keyword search reads the index of each chunk (`app/indexing.py`): the document title, the heading
 path, and the text, as written, diacritic-folded, and stemmed (`app/stemmer.py`). A chunk matches
@@ -12,8 +14,8 @@ leads a match in the body (AST-07).
 
 A document named in the question leads (AST-07, #269): its title, stemmed and folded, or its
 designation (`AJP-3.2`), found in the question puts that document's best passages first. The
-list of titles reads `published_chunks` with the same clearance filter, so a document above the
-caller's clearance is never named and changes nothing (SEC-03).
+list of titles reads `published_chunks` with the same access predicate, so a document the caller
+may not reach is never named and changes nothing (SEC-03).
 """
 
 import logging
@@ -23,11 +25,11 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection, text
 
+from app.access import Reach, reach
 from app.config import Settings
 from app.embedding_store import active_config, vector_literal
 from app.gateway import Embeddings
-from app.identity import CLEARANCES
-from app.repo import visible_classifications
+from app.identity import Principal
 from app.scope import fold
 from app.stemmer import stem as stem_word
 
@@ -208,16 +210,19 @@ def page_of(page_start: int | None, page_end: int | None, position: float) -> in
     return min(last, page_start + int(position * (last - page_start + 1)))
 
 
-def best_per_unit(conn: Connection, ranked: list[uuid.UUID], classes: list[str]) -> list[uuid.UUID]:
+def best_per_unit(
+    conn: Connection, ranked: list[uuid.UUID], principal: Principal
+) -> list[uuid.UUID]:
     """The ranked chunks with each unit kept once, at its best window (#268). Windows of one
     unit share a `unit_id`; a chunk with none stands for itself. The statement applies the
-    clearance filter, so a chunk the caller may not read drops out here too."""
+    access predicate, so a chunk the caller may not read drops out here too."""
+    allowed = reach(principal)
     rows = conn.execute(
         text(
             "SELECT chunk_id, version_id, unit_id FROM published_chunks"
-            " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
+            f" WHERE chunk_id = ANY(:ids) AND {allowed.sql}"
         ),
-        {"ids": ranked, "classes": classes},
+        {"ids": ranked, **allowed.params},
     )
     units = {row.chunk_id: (row.version_id, row.unit_id) for row in rows}
     seen: set[tuple[uuid.UUID, str]] = set()
@@ -260,16 +265,16 @@ def names_designation(question: str, designation: str) -> bool:
     return re.search(pattern, fold(question)) is not None
 
 
-def named_documents(conn: Connection, query: str, classes: list[str]) -> list[uuid.UUID]:
+def named_documents(conn: Connection, query: str, principal: Principal) -> list[uuid.UUID]:
     """The documents the question names, the best match first: a designation, then the most
-    title words. One statement over `published_chunks` with the clearance filter."""
+    title words. One statement over `published_chunks` with the access predicate."""
     asked = set(content_stems(query))
+    allowed = reach(principal)
     rows = conn.execute(
         text(
-            "SELECT DISTINCT document_id, document_title FROM published_chunks"
-            " WHERE classification = ANY(:classes)"
+            f"SELECT DISTINCT document_id, document_title FROM published_chunks WHERE {allowed.sql}"
         ),
-        {"classes": classes},
+        allowed.params,
     )
     matches: list[tuple[int, int, str, uuid.UUID]] = []
     for row in rows:
@@ -285,10 +290,11 @@ log = logging.getLogger("knowledge.search")
 
 # The dense half (#253). The nearest chunks come from the approximate (HNSW) index of the active
 # embedding table, through the alias `active_embeddings`. That statement returns chunk ids and
-# distances, no text; the next one keeps the ids the caller may read, with the clearance filter.
-# When too few survive, the index is asked for more, up to the most it returns in one scan; when
-# that is still too few, an exact scan over the readable chunks answers. A low-clearance caller
-# therefore gets as full a page as the exact scan gives (SEC-03).
+# distances, no text; the next one keeps the ids the caller may reach, with the access predicate
+# (`app/access.py`: clearance and audience). When too few survive, the index is asked for more,
+# up to the most it returns in one scan; when that is still too few, an exact scan over the
+# reachable chunks answers. A low-clearance caller, or one outside most audiences, therefore gets
+# as full a page as the exact scan gives (SEC-03).
 OVERFETCH = 4  # candidates per wanted result, and the growth of each further round
 MIN_CANDIDATES = 40  # pgvector's default hnsw.ef_search
 MAX_CANDIDATES = 1000  # the largest hnsw.ef_search pgvector accepts
@@ -296,32 +302,40 @@ DISTANCE = "embedding OPERATOR(public.<=>) CAST(:q AS public.vector)"
 NEAREST_SQL = (
     f"SELECT chunk_id, {DISTANCE} AS distance FROM active_embeddings ORDER BY {DISTANCE} LIMIT :m"
 )
-READABLE_SQL = (
-    "SELECT chunk_id FROM published_chunks"
-    " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
-    " AND (CAST(:doc AS uuid) IS NULL OR document_id = CAST(:doc AS uuid))"
-)
-# `+ 0` keeps the planner off the index, so the scan is exact over every readable chunk.
-EXACT_SQL = (
-    f"SELECT p.chunk_id, e.{DISTANCE} AS distance"
-    " FROM published_chunks p JOIN active_embeddings e ON e.chunk_id = p.chunk_id"
-    " WHERE p.classification = ANY(:classes)"
-    " AND (CAST(:doc AS uuid) IS NULL OR p.document_id = CAST(:doc AS uuid))"
-    f" ORDER BY (e.{DISTANCE}) + 0, p.chunk_id LIMIT :n"
-)
+SCOPE = "(CAST(:doc AS uuid) IS NULL OR document_id = CAST(:doc AS uuid))"
+
+
+def readable_sql(allowed: Reach) -> str:
+    return (
+        "SELECT chunk_id FROM published_chunks"
+        f" WHERE chunk_id = ANY(:ids) AND {allowed.sql} AND {SCOPE}"
+    )
+
+
+def exact_sql(allowed: Reach) -> str:
+    """`+ 0` keeps the planner off the index, so the scan is exact over every reachable chunk.
+    `USING` leaves `chunk_id`, `document_id`, and `classification` unqualified for the
+    predicate; the alias holds only `chunk_id` and `embedding`."""
+    return (
+        f"SELECT chunk_id, {DISTANCE} AS distance"
+        " FROM published_chunks JOIN active_embeddings USING (chunk_id)"
+        f" WHERE {allowed.sql} AND {SCOPE}"
+        f" ORDER BY ({DISTANCE}) + 0, chunk_id LIMIT :n"
+    )
 
 
 def exact_ranking(
     conn: Connection,
     vector: str,
     *,
-    classes: list[str],
+    allowed: Reach,
     limit: int,
     document_id: uuid.UUID | None = None,
 ) -> list[tuple[uuid.UUID, float]]:
-    """The nearest readable chunks by an exact scan, nearest first, as (chunk id, similarity)."""
+    """The nearest reachable chunks by an exact scan, nearest first, as (chunk id, similarity)."""
     rows = conn.execute(
-        text(EXACT_SQL), {"q": vector, "classes": classes, "doc": document_id, "n": limit}
+        text(exact_sql(allowed)),
+        {**allowed.params, "q": vector, "doc": document_id, "n": limit},
     )
     return [(row.chunk_id, 1.0 - float(row.distance)) for row in rows]
 
@@ -330,12 +344,12 @@ def dense_ranking(
     conn: Connection,
     query_embedding: Embeddings,
     *,
-    classes: list[str],
+    allowed: Reach,
     limit: int,
     ef_search: int = 100,
     document_id: uuid.UUID | None = None,
 ) -> list[tuple[uuid.UUID, float]]:
-    """The `limit` chunks nearest the query that the caller may read, nearest first, as (chunk
+    """The `limit` chunks nearest the query that the caller may reach, nearest first, as (chunk
     id, similarity). Empty when the query's model or size is not the active table's: during a
     model swap, search runs on keywords alone."""
     config = active_config(conn)
@@ -353,7 +367,7 @@ def dense_ranking(
         )
         return []
     vector = vector_literal(query)
-    exact = {"classes": classes, "limit": limit, "document_id": document_id}
+    exact = {"allowed": allowed, "limit": limit, "document_id": document_id}
     if document_id is not None:  # one document: its chunks are few, and the index sees all
         return exact_ranking(conn, vector, **exact)
     wanted = min(max(limit * OVERFETCH, MIN_CANDIDATES), MAX_CANDIDATES)
@@ -365,8 +379,8 @@ def dense_ranking(
         near = conn.execute(text(NEAREST_SQL), {"q": vector, "m": wanted}).all()
         readable = set(
             conn.execute(
-                text(READABLE_SQL),
-                {"ids": [row.chunk_id for row in near], "classes": classes, "doc": None},
+                text(readable_sql(allowed)),
+                {**allowed.params, "ids": [row.chunk_id for row in near], "doc": None},
             ).scalars()
         )
         found = sorted(
@@ -384,7 +398,7 @@ def search_passages(
     conn: Connection,
     *,
     query: str,
-    clearance: str,
+    principal: Principal,
     top_k: int,
     settings: Settings,
     query_embedding: Embeddings | None = None,
@@ -395,20 +409,20 @@ def search_passages(
     found = rank_passages(
         conn,
         query=query,
-        clearance=clearance,
+        principal=principal,
         top_k=top_k,
         settings=settings,
         query_embedding=query_embedding,
         document_id=document_id,
     )
-    if document_id is not None or clearance not in CLEARANCES:
+    if document_id is not None:
         return found
     lead: list[Passage] = []
-    for named in named_documents(conn, query, visible_classifications(clearance)):
+    for named in named_documents(conn, query, principal):
         lead += rank_passages(
             conn,
             query=query,
-            clearance=clearance,
+            principal=principal,
             top_k=top_k,
             settings=settings,
             query_embedding=query_embedding,
@@ -424,19 +438,17 @@ def rank_passages(
     conn: Connection,
     *,
     query: str,
-    clearance: str,
+    principal: Principal,
     top_k: int,
     settings: Settings,
     query_embedding: Embeddings | None = None,
     document_id: uuid.UUID | None = None,
 ) -> list[Passage]:
     """Best passages first. `conn` should belong to the read-only role."""
-    if clearance not in CLEARANCES:
-        return []
-    classes = visible_classifications(clearance)
+    allowed = reach(principal)
     limit = max(settings.search_candidates, top_k)
     scope = "AND (CAST(:doc AS uuid) IS NULL OR document_id = CAST(:doc AS uuid))"
-    base = {"classes": classes, "doc": document_id, "n": limit}
+    base = {**allowed.params, "doc": document_id, "n": limit}
 
     dense: dict[uuid.UUID, float] = {}
     if query_embedding is not None and query_embedding.vectors:
@@ -444,7 +456,7 @@ def rank_passages(
             dense_ranking(
                 conn,
                 query_embedding,
-                classes=classes,
+                allowed=allowed,
                 limit=limit,
                 ef_search=settings.search_ef,
                 document_id=document_id,
@@ -468,7 +480,7 @@ def rank_passages(
                 f" + ts_rank_cd('{HEAD_ONLY}', tsv_stem, q) AS head"
                 " FROM published_chunks, to_tsquery('simple', :tsq) AS q,"
                 " to_tsquery('simple', :written) AS w"
-                f" WHERE classification = ANY(:classes) AND tsv_stem @@ q {scope}"
+                f" WHERE {allowed.sql} AND tsv_stem @@ q {scope}"
                 " ORDER BY rank DESC, chunk_id LIMIT :n"
             ),
             {**base, "tsq": tsquery, "written": written},
@@ -486,9 +498,9 @@ def rank_passages(
     if not scores:
         return []
     ranked = sorted(scores, key=lambda cid: (-scores[cid], str(cid)))
-    best = best_per_unit(conn, ranked, classes)[:top_k]
+    best = best_per_unit(conn, ranked, principal)[:top_k]
 
-    # Fetch the winners with the clearance filter applied again; the match flag is exact.
+    # Fetch the winners with the access predicate applied again; the match flag is exact.
     match = "coalesce(tsv_stem @@ to_tsquery('simple', :tsq), false)" if tsquery else "false"
     details = conn.execute(
         text(
@@ -496,9 +508,9 @@ def rank_passages(
             " classification, page_start, page_end, heading_path, text, safety_critical,"
             " ordinal, section_index,"
             f" {match} AS keyword_match FROM published_chunks"
-            " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
+            f" WHERE chunk_id = ANY(:ids) AND {allowed.sql}"
         ),
-        {"ids": best, "classes": classes, **({"tsq": tsquery} if tsquery else {})},
+        {"ids": best, **allowed.params, **({"tsq": tsquery} if tsquery else {})},
     )
     by_id = {row.chunk_id: row for row in details}
     stems = content_stems(query) + short_tokens(query)
@@ -536,18 +548,20 @@ def rank_passages(
 
 
 def neighbours(
-    conn: Connection, *, chunk_ids: list[uuid.UUID], clearance: str
+    conn: Connection, *, chunk_ids: list[uuid.UUID], principal: Principal
 ) -> dict[uuid.UUID, list[Passage]]:
     """For each given chunk, the previous and the next chunk of its section: the same version,
     the same section, the adjacent position. Previous first. `conn` should belong to the
     read-only role.
 
-    One statement, and it carries the clearance filter for the given chunk and for the neighbour
-    (RAG-04, SEC-03): a neighbour above the caller's clearance is not returned, and a chunk the
-    caller may not read brings no neighbour. Both sides read `published_chunks`, so a neighbour
-    is published text of the current version (RAG-01)."""
-    if clearance not in CLEARANCES or not chunk_ids:
+    One statement, and it carries the access predicate for the given chunk and for the neighbour
+    (RAG-04, SEC-03, DOC-06): a neighbour the caller may not reach is not returned, and a chunk
+    the caller may not read brings no neighbour. Both sides read `published_chunks`, so a
+    neighbour is published text of the current version (RAG-01)."""
+    if not chunk_ids:
         return {}
+    given = reach(principal, document="p.document_id", classification="p.classification")
+    near = reach(principal, document="n.document_id", classification="n.classification")
     rows = conn.execute(
         text(
             "SELECT p.chunk_id AS of_chunk, n.chunk_id, n.document_id, n.document_title,"
@@ -556,11 +570,10 @@ def neighbours(
             " FROM published_chunks p JOIN published_chunks n"
             " ON n.version_id = p.version_id AND n.section_index = p.section_index"
             " AND n.ordinal IN (p.ordinal - 1, p.ordinal + 1)"
-            " WHERE p.chunk_id = ANY(:ids) AND p.classification = ANY(:classes)"
-            " AND n.classification = ANY(:classes)"
+            f" WHERE p.chunk_id = ANY(:ids) AND {given.sql} AND {near.sql}"
             " ORDER BY n.ordinal"
         ),
-        {"ids": chunk_ids, "classes": visible_classifications(clearance)},
+        {"ids": chunk_ids, **given.params, **near.params},
     )
     found: dict[uuid.UUID, list[Passage]] = {}
     for row in rows:
@@ -595,22 +608,25 @@ def _plain_passage(row, neighbour_of: uuid.UUID | None) -> Passage:
     )
 
 
-def chunks_by_id(conn: Connection, *, chunk_ids: list[uuid.UUID], clearance: str) -> list[Passage]:
+def chunks_by_id(
+    conn: Connection, *, chunk_ids: list[uuid.UUID], principal: Principal
+) -> list[Passage]:
     """The given chunks, read again: only published text of the current version that the
-    caller's clearance allows (RAG-01, RAG-04, SEC-03). An id that fails either filter, or that
+    caller reaches (RAG-01, RAG-04, SEC-03, DOC-06). An id that fails either filter, or that
     names no chunk, is left out without an error. In the order of the given ids. `conn` should
     belong to the read-only role."""
-    if clearance not in CLEARANCES or not chunk_ids:
+    if not chunk_ids:
         return []
+    allowed = reach(principal)
     rows = conn.execute(
         text(
             "SELECT chunk_id, document_id, document_title, version_id, version_number,"
             " classification, page_start, page_end, heading_path, text, safety_critical,"
             " ordinal, section_index"
             " FROM published_chunks"
-            " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
+            f" WHERE chunk_id = ANY(:ids) AND {allowed.sql}"
         ),
-        {"ids": chunk_ids, "classes": visible_classifications(clearance)},
+        {"ids": chunk_ids, **allowed.params},
     )
     by_id = {row.chunk_id: _plain_passage(row, None) for row in rows}
     return [by_id[i] for i in dict.fromkeys(chunk_ids) if i in by_id]

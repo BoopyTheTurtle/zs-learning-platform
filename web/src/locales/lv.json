@@ -198,6 +198,30 @@
         "document_not_found": "Dokuments nav atrasts. Atjaunojiet sarakstu.",
         "generic": "Neizdevās saglabāt. Mēģiniet vēlreiz."
       }
+    },
+    "audience": {
+      "legend": "Auditorija",
+      "help": "Atzīmējiet grupas, kurām šis dokuments ir vajadzīgs. Ja neviena nav atzīmēta, to atrod visi ar atbilstošu pielaidi. Ārpus auditorijas dokuments neparādās meklēšanā, atbildēs un slaidos.",
+      "open": "Pieejams visiem ar atbilstošu pielaidi",
+      "restricted_zero": "Tikai {{count}} grupām:",
+      "restricted_one": "Tikai {{count}} grupai:",
+      "restricted_other": "Tikai {{count}} grupām:",
+      "noGroups": "Nav grupu, no kurām izvēlēties. Bez grupas dokuments paliek pieejams visiem ar atbilstošu pielaidi.",
+      "addId": "Pievienot grupu pēc tās ID",
+      "add": "Pievienot",
+      "change": "Mainīt auditoriju",
+      "save": "Saglabāt auditoriju",
+      "saving": "Saglabā…",
+      "cancel": "Atcelt",
+      "saved": "Auditorija saglabāta. Tā darbojas no nākamās meklēšanas.",
+      "groupsError": "Grupu sarakstu neizdevās ielādēt; grupas redzamas pēc to ID.",
+      "errors": {
+        "role_not_permitted": "To var mainīt dokumenta augšupielādētājs vai satura atbildīgā persona.",
+        "audience_group_not_allowed": "Dokumentu drīkst ierobežot tikai savām grupām.",
+        "audience_invalid": "Izvēlieties ne vairāk kā 50 dažādas grupas.",
+        "document_not_found": "Dokuments nav atrasts. Atjaunojiet sarakstu.",
+        "generic": "Neizdevās saglabāt. Mēģiniet vēlreiz."
+      }
     }
   },
   "coverage": {
@@ -246,7 +270,9 @@
       "document_not_found": "Dokuments nav atrasts.",
       "role_not_permitted": "Jūsu loma neatļauj augšupielādēt dokumentus.",
       "scanner_unavailable": "Ļaunprātīgas programmatūras pārbaude šobrīd nav pieejama. Mēģiniet vēlāk.",
-      "storage_unavailable": "Datņu krātuve šobrīd nav pieejama. Mēģiniet vēlāk."
+      "storage_unavailable": "Datņu krātuve šobrīd nav pieejama. Mēģiniet vēlāk.",
+      "audience_group_not_allowed": "Dokumentu drīkst ierobežot tikai savām grupām.",
+      "audience_invalid": "Izvēlieties ne vairāk kā 50 dažādas grupas."
     },
     "donePublished": "Dokuments “{{title}}”, versija {{version}}, ir augšupielādēts un publicēts.",
     "next": "Ko darīt tālāk?",
@@ -791,7 +817,10 @@
       "noneYours": "Jūs nevadāt nevienu grupu.",
       "others": "Grupas, kuras jūs nevadāt: {{list}}. Saglabājot tās tiks noņemtas.",
       "save": "Saglabāt grupas",
-      "saved": "Grupas saglabātas."
+      "saved": "Grupas saglabātas.",
+      "audienceHeading": "Dokumenti ārpus kursa grupām",
+      "audienceWarning": "{{n}}. modulis “{{title}}”: tā dokuments nav pieejams grupām {{groups}}. Šo grupu dalībnieki neredzēs slaidus, kamēr dokumenta auditorija tās neietvers.",
+      "audienceUnknown": "{{n}}. modulis “{{title}}”: jūs neredzat tā dokumentu, tāpēc tā auditoriju nevar pārbaudīt."
     },
     "modules": {
       "heading": "Moduļi",
@@ -820,7 +849,9 @@
         "source_page_missing": "avota slaida dokumentā nav",
         "quote_not_found": "pareizā atbilde nav citēta no slaida",
         "expected_points_missing": "brīvajai atbildei trūkst gaidāmo punktu",
-        "malformed": "melnraksts nepareizi veidots"
+        "malformed": "melnraksts nepareizi veidots",
+        "duplicate": "modulim jau ir šāds jautājums",
+        "page_out_of_range": "avota slaids ir ārpus pieprasītajiem slaidiem"
       },
       "model": "Modelis: {{model}} ({{provider}})",
       "questions": "Moduļa jautājumi",
@@ -855,11 +886,44 @@
       "removeYes": "Jā, noņemt",
       "removed": "Modulis noņemts.",
       "lockedInstructor": "Publicēta kursa moduļus mainīt nevar. Lūdziet satura atbildīgajai personai atsaukt publicēšanu, tad pievienojiet, labojiet vai pārkārtojiet moduļus.",
-      "noneInstructor": "Kursā vēl nav moduļu. Pievienojiet pirmo moduli no publicēta dokumenta."
+      "noneInstructor": "Kursā vēl nav moduļu. Pievienojiet pirmo moduli no publicēta dokumenta.",
+      "steer": {
+        "title": "Vadīt sagatavošanu",
+        "count": "Jautājumu skaits (1 līdz 20)",
+        "freeText": "No tiem brīvās atbildes",
+        "levels": "Līmeņi",
+        "level": {
+          "1": "1 atcerēties",
+          "2": "2 saprast",
+          "3": "3 pielietot"
+        },
+        "pages": "Slaidi",
+        "first": "No",
+        "last": "Līdz",
+        "pagesHelp": "Atstājiet abus tukšus, lai sagatavotu no visas prezentācijas.",
+        "run": "Sagatavot ar šiem iestatījumiem",
+        "problem": {
+          "count": "Jautājumu skaits ir no 1 līdz 20.",
+          "freeText": "Brīvo atbilžu skaits ir no 0 līdz jautājumu skaitam.",
+          "levels": "Izvēlieties vismaz vienu līmeni.",
+          "pages": "Norādiet abus slaidu numurus: pirmais nav lielāks par pēdējo, abi ir prezentācijā."
+        }
+      },
+      "result": {
+        "rejectedDrafts_zero": "{{count}} noraidīti melnraksti ar iemesliem",
+        "rejectedDrafts_one": "{{count}} noraidīts melnraksts ar iemeslu",
+        "rejectedDrafts_other": "{{count}} noraidīti melnraksti ar iemesliem",
+        "page": "{{page}}. slaids",
+        "noText": "(nav jautājuma teksta)",
+        "pagesSent": "MI izlasītie slaidi: {{pages}}.",
+        "pagesNotSent": "Slaidi bez teksta, nav nosūtīti: {{pages}}."
+      }
     },
+    "notYours": "Šo kursu maina tikai tam piešķirtais instruktors vai satura atbildīgā persona. Jūs to varat skatīt.",
     "error": {
       "generic": "Darbību neizdevās veikt. Mēģiniet vēlreiz.",
       "forbidden": "Jums nav tiesību to darīt.",
+      "notOwner": "Šo kursu maina tikai tam piešķirtais instruktors vai satura atbildīgā persona.",
       "gone": "Šī vairs nav, vai jums nav tiesību to redzēt. Atjaunojiet lapu.",
       "aiDisabled": "Mākslīgā intelekta slēdzis ir izslēgts, tāpēc melnrakstus sagatavot nevar.",
       "aiUnavailable": "Mākslīgā intelekta pakalpojums nav pieejams. Mēģiniet vēlāk.",
@@ -922,7 +986,12 @@
       "pageInvalidUnknown": "Norādiet slaida numuru, sākot no 1.",
       "create": "Saglabāt melnrakstu",
       "created": "Jautājums saglabāts kā melnraksts. Satura atbildīgā persona to redzēs savā rindā.",
-      "discarded": "Melnraksts atmests."
+      "discarded": "Melnraksts atmests.",
+      "seed": {
+        "similar": "Vēl viens līdzīgs",
+        "harder": "Grūtāks",
+        "easier": "Vieglāks"
+      }
     },
     "test": {
       "open": "Testa iestatījumi",

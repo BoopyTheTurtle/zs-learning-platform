@@ -23,6 +23,23 @@ info:
     safety-critical course and does nothing else (ADR-0011).
 
 
+    Course ownership (ticket #305). Every course has one owner (`Course.owner_id`), an
+    instructor: the creator, until someone transfers it (`PUT /v1/courses/{course_id}/owner`).
+    Every instructor still reads every course, but only the owner changes it. These operations
+    answer 403 with code `not_course_owner` to an instructor who does not own the course:
+    `PATCH` and `DELETE /v1/courses/{course_id}`, `POST /v1/courses/{course_id}/modules`,
+    `PUT /v1/courses/{course_id}/modules/order`, `PATCH` and `DELETE /v1/modules/{module_id}`
+    (outcomes included), `POST /v1/modules/{module_id}/questions`,
+    `POST /v1/modules/{module_id}/question-drafts`, `PATCH` and
+    `DELETE /v1/questions/{question_id}`, `POST /v1/courses/{course_id}/final-test`, `PATCH`
+    and `DELETE /v1/tests/{test_id}`, and `POST /v1/proposals` of kind `course_publication`.
+    The check comes after visibility (404) and before the course's state (409). A content
+    owner passes it on every course, and an administrator on the final-test operations, as
+    before; the role guards of each operation stay as they are. An instructor's LTI launch at
+    a course or module assigns that course to the launch's group only when the instructor owns
+    the course; otherwise the launch assigns nothing and succeeds.
+
+
     Human control. The AI reads and drafts; it never writes final content. No operation lets
     the AI principal approve a question, publish a course, or certify competence (PRN-07,
     PRN-08, LRN-13). An AI draft is a `draft` proposal. An AI grade of a free-text answer is
@@ -42,7 +59,7 @@ info:
     `question.medical_approve`. Ticket #248 adds `suggestion.accept` and `suggestion.dismiss`.
     Ticket #226 adds `level.set`, `level.clear`, and
     `level.floor` for an instructor's change of a practice level; a learner's own change writes
-    none.
+    none. Ticket #305 adds `course.owner_change`, with the previous and the new owner's IDs.
 
 
     LTI 1.3 (spec #216, ADR-0001, ADR-0006). Core can run as an LTI 1.3 tool that a learning
@@ -840,6 +857,34 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/DomainError"}
+  /v1/courses/{course_id}/owner:
+    put:
+      summary: Transfer the course to another owner (the owner or a content owner)
+      description: >
+        The new owner must be an active user with the instructor role; anyone else answers 422.
+        The course's owner and content owners may call it; another instructor gets 403 with
+        code `not_course_owner`, and every other role 403. A transfer writes a
+        `course.owner_change` audit event with the course and the previous and the new owner's
+        IDs. Naming the current owner changes nothing and writes no event. The course's content,
+        status, and groups stay as they are.
+      security: [{bearer: []}]
+      parameters:
+        - {$ref: "#/components/parameters/CourseId"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourseOwnerWrite"}
+      responses:
+        "200":
+          description: The course with its new owner
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Course"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/courses/{course_id}/modules:
     post:
       summary: Add a module that links to a source document (instructors only)
@@ -1922,12 +1967,12 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/Unprocessable"}
     get:
-      summary: The owner's queue of problem reports (content owners; instructors for courses they created)
+      summary: The owner's queue of problem reports (content owners; instructors for courses they own)
       description: >
         Reports for any course, with the question or page attached. They name the reporter's
         role and never the reporter, so the owner reads no learner identity (SEC-19).
         From ticket #246 an instructor may call it too and receives the reports on questions
-        and pages of the courses they created (`Course.created_by`), and nothing else; a
+        and pages of the courses they own (`Course.owner_id`, ticket #305), and nothing else; a
         `course_id` or `module_id` of another course yields an empty list. The instructor
         reads and does not close: closing stays with the content owner. Everyone else, the AI
         service principal included, gets 403.
@@ -1973,7 +2018,7 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/courses/{course_id}/question-stats:
     get:
-      summary: The numbers of a course's questions (content owners, and the instructor who created the course)
+      summary: The numbers of a course's questions (content owners, and the instructor who owns the course)
       description: >
         How each question performs (ANA-02, ANA-03): answers, misses, the share of each
         option, AI grades, human overrides of AI grades, and open problem reports, per
@@ -1983,7 +2028,7 @@ paths:
 
 
         Who reads them. A content owner, for any course. An instructor, for a course they
-        created (`Course.created_by`); for any other course an instructor gets 404, the same
+        owns (`Course.owner_id`, ticket #305); for any other course an instructor gets 404, the same
         as for a course that does not exist. Administrators, learners, medical reviewers, and
         the AI service principal get 403 (PRN-09).
 
@@ -2026,11 +2071,11 @@ paths:
         "422": {$ref: "#/components/responses/Unprocessable"}
   /v1/questions/{question_id}/stats:
     get:
-      summary: The numbers of one question, per version (content owners, and the instructor who created the course)
+      summary: The numbers of one question, per version (content owners, and the instructor who owns the course)
       description: >
         The same numbers, roles, and counting as
         `GET /v1/courses/{course_id}/question-stats`, for one question. A question of a
-        course the instructor did not create is 404.
+        course the instructor does not own is 404.
       security: [{bearer: []}]
       parameters:
         - {$ref: "#/components/parameters/QuestionId"}
@@ -3229,9 +3274,16 @@ components:
       allOf:
         - {$ref: "#/components/schemas/CourseFields"}
       unevaluatedProperties: false
+    CourseOwnerWrite:
+      x-added-by: "#305"
+      type: object
+      required: [owner_id]
+      additionalProperties: false
+      properties:
+        owner_id: {type: string, minLength: 1, maxLength: 200, description: Pseudonymous ID of an active instructor}
     CourseSummary:
       type: object
-      required: [id, title, safety_critical, status, module_count, group_ids, updated_at]
+      required: [id, title, safety_critical, status, module_count, group_ids, owner_id, updated_at]
       properties:
         id: {type: string, format: uuid}
         title: {$ref: "#/components/schemas/LocalizedText"}
@@ -3239,10 +3291,14 @@ components:
         status: {type: string, enum: [draft, published]}
         module_count: {type: integer, minimum: 0}
         group_ids: {type: array, items: {type: string}}
+        owner_id:
+          type: string
+          x-added-by: "#305"
+          description: Pseudonymous ID of the course's owner, as in `Course.owner_id`
         updated_at: {type: string, format: date-time}
     Course:
       type: object
-      required: [id, title, safety_critical, medical_review, status, group_ids, modules, final_test_id, created_by, created_at, updated_at]
+      required: [id, title, safety_critical, medical_review, status, group_ids, modules, final_test_id, created_by, owner_id, created_at, updated_at]
       properties:
         id: {type: string, format: uuid}
         title: {$ref: "#/components/schemas/LocalizedText"}
@@ -3270,6 +3326,14 @@ components:
           items: {$ref: "#/components/schemas/Module"}
         final_test_id: {type: [string, "null"], format: uuid}
         created_by: {type: string, description: Pseudonymous ID}
+        owner_id:
+          type: string
+          x-added-by: "#305"
+          description: >
+            Pseudonymous ID of the instructor who owns the course and alone, besides content
+            owners, changes it (see "Course ownership" in the introduction). Read-only here; it
+            changes through `PUT /v1/courses/{course_id}/owner`. A course created before ticket
+            #305 is owned by its creator (`created_by`).
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         published_at: {type: [string, "null"], format: date-time}

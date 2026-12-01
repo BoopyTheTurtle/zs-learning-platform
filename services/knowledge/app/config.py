@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     core_url: str = "http://core:8001"
     core_timeout_s: float = 3.0
     ai_switch_cache_s: float = 5.0
+    # How long a user's access-changed stamp is kept before core is asked again (#252). A removed
+    # member keeps access for at most this long; core unreachable fails closed.
+    access_stamp_cache_s: float = Field(default=2.0, ge=0)
 
     # Ingestion. Each adapter is chosen by name, so a ClamAV or S3-compatible adapter drops in
     # by configuration (principle 3).

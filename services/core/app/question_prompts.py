@@ -6,6 +6,7 @@ that produced it. The text never names a model or a vendor (principle 1).
 """
 
 import json
+from dataclasses import dataclass, field
 
 from app.deck_client import Deck, DeckChunk
 
@@ -218,14 +219,62 @@ LEARNING OUTCOMES of this module (what to ask about; not a source of facts):
 
 """
 
+# v5 is v4 plus topics, the module's existing questions, and steering: a count per level and a
+# seed question with a direction (#240). The topics feed weak-topic practice, which an
+# instructor-built course lacks without them. The existing questions let a second run ask
+# something new. Both are no source of facts: rule 1 and the quote still bind.
+_V4_LAST_RULE = _OUTCOMES_RULE
+_TOPICS_RULES = """\
+8. Every question carries one to three TOPICS: short Latvian noun phrases of one to four words \
+that name what the question tests, such as "disciplinārsodi" or "pirmā palīdzība". A learner \
+reads them as the name of a weak spot, so write plain words, no abbreviations, no sentences. \
+Questions on the same subject share a topic word for word.
+9. The user may list QUESTIONS THE MODULE ALREADY HAS. Write different ones: another fact or \
+another angle. Never repeat one of them, and never reword one.
+10. The user may give a SEED QUESTION and a direction. Then write questions of the seed's \
+type and the level the user names, on the seed's topics, that ask something other than the \
+seed does. A harder level asks the learner to do more with the same source, not to know more \
+than the source says.
+"""
+assert SYSTEM_V4.count(_V4_LAST_RULE) == 1
+SYSTEM_V5 = SYSTEM_V4.replace(_V4_LAST_RULE, _V4_LAST_RULE + _TOPICS_RULES)
+for _level in ("1", "3"):
+    _shape = f'   "level": {_level},\n'
+    assert SYSTEM_V5.count(_shape) == 1
+    SYSTEM_V5 = SYSTEM_V5.replace(
+        _shape, _shape + '   "topics": ["topic in Latvian", "optional second topic"],\n'
+    )
+assert SYSTEM_V5.count("Rules for the fields: ") == 1
+SYSTEM_V5 = SYSTEM_V5.replace(
+    "Rules for the fields: ", 'Rules for the fields: "topics" holds one to three entries; '
+)
+
+USER_V5 = """\
+Write {count} questions from the source text below: {choice} choice questions (mix "single" \
+and "multi") and {free_text} "free_text" questions. {levels}Spread them over different pages.
+
+{seed}{outcomes}{existing}SOURCE TEXT (each passage starts with its page number):
+
+{deck_text}
+"""
+
+DIRECTION_WORDS = {
+    "similar": "similar to",
+    "harder": "harder than",
+    "easier": "easier than",
+}
+
 PROMPTS = {
     "v1": (SYSTEM_V1, USER_V1),
     "v2": (SYSTEM_V2, USER_V2),
     "v3": (SYSTEM_V3, USER_V3),
     "v4": (SYSTEM_V4, USER_V4),
+    "v5": (SYSTEM_V5, USER_V5),
 }
-STATES_LEVEL = {"v2", "v3", "v4"}
-TAKES_OUTCOMES = {"v4"}
+NEWEST = "v5"  # the default of `CORE_QUESTION_PROMPT_VERSION`; the highest version above
+STATES_LEVEL = {"v2", "v3", "v4", "v5"}
+TAKES_OUTCOMES = {"v4", "v5"}
+STEERABLE = {"v5"}  # takes levels per question, a seed, topics, and the existing questions
 
 
 def known_version(version: str) -> bool:
@@ -264,6 +313,72 @@ def takes_outcomes(version: str) -> bool:
     return version in TAKES_OUTCOMES
 
 
+@dataclass(frozen=True)
+class Seed:
+    """The question an instructor grows a set from (#240), as the prompt shows it."""
+
+    type: str
+    level: int | None
+    text: str
+    topics: list[str]
+    direction: str  # similar, harder, or easier
+    target_level: int
+    detail: list[str] = field(default_factory=list)  # option texts or expected points
+
+
+@dataclass(frozen=True)
+class Steer:
+    """What one model call is asked beyond the count: levels, a seed, the questions to avoid.
+
+    `levels` maps a level to how many questions of it this call writes. Only a steerable version
+    reads any of it (`STEERABLE`).
+    """
+
+    levels: dict[int, int] | None = None
+    seed: Seed | None = None
+    existing: list[str] = field(default_factory=list)
+
+
+def steers(version: str) -> bool:
+    """Whether the prompt takes levels per question, a seed, topics, and existing questions."""
+    return version in STEERABLE
+
+
+def _levels_line(levels: dict[int, int] | None) -> str:
+    if not levels:
+        return (
+            "Give about one third of the questions level 1, one third level 2, and one third "
+            "level 3. "
+        )
+    parts = [f"{n} of level {level}" for level, n in sorted(levels.items()) if n]
+    return "Levels: " + ", ".join(parts) + ". "
+
+
+def _seed_block(seed: Seed | None) -> str:
+    if seed is None:
+        return ""
+    lines = [
+        f"SEED QUESTION. Write questions that are {DIRECTION_WORDS[seed.direction]} this one: "
+        f"they test the same topics, have the seed's type ({seed.type}) and level "
+        f"{seed.target_level}, and ask something other than the seed asks.",
+        f"Seed (type {seed.type}, level {seed.level or 1}, topics: "
+        f"{', '.join(seed.topics) or 'none'}):",
+        seed.text,
+        *[f"- {line}" for line in seed.detail],
+    ]
+    return "\n".join(lines) + "\n\n"
+
+
+def _existing_block(existing: list[str]) -> str:
+    if not existing:
+        return ""
+    listed = "\n".join(f"- {text}" for text in existing)
+    return (
+        "QUESTIONS THE MODULE ALREADY HAS (write different ones; never repeat or reword "
+        f"these):\n{listed}\n\n"
+    )
+
+
 def messages(
     version: str,
     deck: Deck,
@@ -271,11 +386,13 @@ def messages(
     free_text: int,
     max_chars: int,
     outcomes: str | None = None,
+    steer: Steer | None = None,
 ):
     """The chat messages and the last page the prompt covers.
 
     `outcomes` reaches the model only under a version that takes them; a blank value sends
-    nothing, so a module without outcomes drafts as under the version before.
+    nothing, so a module without outcomes drafts as under the version before. `steer` reaches
+    the model only under a steerable version, for the same reason.
     """
     system, user = PROMPTS[version]
     deck_text, last_page = render_deck(deck.chunks, max_chars)
@@ -288,6 +405,11 @@ def messages(
     if takes_outcomes(version):
         stated = (outcomes or "").strip()
         fields["outcomes"] = OUTCOMES_BLOCK.format(outcomes=stated) if stated else ""
+    if steers(version):
+        steer = steer or Steer()
+        fields["levels"] = _levels_line(steer.levels)
+        fields["seed"] = _seed_block(steer.seed)
+        fields["existing"] = _existing_block(steer.existing)
     body = user.format(**fields)
     return [{"role": "system", "content": system}, {"role": "user", "content": body}], last_page
 

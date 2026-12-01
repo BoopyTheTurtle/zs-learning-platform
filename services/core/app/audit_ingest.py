@@ -73,6 +73,18 @@ def _uuids(value: Any) -> list[str]:
     return [_uuid(item) for item in value]
 
 
+MAX_GROUPS = 50
+GROUP_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+
+
+def _group_ids(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > MAX_GROUPS:
+        raise ValueError(f"expected at most {MAX_GROUPS} group IDs")
+    if not all(isinstance(item, str) and GROUP_ID.match(item) for item in value):
+        raise ValueError("expected group IDs")
+    return value
+
+
 CLASSIFICATION = _one_of("public", "internal", "restricted")
 # The codes knowledge sends for a refusal, and the reasons a curator gives for a rejection.
 REFUSAL_REASON = _one_of(
@@ -112,6 +124,15 @@ ACTIONS: dict[str, dict[str, Check]] = {
     "version.reject": {**VERSION, "reason": REJECT_REASON},
     # The target is the document ID; the detail holds the switch position before and after.
     "document.safety_critical": {"from": _flag, "to": _flag},
+    # The target is the document ID; the lists hold group IDs.
+    "document.audience": {"added": _group_ids, "removed": _group_ids},
+    # Never the query or its terms.
+    "search.query": {"results": _count, "mode": _one_of("hybrid", "keyword")},
+    # The target is the answer outcome ID. The question never enters the log.
+    "eval_case.mark": {"eval_case": _flag},
+    "eval_case.unmark": {"eval_case": _flag},
+    # The target is `eval-export`.
+    "eval.export": {"cases": _count, "clearance": CLASSIFICATION},
     "ai.answer": {
         "outcome": _one_of("answered", "refused"),
         "reason": REFUSAL_REASON,

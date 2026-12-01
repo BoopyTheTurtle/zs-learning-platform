@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthContext";
 import type { Group } from "../auth/types";
 import type { Course } from "../courses/types";
+import type { Doc } from "../knowledge/types";
+import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
 import { coreDetail, errorKey } from "./logic";
 
 interface Props {
@@ -18,9 +20,14 @@ interface Props {
  * The groups whose learners see the course once it is published. Core takes the whole list and
  * accepts only groups the caller instructs, so the picker offers those, and says so when the course
  * holds groups the caller does not instruct: saving drops them.
+ *
+ * A module's document may be restricted to some groups (DOC-06). The panel reads the documents'
+ * audiences from the document service and warns when a ticked group is outside a module's
+ * document: its learners would see no slides. A document the instructor cannot see gets its own
+ * warning, since its audience cannot be checked. The warning informs; it blocks nothing.
  */
 export default function GroupsPanel({ course, groups, canAssign, onSaved }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { patch } = useAuth();
   const known = groups ?? [];
   const mine = known.filter((g) => g.member_role === "instructor");
@@ -35,6 +42,21 @@ export default function GroupsPanel({ course, groups, canAssign, onSaved }: Prop
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const docs = useKnowledgeGet<Doc[]>(canAssign && course.modules.length > 0 ? "/v1/documents" : null);
+  const lang = i18n.language === "en" ? "en" : "lv";
+  const audiences = new Map(docs.state === "ready" ? docs.data.map((d) => [d.id, d.audience ?? []]) : []);
+  const warnings =
+    docs.state !== "ready" || chosen.size === 0
+      ? []
+      : course.modules.flatMap((module) => {
+          const title = module.title[lang] || module.title.lv;
+          const audience = audiences.get(module.document_id);
+          if (audience === undefined) return [t("courseAdmin.groups.audienceUnknown", { n: module.position, title })];
+          if (audience.length === 0) return [];
+          const outside = [...chosen].filter((id) => !audience.includes(id)).sort();
+          if (outside.length === 0) return [];
+          return [t("courseAdmin.groups.audienceWarning", { n: module.position, title, groups: outside.map(label).join(", ") })];
+        });
 
   function toggle(id: string, on: boolean) {
     setSaved(false);
@@ -95,6 +117,13 @@ export default function GroupsPanel({ course, groups, canAssign, onSaved }: Prop
             </ul>
           )}
           {others.length > 0 && <p className="notice warn">{t("courseAdmin.groups.others", { list: others.join(", ") })}</p>}
+          {warnings.length > 0 && (
+            <ul className="notice warn" aria-label={t("courseAdmin.groups.audienceHeading")}>
+              {warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
           <div className="ca-actions">
             <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>
               {t("courseAdmin.groups.save")}

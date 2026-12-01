@@ -243,6 +243,12 @@ async function upload(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Augšupielādēt" }));
 }
 
+/** The form the upload sent to the document service, once it has. */
+function posted(): FormData | undefined {
+  const call = auth.knowledge.mock.calls.find(([path, init]) => path === "/v1/documents" && (init as RequestInit | undefined)?.method === "POST");
+  return call ? ((call[1] as RequestInit).body as FormData) : undefined;
+}
+
 async function openCourse(query = "") {
   app(`/admin/courses/${COURSE}${query}`);
   await screen.findByRole("heading", { level: 1, name: "Sardzes kurss" });
@@ -321,6 +327,28 @@ describe("an instructor builds a course from an uploaded document (CNT-01)", () 
     await upload(user);
     expect(await screen.findByText(/atrastas 9 sadaļas/)).toBeTruthy();
     expect((await screen.findByRole("alert")).textContent).toMatch(/1 lapa bez teksta \(lapa 4\)/);
+  });
+
+  it("DOC-06 sends the ticked groups as the new document's audience", async () => {
+    const user = userEvent.setup();
+    const core = auth.get.getMockImplementation()!;
+    auth.get.mockImplementation(async (path: string) =>
+      path === "/v1/groups" ? [{ id: "g-1", label: "Grupa Alfa", member_role: "instructor" }] : core(path),
+    );
+    app("/documents/upload");
+    await user.click(await screen.findByLabelText("Grupa Alfa"));
+    await upload(user);
+    await waitFor(() => expect(posted()).toBeDefined());
+    expect(posted()!.getAll("audience")).toEqual(["g-1"]);
+  });
+
+  it("DOC-06 uploads a document open to everyone when no group is ticked", async () => {
+    const user = userEvent.setup();
+    app("/documents/upload");
+    expect(await screen.findByText(/Nav grupu, no kurām izvēlēties/)).toBeTruthy();
+    await upload(user);
+    await waitFor(() => expect(posted()).toBeDefined());
+    expect(posted()!.getAll("audience")).toEqual([]);
   });
 
   it("CNT-01 offers a module in an existing course after an upload", async () => {

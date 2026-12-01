@@ -16,7 +16,7 @@ from app.config import Settings, get_settings
 from app.lti_tables import lti_identities
 from app.main import app
 from app.models import users
-from tests.conftest import PASSWORD, SECRET
+from tests.conftest import PASSWORD, SECRET, make_token
 from tests.lti_platform import (
     DEEP_LINK_SETTINGS,
     INSTRUCTOR,
@@ -114,6 +114,23 @@ def user_of(engine, platform: Platform, sub: str = "platform-user-1"):
             .join(lti_identities, lti_identities.c.user_id == users.c.id)
             .where(lti_identities.c.issuer == platform.issuer, lti_identities.c.subject == sub)
         ).first()
+
+
+def own_course(db_app, client: TestClient, platform: Platform, engine, course_id: str, sub: str):
+    """Make the platform's instructor `sub` the course's owner (#305): a launch at a tool creates
+    the user, and a content owner transfers the course to them. Only the owner's launch assigns
+    the course to the context's group."""
+    launch(client, platform, sub=sub, **{LTI + "roles": [INSTRUCTOR], LTI + "custom": TOOL})
+    teacher = user_of(engine, platform, sub)
+    owner = TestClient(
+        db_app, headers={"Authorization": f"Bearer {make_token('zs-owner', 'content_owner')}"}
+    )
+    moved = owner.put(f"/v1/courses/{course_id}/owner", json={"owner_id": teacher.id})
+    assert moved.status_code == 200, moved.text
+    return teacher
+
+
+TOOL = {"target": "dashboard"}
 
 
 def deep_link_claims(platform: Platform, **settings) -> dict:

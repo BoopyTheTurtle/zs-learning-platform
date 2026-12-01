@@ -2,12 +2,37 @@
 // /v1/modules/{id}/question-drafts (QuestionDraftResult) and the publication proposals.
 import type { GenerationInfo, Proposal } from "../questions/types";
 
-export type RejectCode = "source_page_missing" | "quote_not_found" | "expected_points_missing" | "malformed";
+export type RejectCode =
+  | "source_page_missing"
+  | "quote_not_found"
+  | "expected_points_missing"
+  | "malformed"
+  | "duplicate"
+  | "page_out_of_range";
+
+export interface PageRange {
+  first: number;
+  last: number;
+}
 
 export interface QuestionDraftResult {
   proposals: Proposal[];
   rejected: { code: RejectCode; count: number }[];
+  /** Each dropped draft, in the model's order (#240); absent from a result of an older core. */
+  rejected_drafts?: { code: RejectCode; page: number | null; text: string | null }[];
+  /** The page ranges sent to the model, one per call, and the requested pages with no text. */
+  pages_sent?: PageRange[];
+  pages_not_sent?: number[];
   generation: GenerationInfo;
+}
+
+/** `QuestionDraftRequest` of the contract: how to steer one drafting run. */
+export interface QuestionDraftRequest {
+  count?: number;
+  free_text_count?: number;
+  levels?: number[];
+  pages?: PageRange;
+  seed?: { question_id: string; direction: "similar" | "harder" | "easier" };
 }
 
 /** `FinalComposition` of the contract: picked questions, or so many drawn from each listed module. */

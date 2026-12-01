@@ -4,6 +4,11 @@ Visibility, in one place: instructors, content owners, and administrators read e
 a learner reads a published course assigned to one of their groups; anyone else reads none.
 An object the caller may not see answers 404, the same as one that does not exist.
 Publication is not here: a content owner approves a proposal (`proposals_service`).
+
+Ownership (#305), also in one place: a course has one owner, an instructor. Every route that
+changes a course calls `require_owner` after visibility and before the course's state, so an
+instructor who does not own the course gets 403 `not_course_owner`. A content owner passes on
+every course; a route may let another role pass too (administrators on final tests).
 """
 
 import uuid
@@ -13,6 +18,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Connection, Row, delete, func, insert, select, update
 
+from app import audit
 from app.course_tables import (
     learning_course_groups,
     learning_courses,
@@ -27,7 +33,7 @@ from app.knowledge_client import (
     LinkedVersion,
     UnknownDocument,
 )
-from app.models import memberships
+from app.models import memberships, users
 from app.question_tables import learning_final_tests
 
 STAFF_ROLES = frozenset({"instructor", "content_owner", "admin"})
@@ -102,6 +108,56 @@ def require_module(conn: Connection, principal: Principal, module_id: str) -> tu
     return module, require_course(conn, principal, str(module.course_id))
 
 
+# --- ownership -----------------------------------------------------------------------------
+
+
+def require_owner(principal: Principal, course: Row, also: frozenset[str] = frozenset()) -> None:
+    """Pass the course's owner, a content owner, and any role in `also`; 403 for anyone else."""
+    if principal.roles & ({"content_owner"} | also) or course.owner_id == principal.sub:
+        return
+    raise DomainError(
+        403, "not_course_owner", "only the course's owner or a content owner changes it"
+    )
+
+
+def require_owner_of(
+    conn: Connection, principal: Principal, course_id: UUID, also: frozenset[str] = frozenset()
+) -> None:
+    """`require_owner` for a course known by its ID, as a module, question, or test names it."""
+    course = conn.execute(
+        select(learning_courses.c.owner_id).where(learning_courses.c.id == course_id)
+    ).one()
+    require_owner(principal, course, also)
+
+
+def transfer(conn: Connection, principal: Principal, course: Row, owner_id: str) -> Row:
+    """Make an active instructor the course's owner; the caller passed `require_owner`."""
+    new_owner = conn.execute(
+        select(users.c.roles).where(users.c.id == owner_id, users.c.active.is_(True))
+    ).first()
+    if new_owner is None or "instructor" not in new_owner.roles:
+        raise HTTPException(status_code=422, detail="the new owner must be an active instructor")
+    previous = conn.execute(
+        select(learning_courses.c.owner_id)
+        .where(learning_courses.c.id == course.id)
+        .with_for_update()
+    ).scalar_one()
+    if previous != owner_id:
+        conn.execute(
+            update(learning_courses)
+            .where(learning_courses.c.id == course.id)
+            .values(owner_id=owner_id)
+        )
+        audit.append(
+            conn,
+            principal.sub,
+            "course.owner_change",
+            f"course/{course.id}",
+            {"previous_owner": previous, "owner": owner_id},
+        )
+    return conn.execute(select(learning_courses).where(learning_courses.c.id == course.id)).one()
+
+
 # --- shapes --------------------------------------------------------------------------------
 
 
@@ -164,6 +220,7 @@ def course_json(conn: Connection, course: Row) -> dict[str, Any]:
         "modules": [module_json(m) for m in modules_of(conn, course.id)],
         "final_test_id": str(final.id) if final else None,
         "created_by": course.created_by,
+        "owner_id": course.owner_id,
         "created_at": course.created_at.isoformat(),
         "updated_at": course.updated_at.isoformat(),
         "published_at": course.published_at.isoformat() if course.published_at else None,
@@ -203,6 +260,7 @@ def list_catalog(conn: Connection, principal: Principal) -> list[dict[str, Any]]
             "status": c.status,
             "module_count": counts.get(c.id, 0),
             "group_ids": group_ids_of(conn, c.id),
+            "owner_id": c.owner_id,
             "updated_at": c.updated_at.isoformat(),
         }
         for c in courses
@@ -251,6 +309,7 @@ def create_course(conn: Connection, principal: Principal, fields: dict[str, Any]
             description=fields.get("description"),
             safety_critical=fields["safety_critical"],
             created_by=principal.sub,
+            owner_id=principal.sub,
         )
     )
     _set_groups(conn, course_id, groups)

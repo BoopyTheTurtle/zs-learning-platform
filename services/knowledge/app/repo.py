@@ -6,30 +6,46 @@ import uuid
 from sqlalchemy import Connection, Row, func, insert, select, text, update
 
 from app import embedding_store, indexing
-from app.identity import CLEARANCES
+from app.access import Reach, reach
+from app.identity import Principal
 from app.ingestion.pipeline import Ingested
 from app.tables import chunks, documents, versions
 
 
-def visible_classifications(clearance: str) -> list[str]:
-    """Classifications a caller with this clearance may see: the levels at or below it."""
-    return list(CLEARANCES[: CLEARANCES.index(clearance) + 1])
+def _where(found: Reach):
+    """The access predicate as a clause of a SQLAlchemy statement."""
+    return text(found.sql).bindparams(**found.params)
+
+
+def _document_reach(principal: Principal):
+    return _where(
+        reach(principal, document="documents.id", classification="documents.classification")
+    )
 
 
 def get_document(
-    conn: Connection, document_id: uuid.UUID, clearance: str, *, lock: bool = False
+    conn: Connection, document_id: uuid.UUID, principal: Principal, *, lock: bool = False
 ) -> Row | None:
-    """The document, or None when it does not exist or sits above the caller's clearance.
-    The two cases look the same on purpose: a document's existence is itself information."""
-    query = select(documents).where(
-        documents.c.id == document_id,
-        documents.c.classification.in_(visible_classifications(clearance)),
-    )
-    return conn.execute(query.with_for_update() if lock else query).first()
+    """The document, or None when it does not exist or the caller may not reach it (clearance and
+    audience, `app/access.py`). The cases look the same on purpose: a document's existence is
+    itself information."""
+    query = select(documents).where(documents.c.id == document_id, _document_reach(principal))
+    return conn.execute(query.with_for_update(of=documents) if lock else query).first()
+
+
+def set_audience(conn: Connection, document_id: uuid.UUID, group_ids: list[str]) -> None:
+    """The audience belongs to the document: every version, search, and page reads this value."""
+    conn.execute(update(documents).where(documents.c.id == document_id).values(audience=group_ids))
 
 
 def insert_document(
-    conn: Connection, *, title: str, classification: str, language: str, created_by: str
+    conn: Connection,
+    *,
+    title: str,
+    classification: str,
+    language: str,
+    created_by: str,
+    audience: list[str] | None = None,
 ) -> uuid.UUID:
     document_id = uuid.uuid4()
     conn.execute(
@@ -39,6 +55,7 @@ def insert_document(
             classification=classification,
             language=language,
             created_by=created_by,
+            audience=list(audience or []),
         )
     )
     return document_id
@@ -195,10 +212,11 @@ def list_versions(conn: Connection, document_ids: list[uuid.UUID]) -> dict[uuid.
     return grouped
 
 
-def list_documents(conn: Connection, clearance: str) -> list[tuple[Row, list[Row]]]:
+def list_documents(conn: Connection, principal: Principal) -> list[tuple[Row, list[Row]]]:
+    """The documents the caller reaches (clearance and audience), newest first."""
     docs = conn.execute(
         select(documents)
-        .where(documents.c.classification.in_(visible_classifications(clearance)))
+        .where(_document_reach(principal))
         .order_by(documents.c.created_at.desc(), documents.c.id)
     ).all()
     grouped = list_versions(conn, [doc.id for doc in docs])
@@ -209,10 +227,11 @@ def list_documents(conn: Connection, clearance: str) -> list[tuple[Row, list[Row
 
 
 def get_version(
-    conn: Connection, version_id: uuid.UUID, clearance: str, *, lock: bool = False
+    conn: Connection, version_id: uuid.UUID, principal: Principal, *, lock: bool = False
 ) -> Row | None:
-    """The version with its document's classification, or None when it does not exist or its
-    document sits above the caller's clearance (the two look the same on purpose)."""
+    """The version with its document's classification, or None when it does not exist or the
+    caller may not reach its document (clearance and audience; the cases look the same on
+    purpose)."""
     query = (
         select(
             *_VERSION_COLUMNS,
@@ -222,10 +241,7 @@ def get_version(
             documents.c.title,
         )
         .join(documents, documents.c.id == versions.c.document_id)
-        .where(
-            versions.c.id == version_id,
-            documents.c.classification.in_(visible_classifications(clearance)),
-        )
+        .where(versions.c.id == version_id, _document_reach(principal))
     )
     if lock:
         query = query.with_for_update(of=versions)
@@ -235,9 +251,22 @@ def get_version(
 # --- the extraction check (curators and the uploader read what was published) ---
 
 
-def chunk_page(conn: Connection, version_id: uuid.UUID, after: int | None, limit: int) -> list[Row]:
-    """Chunks in ordinal order after the given ordinal. Reads the base table, which only the
-    knowledge_rw role may do; the AI role sees published chunks through a view."""
+def _chunk_reach(principal: Principal):
+    return _where(
+        reach(principal, document="chunks.document_id", classification="chunks.classification")
+    )
+
+
+def chunk_page(
+    conn: Connection,
+    principal: Principal,
+    version_id: uuid.UUID,
+    after: int | None,
+    limit: int,
+) -> list[Row]:
+    """Chunks in ordinal order after the given ordinal, those the caller reaches. Reads the base
+    table, which only the knowledge_rw role may do; the AI role sees published chunks through a
+    view."""
     query = (
         select(
             chunks.c.id,
@@ -248,7 +277,7 @@ def chunk_page(conn: Connection, version_id: uuid.UUID, after: int | None, limit
             chunks.c.text,
             chunks.c.token_estimate,
         )
-        .where(chunks.c.version_id == version_id)
+        .where(chunks.c.version_id == version_id, _chunk_reach(principal))
         .order_by(chunks.c.ordinal)
         .limit(limit)
     )
@@ -257,12 +286,13 @@ def chunk_page(conn: Connection, version_id: uuid.UUID, after: int | None, limit
     return list(conn.execute(query))
 
 
-def page_text(conn: Connection, version_id: uuid.UUID, page: int) -> str:
-    """The extracted text of one page: the chunks that cover it, in order. A chunk that runs
-    across pages is included whole in each page it covers."""
+def page_text(conn: Connection, principal: Principal, version_id: uuid.UUID, page: int) -> str:
+    """The extracted text of one page: the chunks that cover it and the caller reaches, in order.
+    A chunk that runs across pages is included whole in each page it covers."""
     rows = conn.execute(
         select(chunks.c.text)
         .where(
+            _chunk_reach(principal),
             chunks.c.version_id == version_id,
             chunks.c.page_start <= page,
             func.coalesce(chunks.c.page_end, chunks.c.page_start) >= page,
@@ -272,21 +302,25 @@ def page_text(conn: Connection, version_id: uuid.UUID, page: int) -> str:
     return "\n\n".join(row.text for row in rows)
 
 
-def chunk_totals(conn: Connection, version_id: uuid.UUID) -> tuple[int, int]:
-    """(number of chunks, sum of their token estimates)."""
+def chunk_totals(conn: Connection, principal: Principal, version_id: uuid.UUID) -> tuple[int, int]:
+    """(number of chunks, sum of their token estimates), of the chunks the caller reaches."""
     row = conn.execute(
         select(func.count(), func.coalesce(func.sum(chunks.c.token_estimate), 0)).where(
-            chunks.c.version_id == version_id
+            chunks.c.version_id == version_id, _chunk_reach(principal)
         )
     ).one()
     return int(row[0]), int(row[1])
 
 
-def chunk_page_spans(conn: Connection, version_id: uuid.UUID) -> list[tuple[int, int]]:
-    """(page_start, page_end) of every chunk that has pages."""
+def chunk_page_spans(
+    conn: Connection, principal: Principal, version_id: uuid.UUID
+) -> list[tuple[int, int]]:
+    """(page_start, page_end) of every chunk that has pages and the caller reaches."""
     rows = conn.execute(
         select(chunks.c.page_start, chunks.c.page_end).where(
-            chunks.c.version_id == version_id, chunks.c.page_start.is_not(None)
+            chunks.c.version_id == version_id,
+            chunks.c.page_start.is_not(None),
+            _chunk_reach(principal),
         )
     )
     return [(row.page_start, row.page_end or row.page_start) for row in rows]

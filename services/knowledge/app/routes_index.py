@@ -49,7 +49,7 @@ def parse_version_id(value: str) -> uuid.UUID:
 
 def _version_out(conn, principal: Principal, version_id: uuid.UUID) -> VersionOut:
     return VersionOut.model_validate(
-        repo.get_version(conn, version_id, principal.clearance), from_attributes=True
+        repo.get_version(conn, version_id, principal), from_attributes=True
     )
 
 
@@ -65,7 +65,7 @@ def approve_version(
     A `processed` version, left over from before upload published, is published now, so the
     versions that waited in review are not stranded. Any other status is a conflict."""
     with engine.connect() as conn:
-        found = repo.get_version(conn, version_id, principal.clearance)
+        found = repo.get_version(conn, version_id, principal)
         if found is None:
             raise error(404, "version_not_found", "No such version.")
         if found.status == "published":
@@ -86,7 +86,7 @@ def approve_version(
     )
 
     with engine.begin() as conn:
-        current = repo.get_version(conn, version_id, principal.clearance, lock=True)
+        current = repo.get_version(conn, version_id, principal, lock=True)
         if current is None:
             raise error(404, "version_not_found", "No such version.")
         if current.status != "processed":
@@ -127,7 +127,7 @@ def withdraw_version(
     No reader sees the version without its chunks gone, or its chunks without the status.
     A curator may withdraw any version; an instructor only one they uploaded."""
     with engine.begin() as conn:
-        found = repo.get_version(conn, version_id, principal.clearance, lock=True)
+        found = repo.get_version(conn, version_id, principal, lock=True)
         if found is None:
             raise error(404, "version_not_found", "No such version.")
         is_uploader = found.created_by == principal.sub
@@ -218,7 +218,7 @@ def run_search(
         passages = search_passages(
             conn,
             query=query,
-            clearance=principal.clearance,
+            principal=principal,
             top_k=top_k,
             settings=settings,
             query_embedding=embedding,

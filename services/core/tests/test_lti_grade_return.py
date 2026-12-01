@@ -57,12 +57,11 @@ def course(login_as, catalog):
 
 
 @pytest.fixture
-def written(login_as, course):
-    """The module gains a written question that a human grades: an attempt then waits."""
-    module = course.modules[0]
-    return approved_question(
-        login_as("instructor1"), login_as("owner1"), module, free_text_body(module)
-    )
+def written(login_as, world):
+    """The module gains a written question that a human grades: an attempt then waits. The
+    platform's instructor owns the course by now (#305), so they write it."""
+    module = world.course.modules[0]
+    return approved_question(world.teacher, login_as("owner1"), module, free_text_body(module))
 
 
 @pytest.fixture
@@ -79,6 +78,8 @@ class World:
         self.services, self.course, self.engine = services, course, engine
         self.module = course.modules[0]
         self.test_id = self.module["test_id"]
+        # The course's owner launches the link, which assigns the course to the group (#305).
+        lti_helpers.own_course(db_app, client, platform, engine, course.id, "teacher-1")
         self.teacher, context = self.launch("teacher-1", roles=[INSTRUCTOR], ags=ags)
         self.group_id = context["group_id"]
         self.pupil, _ = self.launch("pupil-1", ags=ags)
@@ -600,10 +601,10 @@ def test_adr0012_nothing_but_the_subject_the_score_and_times_leaves(world, writt
 # --- the final test --------------------------------------------------------------------------
 
 
-def test_int03_a_link_to_the_final_test_keeps_the_final_tests_line_item(world, login_as):
+def test_int03_a_link_to_the_final_test_keeps_the_final_tests_line_item(world):
     course = world.course
     composition = {"mode": "pick", "question_ids": [q["id"] for q in course.questions[0]]}
-    made = login_as("instructor1").post(
+    made = world.teacher.post(
         f"/v1/courses/{course.id}/final-test", json={"composition": composition}
     )
     assert made.status_code == 201, made.text
