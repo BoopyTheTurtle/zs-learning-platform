@@ -467,29 +467,53 @@ def neighbours(
     )
     found: dict[uuid.UUID, list[Passage]] = {}
     for row in rows:
-        page = page_of(row.page_start, row.page_end, 0.0)
-        found.setdefault(row.of_chunk, []).append(
-            Passage(
-                chunk_id=row.chunk_id,
-                document_id=row.document_id,
-                document_title=row.document_title,
-                version_id=row.version_id,
-                version_number=row.version_number,
-                classification=row.classification,
-                page=page,
-                page_start=row.page_start,
-                page_end=row.page_end,
-                snippet="",
-                page_image_url=f"/v1/versions/{row.version_id}/pages/{page}/image",
-                heading_path=list(row.heading_path),
-                text=row.text,
-                score=0.0,
-                dense_similarity=None,
-                keyword_match=False,
-                safety_critical=bool(row.safety_critical),
-                ordinal=row.ordinal,
-                section_index=row.section_index,
-                neighbour_of=row.of_chunk,
-            )
-        )
+        found.setdefault(row.of_chunk, []).append(_plain_passage(row, row.of_chunk))
     return found
+
+
+def _plain_passage(row, neighbour_of: uuid.UUID | None) -> Passage:
+    """A passage read by id, not found by a search: it carries no rank."""
+    page = page_of(row.page_start, row.page_end, 0.0)
+    return Passage(
+        chunk_id=row.chunk_id,
+        document_id=row.document_id,
+        document_title=row.document_title,
+        version_id=row.version_id,
+        version_number=row.version_number,
+        classification=row.classification,
+        page=page,
+        page_start=row.page_start,
+        page_end=row.page_end,
+        snippet="",
+        page_image_url=f"/v1/versions/{row.version_id}/pages/{page}/image",
+        heading_path=list(row.heading_path),
+        text=row.text,
+        score=0.0,
+        dense_similarity=None,
+        keyword_match=False,
+        safety_critical=bool(row.safety_critical),
+        ordinal=row.ordinal,
+        section_index=row.section_index,
+        neighbour_of=neighbour_of,
+    )
+
+
+def chunks_by_id(conn: Connection, *, chunk_ids: list[uuid.UUID], clearance: str) -> list[Passage]:
+    """The given chunks, read again: only published text of the current version that the
+    caller's clearance allows (RAG-01, RAG-04, SEC-03). An id that fails either filter, or that
+    names no chunk, is left out without an error. In the order of the given ids. `conn` should
+    belong to the read-only role."""
+    if clearance not in CLEARANCES or not chunk_ids:
+        return []
+    rows = conn.execute(
+        text(
+            "SELECT chunk_id, document_id, document_title, version_id, version_number,"
+            " classification, page_start, page_end, heading_path, text, safety_critical,"
+            " ordinal, section_index"
+            " FROM published_chunks"
+            " WHERE chunk_id = ANY(:ids) AND classification = ANY(:classes)"
+        ),
+        {"ids": chunk_ids, "classes": visible_classifications(clearance)},
+    )
+    by_id = {row.chunk_id: _plain_passage(row, None) for row in rows}
+    return [by_id[i] for i in dict.fromkeys(chunk_ids) if i in by_id]

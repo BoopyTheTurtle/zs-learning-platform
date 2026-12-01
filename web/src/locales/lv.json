@@ -1031,6 +1031,21 @@
       "error": "Testu neizdevās ielādēt. Mēģiniet vēlreiz."
     }
   },
+  "tutor": {
+    "title": "Pajautāt par šo atbildi",
+    "label": "Jūsu jautājums par šo atbildi",
+    "followUp": "Jūsu papildjautājums",
+    "ask": "Jautāt",
+    "asking": "Meklē materiālā…",
+    "you": "Jūs",
+    "off": "Administrators ir izslēdzis MI funkcijas. Atbildes un skaidrojumi paliek pieejami.",
+    "error": {
+      "graded_open": "Asistents klusē, kamēr ir atvērts vērtējamais tests. Vispirms pabeidziet testu.",
+      "off": "Administrators ir izslēdzis MI funkcijas.",
+      "limit": "Jūs uzdevāt daudz jautājumu īsā laikā. Pagaidiet un jautājiet vēlreiz.",
+      "other": "Asistents nevarēja atbildēt. Mēģiniet vēlreiz."
+    }
+  },
   "practice": {
     "title": "Treniņš",
     "safe": "Treniņš neietekmē vērtējumu, moduļa pabeigšanu un testa mēģinājumu skaitu.",

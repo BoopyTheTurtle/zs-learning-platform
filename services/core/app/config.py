@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # Local CPU inference loads and runs slowly, so the wait is long.
     gateway_timeout_s: float = Field(default=300.0, gt=0)
     ai_grading_max_tokens: int = Field(default=600, ge=100)
+    # The tutor's answer waits for knowledge, which waits for the local model (#229).
+    tutor_answer_timeout_s: float = Field(default=300.0, gt=0)
+    # Core deletes a tutor conversation not asked in for this many days (open point with the
+    # customer, #211). Only the learner reads a conversation.
+    tutor_retention_days: int = Field(default=180, ge=1)
     # The most characters a written (free-text) answer may hold (LRN-14, #232). The submit route
     # refuses a longer one and the attempt tells the web the value (`answer_max_chars`).
     answer_max_chars: int = Field(default=6000, ge=1)

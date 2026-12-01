@@ -1018,6 +1018,21 @@
       "error": "The test failed to load. Try again."
     }
   },
+  "tutor": {
+    "title": "Ask about this answer",
+    "label": "Your question about this answer",
+    "followUp": "Your follow-up question",
+    "ask": "Ask",
+    "asking": "Searching the material…",
+    "you": "You",
+    "off": "The administrator has switched the AI features off. Your answers and explanations stay open.",
+    "error": {
+      "graded_open": "The assistant stays silent while a graded test is open. Finish the test first.",
+      "off": "The administrator has switched the AI features off.",
+      "limit": "You asked many questions in a short time. Wait a moment and ask again.",
+      "other": "The assistant could not answer. Try again."
+    }
+  },
   "practice": {
     "title": "Practice",
     "safe": "Practice changes no score, no module completion, and no test attempt count.",
