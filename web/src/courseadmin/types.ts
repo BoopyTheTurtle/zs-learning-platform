@@ -26,6 +26,22 @@ export interface QuestionDraftResult {
   generation: GenerationInfo;
 }
 
+/** `DraftingJob` of the contract: one run of question drafting (#242). */
+export interface DraftingJob {
+  id: string;
+  module_id: string;
+  kind: "questions";
+  status: "queued" | "running" | "done" | "failed";
+  request: QuestionDraftRequest | null;
+  requested_by: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  progress: { ranges_total: number; ranges_done: number } | null;
+  result: QuestionDraftResult | null;
+  error: { code: "ai_disabled" | "ai_unavailable" | "interrupted" | "unknown_document" } | null;
+}
+
 /** `QuestionDraftRequest` of the contract: how to steer one drafting run. */
 export interface QuestionDraftRequest {
   count?: number;

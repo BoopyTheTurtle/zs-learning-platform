@@ -79,6 +79,8 @@ let state: {
   groups: typeof GROUPS;
   /** The document service's documents, by ID, with their audiences (DOC-06). */
   audiences: Record<string, string[]>;
+  /** The drafting job the stub core knows (#242); null: the module never had one. */
+  job: Record<string, unknown> | null;
 };
 
 function setRoles(...roles: Role[]) {
@@ -96,6 +98,7 @@ beforeEach(() => {
     open: [],
     groups: GROUPS,
     audiences: { "d-1": [], "d-2": [] },
+    job: null,
   };
   auth.knowledge.mockImplementation(async (path: string) => {
     if (path === "/v1/documents") return Object.entries(state.audiences).map(([id, audience]) => ({ id, audience }));
@@ -107,6 +110,9 @@ beforeEach(() => {
     const asked = path.match(/^\/v1\/modules\/([^/]+)\/questions$/);
     if (asked) return state.questions[asked[1]] ?? [];
     if (path.startsWith("/v1/proposals?")) return state.open;
+    if (/^\/v1\/modules\/[^/]+\/drafting-job$/.test(path) || path === "/v1/drafting-jobs/j-1") {
+      if (state.job) return state.job;
+    }
     throw new ApiError(404, "not found");
   });
   auth.post.mockResolvedValue({});
@@ -130,6 +136,18 @@ async function open() {
   await screen.findByRole("heading", { level: 1, name: "Paraugkurss" });
   // Ready once every module has shown its counts.
   await waitFor(() => expect(screen.getAllByText(/^Apstiprināti: \d+$/).length).toBe(state.course.modules.length));
+}
+
+function job(status: string, over: Record<string, unknown> = {}) {
+  return { id: "j-1", module_id: MODULE_1, kind: "questions", status, request: null, requested_by: "u-1", progress: null, result: null, error: null, ...over };
+}
+
+/** Core files a job and answers 202 with it; the status route then shows it done with the result. */
+function drafted(result: unknown) {
+  auth.post.mockImplementationOnce(async () => {
+    state.job = job("done", { result });
+    return job("queued");
+  });
 }
 
 function moduleCard(name: RegExp) {
@@ -188,7 +206,7 @@ describe("drafting questions", () => {
   };
 
   it("calls the human-triggered endpoint and reports what was saved and rejected, and why", async () => {
-    auth.post.mockResolvedValueOnce(result);
+    drafted(result);
     await open();
     await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
 
@@ -201,7 +219,7 @@ describe("drafting questions", () => {
   });
 
   it("reloads the module's questions after a run, so the counts follow", async () => {
-    auth.post.mockResolvedValueOnce(result);
+    drafted(result);
     await open();
     state.questions[MODULE_2] = [question(4, MODULE_2, "draft"), question(5, MODULE_2, "draft"), question(6, MODULE_2, "draft")];
     await userEvent.click(within(moduleCard(/2\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
@@ -209,7 +227,7 @@ describe("drafting questions", () => {
   });
 
   it("says none was rejected when the validator dropped nothing", async () => {
-    auth.post.mockResolvedValueOnce({ ...result, proposals: [{ id: "p-1" }], rejected: [] });
+    drafted({ ...result, proposals: [{ id: "p-1" }], rejected: [] });
     await open();
     await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
     expect((await screen.findByText(/Saglabāts 1 melnraksts/)).textContent).toContain("Nekas netika noraidīts.");
@@ -232,7 +250,7 @@ describe("drafting questions", () => {
 
   it("AUT-02: sends the count, free-text count, levels, and pages the instructor sets", async () => {
     setRoles("instructor");
-    auth.post.mockResolvedValueOnce(result);
+    drafted(result);
     await open();
     const card = moduleCard(/1\. modulis/);
     await userEvent.click(within(card).getByText("Vadīt sagatavošanu"));
@@ -273,7 +291,7 @@ describe("drafting questions", () => {
   });
 
   it("AUT-04, CNT-03: shows the pages the AI read, the pages it did not, and each rejected draft", async () => {
-    auth.post.mockResolvedValueOnce({
+    drafted({
       ...result,
       rejected: [{ code: "duplicate", count: 1 }],
       rejected_drafts: [{ code: "duplicate", page: 3, text: "Kas jādara vispirms?" }],
@@ -295,7 +313,7 @@ describe("drafting questions", () => {
 
   it("AUT-02: asks for one more like a question, harder, or easier, by its seed", async () => {
     setRoles("instructor");
-    auth.post.mockResolvedValueOnce(result);
+    drafted(result);
     await open();
     const card = moduleCard(/1\. modulis/);
     await userEvent.click(within(card).getByText(/Moduļa jautājumi \(3\)/));
@@ -308,6 +326,49 @@ describe("drafting questions", () => {
         seed: { question_id: state.questions[MODULE_1][1].id, direction: "harder" },
       }),
     );
+  });
+});
+
+describe("drafting as a job (#242)", () => {
+  const running = job("running", { progress: { ranges_total: 3, ranges_done: 1 } });
+
+  it("AUT-02: shows a running job after a reload, with its progress, then its result", async () => {
+    state.job = running;
+    auth.get.mockImplementation(async (path: string) => {
+      if (path === `/v1/courses/${COURSE}`) return state.course;
+      if (path === "/v1/groups") return state.groups;
+      if (path.startsWith("/v1/modules/") && path.endsWith("/drafting-job")) {
+        if (path.includes(MODULE_1)) return running;
+        throw new ApiError(404, "not found");
+      }
+      if (path === "/v1/drafting-jobs/j-1") return job("done", { result: { proposals: [{ id: "p-1" }], rejected: [], generation: { model: "m", provider: "p", locality: "local" } } });
+      const asked = path.match(/^\/v1\/modules\/([^/]+)\/questions$/);
+      if (asked) return state.questions[asked[1]] ?? [];
+      if (path.startsWith("/v1/proposals?")) return state.open;
+      throw new ApiError(404, "not found");
+    });
+    await open();
+    const card = moduleCard(/1\. modulis/);
+    expect(await within(card).findByText(/Apstrādāti 1 no 3 slaidu posmiem/)).toBeTruthy();
+    expect(within(card).getAllByRole("button", { name: "Sagatavo…" }).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(await within(card).findByText(/Saglabāts 1 melnraksts/, undefined, { timeout: 5000 })).toBeTruthy();
+  });
+
+  it("AUT-02: a failed job says why, in words", async () => {
+    auth.post.mockImplementationOnce(async () => {
+      state.job = job("failed", { error: { code: "interrupted" } });
+      return job("queued");
+    });
+    await open();
+    await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/pārstartēts/);
+  });
+
+  it("AUT-02: a second request while one runs says so", async () => {
+    auth.post.mockRejectedValueOnce(new ApiError(409, "Conflict", { code: "drafting_in_progress", detail: "queued or running" }));
+    await open();
+    await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/jau tiek gatavoti/);
   });
 });
 

@@ -18,18 +18,18 @@ stored pass mark uses its own.
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Response
 from sqlalchemy import Connection, Engine
 
 from app import (
     attempts_service,
     course_progress,
     courses_service,
+    drafting_jobs,
     level_service,
     practice_hints,
     practice_service,
     proposals_service,
-    question_drafting,
     questions_service,
     review_service,
     tests_service,
@@ -233,7 +233,7 @@ def post_modules_questions(module_id: str, body: QuestionWrite, principal: Autho
     return questions_service.create_question(conn, principal, module, body.model_dump(mode="json"))
 
 
-@router.post("/modules/{module_id}/question-drafts", status_code=201)
+@router.post("/modules/{module_id}/question-drafts", status_code=202)
 def post_modules_question_drafts(
     module_id: str,
     principal: Author,
@@ -242,12 +242,33 @@ def post_modules_question_drafts(
     settings: Config,
     deck_source: Annotated[DeckSource, Depends(get_deck_source)],
     gateway: Annotated[Gateway, Depends(get_gateway)],
+    background: BackgroundTasks,
     body: QuestionDraftRequest | None = None,
 ):
-    # No `Conn` here: this route calls a model and holds no transaction while it works (#176).
-    return question_drafting.draft_questions(
-        engine, principal, token, module_id, settings, deck_source, gateway, body
+    # No `Conn` here: the job calls a model and holds no transaction while it works (#176).
+    job = drafting_jobs.start(engine, principal, module_id, settings, body)
+    background.add_task(
+        drafting_jobs.run,
+        job["id"],
+        engine,
+        principal,
+        token,
+        settings,
+        deck_source,
+        gateway,
+        body,
     )
+    return job
+
+
+@router.get("/modules/{module_id}/drafting-job")
+def get_modules_drafting_job(module_id: str, principal: Author, conn: Conn):
+    return drafting_jobs.latest_job(conn, principal, module_id)
+
+
+@router.get("/drafting-jobs/{job_id}")
+def get_drafting_jobs(job_id: str, principal: Author, conn: Conn):
+    return drafting_jobs.read_job(conn, principal, job_id)
 
 
 @router.get("/questions/{question_id}")
