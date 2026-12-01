@@ -51,3 +51,15 @@ documents:
 
 `zs_eval fetch --corpus <dir> --dest <files dir>` downloads each `source.url` on demand. It refuses in closed mode (`ZS_CLOSED_MODE` set), accepts only https from the approved public hosts, refuses a destination inside the repository, and refuses a file whose sha256 differs from the manifest. A run (and `--check`) compares each file on disk with the recorded size and checksum. A PDF with an owner password is not uploadable: the service rejects encrypted PDFs.
 
+
+## Reviewed cases from real use (#249)
+
+A content owner marks a refused or unhelpful answer as an eval case (`PUT /v1/answer-outcomes/{id}/eval-case`). The command below writes the marked cases as a corpus:
+
+```bash
+cd services/knowledge
+uv run python -m app.tools.export_eval_cases --base ../../eval/data/production/synthetic \
+    --out ../../eval/data/production/reviewed --clearance internal --actor <your id>
+```
+
+The manifest names the `--base` corpus's documents (a corpus needs documents to load) and adds one question per case, with the category `reviewed_refusal` or `reviewed_unhelpful`. Every case starts with `expect: {answer: false, reason: ...}`; the reviewer edits `expect` (answer, document, pages) before the case joins a baseline. The export holds no user ID, leaves out cases above `--clearance`, and reports an `eval.export` audit event. Real learner questions stay out of git: keep the exported directory outside the repository unless the questions are public or invented.

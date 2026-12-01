@@ -777,8 +777,6 @@ paths:
         "422": {description: A parameter is out of range}
   /v1/answer-outcomes:
     get:
-      x-status: planned
-      x-planned-by: "#249"
       summary: Refused and unhelpful answers one by one, for review as eval cases (content owners only)
       description: >
         The outcomes behind the gap counts, so a content owner can pick eval cases (RAG-06).
@@ -808,8 +806,6 @@ paths:
         "422": {description: A parameter is out of range}
   /v1/answer-outcomes/{outcome_id}/eval-case:
     put:
-      x-status: planned
-      x-planned-by: "#249"
       summary: Mark or unmark an outcome as an eval case (content owners only)
       description: >
         A marked outcome is exempt from retention and is what the export command writes in
