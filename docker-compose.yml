@@ -72,6 +72,8 @@ services:
       KNOWLEDGE_EMBEDDING_DIMENSIONS: ${KNOWLEDGE_EMBEDDING_DIMENSIONS:?set KNOWLEDGE_EMBEDDING_DIMENSIONS to the embedding model's vector size}
       KNOWLEDGE_CORE_URL: http://core:8001
       KNOWLEDGE_AUDIT_SINK: core
+      KNOWLEDGE_SEARCH_RATE_PER_MINUTE: ${KNOWLEDGE_SEARCH_RATE_PER_MINUTE:-30}
+      KNOWLEDGE_ANSWER_RATE_PER_MINUTE: ${KNOWLEDGE_ANSWER_RATE_PER_MINUTE:-10}
       KNOWLEDGE_BLOB_DIR: /var/lib/knowledge/blobs
     volumes:
       - knowledge_blobs:/var/lib/knowledge/blobs

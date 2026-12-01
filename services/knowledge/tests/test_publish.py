@@ -367,7 +367,8 @@ def test_doc07_approve_publishes_a_version_left_in_review_and_supersedes_the_old
         )
     assert statuses == ["superseded", "published"]
     assert index_env.sink.actions()[-2:] == ["version.upload", "version.supersede"]
-    assert index_env.sink.events[-2].detail["via"] == "approve"
+    lifecycle = [e for e in index_env.sink.events if e.action != "search.query"]
+    assert lifecycle[-2].detail["via"] == "approve"
 
 
 def test_doc08_revoke_is_withdraw_for_curators_only(index_env):

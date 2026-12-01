@@ -30,6 +30,7 @@ from app.outcomes import (
     refusal_gaps,
     set_eval_case,
 )
+from app.ratelimit import limit_answer
 from app.routes_index import get_engine, get_ro_engine
 
 REASON = Literal[
@@ -62,6 +63,7 @@ def build_answer_router() -> APIRouter:
         ai_switch: Annotated[AiSwitch, Depends(get_ai_switch)],
         sink: Annotated[AuditSink, Depends(get_audit_sink)],
         engine: Annotated[Engine, Depends(get_engine)],
+        _: Annotated[None, Depends(limit_answer)],
     ):
         require_ai(ai_switch)
         trace = AnswerTrace()
