@@ -4,8 +4,10 @@
 - requirements.csv is well-formed with unique IDs
 - no vendor AI SDK is imported outside ai-gateway providers (PRN-01)
 - every service has a matching contract file (PRN-02)
+- core and knowledge each have exactly one alembic migration head
 """
 
+import ast
 import csv
 import re
 import subprocess
@@ -41,6 +43,28 @@ def tracked_files() -> list[Path]:
     return [ROOT / line for line in out.splitlines() if line]
 
 
+def migration_heads(versions: Path) -> list[str]:
+    """Revisions that no other revision names as its parent. Stdlib stand-in for `alembic heads`."""
+    revisions: set[str] = set()
+    parents: set[str] = set()
+    for path in sorted(versions.glob("*.py")):
+        values: dict[str, object] = {}
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            target, value = None, None
+            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+                target, value = node.targets[0].id, node.value
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
+                target, value = node.target.id, node.value
+            if target in ("revision", "down_revision"):
+                values[target] = ast.literal_eval(value)
+        if "revision" not in values:
+            continue
+        revisions.add(str(values["revision"]))
+        down = values.get("down_revision")
+        parents.update([down] if isinstance(down, str) else down or [])
+    return sorted(revisions - parents)
+
+
 def main() -> int:
     errors: list[str] = []
     files = tracked_files()
@@ -74,6 +98,14 @@ def main() -> int:
     for service in ("core", "knowledge", "ai-gateway"):
         if not (ROOT / "contracts" / f"{service}.openapi.yaml").exists():
             errors.append(f"missing contract for {service}")
+
+    for service in ("core", "knowledge"):
+        heads = migration_heads(ROOT / "services" / service / "migrations" / "versions")
+        if len(heads) != 1:
+            errors.append(
+                f"{service}: {len(heads)} alembic heads ({', '.join(heads) or 'none'}); "
+                "update from main and add a merge revision (alembic merge)"
+            )
 
     for e in errors:
         print("FAIL:", e)
