@@ -193,6 +193,12 @@ export default function ReviewQueuePage() {
                 <span className="muted">{t("reviews.queue.answer")}</span>
                 <q>{item.answer.text || t("moduleTest.noAnswer")}</q>
               </div>
+              {item.review.note && (
+                <div className="review-answer review-note">
+                  <span className="muted">{t("reviews.queue.note")}</span>
+                  <q>{item.review.note}</q>
+                </div>
+              )}
               {item.question.expected_points && item.question.expected_points.length > 0 && (
                 <div>
                   <span className="muted">{t("reviews.queue.expected")}</span>

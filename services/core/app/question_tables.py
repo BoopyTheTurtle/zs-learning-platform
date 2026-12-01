@@ -148,6 +148,9 @@ learning_answers = Table(
     Column("review_reason", Text),
     # The learner asked a human to review an AI grade; a human graded the answer (#106).
     Column("review_requested_at", DateTime(timezone=True)),
+    # What the learner thinks is wrong with the correction (#234); read by the learner and by
+    # the instructors of the learner's group, sent to no model, kept out of the audit log.
+    Column("review_note", Text),
     Column("review_resolved_at", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )

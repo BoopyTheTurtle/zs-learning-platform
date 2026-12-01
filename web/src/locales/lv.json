@@ -464,6 +464,8 @@
     "requestReview": "Lūgt instruktoram pārskatīt šo vērtējumu",
     "reviewRequested": "Pārskatīšana pieprasīta. Instruktors apskatīs jūsu atbildi; līdz tam spēkā ir MI vērtējums.",
     "reviewError": "Pieprasījumu neizdevās nosūtīt. Mēģiniet vēlreiz.",
+    "reviewNote": "Kas, jūsuprāt, vērtējumā nav pareizi? (nav obligāti, līdz {{max}} rakstzīmēm)",
+    "yourNote": "Jūsu piezīme:",
     "gradedByInstructor": "Novērtēja instruktors",
     "partly": "Daļēji pareizi ({{percent}}%)"
   },
@@ -862,6 +864,7 @@
       "emptyResolved": "Vēl nav izskatītu pārskatīšanu.",
       "learner": "Izglītojamais {{id}}",
       "answer": "Atbilde",
+      "note": "Izglītojamā piezīme",
       "expected": "Sagaidāmie punkti",
       "page": "{{page}}. lpp.",
       "noGrade": "Vērtējuma vēl nav. Izlasiet atbildi un avota lapu un novērtējiet to.",

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import PageViewer from "../knowledge/PageViewer";
+import ReportProblem from "../reports/ReportProblem";
+import { REVIEW_NOTE_MAX } from "../reviews/types";
 import "../reviews.css";
 import type { GradedAnswer, PointJudgement, TestQuestion, TestResult } from "./types";
 
@@ -19,7 +21,8 @@ interface Props {
  * The feedback after submitting (LRN-06, LRN-11): the score, whether the module is complete, and
  * per question the learner's answer, the verdict, the correct answer, the approved explanation,
  * and a button that opens the source page in the page viewer. A free-text answer waits for an
- * evaluation; until then the score and completion are not final.
+ * evaluation; until then the score and completion are not final. Under every question the
+ * learner may report the question itself to the content owner (LRN-15).
  */
 export default function Feedback({ result, questions, versionId, kind = "module" }: Props) {
   const { t } = useTranslation();
@@ -146,7 +149,8 @@ export default function Feedback({ result, questions, versionId, kind = "module"
                   }}
                 >
                   {isOpen ? t("moduleTest.hideSource") : t("moduleTest.showSource", { page: answer.source.page })}
-                </button>
+                </button>{" "}
+                <ReportProblem target={{ type: "question", questionId: answer.question_id }} />
               </p>
               {isOpen && open && (
                 <PageViewer versionId={open.version} page={open.page} onPageChange={change} onClose={close} autoFocus />
@@ -214,24 +218,41 @@ function Chosen({
 }
 
 /**
- * Under an AI-evaluated grade: the learner may ask a human to review it (LRN-14). The AI grade
- * stays until an instructor of the learner's group decides; the button shows once per grade.
+ * Under an AI-evaluated grade: the learner may ask a human to review it (LRN-14), with a short
+ * note on what is wrong with the correction. The AI grade stays until an instructor of the
+ * learner's group decides; the button shows once per grade.
  */
 function ReviewRequest({ answer }: { answer: GradedAnswer }) {
   const { t } = useTranslation();
   const { post } = useAuth();
   const [asked, setAsked] = useState(answer.review.state === "requested");
+  const [note, setNote] = useState("");
+  const [sent, setSent] = useState<string | null>(answer.review.note ?? null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const noteId = useId();
 
   if (answer.review.state === "resolved") return null;
-  if (asked) return <p className="muted small mt-note">{t("moduleTest.reviewRequested")}</p>;
+  if (asked) {
+    return (
+      <div className="mt-note">
+        <p className="muted small mt-note">{t("moduleTest.reviewRequested")}</p>
+        {sent && (
+          <p className="small mt-note">
+            <span className="muted">{t("moduleTest.yourNote")}</span> <q className="mt-free">{sent}</q>
+          </p>
+        )}
+      </div>
+    );
+  }
 
   async function ask() {
     setBusy(true);
     setFailed(false);
+    const words = note.trim();
     try {
-      await post(`/v1/answers/${answer.answer_id}/review-requests`, {});
+      await post(`/v1/answers/${answer.answer_id}/review-requests`, words ? { note: words } : {});
+      setSent(words || null);
       setAsked(true);
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) setAsked(true);
@@ -242,6 +263,17 @@ function ReviewRequest({ answer }: { answer: GradedAnswer }) {
 
   return (
     <div className="review-request mt-note">
+      <label className="review-request-note" htmlFor={noteId}>
+        <span className="muted small">{t("moduleTest.reviewNote", { max: REVIEW_NOTE_MAX })}</span>
+        <textarea
+          id={noteId}
+          rows={2}
+          maxLength={REVIEW_NOTE_MAX}
+          disabled={busy}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </label>
       <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={ask}>
         {t("moduleTest.requestReview")}
       </button>

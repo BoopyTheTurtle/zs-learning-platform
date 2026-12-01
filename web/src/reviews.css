@@ -94,3 +94,20 @@
 .review-item .mt-points li.covered {
   border-left-color: var(--accent);
 }
+
+/* The note with a review request (LRN-14): the field takes the full row above the button. */
+.review-request-note {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.review-request-note textarea {
+  width: 100%;
+}
+
+.review-note q {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

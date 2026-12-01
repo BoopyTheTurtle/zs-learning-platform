@@ -50,6 +50,14 @@ function show(a: GradedAnswer) {
   render(<Feedback result={result(a)} questions={[QUESTION]} versionId={VERSION} />);
 }
 
+// jsdom has no modal dialog; the problem report opens one.
+HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+  this.removeAttribute("open");
+};
+
 beforeEach(() => {
   auth.post.mockReset();
   auth.post.mockResolvedValue({});
@@ -64,6 +72,47 @@ describe("Feedback: asking for a human review", () => {
     await waitFor(() => expect(auth.post).toHaveBeenCalledWith("/v1/answers/ans-1/review-requests", {}));
     expect(await screen.findByText(/Pārskatīšana pieprasīta/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Lūgt instruktoram pārskatīt/ })).toBeNull();
+  });
+
+  it("LRN-14 sends the learner's note with the request, trimmed", async () => {
+    const user = userEvent.setup();
+    show(answer());
+    const note = screen.getByLabelText(/Kas, jūsuprāt, vērtējumā nav pareizi/) as HTMLTextAreaElement;
+    expect(note.maxLength).toBe(500);
+    await user.type(note, "  Es rakstīju par ūdeni.  ");
+    await user.click(screen.getByRole("button", { name: /Lūgt instruktoram pārskatīt/ }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith("/v1/answers/ans-1/review-requests", { note: "Es rakstīju par ūdeni." }),
+    );
+    expect(await screen.findByText(/Pārskatīšana pieprasīta/)).toBeTruthy();
+    expect(screen.getByText("Es rakstīju par ūdeni.")).toBeTruthy();
+    expect(screen.queryByLabelText(/Kas, jūsuprāt, vērtējumā nav pareizi/)).toBeNull();
+  });
+
+  it("LRN-14 shows the note core holds for a request already made", () => {
+    show(answer({ review: { state: "requested", reason: "learner_request", note: "Atbilde bija pareiza." } }));
+    expect(screen.getByText("Jūsu piezīme:")).toBeTruthy();
+    expect(screen.getByText("Atbilde bija pareiza.")).toBeTruthy();
+  });
+
+  it("LRN-15 reports the question itself to the content owner from the feedback", async () => {
+    const user = userEvent.setup();
+    show(answer());
+    await user.click(screen.getByRole("button", { name: "Ziņot par kļūdu" }));
+    await user.type(screen.getByLabelText("Kas nav kārtībā?"), "Jautājums ir neskaidrs.");
+    await user.click(screen.getByRole("button", { name: "Nosūtīt ziņojumu" }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith("/v1/problem-reports", {
+        target: { type: "question", question_id: "q-1" },
+        note: "Jautājums ir neskaidrs.",
+      }),
+    );
+    expect(await screen.findByText("Ziņojums nosūtīts")).toBeTruthy();
+  });
+
+  it("LRN-15 offers the problem report under every question, a choice question included", () => {
+    show(answer({ type: "single", answer: { option_ids: ["a"] }, grade: { evaluated_by: "rule" } }));
+    expect(screen.getByRole("button", { name: "Ziņot par kļūdu" })).toBeTruthy();
   });
 
   it("shows the request as made when core already has one", () => {

@@ -68,7 +68,12 @@ export interface GradedAnswer {
   explanation?: string;
   source: SourceRef;
   grade: Grade | null;
-  review: { state: "none" | "awaiting_human" | "requested" | "resolved"; reason?: string | null };
+  review: {
+    state: "none" | "awaiting_human" | "requested" | "resolved";
+    reason?: string | null;
+    /** What the learner wrote with the review request; null or absent when nothing. */
+    note?: string | null;
+  };
 }
 
 export interface ModuleProgress {

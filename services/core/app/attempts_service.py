@@ -481,7 +481,15 @@ def review_state(answer: Row, snapshot: dict[str, Any]) -> dict[str, Any]:
     """Where the answer stands with the instructors (#106). `awaiting_human`: no grade yet, and
     the stored reason says why (one stored before reasons were kept reads from the grader).
     `requested`: the learner asked for a human to review an AI grade. `resolved`: a human graded
-    it. `none`: nobody asked."""
+    it. `none`: nobody asked. A state the learner asked for carries `note`, the learner's words
+    or null (#234); every reader of this state is the learner or an instructor of the group."""
+    state = _review_state(answer, snapshot)
+    if answer.review_requested_at is not None:
+        state["note"] = answer.review_note
+    return state
+
+
+def _review_state(answer: Row, snapshot: dict[str, Any]) -> dict[str, Any]:
     if answer.grade_state == "pending":
         reason = answer.review_reason or (
             "grader_human" if snapshot["grader"] == "human" else "ai_off"
