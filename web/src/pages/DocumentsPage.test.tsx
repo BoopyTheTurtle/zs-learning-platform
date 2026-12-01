@@ -22,12 +22,12 @@ function version(id: string, documentId: string, n: number, status: string, by: 
   return { id, document_id: documentId, version_number: n, status, filename: `v${n}.pptx`, format: "pptx", size_bytes: 2_000_000, sha256: "0", language: "lv", page_count: 12, chunk_count: status === "published" ? 9 : 0, scanner: "mock", created_at: "2026-12-01T09:00:00Z", created_by: by };
 }
 
-let state: { versions: Record<string, ReturnType<typeof version>[]> };
+let state: { versions: Record<string, ReturnType<typeof version>[]>; critical: Record<string, boolean> };
 
 function docs() {
   return [
-    { id: "d-1", title: "Sardzes pamati", classification: "public", language: "lv", created_at: "", created_by: "instructor1", version_count: 2, latest_version: state.versions["d-1"][0] },
-    { id: "d-2", title: "Cits dokuments", classification: "internal", language: "lv", created_at: "", created_by: "instructor2", version_count: 1, latest_version: state.versions["d-2"][0] },
+    { id: "d-1", title: "Sardzes pamati", classification: "public", language: "lv", created_at: "", created_by: "instructor1", version_count: 2, latest_version: state.versions["d-1"][0], safety_critical: state.critical["d-1"] },
+    { id: "d-2", title: "Cits dokuments", classification: "internal", language: "lv", created_at: "", created_by: "instructor2", version_count: 1, latest_version: state.versions["d-2"][0], safety_critical: state.critical["d-2"] },
   ];
 }
 
@@ -39,6 +39,7 @@ function setUser(sub: string, ...roles: Role[]) {
 beforeEach(() => {
   setUser("instructor1", "instructor");
   state = {
+    critical: { "d-1": true, "d-2": true },
     versions: {
       "d-1": [version("v-2", "d-1", 2, "published", "instructor1"), version("v-1", "d-1", 1, "superseded", "instructor1")],
       "d-2": [version("v-9", "d-2", 1, "published", "instructor2")],
@@ -54,6 +55,11 @@ beforeEach(() => {
         state.versions[key] = state.versions[key].map((v) => (v.id === withdrawn[1] ? { ...v, status: "withdrawn", chunk_count: 0 } : v));
       }
       return Object.values(state.versions).flat().find((v) => v.id === withdrawn[1]);
+    }
+    const flag = path.match(/^\/v1\/documents\/([^/]+)\/safety-critical$/);
+    if (flag && init?.method === "PUT") {
+      state.critical[flag[1]] = (JSON.parse(String(init.body)) as { safety_critical: boolean }).safety_critical;
+      return docs().find((d) => d.id === flag[1]);
     }
     throw new ApiError(404, "not found");
   });
@@ -182,5 +188,93 @@ describe("withdrawing a published version (DOC-08)", () => {
     });
     await user.click(within(card).getByRole("button", { name: "Jā, atsaukt" }));
     await waitFor(() => expect(within(card).getByRole("alert").textContent).toMatch(/Atsaukt var tikai publicētu versiju/));
+  });
+});
+
+describe("the safety-critical switch (ADR-0011, #222)", () => {
+  const PUT = (value: boolean) => ({ method: "PUT", body: JSON.stringify({ safety_critical: value }) });
+
+  async function card(title: string) {
+    return (await screen.findByText(title)).closest("li")!;
+  }
+
+  it("ADR-0011 shows every document as safety-critical until someone says otherwise", async () => {
+    open();
+    const own = await card("Sardzes pamati");
+    expect((within(own).getByRole("switch", { name: "Drošībai kritisks saturs" }) as HTMLInputElement).checked).toBe(true);
+    expect(within(own).getByText(/Atbildes no šī dokumenta ir tikai citāti/)).toBeTruthy();
+  });
+
+  it("ADR-0011 explains what turning the switch off allows, and changes nothing before the confirmation", async () => {
+    const user = userEvent.setup();
+    open();
+    const own = await card("Sardzes pamati");
+    await user.click(within(own).getByRole("switch"));
+    const confirm = within(own).getByRole("group", { name: "Drošībai kritisks saturs" });
+    expect(confirm.textContent).toMatch(/MI drīkst rakstīt īsu skaidrojumu saviem vārdiem/);
+    expect(confirm.textContent).toMatch(/“deva” vai “operācija”/);
+    expect(confirm.textContent).toMatch(/Neizslēdziet to medicīniskam saturam/);
+    expect(auth.knowledge.mock.calls.some(([path]) => String(path).includes("safety-critical"))).toBe(false);
+
+    await user.click(within(own).getByRole("button", { name: "Atcelt" }));
+    expect((within(own).getByRole("switch") as HTMLInputElement).checked).toBe(true);
+    expect(auth.knowledge.mock.calls.some(([path]) => String(path).includes("safety-critical"))).toBe(false);
+  });
+
+  it("ADR-0011 lets the uploader turn the switch off after the confirmation, and on again at once", async () => {
+    const user = userEvent.setup();
+    open();
+    const own = await card("Sardzes pamati");
+    await user.click(within(own).getByRole("switch"));
+    await user.click(within(own).getByRole("button", { name: "Jā, nav drošībai kritisks" }));
+    await waitFor(() => expect(auth.knowledge).toHaveBeenCalledWith("/v1/documents/d-1/safety-critical", PUT(false)));
+    await waitFor(() => expect((within(own).getByRole("switch") as HTMLInputElement).checked).toBe(false));
+    expect(within(own).getByRole("status").textContent).toMatch(/vairs nav atzīmēts kā drošībai kritisks/);
+
+    // Back on is the safe direction: no question asked.
+    await user.click(within(own).getByRole("switch"));
+    await waitFor(() => expect(auth.knowledge).toHaveBeenCalledWith("/v1/documents/d-1/safety-critical", PUT(true)));
+    await waitFor(() => expect((within(own).getByRole("switch") as HTMLInputElement).checked).toBe(true));
+  });
+
+  it("SEC-03 gives an instructor no switch on a document someone else uploaded, only its state", async () => {
+    open();
+    const other = await card("Cits dokuments");
+    expect(within(other).queryByRole("switch")).toBeNull();
+    expect(within(other).getByText("Drošībai kritisks")).toBeTruthy();
+  });
+
+  it("SEC-03 gives a content owner the switch on every document", async () => {
+    const user = userEvent.setup();
+    setUser("owner1", "content_owner");
+    open();
+    const other = await card("Cits dokuments");
+    await user.click(within(other).getByRole("switch"));
+    await user.click(within(other).getByRole("button", { name: "Jā, nav drošībai kritisks" }));
+    await waitFor(() => expect(auth.knowledge).toHaveBeenCalledWith("/v1/documents/d-2/safety-critical", PUT(false)));
+  });
+
+  it("SEC-03 names the reason when the service refuses, and leaves the switch as it was", async () => {
+    const user = userEvent.setup();
+    open();
+    const own = await card("Sardzes pamati");
+    const real = auth.knowledge.getMockImplementation()!;
+    auth.knowledge.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/safety-critical")) throw new ApiError(403, "Forbidden", { code: "role_not_permitted", detail: "no" });
+      return real(path, init);
+    });
+    await user.click(within(own).getByRole("switch"));
+    await user.click(within(own).getByRole("button", { name: "Jā, nav drošībai kritisks" }));
+    expect((await within(own).findByRole("alert")).textContent).toMatch(/augšupielādētājs vai satura atbildīgā persona/);
+    expect((within(own).getByRole("switch") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("ADR-0011 says the same in English", async () => {
+    const user = userEvent.setup();
+    await i18n.changeLanguage("en");
+    open();
+    const own = await card("Sardzes pamati");
+    await user.click(within(own).getByRole("switch", { name: "Safety-critical content" }));
+    expect(within(own).getByRole("group", { name: "Safety-critical content" }).textContent).toMatch(/the AI may write a short explanation in its own words/);
   });
 });
