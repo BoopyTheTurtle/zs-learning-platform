@@ -15,8 +15,9 @@ The tool is off until a registration exists. With none, every `/v1/lti` route an
 | `CORE_LTI_PRIVATE_KEY_FILE` | Path of our RSA signing key, a PEM file |
 | `CORE_LTI_PRIVATE_KEY` | The same key as PEM text, for a secret store that gives variables only |
 | `CORE_LTI_RETIRED_PUBLIC_KEYS_FILE` | A PEM file of public keys we stopped signing with; they stay in our key set |
-| `CORE_LTI_WORKER_INTERVAL_S` | Seconds between two passes of the worker that sends scores to the platform. Default 60; 0 turns the loop off |
+| `CORE_LTI_WORKER_INTERVAL_S` | Seconds between two passes of the worker that sends scores to the platform and syncs rosters. Default 60; 0 turns the loop off |
 | `CORE_LTI_GRADE_MAX_TRIES` | Tries before a score post is `failed`. Default 6 |
+| `CORE_LTI_ROSTER_INTERVAL_S` | Seconds after which the worker reads a course's roster again. Default 900; 0 leaves the sync to an instructor's launch |
 
 Core refuses to start when a registration exists and a URL is missing, when two registrations share an `id` or share `issuer` and `client_id`, or when `CORE_ENV` is not `dev` and no signing key is set.
 
@@ -103,13 +104,32 @@ The command prints the counts, for example `{"grades": {"sent": 3, "retry": 0, "
 
 The codes of a failed try: `platform_unreachable` (no answer, or a server error), `token_refused` (the token endpoint or the grade service refused our credentials: check `client_id`, `token_url`, and that the platform holds our key set URL), `line_item_missing` (the platform has no such column, or its address is outside the registration's hosts), `score_refused` (the platform refused the score itself).
 
+## The platform's course members are the group (roster sync)
+
+A platform that supports Names and Role Provisioning Services 2.0 names the roster service of its course in each launch. Core keeps that address with the course's group and reads the roster from it:
+
+- After an instructor's launch, at the worker's next pass.
+- Again whenever the last try is `CORE_LTI_ROSTER_INTERVAL_S` seconds old.
+
+A sync makes the group match the roster. An active member with a learner or instructor role joins with that role. A member who never launched gets a pseudonymous user, so the instructor's dashboard shows the whole course at once. A member the platform no longer lists, or lists as inactive, leaves the group; so does a member whose role maps to neither course role. A changed role in the platform changes the role in the group. Scope follows at once: an instructor sees the learners of the synced group and no others, and a removed instructor loses the group's dashboard, learners, and review queue.
+
+Every user whose membership changed gets a new access stamp, so a token that still names the old groups is refused with `token_stale` and the web app fetches a fresh one.
+
+A sync reads three fields of a member: the subject, the roles, and the status. It drops names, e-mail addresses, and pictures, as a launch does. It never sets a clearance and never changes the roles a launch gave a known user; only a launch or our administrator changes those. A user our administrator deactivated stays out of the group.
+
+A sync that cannot read the whole roster changes nothing and tries again after the interval. Each sync writes `group.sync` to the audit log: the counts, and the pseudonymous IDs of the members added, removed, and changed. To sync every course now, run in the core container:
+
+```bash
+uv run --no-dev python -m app.lti_worker rosters --every
+```
+
 ## Which addresses core calls
 
-Core starts calls to a platform for three things only: the key set (`key_set_url`), an access token (`token_url`), and the grade service whose address a launch names. A launch is signed, but its content comes from the platform, so core checks every service address before it keeps or calls it:
+Core starts calls to a platform for four things only: the key set (`key_set_url`), an access token (`token_url`), and the grade service and the roster service whose addresses a launch names. A launch is signed, but its content comes from the platform, so core checks every service address before it keeps or calls it:
 
 - The address must be `http` or `https` and sit on a host of the registration: the host of `issuer`, `auth_login_url`, `key_set_url`, or `token_url`, or a host listed in `service_hosts`. Host and port must both match.
-- A launch that names a grade service on any other host still opens its page, but core keeps no line item for it and writes `lti.service_refused` to the audit log.
-- Core checks again before each call, checks the address of a line item the platform returns, and follows no redirect.
+- A launch that names a grade or roster service on any other host still opens its page, but core keeps no address for it and writes `lti.service_refused` to the audit log.
+- Core checks again before each call, checks the address of a line item and of a roster's next page the platform returns, and follows no redirect.
 
 So a forged or mistaken launch cannot point core at another address, inside or outside the deployment. In closed mode the platform sits on the internal network and core has no route out (ADR-0009).
 

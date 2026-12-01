@@ -633,7 +633,7 @@ def test_int03_a_link_to_the_final_test_keeps_the_final_tests_line_item(world):
 def test_int03_one_pass_of_the_worker_sends_what_is_due(world):
     take(world.pupil, world.test_id)
     settings = app.dependency_overrides[get_settings]()
-    assert lti_worker.run_once(world.engine, settings, world.services) == {
+    assert lti_worker.run_once(world.engine, settings, world.services, ("grades",)) == {
         "grades": {"sent": 1, "retry": 0, "failed": 0}
     }
     assert len(world.services.scores) == 1

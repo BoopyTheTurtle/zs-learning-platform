@@ -1,4 +1,5 @@
-"""The background work of the LTI services (#260, spec #216): scores that wait in the outbox.
+"""The background work of the LTI services (spec #216): scores that wait in the outbox (#260),
+and the rosters of the platform's courses (#261).
 
 Core had no background work before this. The worker is a small loop inside the core process: it
 starts with the app when a platform is registered and `CORE_LTI_WORKER_INTERVAL_S` is above 0,
@@ -9,6 +10,7 @@ An operator runs one pass by hand, for example after a platform came back:
 
     uv run python -m app.lti_worker            # every kind of work, once
     uv run python -m app.lti_worker grades     # only the scores that are due
+    uv run python -m app.lti_worker rosters --every   # read every course's roster now
 
 Tests call `run_once` with the platform emulator in place of the HTTP seam; the loop never runs
 in a test.
@@ -23,23 +25,30 @@ import logging
 
 from sqlalchemy import Engine
 
-from app import lti_grades, lti_services
+from app import lti_grades, lti_roster, lti_services
 from app.config import Settings, get_settings
 from app.db import get_engine
 from app.lti_services import PlatformHttp
 
 log = logging.getLogger(__name__)
 
-KINDS = ("grades",)
+KINDS = ("grades", "rosters")
 
 
 def run_once(
-    engine: Engine, settings: Settings, http: PlatformHttp, kinds: tuple[str, ...] = KINDS
+    engine: Engine,
+    settings: Settings,
+    http: PlatformHttp,
+    kinds: tuple[str, ...] = KINDS,
+    every_roster: bool = False,
 ) -> dict[str, dict[str, int]]:
-    """One pass: what was done, as counts per kind of work."""
+    """One pass: what was done, as counts per kind of work. `every_roster` syncs every course,
+    not only those that are due."""
     done: dict[str, dict[str, int]] = {}
     if "grades" in kinds:
         done["grades"] = lti_grades.send_due(engine, settings, http)
+    if "rosters" in kinds:
+        done["rosters"] = lti_roster.sync_due(engine, settings, http, every=every_roster)
     return done
 
 
@@ -69,8 +78,12 @@ def start(settings: Settings) -> asyncio.Task | None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.lti_worker", description=__doc__)
     parser.add_argument("kinds", nargs="*", choices=KINDS, help="what to do; default: all")
+    parser.add_argument(
+        "--every", action="store_true", help="sync every course's roster, not only those due"
+    )
     args = parser.parse_args(argv)
-    done = run_once(get_engine(), get_settings(), lti_services.send, tuple(args.kinds) or KINDS)
+    kinds = tuple(args.kinds) or KINDS
+    done = run_once(get_engine(), get_settings(), lti_services.send, kinds, args.every)
     print(json.dumps(done))
 
 

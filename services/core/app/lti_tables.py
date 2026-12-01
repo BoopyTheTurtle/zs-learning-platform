@@ -1,5 +1,6 @@
-"""Tables of the LTI 1.3 tool (#257). The migration `lti_launch` creates them, and
-`lti_grade_return` those of grade return (#260).
+"""Tables of the LTI 1.3 tool (#257). The migration `lti_launch` creates them,
+`lti_grade_return` those of grade return (#260), and `lti_roster_sync` adds the roster columns
+(#261).
 
 No column holds a name or an e-mail address (ADR-0012). `lti_identities` keeps the platform's
 issuer and subject, which is all core knows about where a launched user came from.
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -46,7 +48,8 @@ lti_identities = Table(
     UniqueConstraint("issuer", "subject", name="uq_lti_identities_issuer_subject"),
 )
 
-# The platform's course (the LTI context) of a registration, and the group it maps to.
+# The platform's course (the LTI context) of a registration, and the group it maps to. The roster
+# sync (#261) keeps the course's roster service and the times of its tries here.
 lti_contexts = Table(
     "lti_contexts",
     metadata,
@@ -56,6 +59,10 @@ lti_contexts = Table(
     Column("registration_id", Text, nullable=False),
     Column("context_id", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("memberships_url", Text),  # the roster service a launch named; null: none
+    Column("sync_requested", Boolean, nullable=False, server_default=false()),
+    Column("sync_tried_at", DateTime(timezone=True)),
+    Column("synced_at", DateTime(timezone=True)),
     UniqueConstraint("registration_id", "context_id", name="uq_lti_contexts_registration_context"),
 )
 
