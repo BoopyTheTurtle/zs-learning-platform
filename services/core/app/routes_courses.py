@@ -7,6 +7,10 @@ are built (#104), as are AI drafting (#102), AI grading (#105), human review of 
 SEC-19). A final test is written by instructors and administrators; a module test's settings
 by instructors only, which `tests_service.edit_test` checks.
 
+Every route that changes a course checks its owner (#305) with `courses_service.require_owner`
+after visibility and before the course's state: an instructor who does not own the course gets
+403 `not_course_owner`; a content owner passes, and an administrator on a final test.
+
 `settings.module_pass_mark_percent` is the default pass mark of a module test: a test with a
 stored pass mark uses its own.
 """
@@ -32,7 +36,14 @@ from app import (
 )
 from app.ai_grading import FreeTextGrader, get_free_text_grader
 from app.config import Settings, get_settings
-from app.course_schemas import CoursePatch, CourseWrite, ModuleOrder, ModulePatch, ModuleWrite
+from app.course_schemas import (
+    CourseOwnerWrite,
+    CoursePatch,
+    CourseWrite,
+    ModuleOrder,
+    ModulePatch,
+    ModuleWrite,
+)
 from app.deck_client import DeckSource, get_deck_source
 from app.deps import get_conn, get_db
 from app.gateway_client import Gateway, get_gateway
@@ -69,6 +80,7 @@ Token = Annotated[str, Depends(bearer_token)]
 Lang = Annotated[Literal["lv", "en"], Query()]
 Acting = Annotated[LearnerScope, Depends(acting_learner)]
 Grader = Annotated[FreeTextGrader, Depends(get_free_text_grader)]
+ADMIN = frozenset({"admin"})  # administrators write final tests on any course (#109)
 
 
 @router.get("/catalog/courses")
@@ -91,6 +103,7 @@ def get_courses(course_id: str, principal: Anyone, conn: Conn):
 @router.patch("/courses/{course_id}")
 def patch_courses(course_id: str, body: CoursePatch, principal: Instructor, conn: Conn):
     course = courses_service.require_course(conn, principal, course_id)
+    courses_service.require_owner(principal, course)
     fields = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
     for required in ("title", "safety_critical", "group_ids"):
         if fields.get(required, "") is None:
@@ -101,7 +114,17 @@ def patch_courses(course_id: str, body: CoursePatch, principal: Instructor, conn
 
 @router.delete("/courses/{course_id}", status_code=204)
 def delete_courses(course_id: str, principal: Instructor, conn: Conn):
-    courses_service.delete_course(conn, courses_service.require_course(conn, principal, course_id))
+    course = courses_service.require_course(conn, principal, course_id)
+    courses_service.require_owner(principal, course)
+    courses_service.delete_course(conn, course)
+
+
+@router.put("/courses/{course_id}/owner")
+def put_courses_owner(course_id: str, body: CourseOwnerWrite, principal: Author, conn: Conn):
+    course = courses_service.require_course(conn, principal, course_id)
+    courses_service.require_owner(principal, course)
+    moved = courses_service.transfer(conn, principal, course, body.owner_id)
+    return courses_service.course_json(conn, moved)
 
 
 @router.post("/courses/{course_id}/unpublish")
@@ -120,6 +143,7 @@ def post_courses_modules(
     token: Token,
 ):
     course = courses_service.require_course(conn, principal, course_id)
+    courses_service.require_owner(principal, course)
     if course.status == "published":
         raise courses_service.course_published()
     linked = courses_service.resolve_document(catalog, token, body.document_id, body.version_id)
@@ -130,6 +154,7 @@ def post_courses_modules(
 @router.put("/courses/{course_id}/modules/order")
 def put_courses_modules_order(course_id: str, body: ModuleOrder, principal: Instructor, conn: Conn):
     course = courses_service.require_course(conn, principal, course_id)
+    courses_service.require_owner(principal, course)
     modules = courses_service.set_order(conn, course, body.module_ids)
     return [courses_service.module_json(m) for m in modules]
 
@@ -150,6 +175,7 @@ def patch_modules(
     token: Token,
 ):
     module, course = courses_service.require_module(conn, principal, module_id)
+    courses_service.require_owner(principal, course)
     if course.status == "published":
         raise courses_service.course_published()
     fields = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
@@ -167,6 +193,7 @@ def patch_modules(
 @router.delete("/modules/{module_id}", status_code=204)
 def delete_modules(module_id: str, principal: Instructor, conn: Conn):
     module, course = courses_service.require_module(conn, principal, module_id)
+    courses_service.require_owner(principal, course)
     courses_service.remove_module(conn, course, module)
 
 
@@ -200,7 +227,8 @@ def get_modules_questions(
 
 @router.post("/modules/{module_id}/questions", status_code=201)
 def post_modules_questions(module_id: str, body: QuestionWrite, principal: Author, conn: Conn):
-    module, _ = courses_service.require_module(conn, principal, module_id)
+    module, course = courses_service.require_module(conn, principal, module_id)
+    courses_service.require_owner(principal, course)
     return questions_service.create_question(conn, principal, module, body.model_dump(mode="json"))
 
 
@@ -229,6 +257,7 @@ def get_questions(question_id: str, principal: Author, conn: Conn):
 @router.patch("/questions/{question_id}")
 def patch_questions(question_id: str, body: QuestionPatch, principal: Author, conn: Conn):
     question, module = questions_service.require_question(conn, principal, question_id, lock=True)
+    courses_service.require_owner_of(conn, principal, module.course_id)
     changes = {k: v for k, v in body.model_dump(mode="json").items() if k in body.model_fields_set}
     if any(v is None for k, v in changes.items() if k != "level"):  # null clears the level
         raise HTTPException(status_code=422, detail="a question field cannot be null")
@@ -237,7 +266,8 @@ def patch_questions(question_id: str, body: QuestionPatch, principal: Author, co
 
 @router.delete("/questions/{question_id}", status_code=204)
 def delete_questions(question_id: str, principal: Author, conn: Conn):
-    question, _ = questions_service.require_question(conn, principal, question_id, lock=True)
+    question, module = questions_service.require_question(conn, principal, question_id, lock=True)
+    courses_service.require_owner_of(conn, principal, module.course_id)
     questions_service.discard_question(conn, principal, question)
 
 
@@ -277,6 +307,7 @@ def post_courses_final_test(
     course_id: str, body: FinalTestWrite, principal: TestAuthor, conn: Conn, settings: Config
 ):
     course = courses_service.require_course(conn, principal, course_id)
+    courses_service.require_owner(principal, course, ADMIN)
     test = tests_service.create_final_test(conn, principal, course, body.model_dump())
     return tests_service.test_json(conn, test, settings.module_pass_mark_percent)
 
@@ -290,6 +321,7 @@ def get_tests(test_id: str, principal: Anyone, conn: Conn, settings: Config):
 @router.patch("/tests/{test_id}")
 def patch_tests(test_id: str, body: TestPatch, principal: TestAuthor, conn: Conn, settings: Config):
     test = tests_service.require_test(conn, principal, test_id)
+    courses_service.require_owner_of(conn, principal, test.course_id, ADMIN)
     fields = {k: v for k, v in body.model_dump().items() if k in body.model_fields_set}
     edited = tests_service.edit_test(conn, principal, test, fields)
     return tests_service.test_json(conn, edited, settings.module_pass_mark_percent)
@@ -297,7 +329,9 @@ def patch_tests(test_id: str, body: TestPatch, principal: TestAuthor, conn: Conn
 
 @router.delete("/tests/{test_id}", status_code=204)
 def delete_tests(test_id: str, principal: TestAuthor, conn: Conn):
-    tests_service.delete_test(conn, principal, tests_service.require_test(conn, principal, test_id))
+    test = tests_service.require_test(conn, principal, test_id)
+    courses_service.require_owner_of(conn, principal, test.course_id, ADMIN)
+    tests_service.delete_test(conn, principal, test)
 
 
 @router.post("/tests/{test_id}/attempts", status_code=201)

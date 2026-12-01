@@ -13,6 +13,7 @@ export interface CourseSummary {
   status: "draft" | "published";
   module_count: number;
   group_ids: string[];
+  owner_id?: string;
   updated_at: string;
 }
 
@@ -41,6 +42,8 @@ export interface Course {
   /** In learning order. */
   modules: Module[];
   final_test_id: string | null;
+  /** The instructor who, besides content owners, changes the course (#305). */
+  owner_id?: string;
 }
 
 export interface ModuleTestProgress {

@@ -1,6 +1,6 @@
 """Question statistics (ANA-02, ANA-03, SEC-19). Logic lives in `app.question_stats`.
 
-Content owners read any course. An instructor reads a course they created and gets 404 for any
+Content owners read any course. An instructor reads a course they own (#305) and gets 404 for any
 other, as for a course that does not exist. Everyone else gets 403 (PRN-09). No response holds a
 learner.
 """
@@ -22,8 +22,8 @@ Reader = Annotated[Principal, Depends(require_roles("content_owner", "instructor
 Conn = Annotated[Connection, Depends(get_conn)]
 
 
-def _may_read(principal: Principal, created_by: str) -> bool:
-    return "content_owner" in principal.roles or created_by == principal.sub
+def _may_read(principal: Principal, owner_id: str) -> bool:
+    return "content_owner" in principal.roles or owner_id == principal.sub
 
 
 @router.get("/courses/{course_id}/question-stats")
@@ -39,9 +39,9 @@ def course_question_stats(
 ):
     response.headers["Cache-Control"] = "no-store"
     course = conn.execute(
-        select(learning_courses.c.created_by).where(learning_courses.c.id == course_id)
+        select(learning_courses.c.owner_id).where(learning_courses.c.id == course_id)
     ).first()
-    if course is None or not _may_read(principal, course.created_by):
+    if course is None or not _may_read(principal, course.owner_id):
         raise courses_service.not_found()
     return question_stats.course_stats(conn, course_id, module_id, sort, min_answers, limit)
 
@@ -52,9 +52,9 @@ def one_question_stats(question_id: UUID, principal: Reader, conn: Conn, respons
     row = question_stats.question_row(conn, question_id)
     if row is None:
         raise courses_service.not_found()
-    created_by = conn.execute(
-        select(learning_courses.c.created_by).where(learning_courses.c.id == row.course_id)
+    owner_id = conn.execute(
+        select(learning_courses.c.owner_id).where(learning_courses.c.id == row.course_id)
     ).scalar_one()
-    if not _may_read(principal, created_by):
+    if not _may_read(principal, owner_id):
         raise courses_service.not_found()
     return question_stats.stats_for(conn, [row])[row.id]

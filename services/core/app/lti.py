@@ -423,7 +423,8 @@ def _assign_course(conn: Connection, target: dict[str, str], group_id: str, user
 
     Only an instructor's launch comes here. The instructor put the link into the platform's
     course, so the members of that course are its learners: this has the effect of the
-    instructor naming the group on the course (`PATCH /v1/courses/{course_id}`). A learner's
+    instructor naming the group on the course (`PATCH /v1/courses/{course_id}`), so only the
+    course's owner assigns it (#305); another instructor's launch assigns nothing. A learner's
     launch assigns nothing.
     """
     course_id: Any = target.get("course_id")
@@ -436,6 +437,11 @@ def _assign_course(conn: Connection, target: dict[str, str], group_id: str, user
             select(learning_courses.c.id).where(learning_courses.c.id == course_id)
         ).scalar_one_or_none()
     if course_id is None:
+        return
+    owner_id = conn.execute(
+        select(learning_courses.c.owner_id).where(learning_courses.c.id == course_id)
+    ).scalar_one()
+    if owner_id != user_id:
         return
     added = conn.execute(
         pg_insert(learning_course_groups)

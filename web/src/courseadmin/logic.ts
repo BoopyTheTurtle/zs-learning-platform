@@ -12,6 +12,16 @@ export function countQuestions(questions: Question[]): Counts {
 }
 
 /**
+ * Whether core lets the caller change the course (#305): a content owner changes any course, an
+ * instructor only one they own. A course without `owner_id` comes from a core before #305, which
+ * let every instructor change it.
+ */
+export function mayChange(course: { owner_id?: string }, sub: string | undefined, isInstructor: boolean, isContentOwner: boolean): boolean {
+  if (isContentOwner) return true;
+  return isInstructor && (course.owner_id === undefined || course.owner_id === sub);
+}
+
+/**
  * The modules core would name when it refuses publication: those without an approved question
  * (`POST /v1/proposals`, kind `course_publication`, answers 422). Modules whose counts have not
  * loaded yet are left out, so the page never blames a module it has not looked at.
@@ -44,6 +54,7 @@ export function errorKey(error: unknown): string {
     if (error.status === 409 && code === "has_attempts") return "hasAttempts";
     if (error.status === 409 && code === "knowledge_unavailable") return "knowledgeUnavailable";
     if (error.status === 422 && code === "unknown_document") return "unknownDocument";
+    if (error.status === 403 && code === "not_course_owner") return "notOwner";
     if (error.status === 403) return "forbidden";
     if (error.status === 404) return "gone";
     if (error.status === 422) {
