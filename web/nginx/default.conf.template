@@ -1,6 +1,6 @@
 # Edge server for the web image (ADR-0009, SEC-21): serves the built bundle and forwards the
 # three API routes. The entrypoint fills in CORE_URL, KNOWLEDGE_URL, GATEWAY_URL, the two limits
-# (KNOWLEDGE_BODY_LIMIT_BYTES, PROXY_TIMEOUT_S), and the container's own resolver at start;
+# (KNOWLEDGE_BODY_LIMIT_BYTES, PROXY_TIMEOUT_S), FRAME_ANCESTORS, and the container's own resolver at start;
 # compose passes the same three URLs the dev server reads.
 # Any static server with reverse proxy support can replace this file's server.
 
@@ -21,6 +21,10 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;
+    # Who may show the app in a frame (#258). The default is 'none'. A deployment that a learning
+    # platform launches in a frame lists that platform's origin in FRAME_ANCESTORS. A browser
+    # that reads this directive follows it and ignores X-Frame-Options.
+    add_header Content-Security-Policy "frame-ancestors ${FRAME_ANCESTORS}" always;
     proxy_hide_header X-Content-Type-Options;
 
     # Upstreams are variables, so the server resolves them per request, not at start: it starts

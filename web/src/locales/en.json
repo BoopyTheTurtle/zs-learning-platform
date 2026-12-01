@@ -912,6 +912,7 @@
       "error": "The test failed to load. Try again."
     }
   },
+<<<<<<< HEAD
   "practice": {
     "title": "Practice",
     "safe": "Practice changes no score, no module completion, and no test attempt count.",
@@ -939,5 +940,14 @@
       "forbidden": "Only learners practise.",
       "error": "Practice could not be loaded. Try again."
     }
+=======
+  "lti": {
+    "reopen": "The page failed to open, or the session has ended. Open the link from the learning platform again.",
+    "noPage": "This page is not available yet. Return to the learning platform.",
+    "noPicker": "The content picker is not available yet. Return to the learning platform.",
+    "newTabNote": "This page opens in a new tab.",
+    "openTab": "Open in a new tab",
+    "openedInTab": "The page is open in a new tab. You may close this window."
+>>>>>>> origin/main
   }
 }

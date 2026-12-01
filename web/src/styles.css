@@ -778,3 +778,27 @@ label {
 .edge {
   margin-inline: -1.25rem;
 }
+
+/* Launched mode (#258): the page alone inside a platform's frame or tab. */
+.launched-main {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  padding: 1.25rem 1.25rem 2rem;
+  max-width: 1280px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.launched-main > * {
+  min-width: 0;
+}
+
+.launched-note {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 2rem 1.25rem;
+  max-width: 40rem;
+  margin: 0 auto;
+}
