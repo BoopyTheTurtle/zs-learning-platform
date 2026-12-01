@@ -143,3 +143,47 @@ class HumanGradeWrite(Strict):
             if (self.verdict == "correct") != all(self.points):
                 raise ValueError("`verdict` is `correct` exactly when every point is covered")
         return self
+
+
+class PageRange(Strict):
+    """Pages of a document version, both ends included, counted from 1."""
+
+    first: int = Field(ge=1, strict=True)
+    last: int = Field(ge=1, strict=True)
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.last < self.first:
+            raise ValueError("last must be at least first")
+        return self
+
+
+class DraftSeed(Strict):
+    question_id: UUID
+    direction: Literal["similar", "harder", "easier"]
+
+
+class QuestionDraftRequest(Strict):
+    """How to steer one drafting run (#240). Every field is optional."""
+
+    count: int | None = Field(default=None, ge=1, le=20, strict=True)
+    free_text_count: int | None = Field(default=None, ge=0, le=20, strict=True)
+    levels: list[Level] | None = Field(default=None, min_length=1, max_length=3)
+    pages: PageRange | None = None
+    seed: DraftSeed | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self):
+        if self.levels is not None and len(set(self.levels)) != len(self.levels):
+            raise ValueError("levels must not repeat")
+        if self.seed is not None and (self.free_text_count is not None or self.levels is not None):
+            raise ValueError(
+                "a seed sets the type and the level: no free_text_count or levels with it"
+            )
+        if (
+            self.count is not None
+            and self.free_text_count is not None
+            and self.free_text_count > self.count
+        ):
+            raise ValueError("free_text_count must not exceed count")
+        return self

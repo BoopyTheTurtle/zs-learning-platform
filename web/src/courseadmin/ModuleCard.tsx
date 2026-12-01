@@ -12,7 +12,9 @@ import type { ModuleManage } from "./ModuleEditor";
 import ModuleQuestions from "./ModuleQuestions";
 import ModuleTestSettings from "./ModuleTestSettings";
 import NewQuestionForm from "./NewQuestionForm";
-import type { QuestionDraftResult } from "./types";
+import DraftResult from "./DraftResult";
+import DraftSteerForm from "./DraftSteerForm";
+import type { QuestionDraftRequest, QuestionDraftResult } from "./types";
 
 interface Props {
   module: Module;
@@ -49,15 +51,15 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
   const [written, setWritten] = useState(false);
 
   const counts = questions ? countQuestions(questions) : null;
-  const rejected = result?.rejected.reduce((sum, r) => sum + r.count, 0) ?? 0;
   const headingId = `ca-module-${module.id}`;
 
-  async function draft() {
+  async function draft(body?: QuestionDraftRequest) {
     setBusy(true);
     setResult(null);
     setFailure(null);
+    const path = `/v1/modules/${module.id}/question-drafts`;
     try {
-      setResult(await post<QuestionDraftResult>(`/v1/modules/${module.id}/question-drafts`));
+      setResult(body ? await post<QuestionDraftResult>(path, body) : await post<QuestionDraftResult>(path));
       onDrafted(module.id);
     } catch (error) {
       setFailure(error);
@@ -127,6 +129,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
           </Link>
         )}
       </div>
+      {canAuthor && <DraftSteerForm busy={busy} pageCount={module.page_count} onDraft={(body) => void draft(body)} />}
       {busy && <p className="muted small">{t("courseAdmin.modules.draftingHelp")}</p>}
       {writing && (
         <NewQuestionForm
@@ -146,26 +149,7 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
       )}
       {canSetTest && <ModuleTestSettings module={module} />}
 
-      {result && (
-        <div className="notice" role="status">
-          <p>
-            {t("courseAdmin.modules.saved", { count: result.proposals.length })}{" "}
-            {rejected > 0 ? t("courseAdmin.modules.rejected", { count: rejected }) + ":" : t("courseAdmin.modules.rejectedNone")}
-          </p>
-          {rejected > 0 && (
-            <ul className="ca-reasons">
-              {result.rejected.map((r) => (
-                <li key={r.code}>
-                  {r.count} × {t(`courseAdmin.modules.reason.${r.code}`)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="faint small">
-            {t("courseAdmin.modules.model", { model: result.generation.model, provider: result.generation.provider })}
-          </p>
-        </div>
-      )}
+      {result && <DraftResult result={result} />}
       {failure !== null && (
         <p role="alert" className="error">
           {t(`courseAdmin.error.${errorKey(failure)}`)}
@@ -173,7 +157,16 @@ export default function ModuleCard({ module, questions, showQueueLink, onDrafted
         </p>
       )}
 
-      {questions && <ModuleQuestions module={module} questions={questions} canAuthor={canAuthor} onChanged={onDrafted} />}
+      {questions && (
+        <ModuleQuestions
+          module={module}
+          questions={questions}
+          canAuthor={canAuthor}
+          onChanged={onDrafted}
+          onSeed={(question, direction) => void draft({ count: 1, seed: { question_id: question.id, direction } })}
+          seedBusy={busy}
+        />
+      )}
     </section>
   );
 }

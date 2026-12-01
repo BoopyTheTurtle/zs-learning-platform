@@ -849,7 +849,9 @@
         "source_page_missing": "avota slaida dokumentā nav",
         "quote_not_found": "pareizā atbilde nav citēta no slaida",
         "expected_points_missing": "brīvajai atbildei trūkst gaidāmo punktu",
-        "malformed": "melnraksts nepareizi veidots"
+        "malformed": "melnraksts nepareizi veidots",
+        "duplicate": "modulim jau ir šāds jautājums",
+        "page_out_of_range": "avota slaids ir ārpus pieprasītajiem slaidiem"
       },
       "model": "Modelis: {{model}} ({{provider}})",
       "questions": "Moduļa jautājumi",
@@ -884,7 +886,38 @@
       "removeYes": "Jā, noņemt",
       "removed": "Modulis noņemts.",
       "lockedInstructor": "Publicēta kursa moduļus mainīt nevar. Lūdziet satura atbildīgajai personai atsaukt publicēšanu, tad pievienojiet, labojiet vai pārkārtojiet moduļus.",
-      "noneInstructor": "Kursā vēl nav moduļu. Pievienojiet pirmo moduli no publicēta dokumenta."
+      "noneInstructor": "Kursā vēl nav moduļu. Pievienojiet pirmo moduli no publicēta dokumenta.",
+      "steer": {
+        "title": "Vadīt sagatavošanu",
+        "count": "Jautājumu skaits (1 līdz 20)",
+        "freeText": "No tiem brīvās atbildes",
+        "levels": "Līmeņi",
+        "level": {
+          "1": "1 atcerēties",
+          "2": "2 saprast",
+          "3": "3 pielietot"
+        },
+        "pages": "Slaidi",
+        "first": "No",
+        "last": "Līdz",
+        "pagesHelp": "Atstājiet abus tukšus, lai sagatavotu no visas prezentācijas.",
+        "run": "Sagatavot ar šiem iestatījumiem",
+        "problem": {
+          "count": "Jautājumu skaits ir no 1 līdz 20.",
+          "freeText": "Brīvo atbilžu skaits ir no 0 līdz jautājumu skaitam.",
+          "levels": "Izvēlieties vismaz vienu līmeni.",
+          "pages": "Norādiet abus slaidu numurus: pirmais nav lielāks par pēdējo, abi ir prezentācijā."
+        }
+      },
+      "result": {
+        "rejectedDrafts_zero": "{{count}} noraidīti melnraksti ar iemesliem",
+        "rejectedDrafts_one": "{{count}} noraidīts melnraksts ar iemeslu",
+        "rejectedDrafts_other": "{{count}} noraidīti melnraksti ar iemesliem",
+        "page": "{{page}}. slaids",
+        "noText": "(nav jautājuma teksta)",
+        "pagesSent": "MI izlasītie slaidi: {{pages}}.",
+        "pagesNotSent": "Slaidi bez teksta, nav nosūtīti: {{pages}}."
+      }
     },
     "notYours": "Šo kursu maina tikai tam piešķirtais instruktors vai satura atbildīgā persona. Jūs to varat skatīt.",
     "error": {
@@ -953,7 +986,12 @@
       "pageInvalidUnknown": "Norādiet slaida numuru, sākot no 1.",
       "create": "Saglabāt melnrakstu",
       "created": "Jautājums saglabāts kā melnraksts. Satura atbildīgā persona to redzēs savā rindā.",
-      "discarded": "Melnraksts atmests."
+      "discarded": "Melnraksts atmests.",
+      "seed": {
+        "similar": "Vēl viens līdzīgs",
+        "harder": "Grūtāks",
+        "easier": "Vieglāks"
+      }
     },
     "test": {
       "open": "Testa iestatījumi",

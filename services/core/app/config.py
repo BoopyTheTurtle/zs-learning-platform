@@ -65,7 +65,9 @@ class Settings(BaseSettings):
     # core names neither. The number per module is a setting, split into choice and free text.
     question_draft_count: int = Field(default=8, ge=1, le=20)
     question_draft_free_text: int = Field(default=2, ge=0)
-    question_prompt_version: str = "v1"
+    question_prompt_version: str = (
+        "v5"  # the newest; a test keeps it equal to question_prompts.NEWEST
+    )
     # A reasoning model spends part of the budget on thinking before the answer; 4096 ran out on a
     # module of eight questions. The gateway's own ceiling (GATEWAY_MAX_TOKENS_PER_REQUEST) must be
     # at least this.
