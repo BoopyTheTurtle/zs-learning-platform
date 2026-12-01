@@ -75,6 +75,9 @@ documents = Table(
     # True until the uploader or a curator says otherwise (ADR-0011). It belongs to the document:
     # every version, every search, and every course that uses the document reads this one value.
     Column("safety_critical", Boolean, nullable=False, server_default=true()),
+    # The group IDs the document is for (#252, DOC-06). Empty means everyone with the clearance.
+    # Every read applies it through `app/access.py`; the AI role sees it in `document_reach`.
+    Column("audience", ARRAY(Text), nullable=False, server_default="{}"),
     CheckConstraint(_in("classification", CLASSIFICATIONS), name="ck_documents_classification"),
 )
 

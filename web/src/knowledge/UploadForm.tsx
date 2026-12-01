@@ -3,7 +3,9 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../auth/api";
-import type { Clearance } from "../auth/types";
+import type { Clearance, Group } from "../auth/types";
+import { useCoreGet } from "../auth/useCoreGet";
+import { AudienceChoice } from "./Audience";
 import { ACCEPTED_EXTENSIONS, CLASSIFICATIONS, uploadLimit } from "./types";
 import type { Doc, UploadResult } from "./types";
 
@@ -14,15 +16,18 @@ interface Props {
 }
 
 /**
- * One upload form for both cases. A new document needs a title and a classification (DOC-04);
- * a new version keeps the document's classification. The service checks everything again, and
- * its error code picks the message here.
+ * One upload form for both cases. A new document needs a title and a classification (DOC-04),
+ * and may name the groups it is for (DOC-06); a new version keeps the document's classification
+ * and audience. The service checks everything again, and its error code picks the message here.
  */
 export default function UploadForm({ document, onDone }: Props) {
   const { t } = useTranslation();
   const { knowledge, user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [audience, setAudience] = useState<string[]>([]);
+  const groupList = useCoreGet<Group[]>(document ? null : "/v1/groups");
+  const groups = groupList.state === "ready" ? groupList.data : [];
 
   // A user cannot classify above their own clearance, so the list stops there.
   const limit = CLASSIFICATIONS.indexOf((user?.clearance ?? "public") as Clearance);
@@ -46,6 +51,7 @@ export default function UploadForm({ document, onDone }: Props) {
       const path = document ? `/v1/documents/${document.id}/versions` : "/v1/documents";
       const result = await knowledge<UploadResult>(path, { method: "POST", body: form });
       element.reset();
+      setAudience([]);
       onDone(result);
     } catch (caught) {
       setError(messageFor(caught));
@@ -96,6 +102,7 @@ export default function UploadForm({ document, onDone }: Props) {
           </select>
         </label>
       )}
+      {!document && <AudienceChoice groups={groups} chosen={audience} onChange={setAudience} disabled={busy} name="audience" />}
       <label>
         <span>{t("upload.language")}</span>
         <select name="language" defaultValue="">

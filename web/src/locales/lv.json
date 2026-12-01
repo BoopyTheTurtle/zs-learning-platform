@@ -198,6 +198,30 @@
         "document_not_found": "Dokuments nav atrasts. Atjaunojiet sarakstu.",
         "generic": "Neizdevās saglabāt. Mēģiniet vēlreiz."
       }
+    },
+    "audience": {
+      "legend": "Auditorija",
+      "help": "Atzīmējiet grupas, kurām šis dokuments ir vajadzīgs. Ja neviena nav atzīmēta, to atrod visi ar atbilstošu pielaidi. Ārpus auditorijas dokuments neparādās meklēšanā, atbildēs un slaidos.",
+      "open": "Pieejams visiem ar atbilstošu pielaidi",
+      "restricted_zero": "Tikai {{count}} grupām:",
+      "restricted_one": "Tikai {{count}} grupai:",
+      "restricted_other": "Tikai {{count}} grupām:",
+      "noGroups": "Nav grupu, no kurām izvēlēties. Bez grupas dokuments paliek pieejams visiem ar atbilstošu pielaidi.",
+      "addId": "Pievienot grupu pēc tās ID",
+      "add": "Pievienot",
+      "change": "Mainīt auditoriju",
+      "save": "Saglabāt auditoriju",
+      "saving": "Saglabā…",
+      "cancel": "Atcelt",
+      "saved": "Auditorija saglabāta. Tā darbojas no nākamās meklēšanas.",
+      "groupsError": "Grupu sarakstu neizdevās ielādēt; grupas redzamas pēc to ID.",
+      "errors": {
+        "role_not_permitted": "To var mainīt dokumenta augšupielādētājs vai satura atbildīgā persona.",
+        "audience_group_not_allowed": "Dokumentu drīkst ierobežot tikai savām grupām.",
+        "audience_invalid": "Izvēlieties ne vairāk kā 50 dažādas grupas.",
+        "document_not_found": "Dokuments nav atrasts. Atjaunojiet sarakstu.",
+        "generic": "Neizdevās saglabāt. Mēģiniet vēlreiz."
+      }
     }
   },
   "coverage": {
@@ -246,7 +270,9 @@
       "document_not_found": "Dokuments nav atrasts.",
       "role_not_permitted": "Jūsu loma neatļauj augšupielādēt dokumentus.",
       "scanner_unavailable": "Ļaunprātīgas programmatūras pārbaude šobrīd nav pieejama. Mēģiniet vēlāk.",
-      "storage_unavailable": "Datņu krātuve šobrīd nav pieejama. Mēģiniet vēlāk."
+      "storage_unavailable": "Datņu krātuve šobrīd nav pieejama. Mēģiniet vēlāk.",
+      "audience_group_not_allowed": "Dokumentu drīkst ierobežot tikai savām grupām.",
+      "audience_invalid": "Izvēlieties ne vairāk kā 50 dažādas grupas."
     },
     "donePublished": "Dokuments “{{title}}”, versija {{version}}, ir augšupielādēts un publicēts.",
     "next": "Ko darīt tālāk?",
@@ -791,7 +817,10 @@
       "noneYours": "Jūs nevadāt nevienu grupu.",
       "others": "Grupas, kuras jūs nevadāt: {{list}}. Saglabājot tās tiks noņemtas.",
       "save": "Saglabāt grupas",
-      "saved": "Grupas saglabātas."
+      "saved": "Grupas saglabātas.",
+      "audienceHeading": "Dokumenti ārpus kursa grupām",
+      "audienceWarning": "{{n}}. modulis “{{title}}”: tā dokuments nav pieejams grupām {{groups}}. Šo grupu dalībnieki neredzēs slaidus, kamēr dokumenta auditorija tās neietvers.",
+      "audienceUnknown": "{{n}}. modulis “{{title}}”: jūs neredzat tā dokumentu, tāpēc tā auditoriju nevar pārbaudīt."
     },
     "modules": {
       "heading": "Moduļi",

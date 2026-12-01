@@ -58,6 +58,10 @@ def test_an_expired_token_is_rejected():
         {"roles": {"ai_service": True}},
         {"clearance": "top-secret"},
         {"clearance": ["public"]},
+        {"groups": "grp-a"},
+        {"groups": ["grp-a", 7]},
+        {"groups": [""]},
+        {"groups": {"grp-a": True}},
     ],
     ids=lambda o: "-".join(f"{k}={'missing' if v is MISSING else v}" for k, v in o.items()),
 )

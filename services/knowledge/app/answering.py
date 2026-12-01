@@ -3,14 +3,15 @@ ADR-0011).
 
 Order of the checks:
 
-1. Search finds passages the caller may read. The clearance filter sits in every statement, so
-   nothing below ever sees a passage above the caller's clearance.
+1. Search finds passages the caller may read. The access predicate (clearance and audience,
+   `app/access.py`) sits in every statement, so nothing below ever sees a passage the caller may
+   not reach.
 2. A medic-level question is refused when one of those passages belongs to a safety-critical
    document. In material that is not safety-critical `deva` and `operācija` are ordinary words.
 3. Passages that address the model are dropped, and a passage must relate to the question. With
    none left, the question is off topic. The passages that remain are cut to a character budget,
    and each brings the previous and next chunk of its section while the budget has room (#266).
-   The statement that fetches a neighbour carries the clearance filter too.
+   The statement that fetches a neighbour carries the access predicate too.
 4. The mode. When every retrieved passage belongs to a document that is not safety-critical, the
    model may also explain (`explanation`); one safety-critical passage makes the answer `quotes`.
 5. The model sees numbered passages, grouped under their document in the document's order, each
@@ -354,9 +355,7 @@ def with_neighbours(
         used += len(passage.text)
     if used < budget:
         with ro_engine.connect() as conn:
-            around = neighbours(
-                conn, chunk_ids=[p.chunk_id for p in kept], clearance=principal.clearance
-            )
+            around = neighbours(conn, chunk_ids=[p.chunk_id for p in kept], principal=principal)
         seen = {p.chunk_id for p in kept}
         for passage in list(kept):
             for neighbour in around.get(passage.chunk_id, []):
@@ -536,9 +535,7 @@ def answer_question(
         # published filter; the caller sends ids, never text (#229).
         seen = {p.chunk_id for p in usable}
         with ro_engine.connect() as conn:
-            again = chunks_by_id(
-                conn, chunk_ids=body.previous.chunk_ids, clearance=principal.clearance
-            )
+            again = chunks_by_id(conn, chunk_ids=body.previous.chunk_ids, principal=principal)
         usable += [
             p
             for p in again

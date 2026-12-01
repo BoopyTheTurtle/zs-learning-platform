@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
+import type { Group } from "../auth/types";
+import { useCoreGet } from "../auth/useCoreGet";
+import { DocumentAudience } from "../knowledge/Audience";
 import CoverageNote from "../knowledge/CoverageNote";
 import UploadForm from "../knowledge/UploadForm";
 import { useKnowledgeGet } from "../knowledge/useKnowledgeGet";
@@ -255,7 +258,7 @@ function Versions({ documentId, onChanged }: { documentId: string; onChanged: ()
   );
 }
 
-function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
+function DocumentCard({ doc, groups, onChanged }: { doc: Doc; groups: Group[] | null; onChanged: () => void }) {
   const { t } = useTranslation();
   const [showVersions, setShowVersions] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -274,6 +277,7 @@ function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
       </div>
       <p className="muted small">{t("documents.summary", { count: doc.version_count, latest: doc.latest_version.version_number })}</p>
       <SafetySwitch doc={doc} onChanged={onChanged} />
+      <DocumentAudience doc={doc} groups={groups} onChanged={onChanged} />
       <div className="doc-actions">
         <button type="button" className="btn btn-secondary btn-sm" aria-expanded={showVersions} onClick={() => setShowVersions(!showVersions)}>
           {showVersions ? t("documents.hideVersions") : t("documents.showVersions")}
@@ -307,14 +311,17 @@ function DocumentCard({ doc, onChanged }: { doc: Doc; onChanged: () => void }) {
 }
 
 /**
- * Documents the caller may see (classification at or below clearance), by title. A version is
- * published when its upload passes the checks (ADR-0016); no review step stands between. Each
- * document lists its versions with their status (DOC-05), and a published one can be withdrawn.
+ * Documents the caller may see (classification at or below clearance, and an audience that admits
+ * them), by title. A version is published when its upload passes the checks (ADR-0016); no review
+ * step stands between. Each document lists its versions with their status (DOC-05), and a published
+ * one can be withdrawn. Each shows its audience (DOC-06), with core's group labels.
  */
 export default function DocumentsPage() {
   const { t } = useTranslation();
   const { hasRole } = useAuth();
   const docs = useKnowledgeGet<Doc[]>("/v1/documents");
+  const groupList = useCoreGet<Group[]>("/v1/groups");
+  const groups = groupList.state === "ready" ? groupList.data : groupList.state === "error" ? null : [];
   const sorted = docs.state === "ready" ? [...docs.data].sort((a, b) => a.title.localeCompare(b.title)) : [];
   return (
     <>
@@ -343,7 +350,7 @@ export default function DocumentsPage() {
         {docs.state === "ready" && (
           <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {sorted.map((doc) => (
-              <DocumentCard key={doc.id} doc={doc} onChanged={docs.reload} />
+              <DocumentCard key={doc.id} doc={doc} groups={groups} onChanged={docs.reload} />
             ))}
           </ul>
         )}

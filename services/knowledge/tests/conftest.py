@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.core_client import get_ai_switch
+from app.identity import get_access_stamps
 from app.main import app
 from tests import pg as pg_helper
 
@@ -41,6 +42,37 @@ def ai_switch():
     switch = FakeAiSwitch()
     app.dependency_overrides[get_ai_switch] = lambda: switch
     return switch
+
+
+class FakeAccessStamps:
+    """Core's access-changed stamps, set by the test. Every token is fresh until a test stamps a
+    user (`stamps[sub] = epoch seconds`), deactivates one, or takes core away."""
+
+    def __init__(self):
+        self.stamps: dict[str, float] = {}
+        self.inactive: set[str] = set()
+        self.unreachable = False
+        self.asked: list[str] = []
+
+    def refuse_stale(self, sub, issued_at):
+        from fastapi import HTTPException
+
+        from app.errors import error
+
+        self.asked.append(sub)
+        if self.unreachable:
+            raise error(503, "access_check_unavailable", "core unreachable")
+        if sub in self.inactive:
+            raise HTTPException(status_code=401, detail="invalid token")
+        if sub in self.stamps and issued_at < self.stamps[sub]:
+            raise error(401, "token_stale", "stale")
+
+
+@pytest.fixture(autouse=True)
+def access_stamps():
+    stamps = FakeAccessStamps()
+    app.dependency_overrides[get_access_stamps] = lambda: stamps
+    return stamps
 
 
 @pytest.fixture(autouse=True)

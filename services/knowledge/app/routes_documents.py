@@ -1,5 +1,5 @@
-"""Upload a document and publish it; list documents and versions (DOC-01, DOC-02, DOC-04,
-DOC-05, DOC-07, SEC-01).
+"""Upload a document and publish it; list documents and versions; set a document's flag and
+audience (DOC-01, DOC-02, DOC-04, DOC-05, DOC-06, DOC-07, SEC-01, SEC-03).
 
 Upload is approval (ADR-0016). A file that passes the scan and extraction is chunked, embedded,
 and stored as a published version in one transaction, so it is searchable when the response
@@ -16,11 +16,12 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr, model_validator
 from sqlalchemy import Engine, Row
 from sqlalchemy.exc import DataError, IntegrityError
 
 from app import indexing, repo
+from app.access import unbound
 from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
 from app.config import Settings, get_settings
 from app.db import get_rw_engine
@@ -42,6 +43,8 @@ FORM_OVERHEAD_BYTES = 1024 * 1024
 LANGUAGE = re.compile(r"^[a-z]{2,3}$")
 MAX_TITLE = 200
 DEFAULT_CLASSIFICATION = "internal"  # DOC-04: an upload with no classification is never public
+MAX_AUDIENCE = 50  # group IDs per document
+MAX_GROUP_ID = 64  # characters per group ID
 
 
 def require_manager(principal: Principal, roles: tuple[str, ...]) -> Principal:
@@ -166,6 +169,7 @@ class DocumentOut(BaseModel):
     title: str
     classification: str
     safety_critical: bool
+    audience: list[str]
     language: str
     created_at: datetime
     created_by: str
@@ -179,6 +183,12 @@ class SafetyCriticalChange(BaseModel):
     safety_critical: StrictBool
 
 
+class AudienceChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    group_ids: list[StrictStr]
+
+
 class UploadResult(BaseModel):
     document: DocumentOut
     version: VersionOut
@@ -190,6 +200,7 @@ def _document_out(doc: Row, doc_versions: list[Row]) -> DocumentOut:
         title=doc.title,
         classification=doc.classification,
         safety_critical=doc.safety_critical,
+        audience=sorted(doc.audience),
         language=doc.language,
         created_at=doc.created_at,
         created_by=doc.created_by,
@@ -250,6 +261,48 @@ def _check_classification(
     return value
 
 
+def _check_audience(group_ids: list[str] | None, principal: Principal) -> list[str]:
+    """DOC-06, SEC-03: up to 50 distinct group IDs of 1 to 64 characters, sorted. An instructor
+    names only groups from their own token; a content owner or an administrator names any ID.
+    The service cannot check that a group exists: an ID no token carries admits nobody."""
+    values = list(group_ids or [])
+    if (
+        len(values) > MAX_AUDIENCE
+        or len(set(values)) != len(values)
+        or not all(0 < len(v) <= MAX_GROUP_ID and v == v.strip() for v in values)
+    ):
+        raise error(
+            422,
+            "audience_invalid",
+            f"Name up to {MAX_AUDIENCE} different groups, each by its ID.",
+        )
+    if not unbound(principal) and not set(values) <= set(principal.groups):
+        raise error(
+            422,
+            "audience_group_not_allowed",
+            "You may restrict a document only to groups you belong to.",
+        )
+    return sorted(values)
+
+
+def _audit_audience(
+    sink: AuditSink, principal: Principal, document_id, before: list[str], after: list[str]
+) -> None:
+    """`document.audience` with the group IDs added and removed; no change writes no event."""
+    added = sorted(set(after) - set(before))
+    removed = sorted(set(before) - set(after))
+    if added or removed:
+        emit_safely(
+            sink,
+            AuditEvent(
+                "document.audience",
+                principal.sub,
+                str(document_id),
+                {"added": added, "removed": removed},
+            ),
+        )
+
+
 def _check_same_classification(doc: Row, classification: str) -> None:
     if doc.classification != classification:
         raise error(
@@ -300,6 +353,7 @@ def _publish(
     classification: str,
     document_id: uuid.UUID | None,
     title: str = "",
+    audience: list[str] | None = None,
 ) -> UploadResult:
     """Publish an ingested file. The pipeline has scanned, extracted, and chunked it. Stages that
     can still refuse it run before the transaction, so a refusal stores nothing:
@@ -313,10 +367,11 @@ def _publish(
     """
     if document_id is not None:  # a new version takes the document's title, which never changes
         with engine.connect() as conn:
-            doc = repo.get_document(conn, document_id, principal.clearance)
+            doc = repo.get_document(conn, document_id, principal)
         if doc is None:
             raise error(404, "document_not_found", "No such document.")
         title = doc.title
+    new_document = document_id is None
     # The embedding reads what search reads: the title, the heading path, then the text.
     index_texts = [
         indexing.index_text(title, draft.heading_path, draft.text) for draft in ingested.chunks
@@ -335,9 +390,10 @@ def _publish(
                     classification=classification,
                     language=ingested.language,
                     created_by=principal.sub,
+                    audience=audience,
                 )
             else:
-                doc = repo.get_document(conn, document_id, principal.clearance, lock=True)
+                doc = repo.get_document(conn, document_id, principal, lock=True)
                 if doc is None:
                     raise error(404, "document_not_found", "No such document.")
                 _check_same_classification(doc, classification)
@@ -370,7 +426,7 @@ def _publish(
                 raise error(
                     503, "storage_unavailable", "The file store is unavailable. Try again later."
                 ) from exc
-            doc = repo.get_document(conn, document_id, principal.clearance)
+            doc = repo.get_document(conn, document_id, principal)
             doc_versions = repo.list_versions(conn, [document_id])[document_id]
     except DataError as exc:
         # The database refused a value the checks above let through. Never a 500.
@@ -411,6 +467,8 @@ def _publish(
         model=model,
         superseded=superseded,
     )
+    if new_document:
+        _audit_audience(sink, principal, document_id, [], list(audience or []))
     return UploadResult(
         document=_document_out(doc, doc_versions),
         version=VersionOut.model_validate(published, from_attributes=True),
@@ -439,7 +497,7 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
     @router.get("/v1/documents", response_model=list[DocumentOut])
     def list_documents(principal: Manager, engine: Annotated[Engine, Depends(get_engine)]):
         with engine.connect() as conn:
-            rows = repo.list_documents(conn, principal.clearance)
+            rows = repo.list_documents(conn, principal)
         return [_document_out(doc, doc_versions) for doc, doc_versions in rows if doc_versions]
 
     @router.post("/v1/documents", status_code=201, response_model=UploadResult)
@@ -455,8 +513,10 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
         classification: Annotated[str | None, Form()] = None,
         title: Annotated[str | None, Form()] = None,
         language: Annotated[str | None, Form()] = None,
+        audience: Annotated[list[str] | None, Form()] = None,
     ):
         level = _check_classification(classification, principal)
+        groups = _check_audience(audience, principal)
         title = inline(title or "")  # no control characters, one line, NFC
         if not title or len(title) > MAX_TITLE:
             raise error(
@@ -476,6 +536,7 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
             classification=level,
             document_id=None,
             title=title,
+            audience=groups,
         )
 
     @router.get("/v1/documents/{document_id}/versions", response_model=list[VersionOut])
@@ -484,7 +545,7 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
     ):
         parsed = _parse_id(document_id)
         with engine.connect() as conn:
-            if repo.get_document(conn, parsed, principal.clearance) is None:
+            if repo.get_document(conn, parsed, principal) is None:
                 raise error(404, "document_not_found", "No such document.")
             return repo.list_versions(conn, [parsed])[parsed]
 
@@ -507,7 +568,7 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
         parsed = _parse_id(document_id)
         declared = _check_language(language)
         with engine.connect() as conn:
-            doc = repo.get_document(conn, parsed, principal.clearance)
+            doc = repo.get_document(conn, parsed, principal)
         if doc is None:
             raise error(404, "document_not_found", "No such document.")
         # A new version keeps the document's classification; one given in the form must match.
@@ -541,7 +602,7 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
         none."""
         parsed = _parse_id(document_id)
         with engine.begin() as conn:
-            doc = repo.get_document(conn, parsed, principal.clearance, lock=True)
+            doc = repo.get_document(conn, parsed, principal, lock=True)
             doc_versions = repo.list_versions(conn, [parsed]).get(parsed, []) if doc else []
             if doc is None or not doc_versions:
                 raise error(404, "document_not_found", "No such document.")
@@ -554,7 +615,7 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
             previous = doc.safety_critical
             if previous != body.safety_critical:
                 repo.set_safety_critical(conn, parsed, body.safety_critical)
-                doc = repo.get_document(conn, parsed, principal.clearance)
+                doc = repo.get_document(conn, parsed, principal)
         if previous != body.safety_critical:
             emit_safely(
                 sink,
@@ -565,6 +626,38 @@ def build_router(roles: tuple[str, ...], curators: tuple[str, ...]) -> APIRouter
                     {"from": previous, "to": body.safety_critical},
                 ),
             )
+        return _document_out(doc, doc_versions)
+
+    @router.put("/v1/documents/{document_id}/audience", response_model=DocumentOut)
+    def set_audience(
+        document_id: str,
+        body: AudienceChange,
+        principal: Manager,
+        engine: Annotated[Engine, Depends(get_engine)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
+    ):
+        """Set the groups a document is for (DOC-06, SEC-03). A curator changes any document;
+        an instructor only one they created, and names only their own groups. The change applies
+        to every version at the next request; nothing is re-indexed. A change writes one audit
+        event; the same audience writes none."""
+        parsed = _parse_id(document_id)
+        with engine.begin() as conn:
+            doc = repo.get_document(conn, parsed, principal, lock=True)
+            doc_versions = repo.list_versions(conn, [parsed]).get(parsed, []) if doc else []
+            if doc is None or not doc_versions:
+                raise error(404, "document_not_found", "No such document.")
+            if not principal.roles.intersection(curators) and doc.created_by != principal.sub:
+                raise error(
+                    403,
+                    "role_not_permitted",
+                    "Only the document's uploader or a curator may change this.",
+                )
+            groups = _check_audience(body.group_ids, principal)
+            previous = sorted(doc.audience)
+            if previous != groups:
+                repo.set_audience(conn, parsed, groups)
+                doc = repo.get_document(conn, parsed, principal)
+        _audit_audience(sink, principal, parsed, previous, groups)
         return _document_out(doc, doc_versions)
 
     return router

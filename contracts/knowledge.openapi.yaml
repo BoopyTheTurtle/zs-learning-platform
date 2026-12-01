@@ -176,8 +176,6 @@ paths:
         "503": {$ref: "#/components/responses/Error"}
   /v1/documents/{document_id}/audience:
     put:
-      x-status: planned
-      x-planned-by: "#252"
       summary: Set the groups a document is for (the document's uploader or a curator)
       description: >
         Replaces the document's audience with `group_ids` (DOC-06, SEC-03). An empty list
