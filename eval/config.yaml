@@ -23,3 +23,11 @@ search:                            # acceptance queries against the knowledge se
   clearance_env: EVAL_SEARCH_CLEARANCE   # clearance claim of the signed token; default public
   caller: service:eval
   timeout_s: 60
+production:                        # the production-routes mode (#223): upload, search, answer
+  url_env: EVAL_KNOWLEDGE_URL      # default http://localhost:8002
+  token_env: EVAL_PRODUCTION_TOKEN # a ready bearer token for an instructor; if unset, the harness signs one
+  secret_env: JWT_SECRET
+  clearance_env: EVAL_PRODUCTION_CLEARANCE   # clearance claim of the signed token; default internal
+  sub: eval-harness                # a user, not a service principal: services may not upload
+  roles: [instructor]              # upload and the safety-critical flag need a manager role
+  timeout_s: 120

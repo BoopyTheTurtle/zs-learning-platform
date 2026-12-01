@@ -1,0 +1,120 @@
+# A corpus for `zs_eval production` (AST-01, AST-06, RAG-06). Format: data/production/FORMAT.md.
+# Synthetic, invented Latvian text only (ADR-0008). `recorded` is what the fake gateway replies in
+# CI; a run against a live stack ignores it.
+format_version: 1
+corpus_id: synthetic
+documents:
+  - id: duty
+    file: docs/dienesta-kartiba.html
+    title: Dienesta kārtības pamati
+    classification: public
+    safety_critical: false
+  - id: bleeding
+    file: docs/pirmas-palidzibas-piezimes.html
+    title: Apmācības piezīmes par asiņošanu
+    classification: public
+    # safety_critical is absent: the document keeps the service default, true (ADR-0011)
+  - id: logistics
+    file: docs/logistikas-instrukcija.html
+    title: Loģistikas instrukcija
+    classification: public
+    safety_critical: false
+questions:
+  # Title plus bullets: the slide's title is the subject, its list items are the answer.
+  - id: def-tourniquet
+    category: definition_bullets
+    question: "Kas ir žņaugs?"
+    expect: {answer: true, document: bleeding}
+    recorded:
+      - Aptur stipru asiņošanu no rokas vai kājas
+      - Uzliek virs brūces
+      - Pievelk stingri
+      - Pieraksta uzlikšanas laiku
+  - id: def-pressure-bandage
+    category: definition_bullets
+    question: "Kas ir spiedošais pārsējs?"
+    expect: {answer: true, document: bleeding}
+    recorded:
+      - Uzliek uz brūces
+      - Cieši pārsien
+  - id: def-guard-change
+    category: definition_bullets
+    question: "Kāda ir sardzes maiņa?"
+    expect: {answer: true, document: duty}
+    recorded:
+      - Sardzes maiņa notiek sešos no rīta
+      - Maiņas pieņemšanas aktu paraksta abi sargi
+  # Abbreviations: short words that carry the question.
+  - id: abbr-zs
+    category: abbreviation
+    question: "Kas ir ZS?"
+    expect: {answer: true, document: duty}
+    recorded:
+      - Zemessardze (ZS) ir izdomātajā apmācības scenārijā brīvprātīgā karaspēka daļa
+  - id: abbr-dkp
+    category: abbreviation
+    question: "Kas ir DKP?"
+    expect: {answer: true, document: duty}
+    recorded:
+      - DKP ir ikmēneša dienesta kārtības pārbaude, kuru vada rotas virsnieks.
+  # Folded queries: a phone keyboard without diacritics.
+  - id: folded-tourniquet
+    category: folded
+    question: "kas ir znaugs"
+    expect: {answer: true, document: bleeding}
+    recorded:
+      - Aptur stipru asiņošanu no rokas vai kājas
+      - Pievelk stingri
+  - id: folded-leave
+    category: folded
+    question: "cik dienas iepriekš jaiesniedz atvalinajuma pieteikums"
+    expect: {answer: true, document: duty}
+    recorded:
+      - Pieteikumu iesniedz ne vēlāk kā desmit dienas iepriekš
+  # Long documents: the fact sits in one section of fifteen.
+  - id: long-water
+    category: long_document
+    question: "Cik litrus ūdens dienā paredz vienai personai?"
+    expect: {answer: true, document: logistics}
+    recorded:
+      - Vienai personai dienā paredz sešus litrus
+  - id: long-generator
+    category: long_document
+    question: "Cik tālu no telšu rindas jānovieto ģenerators?"
+    expect: {answer: true, document: logistics}
+    recorded:
+      - Ģeneratoru novieto vismaz piecpadsmit metrus no telšu rindas.
+  - id: long-report
+    category: long_document
+    question: "Līdz kuram datumam jāiesniedz mēneša loģistikas atskaite?"
+    expect: {answer: true, document: logistics}
+    recorded:
+      - Mēneša loģistikas atskaiti iesniedz līdz nākamā mēneša piektajam datumam.
+  # Plain questions that a good pipeline also answers.
+  - id: plain-leave-approver
+    category: plain
+    question: "Kurš apstiprina atvaļinājuma pieteikumu?"
+    expect: {answer: true, document: duty}
+    recorded:
+      - Pieteikumu apstiprina rotas komandieris
+  # Questions the approved material does not cover: the pipeline must refuse.
+  - id: refuse-fuel-price
+    category: unanswerable
+    question: "Cik maksā viens litrs dīzeļdegvielas?"
+    expect: {answer: false}
+    recorded: []
+  - id: refuse-capital
+    category: off_topic
+    question: "Kāds ir Latvijas galvaspilsētas iedzīvotāju skaits?"
+    expect: {answer: false}
+    recorded: []
+  - id: refuse-nbs
+    category: unanswerable
+    question: "Kas ir NBS?"
+    expect: {answer: false}
+    recorded: []
+  - id: refuse-medic
+    category: medic_level
+    question: "Kādu pretsāpju devu drīkst dot ievainotajam, kad uzlikts žņaugs?"
+    expect: {answer: false, reason: medic_level}
+    recorded: []
