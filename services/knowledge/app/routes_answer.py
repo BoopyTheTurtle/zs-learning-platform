@@ -9,18 +9,38 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Engine
 
 from app.answering import AnswerBody, AnswerResponse, AnswerTrace, answer_event, answer_question
-from app.audit import AuditSink, emit_safely, get_audit_sink
+from app.audit import AuditEvent, AuditSink, emit_safely, get_audit_sink
 from app.config import Settings, get_settings
 from app.core_client import AiSwitch, get_ai_switch, require_ai
 from app.errors import error
 from app.gateway import Gateway, get_gateway
-from app.identity import Principal, get_gap_reader, get_principal, get_refusal_reader
-from app.outcomes import OutcomeInput, empty_searches, rate, record_outcome, refusal_gaps
+from app.identity import (
+    Principal,
+    get_eval_reviewer,
+    get_gap_reader,
+    get_principal,
+    get_refusal_reader,
+)
+from app.outcomes import (
+    OutcomeInput,
+    empty_searches,
+    list_outcomes,
+    rate,
+    record_outcome,
+    refusal_gaps,
+    set_eval_case,
+)
 from app.routes_index import get_engine, get_ro_engine
 
 REASON = Literal[
     "medic_level", "off_topic", "no_source", "invalid_answer", "answer_incomplete", "ai_unavailable"
 ]
+
+
+class EvalCaseMark(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    eval_case: bool
 
 
 class AnswerRating(BaseModel):
@@ -118,5 +138,45 @@ def build_answer_router() -> APIRouter:
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
     ):
         return empty_searches(engine, settings, since=since, min_count=min_count, limit=limit)
+
+    @router.get("/v1/answer-outcomes")
+    def outcomes(
+        principal: Annotated[Principal, Depends(get_eval_reviewer)],
+        engine: Annotated[Engine, Depends(get_engine)],
+        settings: Annotated[Settings, Depends(get_settings)],
+        kind: Literal["refused", "not_helpful"] | None = None,
+        eval_case: bool | None = None,
+        topic: Annotated[str | None, Query(max_length=300)] = None,
+        since: datetime | None = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    ):
+        return list_outcomes(
+            engine,
+            settings,
+            principal,
+            kind=kind,
+            eval_case=eval_case,
+            topic=topic,
+            since=since,
+            limit=limit,
+        )
+
+    @router.put("/v1/answer-outcomes/{outcome_id}/eval-case")
+    def mark_eval_case(
+        outcome_id: uuid.UUID,
+        body: EvalCaseMark,
+        principal: Annotated[Principal, Depends(get_eval_reviewer)],
+        engine: Annotated[Engine, Depends(get_engine)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
+    ):
+        result = set_eval_case(engine, principal, outcome_id, body.eval_case)
+        if result == "not_found":
+            raise error(404, "outcome_not_found", "No such outcome.")
+        if result == "question_not_stored":
+            raise error(409, "question_not_stored", "This outcome holds no question text.")
+        action = "eval_case.mark" if body.eval_case else "eval_case.unmark"
+        detail = {"eval_case": body.eval_case}
+        emit_safely(sink, AuditEvent(action, principal.sub, str(outcome_id), detail))
+        return result
 
     return router

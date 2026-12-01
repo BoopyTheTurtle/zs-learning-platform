@@ -22,6 +22,9 @@ def call(token: str):
     return TestClient(app).get("/v1/me", headers={"Authorization": f"Bearer {token}"})
 
 
+pytestmark = pytest.mark.usefixtures("db_app")  # the stale check reads the user (#251)
+
+
 def test_a_valid_token_is_accepted():
     assert call(jwt.encode(claims(), SECRET, algorithm="HS256")).status_code == 200
 

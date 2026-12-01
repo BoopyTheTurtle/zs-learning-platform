@@ -50,6 +50,13 @@ class Settings(BaseSettings):
     def audit_service_set(self) -> frozenset[str]:
         return frozenset(s.strip() for s in self.audit_services.split(",") if s.strip())
 
+    # Services that may read a user's access-changed stamp (`GET /v1/users/{id}/access-stamp`,
+    # #251), comma-separated, with tokens of audience `core.access` and the same short lifetime.
+    access_stamp_services: str = "service:knowledge"
+
+    def access_stamp_service_set(self) -> frozenset[str]:
+        return frozenset(s.strip() for s in self.access_stamp_services.split(",") if s.strip())
+
     # Default pass mark of a module test (LRN-09). A test with a stored pass mark uses its own
     # (`PATCH /v1/tests/{test_id}`, #109).
     module_pass_mark_percent: int = Field(default=80, ge=0, le=100)

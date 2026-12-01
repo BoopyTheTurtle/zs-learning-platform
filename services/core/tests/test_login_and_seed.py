@@ -75,7 +75,7 @@ def test_sec03_login_rejects_an_inactive_user(db_app, core_engine):
 
 def test_sec03_me_reports_what_the_token_carries(login_as):
     body = login_as("admin1").get("/v1/me").json()
-    assert body == {"sub": ADMIN_1, "roles": ["admin"], "clearance": "restricted"}
+    assert body == {"sub": ADMIN_1, "roles": ["admin"], "clearance": "restricted", "groups": []}
 
 
 def test_sec03_passwords_are_stored_as_argon2_hashes(core_engine):
@@ -104,6 +104,7 @@ def test_sec18_users_table_has_no_name_columns(core_engine):
         "active",
         "demo",
         "created_at",
+        "access_changed_at",
     }
 
 
