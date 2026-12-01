@@ -993,7 +993,9 @@
       "invalid": "Pieprasījumu nevar izpildīt.",
       "hasAttempts": "To nevar noņemt: kāds audzēknis jau ir kārtojis šī moduļa testu.",
       "unknownDocument": "Dokumentam nav spēkā esošas publicētas versijas. Izvēlieties citu dokumentu vai augšupielādējiet jaunu versiju.",
-      "knowledgeUnavailable": "Dokumentu pakalpojums neatbild. Mēģiniet vēlreiz pēc brīža."
+      "knowledgeUnavailable": "Dokumentu pakalpojums neatbild. Mēģiniet vēlreiz pēc brīža.",
+      "deckNotReadable": "Dokumentu pakalpojums neļauj jums lasīt šī moduļa dokumenta tekstu: dokuments ir virs jūsu pielaides, nav paredzēts jūsu grupai vai nav publicēts. Lūdziet satura atbildīgo personu.",
+      "deckEmpty": "Moduļa dokumentā vai izvēlētajās lappusēs nav teksta, no kā sagatavot melnrakstus. Pārbaudiet lappušu diapazonu vai dokumentu."
     },
     "new": "Jauns kurss",
     "pickCourse": "Izvēlieties kursu, kuram pievienot moduli no augšupielādētā dokumenta, vai izveidojiet jaunu kursu.",

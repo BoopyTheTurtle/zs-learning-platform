@@ -364,6 +364,21 @@ describe("drafting as a job (#242)", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/pārstartēts/);
   });
 
+  it.each([
+    ["deck_not_readable", /neļauj jums lasīt šī moduļa dokumenta tekstu/],
+    ["deck_empty", /nav teksta, no kā sagatavot/],
+  ])("AUT-02, DOC-06: a job that failed on the deck says so (%s, #341)", async (code, words) => {
+    auth.post.mockImplementationOnce(async () => {
+      state.job = job("failed", { error: { code } });
+      return job("queued");
+    });
+    await open();
+    await userEvent.click(within(moduleCard(/1\. modulis/)).getByRole("button", { name: "Sagatavot jautājumu melnrakstus" }));
+    const alert = (await screen.findByRole("alert")).textContent;
+    expect(alert).toMatch(words);
+    expect(alert).not.toMatch(/nav pieejams/);
+  });
+
   it("AUT-02: a second request while one runs says so", async () => {
     auth.post.mockRejectedValueOnce(new ApiError(409, "Conflict", { code: "drafting_in_progress", detail: "queued or running" }));
     await open();

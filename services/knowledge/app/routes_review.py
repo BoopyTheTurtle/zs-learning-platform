@@ -4,8 +4,11 @@ Upload publishes (ADR-0016), so reading the extracted text gates nothing; it let
 or a curator confirm the extraction is sound and withdraw the version if it is not. These routes
 give the version detail, the extracted chunks, the original file, a classification change, and
 the deprecated rejection of a version that predates the change. The content owner and admin read
-any version; an instructor reads the ones they uploaded; the classification change is for
-curators only. The AI service principal gets 403 on all of them (ADR-0003), and its read path
+any version; an instructor reads the ones they uploaded, and the detail and chunks of any
+published version they reach (clearance and audience, #252), which is what core reads when a
+course owner drafts from a document someone else uploaded (#341); the original stays with the
+uploader and the curators; the classification change is for curators only. The AI service
+principal gets 403 on all of them (ADR-0003), and its read path
 never sees an unpublished chunk: it reads a view of published chunks and holds no grant on the
 tables these routes read.
 """
@@ -139,12 +142,17 @@ def _load(
     *,
     lock: bool = False,
     curators: tuple[str, ...] = (),
+    published_to_reach: bool = False,
 ) -> Row:
-    """The version, or 404. With `curators` given, a caller outside those roles gets 403 unless
-    they uploaded it: an instructor reads their own uploads and no one else's."""
+    """The version, or 404 outside the caller's reach (clearance and audience). With `curators`
+    given, a caller outside those roles gets 403 unless they uploaded it, or, with
+    `published_to_reach`, the version is published: its text is then what search already gives
+    the caller, so a course owner may draft from it (#341)."""
     row = repo.get_version(conn, version_id, principal, lock=lock)
     if row is None:
         raise error(404, "version_not_found", "No such version.")
+    if published_to_reach and row.status == "published":
+        return row
     if curators and not principal.roles.intersection(curators) and row.created_by != principal.sub:
         raise error(
             403, "role_not_permitted", "Only the uploader or a curator may read this version."
@@ -314,7 +322,7 @@ def build_review_router(curators: tuple[str, ...]) -> APIRouter:
     def read_version(version_id: str, principal: Reader, engine: Db):
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
-            row = _load(conn, principal, parsed, curators=curators)
+            row = _load(conn, principal, parsed, curators=curators, published_to_reach=True)
             return version_detail(conn, principal, row)
 
     @router.get("/v1/versions/{version_id}/chunks", response_model=ChunkPage)
@@ -327,7 +335,7 @@ def build_review_router(curators: tuple[str, ...]) -> APIRouter:
     ):
         parsed = parse_version_id(version_id)
         with engine.connect() as conn:
-            _load(conn, principal, parsed, curators=curators)
+            _load(conn, principal, parsed, curators=curators, published_to_reach=True)
             rows = repo.chunk_page(conn, principal, parsed, after, limit + 1)
             total, _ = repo.chunk_totals(conn, principal, parsed)
         page = rows[:limit]

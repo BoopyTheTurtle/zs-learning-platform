@@ -164,6 +164,11 @@ ENDPOINTS = [
 ]
 
 
+# Another instructor reads the detail and the chunks of a published version they reach, so a
+# course owner drafts from it (#341, tested in test_audience); everything else stays closed.
+OPEN_TO_REACH = {"/v1/versions/{id}", "/v1/versions/{id}/chunks"}
+
+
 @pytest.mark.parametrize("method,path,body", ENDPOINTS)
 def test_prn07_learners_and_instructors_cannot_use_the_review_endpoints(
     index_env, method, path, body
@@ -172,6 +177,9 @@ def test_prn07_learners_and_instructors_cannot_use_the_review_endpoints(
     for roles in (("learner",), ("instructor",)):
         client = as_user(*roles, sub="someone")
         response = client.request(method, path.format(id=version_id), json=body)
+        if roles == ("instructor",) and path in OPEN_TO_REACH:
+            assert response.status_code == 200, response.text
+            continue
         assert response.status_code == 403, (roles, response.text)
         assert response.json()["detail"]["code"] == "role_not_permitted"
 

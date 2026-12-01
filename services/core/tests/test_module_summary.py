@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from app.deck_client import Deck, DeckChunk, get_deck_source
+from app.deck_client import Deck, DeckChunk, DeckForbidden, get_deck_source
 from app.gateway_client import get_gateway
 from tests import courses_helpers
 from tests.courses_helpers import ID, audit_entries, publish
@@ -469,6 +469,27 @@ def test_aut03_a_gateway_failure_answers_503_and_stores_nothing(
     gateway.error = GatewayError("down")
     refused = ask(instructor, module)
     assert (refused.status_code, refused.json()["code"]) == (503, "ai_unavailable")
+    assert owner.get("/v1/proposals", params={"kind": "module_summary"}).json() == []
+
+
+@pytest.mark.parametrize(
+    "deck, status, code",
+    [
+        (DeckForbidden(), 403, "deck_not_readable"),
+        (Deck("public", []), 422, "deck_empty"),
+    ],
+)
+def test_aut03_doc06_a_deck_that_cannot_be_read_names_its_cause_and_stores_nothing(
+    instructor, owner, module, deck_source, gateway, deck, status, code
+):
+    """#341: the call names the deck as the cause; the gateway is never asked."""
+    if isinstance(deck, Exception):
+        deck_source.error = deck
+    else:
+        deck_source.deck = deck
+    refused = ask(instructor, module)
+    assert (refused.status_code, refused.json()["code"]) == (status, code)
+    assert gateway.chats == []
     assert owner.get("/v1/proposals", params={"kind": "module_summary"}).json() == []
 
 

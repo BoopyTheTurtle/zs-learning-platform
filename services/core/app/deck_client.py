@@ -20,7 +20,8 @@ CHUNK_PAGE_SIZE = 200
 
 
 class DeckForbidden(Exception):
-    """Knowledge refused the caller: they neither uploaded the version nor curate documents."""
+    """Knowledge refused the caller the deck text. Since #341 an instructor reads a published
+    version they reach; an unpublished one stays with its uploader and the curators."""
 
 
 @dataclass(frozen=True)

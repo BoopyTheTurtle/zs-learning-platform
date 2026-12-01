@@ -39,7 +39,7 @@ export interface DraftingJob {
   finished_at: string | null;
   progress: { ranges_total: number; ranges_done: number } | null;
   result: QuestionDraftResult | null;
-  error: { code: "ai_disabled" | "ai_unavailable" | "interrupted" | "unknown_document" } | null;
+  error: { code: "ai_disabled" | "ai_unavailable" | "interrupted" | "unknown_document" | "deck_not_readable" | "deck_empty" } | null;
 }
 
 /** `QuestionDraftRequest` of the contract: how to steer one drafting run. */

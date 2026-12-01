@@ -33,7 +33,8 @@ from app.question_schemas import QuestionDraftRequest
 log = logging.getLogger(__name__)
 
 ACTIVE = ("queued", "running")
-CODES = {"ai_disabled", "ai_unavailable"}
+# The DomainError codes a job keeps as its own error code; #341 added the two deck codes.
+CODES = {"ai_disabled", "ai_unavailable", "deck_not_readable", "deck_empty"}
 
 
 def _now() -> datetime:

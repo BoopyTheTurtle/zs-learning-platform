@@ -9,6 +9,8 @@ FAILED = {
     "ai_unavailable": (503, "ai_unavailable"),
     "ai_disabled": (503, "ai_disabled"),
     "unknown_document": (404, "deck_not_found"),
+    "deck_not_readable": (403, "deck_not_readable"),
+    "deck_empty": (422, "deck_empty"),
 }
 
 
