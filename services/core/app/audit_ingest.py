@@ -110,9 +110,13 @@ ACTIONS: dict[str, dict[str, Check]] = {
         "to": CLASSIFICATION,
     },
     "version.reject": {**VERSION, "reason": REJECT_REASON},
+    # The target is the document ID; the detail holds the switch position before and after.
+    "document.safety_critical": {"from": _flag, "to": _flag},
     "ai.answer": {
         "outcome": _one_of("answered", "refused"),
         "reason": REFUSAL_REASON,
+        "mode": _one_of("quotes", "explanation"),
+        "prompt_version": _model,
         "model": _model,
         "model_version": _model,
         "locality": _one_of("local", "private_cloud", "public_cloud"),
