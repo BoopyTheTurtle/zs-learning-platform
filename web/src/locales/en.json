@@ -678,7 +678,48 @@
     "statusDraft": "Draft",
     "editApprovedWarning": "This question is approved. After an edit it returns to the drafts and leaves the tests until the content owner approves it again.",
     "authorNote": "The content owner approves the question in the queue. You can edit or discard it.",
-    "savedAuthor": "Edit saved. The question is a draft until the content owner approves it."
+    "savedAuthor": "Edit saved. The question is a draft until the content owner approves it.",
+    "tabs": {
+      "label": "View",
+      "drafts": "Drafts",
+      "suggestions": "Suggestions"
+    },
+    "suggestions": {
+      "intro": "The system suggests which questions to fix, from the numbers. A suggestion changes nothing: you accept or dismiss it.",
+      "empty": "No open suggestions.",
+      "unknownQuestion": "Question",
+      "accept": "Accept",
+      "dismiss": "Dismiss",
+      "cancel": "Cancel",
+      "confirmDismiss": "Dismiss the suggestion",
+      "reason": "Reason",
+      "note": "Note (optional)",
+      "accepted": "Suggestion accepted: {{title}}. No content changed.",
+      "open": {
+        "question": "Open the course editor",
+        "topic": "Open the documents"
+      },
+      "error": "The decision could not be saved. Try again.",
+      "kind": {
+        "high_miss_rate": "Many wrong answers",
+        "ai_overridden": "AI grade often overridden",
+        "dead_distractor": "Nobody picks an option",
+        "unanswered_topic": "Topic without a source"
+      },
+      "evidence": {
+        "high_miss_rate": "{{misses}} of {{answers}} answers wrong ({{miss_rate_percent}}%). Threshold: {{threshold_percent}}%.",
+        "ai_overridden": "Instructors changed the AI's score on {{ai_overrides}} of {{ai_grades}} AI grades ({{override_rate_percent}}%). Threshold: {{threshold_percent}}%.",
+        "dead_distractor": "Option {{option_id}} was chosen in {{chosen}} of {{answers}} answers ({{share_percent}}%). Threshold: under {{threshold_percent}}%.",
+        "unanswered_topic": "The assistant refused {{refusals}} times in {{window_days}} days; {{not_helpful}} answers were rated not helpful."
+      },
+      "reasons": {
+        "not_a_problem": "Not a problem",
+        "already_fixed": "Already fixed",
+        "intended": "Intended",
+        "too_few_answers": "Too few answers",
+        "other": "Other"
+      }
+    }
   },
   "courseAdmin": {
     "title": "Course admin",

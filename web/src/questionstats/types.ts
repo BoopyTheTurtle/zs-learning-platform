@@ -34,3 +34,29 @@ export interface QuestionStats {
 }
 
 export type StatsSort = "miss_rate" | "answers" | "open_reports" | "override_rate";
+
+// Shapes of GET /v1/suggestions and its decisions (contracts/core.openapi.yaml). A suggestion
+// points at something to fix; it edits nothing, and it holds no learner.
+export type SuggestionKind = "high_miss_rate" | "ai_overridden" | "dead_distractor" | "unanswered_topic";
+export type DismissReason = "not_a_problem" | "already_fixed" | "intended" | "too_few_answers" | "other";
+
+export interface Suggestion {
+  id: string;
+  kind: SuggestionKind;
+  status: "open" | "accepted" | "dismissed";
+  target: {
+    type: "question" | "topic";
+    question_id?: string;
+    question_version?: number;
+    module_id?: string;
+    course_id?: string;
+    topic?: string;
+    document_id?: string | null;
+  };
+  evidence: Record<string, number | string | Record<string, number>>;
+  raised_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  dismiss_reason: DismissReason | null;
+  note: string | null;
+}
