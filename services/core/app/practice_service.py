@@ -34,16 +34,6 @@ from app.question_tables import (
 )
 from app.questions_service import fields_of
 
-LEVELS = (1, 2, 3)
-DEFAULT_LEVEL = 1
-
-
-def learner_level(conn: Connection, learner_id: str, course_id: UUID) -> int:
-    """The learner's practice level in the course. Every learner starts at level 1; ticket #226
-    stores the level and moves it."""
-    return DEFAULT_LEVEL
-
-
 # --- the draw ------------------------------------------------------------------------------
 
 
@@ -115,9 +105,11 @@ def start_practice(
     module: Row | None,
     count: int,
     weak_threshold: int,
+    level: int,
 ) -> tuple[Row, bool]:
     """The learner's open practice attempt of the scope (resumed, False) or a new one (True).
-    `module` None practises the whole course."""
+    `module` None practises the whole course. `level` is the learner's level in the course
+    (`level_service.current`)."""
     attempts = learning_test_attempts
     module_id = None if module is None else module.id
     conn.execute(
@@ -136,7 +128,7 @@ def start_practice(
     drawn = draw(
         pool,
         recommendations.weak_topic_names(conn, learner_id, weak_threshold),
-        learner_level(conn, learner_id, course_id),
+        level,
         count,
         _right_last_time(conn, scope),
     )

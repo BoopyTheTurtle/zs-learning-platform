@@ -113,7 +113,17 @@
     "kpiLearners": "Audzēkņi",
     "kpiAnswers": "Atbildes",
     "kpiMisses": "Nepareizas atbildes",
-    "noLearners": "Grupā nav audzēkņu."
+    "noLearners": "Grupā nav audzēkņu.",
+    "level": {
+      "title": "Treniņa līmenis",
+      "note": "Līmenis maina tikai treniņa jautājumus. Testi, secība un piekļuve nemainās. Katra izmaiņa tiek ierakstīta audita žurnālā.",
+      "learnerLabel": "Treniņa līmenis: {{learner}}, {{course}}",
+      "byRule": "Pēc noteikuma ({{level}}. līmenis)",
+      "set": "{{level}}. līmenis (nosaka instruktors)",
+      "floorLabel": "Zemākais treniņa līmenis grupai: {{course}}",
+      "noFloor": "Nav noteikts",
+      "floor": "{{level}}. līmenis"
+    }
   },
   "recommendation": {
     "title": "Ieteikums jums",
@@ -996,7 +1006,14 @@
       "missing": "Treniņam vēl nav apstiprinātu jautājumu, vai šāda moduļa vai kursa nav.",
       "forbidden": "Trenējas tikai izglītojamie.",
       "error": "Treniņu neizdevās ielādēt. Mēģiniet vēlreiz."
-    }
+    },
+    "levelTitle": "Treniņa līmenis",
+    "yourLevel": "Jūsu līmenis",
+    "levelNote": "Līmenis nosaka tikai treniņa jautājumus. Testus, vērtējumu un piekļuvi tas nemaina.",
+    "levelLocked": "Līmeni ir noteicis instruktors. Mainīt to var tikai instruktors.",
+    "levelFloor": "Jūsu grupai noteikts zemākais līmenis: {{level}}.",
+    "levelBelowFloor": "Šis līmenis ir zemāks par jūsu grupai noteikto zemāko līmeni.",
+    "levelChanged": "Jaunais līmenis attiecas uz nākamo treniņu."
   },
   "lti": {
     "reopen": "Lapu neizdevās atvērt vai sesija ir beigusies. Atveriet saiti no mācību platformas vēlreiz.",
