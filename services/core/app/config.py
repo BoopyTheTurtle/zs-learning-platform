@@ -126,6 +126,10 @@ class Settings(BaseSettings):
     lti_worker_interval_s: int = Field(default=60, ge=0)
     # After this many failed tries a score post is `failed` and waits for no further retry.
     lti_grade_max_tries: int = Field(default=6, ge=1, le=20)
+    # The roster sync (#261, `app.lti_roster`): the worker reads a course's members again once
+    # its last try is this many seconds old, and at its next pass after an instructor's launch.
+    # 0: only an instructor's launch, or `python -m app.lti_worker rosters --every`, syncs.
+    lti_roster_interval_s: int = Field(default=900, ge=0)
 
     # Suggestions of what to fix (#248, ANA-03). The job raises one when a number passes its
     # threshold with at least the minimum sample, never below it. A person decides every one.
