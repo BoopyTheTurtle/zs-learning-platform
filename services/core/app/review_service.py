@@ -11,6 +11,10 @@ name another grader.
 
 A human grade of a written answer may judge each expected point (#233): the score is the covered
 weight over the total weight. A plain verdict means every point or none.
+
+A human grade of an answer the AI graded or left pending becomes a confirmed example of the
+question, unless the instructor said "do not reuse" (`grade_examples`, #235). A content owner
+lists and deletes the examples of a question.
 """
 
 import uuid
@@ -19,13 +23,13 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Row, and_, exists, func, insert, or_, select, update
 
-from app import audit
-from app.attempts_service import graded_answer_json, rescore
+from app import audit, grade_examples
+from app.attempts_service import graded_answer_json, number, point_judgements, rescore
 from app.course_tables import learning_courses, learning_modules
 from app.courses_service import not_found, parse_uuid
 from app.errors import DomainError
 from app.identity import Principal
-from app.models import memberships
+from app.models import memberships, users
 from app.question_tables import (
     learning_answers,
     learning_attempt_questions,
@@ -212,9 +216,11 @@ def grade_as_human(
     points: list[bool] | None,
     comment: str | None,
     lang: str,
+    reuse: bool = True,
 ) -> dict[str, Any]:
     """`verdict`, `points`, or both; the request schema checked that they agree. `points` judge
-    a written answer per expected point of the version the learner answered."""
+    a written answer per expected point of the version the learner answered. `reuse` false
+    keeps the decision out of the question's confirmed examples."""
     answer, attempt, snapshot = _load(conn, answer_id)
     if not shared_group_ids(conn, instructor.sub, attempt.learner_id):
         raise not_found()  # an instructor of another group sees no such answer
@@ -239,13 +245,15 @@ def grade_as_human(
         conn.execute(
             update(learning_grades).where(learning_grades.c.id == current.id).values(current=False)
         )
+    grade_id = uuid.uuid4()
     conn.execute(
         insert(learning_grades).values(
-            id=uuid.uuid4(),
+            id=grade_id,
             answer_id=answer.id,
             verdict=verdict,
             score=score,
             points=points,
+            reuse=reuse,
             evaluated_by="human",
             graded_by=instructor.sub,
             comment=(comment or "").strip() or None,
@@ -259,6 +267,25 @@ def grade_as_human(
         update(learning_answers).where(learning_answers.c.id == answer.id).values(**values)
     )
     rescore(conn, attempt)
+    if snapshot["type"] == "free_text":
+        # The AI graded this answer, or was to grade it and left it to a human.
+        met_ai = any(g.evaluated_by == "ai" for g in grades) or (
+            answer.review_reason in grade_examples.LEFT_BY_AI
+        )
+        demo = conn.execute(select(users.c.demo).where(users.c.id == attempt.learner_id)).scalar()
+        grade_examples.remember(
+            conn,
+            instructor.sub,
+            answer,
+            snapshot,
+            grade_id=grade_id,
+            points=points,
+            score=score,
+            verdict=verdict,
+            demo=bool(demo),  # a missing user counts as real: fail safe (SEC-23)
+            eligible=met_ai,
+            reuse=reuse,
+        )
     audit.append(
         conn,
         instructor.sub,
@@ -275,3 +302,54 @@ def grade_as_human(
         },
     )
     return graded_answer_json(_reload(conn, answer.id), snapshot, _grades(conn, answer.id), lang)
+
+
+# --- confirmed examples: the content owner reads and removes them (#235) -------------------------
+
+
+def _example_json(example: Row, lang: str) -> dict[str, Any]:
+    """`GradeExample`: the decision and the instructor, never the learner (SEC-19)."""
+    judged = {"expected_points": example.expected_points}
+    return {
+        "id": str(example.id),
+        "question_id": str(example.question_id),
+        "question_version": example.question_version,
+        "answer_text": example.answer_text,
+        "points": point_judgements(judged, example.points, lang),
+        "score": number(example.score),
+        "verdict": example.verdict,
+        "classification": example.classification,
+        "graded_by": example.graded_by,
+        "grade_id": str(example.grade_id),
+        "created_at": example.created_at.isoformat(),
+    }
+
+
+def _question_id(conn: Connection, question_id: str) -> UUID:
+    """The id of a question that exists; 404 otherwise. A content owner reads every question."""
+    uid = parse_uuid(question_id)
+    found = (
+        uid is not None
+        and conn.execute(
+            select(learning_questions.c.id).where(learning_questions.c.id == uid)
+        ).first()
+    )
+    if not found:
+        raise not_found()
+    return uid
+
+
+def list_examples(
+    conn: Connection, question_id: str, limit: int, lang: str
+) -> list[dict[str, Any]]:
+    """The confirmed examples of a question, newest first."""
+    uid = _question_id(conn, question_id)
+    return [_example_json(row, lang) for row in grade_examples.listed(conn, uid, limit)]
+
+
+def delete_example(conn: Connection, owner: Principal, question_id: str, example_id: str) -> None:
+    """Remove one example, so the grader no longer sees it. The grade it came from and the
+    learner's score stay."""
+    uid, example_uid = _question_id(conn, question_id), parse_uuid(example_id)
+    if example_uid is None or not grade_examples.delete_one(conn, owner.sub, uid, example_uid):
+        raise not_found()

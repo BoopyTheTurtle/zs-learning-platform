@@ -184,6 +184,8 @@ describe("a launch opens its target page (INT-01)", () => {
     ["module", { target: "module", module_id: MODULE }, `/modules/${MODULE}`],
     ["module test", { target: "module_test", module_id: MODULE }, `/modules/${MODULE}/test`],
     ["final test", { target: "final_test", course_id: COURSE }, `/courses/${COURSE}/final-test`],
+    ["practice of a module", { target: "practice", module_id: MODULE }, `/modules/${MODULE}/practice`],
+    ["practice of a course", { target: "practice", course_id: COURSE }, `/courses/${COURSE}/practice`],
     ["assistant", { target: "assistant" }, "/assistant"],
     ["assistant of a course", { target: "assistant", course_id: COURSE }, "/assistant"],
     ["search", { target: "search" }, "/search"],
@@ -201,11 +203,8 @@ describe("a launch opens its target page (INT-01)", () => {
     expect(routes.some((route) => matchPath(route.path, path))).toBe(true);
   });
 
-  it.each([
-    ["a module", { target: "practice", module_id: MODULE } as LtiTarget],
-    ["a course", { target: "practice", course_id: COURSE } as LtiTarget],
-  ])("says that practice of %s has no page yet", async (_name, target) => {
-    core.launch = launchContext({ target });
+  it("says that practice with no module and no course has no page", async () => {
+    core.launch = launchContext({ target: { target: "practice" } as LtiTarget });
     await launched();
     expect(page()).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("Šī lapa vēl nav pieejama");
@@ -293,14 +292,14 @@ describe("launched mode hides our sign-in and navigation (INT-01)", () => {
 describe("the launch locale (LNG-01)", () => {
   it("shows Latvian for a Latvian launch", async () => {
     await i18n.changeLanguage("en");
-    core.launch = launchContext({ target: { target: "practice", module_id: MODULE } });
+    core.launch = launchContext({ target: { target: "practice" } });
     await launched();
     expect(i18n.language).toBe("lv");
     expect(screen.getByRole("status").textContent).toContain("Šī lapa vēl nav pieejama");
   });
 
   it("shows English for an English launch", async () => {
-    core.launch = launchContext({ locale: "en", target: { target: "practice", module_id: MODULE } });
+    core.launch = launchContext({ locale: "en", target: { target: "practice" } });
     await launched();
     expect(i18n.language).toBe("en");
     expect(screen.getByRole("status").textContent).toContain("This page is not available yet");

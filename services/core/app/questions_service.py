@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Connection, Row, delete, func, insert, select, update
 
-from app import audit
+from app import audit, grade_examples
 from app.course_tables import learning_modules, proposals
 from app.courses_service import not_found, parse_uuid, require_module
 from app.errors import DomainError
@@ -269,6 +269,14 @@ def edit_question(
             approved_at=None,
             updated_at=func.now(),
         )
+    )
+    # An example belongs to the expected points it judged (#235).
+    grade_examples.drop_if_points_changed(
+        conn,
+        principal.sub,
+        question.id,
+        question.expected_points,
+        _columns(fields)["expected_points"],
     )
     if open_proposal(conn, question.id) is None:
         _file_proposal(conn, question, module, principal.sub, "human")

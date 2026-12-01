@@ -211,3 +211,37 @@
   min-width: 0;
   text-align: right;
 }
+
+/* The confirmed examples of a question (PRN-08): one card per remembered decision. */
+.qq-examples {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.qq-example-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qq-example {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--warn-line);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.qq-example .mt-points li {
+  padding: 0.2rem 0.6rem;
+  border-left: 3px solid var(--warn-line);
+}
+
+.qq-example .mt-points li.covered {
+  border-left-color: var(--accent);
+}

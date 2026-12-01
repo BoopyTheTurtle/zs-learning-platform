@@ -191,4 +191,42 @@ learning_grades = Table(
     # A human grade (#106) always names the instructor; any other grade has neither field.
     Column("graded_by", Text),
     Column("comment", Text),
+    # A human grade: false keeps the decision out of the confirmed examples (#235).
+    Column("reuse", Boolean),
+)
+
+# An instructor's decision on one written answer, kept for the AI grader (`grade_examples`, #235).
+learning_grade_examples = Table(
+    "learning_grade_examples",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "question_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_questions.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("question_version", Integer, nullable=False),
+    # An answer has at most one example; the example goes when the answer goes.
+    Column(
+        "answer_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_answers.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("answer_text", Text, nullable=False),
+    Column("expected_points", JSONB, nullable=False),  # the points the decision judged
+    Column("points", JSONB, nullable=False),  # one boolean per expected point
+    Column("score", Numeric(5, 4), nullable=False),
+    Column("verdict", Text, nullable=False),
+    Column("classification", Text, nullable=False),  # 'public' (demo account) or 'restricted'
+    Column("graded_by", Text, nullable=False),
+    Column("grade_id", UUID(as_uuid=True), nullable=False),
+    Column(
+        "created_at",
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.clock_timestamp(),
+    ),
 )

@@ -125,6 +125,8 @@ class HumanGradeWrite(Strict):
     verdict: Literal["correct", "incorrect"] | None = None
     # A written answer only: one judgement per expected point, in order (#233).
     points: list[StrictBool] | None = Field(default=None, min_length=1)
+    # False keeps this decision out of the question's confirmed examples (#235).
+    reuse: StrictBool = True
     comment: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")

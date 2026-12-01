@@ -111,7 +111,17 @@
     "kpiLearners": "Learners",
     "kpiAnswers": "Answers",
     "kpiMisses": "Wrong answers",
-    "noLearners": "The group has no learners."
+    "noLearners": "The group has no learners.",
+    "level": {
+      "title": "Practice level",
+      "note": "The level changes practice questions only. Tests, sequence, and access stay as they are. Every change goes to the audit log.",
+      "learnerLabel": "Practice level: {{learner}}, {{course}}",
+      "byRule": "By rule (level {{level}})",
+      "set": "Level {{level}} (set by instructor)",
+      "floorLabel": "Lowest practice level for the group: {{course}}",
+      "noFloor": "Not set",
+      "floor": "Level {{level}}"
+    }
   },
   "recommendation": {
     "title": "A suggestion for you",
@@ -509,6 +519,17 @@
       "allModules": "All modules"
     },
     "pointWeight": "weight {{weight}}",
+    "examples": {
+      "title": "Confirmed examples",
+      "intro": "Instructors' decisions on answers to this question. The AI grader sees up to the five newest. An example informs the grader and decides nothing. Delete an example that is wrong.",
+      "by": "Decided by {{who}}, {{when}}.",
+      "delete": "Delete the example",
+      "deleteError": "The example could not be deleted. Try again.",
+      "class": {
+        "public": "A demo account's answer",
+        "restricted": "A real learner's answer: local model only"
+      }
+    },
     "aiDrafted": "AI-drafted",
     "humanDrafted": "Written by a person",
     "version": "Version {{n}}",
@@ -890,6 +911,7 @@
       "markIncorrect": "Mark incorrect",
       "perPoint": "Grade per point: tick the points the answer covers",
       "savePoints": "Save the per-point grade",
+      "reuse": "Remember this decision: the AI grader will see it as an example the next time it grades this question",
       "score": "Score: {{percent}}%",
       "gradeError": "The grade was not saved. Try again.",
       "resolvedAt": "Resolved {{when}}.",
@@ -971,7 +993,14 @@
       "missing": "Practice has no approved question yet, or no such module or course exists.",
       "forbidden": "Only learners practise.",
       "error": "Practice could not be loaded. Try again."
-    }
+    },
+    "levelTitle": "Practice level",
+    "yourLevel": "Your level",
+    "levelNote": "The level decides practice questions only. It changes no test, score, or access.",
+    "levelLocked": "An instructor set this level. Only an instructor can change it.",
+    "levelFloor": "Your group has a lowest level: {{level}}.",
+    "levelBelowFloor": "This level is below the lowest level set for your group.",
+    "levelChanged": "The new level applies from the next practice."
   },
   "lti": {
     "reopen": "The page failed to open, or the session has ended. Open the link from the learning platform again.",

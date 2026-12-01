@@ -181,12 +181,16 @@ describe("group dashboard on database courses", () => {
     expect(screen.queryByText(/cuf-/)).toBeNull();
   });
 
-  it("SEC-19 asks core only for the caller's groups, the group's dashboard, and the flagged learners", async () => {
+  it("SEC-19 asks core only for the caller's groups, the group's dashboard, the flagged learners, and the group's practice levels", async () => {
     open();
     const flags = within(await section("Ieteikums instruktoram"));
     await flags.findByText("ZS-AAA1");
     const paths = [...new Set(auth.get.mock.calls.map(([path]) => path as string))].sort();
-    expect(paths).toEqual([DASHBOARD_PATH, "/v1/groups", FLAGS_PATH].sort());
+    // Since #226 the board also reads the practice level of each of its learners in each of its
+    // courses, and the group's floor per course: nothing outside the group.
+    const levels = BOARD.learners.flatMap((learner) => BOARD.courses.map((course) => `/v1/learners/${learner.id}/courses/${course.id}/level`));
+    const floors = BOARD.courses.map((course) => `/v1/groups/g-1/courses/${course.id}/level-floor`);
+    expect(paths).toEqual([DASHBOARD_PATH, "/v1/groups", FLAGS_PATH, ...levels, ...floors].sort());
   });
 
   it("links to no lesson page", async () => {

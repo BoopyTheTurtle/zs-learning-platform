@@ -44,7 +44,7 @@ interface Props {
  */
 export default function ModuleQuestions({ module, questions, canAuthor, onChanged }: Props) {
   const { t } = useTranslation();
-  const { patch, del } = useAuth();
+  const { patch, del, hasRole } = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const [discarded, setDiscarded] = useState(false);
   const open = questions.find((q) => q.id === openId) ?? null;
@@ -105,7 +105,7 @@ export default function ModuleQuestions({ module, questions, canAuthor, onChange
           {t("courseAdmin.questions.discarded")}
         </p>
       )}
-      {open && <QuestionDetail key={open.id} proposal={asProposal(open, module)} actions={actions} canApprove={false} />}
+      {open && <QuestionDetail key={open.id} proposal={asProposal(open, module)} actions={actions} canApprove={false} examples={hasRole("content_owner")} />}
     </details>
   );
 }

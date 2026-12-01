@@ -73,6 +73,29 @@ export interface FinalTestProgress {
   best_score_percent: number | null;
 }
 
+/** A learner's practice level in one course and where it comes from (contract: LearnerLevel). */
+export interface LearnerLevel {
+  course_id: string;
+  learner_id: string;
+  level: number;
+  source: "default" | "rule" | "learner" | "instructor" | "group_floor";
+  own_level: number;
+  instructor_level: number | null;
+  instructor_set_by: string | null;
+  group_floor: number | null;
+  locked: boolean;
+  updated_at: string | null;
+}
+
+/** The practice level floor of a group in a course (contract: GroupLevelFloor). */
+export interface GroupLevelFloor {
+  group_id: string;
+  course_id: string;
+  level: number | null;
+  set_by: string | null;
+  set_at: string | null;
+}
+
 export interface CourseProgress {
   course_id: string;
   learner_id: string;
