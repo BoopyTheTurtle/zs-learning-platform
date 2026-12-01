@@ -14,6 +14,10 @@ export interface QueueGrade {
   id: string;
   evaluated_by: "rule" | "ai" | "human";
   verdict: "correct" | "incorrect";
+  /** The share of the answer that is right, 0 to 1. */
+  score?: number;
+  /** The judgement per expected point, of the AI or of an instructor. */
+  points?: { text: string; covered: boolean; weight: number }[];
   graded_at: string;
   current: boolean;
   reason?: string;
@@ -37,7 +41,7 @@ export interface ReviewItem {
     text: Bilingual;
     explanation: Bilingual;
     options?: { id: string; text: Bilingual; correct: boolean }[];
-    expected_points?: Bilingual[];
+    expected_points?: (Bilingual & { weight?: number })[];
     grader: "ai" | "human";
     source: { document_id: string; version_id: string; page: number };
   };

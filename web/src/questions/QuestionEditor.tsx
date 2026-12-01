@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { TEXT_MAX } from "./types";
+import { TEXT_MAX, WEIGHT_MAX, WEIGHT_MIN } from "./types";
 import type { Bilingual, Question, QuestionLevel, QuestionPatch } from "./types";
 
 interface Props {
@@ -63,8 +63,9 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
   const [options, setOptions] = useState<OptionDraft[]>(
     (question.options ?? []).map((o) => ({ id: o.id, text: o.text.lv, en: o.text.en, correct: o.correct })),
   );
-  const [points, setPoints] = useState<{ lv: string; en?: string }[]>(
-    (question.expected_points ?? []).map((p) => ({ lv: p.lv, en: p.en })),
+  // `weight` holds what is typed; `weightOf` reads it as a whole number from 1 to 10.
+  const [points, setPoints] = useState<{ lv: string; en?: string; weight: string }[]>(
+    (question.expected_points ?? []).map((p) => ({ lv: p.lv, en: p.en, weight: String(p.weight ?? WEIGHT_MIN) })),
   );
   const [grader, setGrader] = useState<"ai" | "human">(question.grader ?? "human");
   const [level, setLevel] = useState<QuestionLevel | null>(question.level ?? null);
@@ -79,6 +80,11 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
     );
   }
 
+  function weightOf(typed: string): number {
+    const n = Math.round(Number(typed));
+    return Number.isFinite(n) ? Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, n)) : WEIGHT_MIN;
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     setShown(true);
@@ -90,7 +96,9 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
     };
     if (level !== (question.level ?? null)) patch.level = level;
     if (free) {
-      patch.expected_points = points.filter((p) => p.lv.trim()).map((p) => ({ ...p, lv: p.lv.trim() }));
+      patch.expected_points = points
+        .filter((p) => p.lv.trim())
+        .map((p) => ({ ...(p.en !== undefined ? { en: p.en } : {}), lv: p.lv.trim(), weight: weightOf(p.weight) }));
       patch.grader = grader;
     } else {
       patch.options = options.map((o) => ({
@@ -164,6 +172,17 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
                   aria-label={t("questions.edit.pointText", { n: i + 1 })}
                   onChange={(e) => setPoints((list) => list.map((p, j) => (j === i ? { ...p, lv: e.target.value } : p)))}
                 />
+                <input
+                  type="number"
+                  className="qq-weight"
+                  inputMode="numeric"
+                  min={WEIGHT_MIN}
+                  max={WEIGHT_MAX}
+                  step={1}
+                  value={point.weight}
+                  aria-label={t("questions.edit.pointWeight", { n: i + 1 })}
+                  onChange={(e) => setPoints((list) => list.map((p, j) => (j === i ? { ...p, weight: e.target.value } : p)))}
+                />
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -175,10 +194,15 @@ export default function QuestionEditor({ question, busy, error, onSave, onCancel
               </div>
             ))}
             <div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPoints((list) => [...list, { lv: "" }])}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setPoints((list) => [...list, { lv: "", weight: String(WEIGHT_MIN) }])}
+              >
                 {t("questions.edit.addPoint")}
               </button>
             </div>
+            <p className="muted small">{t("questions.edit.weightHint")}</p>
           </fieldset>
           <label>
             <span>{t("questions.edit.grader")}</span>

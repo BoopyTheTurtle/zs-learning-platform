@@ -67,3 +67,30 @@
     flex: 1 1 100%;
   }
 }
+
+/* The grade per expected point (LRN-13): one row per point, the whole row is the target. */
+.review-points {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+}
+
+.review-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 2rem;
+  overflow-wrap: anywhere;
+}
+
+/* The point list sits in a card list; it is no card itself. */
+.review-item .mt-points li {
+  padding: 0.2rem 0.6rem;
+  border-left: 3px solid var(--warn-line);
+}
+
+.review-item .mt-points li.covered {
+  border-left-color: var(--accent);
+}

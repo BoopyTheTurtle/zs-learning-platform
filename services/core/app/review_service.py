@@ -8,6 +8,9 @@ current one, replaces the earlier one in the attempt's score and in module progr
 earlier grades stay in the history. A module the learner already passed stays passed. The AI never
 writes a human grade: the only route to one needs the instructor role and has no field that could
 name another grader.
+
+A human grade of a written answer may judge each expected point (#233): the score is the covered
+weight over the total weight. A plain verdict means every point or none.
 """
 
 import uuid
@@ -30,7 +33,8 @@ from app.question_tables import (
     learning_questions,
     learning_test_attempts,
 )
-from app.questions_service import question_json
+from app.questions_service import question_json, unprocessable
+from app.scoring import FULL, all_or_none, point_score
 from app.visibility import shared_group_ids
 
 
@@ -198,13 +202,28 @@ def grade_as_human(
     conn: Connection,
     instructor: Principal,
     answer_id: str,
-    verdict: str,
+    verdict: str | None,
+    points: list[bool] | None,
     comment: str | None,
     lang: str,
 ) -> dict[str, Any]:
+    """`verdict`, `points`, or both; the request schema checked that they agree. `points` judge
+    a written answer per expected point of the version the learner answered."""
     answer, attempt, snapshot = _load(conn, answer_id)
     if not shared_group_ids(conn, instructor.sub, attempt.learner_id):
         raise not_found()  # an instructor of another group sees no such answer
+    expected = snapshot.get("expected_points") or []
+    if snapshot["type"] != "free_text":
+        if points is not None:
+            raise unprocessable("only a written answer is judged per expected point")
+        score = all_or_none(verdict == "correct")
+    else:
+        if points is None:  # a plain right or wrong: every point, or none
+            points = [verdict == "correct"] * len(expected)
+        if len(points) != len(expected):
+            raise unprocessable("`points` holds one judgement per expected point")
+        score = point_score(expected, points)
+    verdict = "correct" if score == FULL else "incorrect"
     grades = _grades(conn, answer.id)
     current = _current(grades)
     in_queue = answer.grade_state == "pending" or (
@@ -219,13 +238,15 @@ def grade_as_human(
             id=uuid.uuid4(),
             answer_id=answer.id,
             verdict=verdict,
+            score=score,
+            points=points,
             evaluated_by="human",
             graded_by=instructor.sub,
             comment=(comment or "").strip() or None,
             supersedes=current.id if current else None,
         )
     )
-    values: dict[str, Any] = {"correct": verdict == "correct", "grade_state": "graded"}
+    values: dict[str, Any] = {"correct": score == FULL, "score": score, "grade_state": "graded"}
     if in_queue:
         values["review_resolved_at"] = func.now()
     conn.execute(
@@ -240,6 +261,8 @@ def grade_as_human(
         {
             "from": current.verdict if current else None,
             "to": verdict,
+            "score_from": float(current.score) if current else None,
+            "score_to": float(score),
             "question_id": str(answer.question_id),
             "question_version": answer.question_version,
             "learner_id": attempt.learner_id,

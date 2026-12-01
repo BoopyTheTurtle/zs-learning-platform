@@ -139,6 +139,50 @@ describe("ReviewQueuePage", () => {
     );
   });
 
+  it("LRN-13 grades per expected point, starting from what the AI judged", async () => {
+    const user = userEvent.setup();
+    const judged = grade({
+      points: [
+        { text: "Aplej ar ūdeni", covered: true, weight: 1 },
+        { text: "Pārbauda pelnus", covered: false, weight: 1 },
+        { text: "Neatstāj bez uzraudzības", covered: false, weight: 1 },
+      ],
+    });
+    queue = [
+      item(1, {
+        question: {
+          ...item(1).question,
+          expected_points: [
+            { lv: "Aplej ar ūdeni", en: "" },
+            { lv: "Pārbauda pelnus", en: "" },
+            { lv: "Neatstāj bez uzraudzības", en: "" },
+          ],
+        },
+        grade: judged,
+        grade_history: [judged],
+      }),
+    ];
+    render(<ReviewQueuePage />);
+    const first = (await screen.findByText("Mana atbilde 1")).closest("li")!;
+    // The AI's judgement per point shows in the grade.
+    expect(within(first).getByText("Minēts:")).toBeTruthy();
+    expect(within(first).getAllByText("Trūkst:")).toHaveLength(2);
+    const boxes = within(first).getAllByRole("checkbox") as HTMLInputElement[];
+    expect(boxes.map((b) => b.checked)).toEqual([true, false, false]);
+    await user.click(within(first).getByRole("checkbox", { name: "Pārbauda pelnus" }));
+    await user.click(within(first).getByRole("button", { name: "Saglabāt vērtējumu pa punktiem" }));
+    await waitFor(() =>
+      expect(auth.post).toHaveBeenCalledWith("/v1/answers/ans-1/grades", { points: [true, true, false] }),
+    );
+  });
+
+  it("offers no per-point grade for a question with one expected point", async () => {
+    render(<ReviewQueuePage />);
+    const first = (await screen.findByText("Mana atbilde 1")).closest("li")!;
+    expect(within(first).queryByRole("checkbox")).toBeNull();
+    expect(within(first).queryByRole("button", { name: "Saglabāt vērtējumu pa punktiem" })).toBeNull();
+  });
+
   it("keeps the item and says so when the grade does not save", async () => {
     const user = userEvent.setup();
     auth.post.mockRejectedValue(new ApiError(500, "boom"));

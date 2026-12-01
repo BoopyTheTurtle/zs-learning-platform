@@ -122,7 +122,15 @@ export default function QuestionDetail({ proposal, actions, note, canApprove = t
                 <h3 className="qq-sub">{t("questions.expectedPoints")}</h3>
                 <ul className="qq-points">
                   {(q.expected_points ?? []).map((point, i) => (
-                    <li key={i}>{point.lv}</li>
+                    <li key={i}>
+                      {point.lv}
+                      {(point.weight ?? 1) > 1 && (
+                        <>
+                          {" "}
+                          <span className="badge">{t("questions.pointWeight", { weight: point.weight })}</span>
+                        </>
+                      )}
+                    </li>
                   ))}
                 </ul>
                 <p className="muted small">{t("questions.graderIs", { grader: t(`questions.grader.${q.grader ?? "human"}`) })}</p>
