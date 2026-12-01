@@ -33,7 +33,8 @@
     "questions": "Question queue",
     "courseAdmin": "Course admin",
     "reviews": "Review queue",
-    "finalTest": "Final test"
+    "finalTest": "Final test",
+    "practice": "Practice"
   },
   "roles": {
     "learner": "Learner",
@@ -919,6 +920,34 @@
       "locked": "The final test opens when every module is complete. Go back to the course and finish the modules.",
       "exhausted": "Every attempt is used. Ask your instructor.",
       "error": "The test failed to load. Try again."
+    }
+  },
+  "practice": {
+    "title": "Practice",
+    "safe": "Practice changes no score, no module completion, and no test attempt count.",
+    "moduleHint": "A few questions of this module, one at a time, with the answer at once.",
+    "courseHint": "A few questions from every module of the course, one at a time, with the answer at once.",
+    "start": "Practise",
+    "startCourse": "Practise the whole course",
+    "starting": "Preparing practice…",
+    "reason": {
+      "weak_topic": "Chosen because you have missed this topic before.",
+      "your_level": "Chosen because it is at your level.",
+      "stretch": "Chosen because it is one level above yours."
+    },
+    "level": "Level {{level}}",
+    "check": "Check answer",
+    "next": "Next question",
+    "finish": "Finish practice",
+    "end": "End practice",
+    "doneTitle": "Practice finished",
+    "doneScore": "Answered right: {{correct}} of {{total}}.",
+    "donePending": "Answers waiting for evaluation: {{count}}.",
+    "again": "New practice",
+    "problem": {
+      "missing": "Practice has no approved question yet, or no such module or course exists.",
+      "forbidden": "Only learners practise.",
+      "error": "Practice could not be loaded. Try again."
     }
   },
   "lti": {

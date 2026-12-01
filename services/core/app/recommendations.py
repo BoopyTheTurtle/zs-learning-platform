@@ -1,11 +1,11 @@
 """Weak topics (rule R7) and the two recommendation outputs built from them (LRN-03, LRN-04).
 
-The answers come from the learner's module test and final test attempts in the database courses
-(ADR-0015). `app.course_answers` holds the counting rules: which answers count, by which grade,
-for which module, and under which topic. A topic joins the weak list once the learner answered
-questions on it wrongly `threshold` times (spec 7: "missed twice or more";
-`CORE_WEAK_TOPIC_MISSES`). The list reads the stored answers, so it is current the moment an
-attempt is submitted.
+The answers come from the learner's module test and final test attempts, and from their closed
+practice attempts (#225), in the database courses (ADR-0015). `app.course_answers` holds the
+counting rules: which answers count, by which grade, for which module, and under which topic. A
+topic joins the weak list once the learner answered questions on it wrongly `threshold` times
+(spec 7: "missed twice or more"; `CORE_WEAK_TOPIC_MISSES`). The list reads the stored answers,
+so it is current the moment an attempt is submitted.
 
 Scope (SEC-19). Only published courses assigned to a group the learner belongs to count, so
 every module named is one the learner may open. An instructor's view is narrower: only the
@@ -50,6 +50,11 @@ def _weak_topics(conn: Connection, scope: LearnerScope, threshold: int) -> list[
     """The learner's weak list: most misses first, then by topic."""
     tallies = course_answers.topic_tallies(conn, [scope.learner_id], _course_ids(conn, scope))
     return course_answers.weak(tallies.get(scope.learner_id, []), threshold)
+
+
+def weak_topic_names(conn: Connection, learner_id: str, threshold: int) -> set[str]:
+    """The learner's own weak list as a set of topics; practice draws on it first (#225)."""
+    return {w.topic for w in _weak_topics(conn, LearnerScope(learner_id, None), threshold)}
 
 
 def _module_refs(misses: dict[UUID, int], modules: dict[UUID, Row], lang: str) -> list[dict]:

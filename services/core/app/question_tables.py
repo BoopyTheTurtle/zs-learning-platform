@@ -1,6 +1,7 @@
 """Tables for questions, final tests, test attempts, answers, and grades (ADR-0015, #104, #109).
 
-Migration `0007` creates these tables and `final_test` adds the final test; keep them in step.
+Migration `0007` creates these tables, `final_test` adds the final test, and `practice_attempts`
+the practice attempt; keep them in step.
 A question belongs to a module and names its source by id into `knowledge`; core never joins to
 knowledge. An attempt stores a snapshot of every question it drew, so a later edit never rewrites
 what a learner answered (CNT-05). The proposals table lives in `course_tables`: kind `question`
@@ -83,9 +84,11 @@ learning_test_attempts = Table(
     "learning_test_attempts",
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
-    # The module's `test_id`, or the final test's id.
-    Column("test_id", UUID(as_uuid=True), nullable=False),
-    # Exactly one of `module_id` (a module test) and `final_test_id` (a final test) is set.
+    # The module's `test_id`, or the final test's id; null for a practice attempt.
+    Column("test_id", UUID(as_uuid=True)),
+    # A graded attempt sets exactly one of `module_id` (a module test) and `final_test_id` (a
+    # final test). A practice attempt (#225) sets `practice_course_id`, and `module_id` too when
+    # it practises one module.
     Column(
         "module_id",
         UUID(as_uuid=True),
@@ -97,11 +100,16 @@ learning_test_attempts = Table(
         ForeignKey(f"{SCHEMA}.learning_final_tests.id", ondelete="CASCADE"),
     ),
     Column(
+        "practice_course_id",
+        UUID(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.learning_courses.id", ondelete="CASCADE"),
+    ),
+    Column(
         "learner_id", Text, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False
     ),
     Column("number", Integer, nullable=False),
     Column("state", Text, nullable=False, server_default="open"),  # 'open' or 'submitted'
-    Column("pass_mark_percent", Integer, nullable=False),  # fixed when the attempt starts
+    Column("pass_mark_percent", Integer),  # fixed when the attempt starts; null in practice
     Column("started_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("submitted_at", DateTime(timezone=True)),
     Column("status", Text),  # 'final' or 'awaiting_review' once submitted
@@ -125,6 +133,8 @@ learning_attempt_questions = Table(
     Column("position", Integer, nullable=False),
     Column("question_version", Integer, nullable=False),
     Column("snapshot", JSONB, nullable=False),  # the question as the attempt drew it
+    # Practice only: why the rule drew it ('weak_topic', 'your_level', or 'stretch').
+    Column("reason", Text),
 )
 
 learning_answers = Table(
