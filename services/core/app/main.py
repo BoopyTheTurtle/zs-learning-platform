@@ -15,6 +15,7 @@ from app.routes_identity import router as identity_router
 from app.routes_levels import router as levels_router
 from app.routes_lti import router as lti_router
 from app.routes_proposals import router as proposals_router
+from app.routes_question_stats import router as question_stats_router
 from app.routes_reports import router as reports_router
 
 
@@ -33,6 +34,7 @@ app.include_router(lti_router)
 app.include_router(lti_dev_platform_router)  # dev only; 404 elsewhere
 app.include_router(courses_router)
 app.include_router(reports_router)
+app.include_router(question_stats_router)
 app.include_router(dashboard_router)
 app.include_router(levels_router)
 app.include_router(audit_router)

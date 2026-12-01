@@ -216,8 +216,8 @@ def test_lrn15_the_queue_filters_by_module_and_course(login_as, owner, instructo
     assert owner.get("/v1/problem-reports", params={"status": "pending"}).status_code == 422
 
 
-@pytest.mark.parametrize("who", ["learner1", "instructor1", "admin1"])
-def test_sec19_only_the_content_owner_reads_the_queue(login_as, module, who):
+@pytest.mark.parametrize("who", ["learner1", "admin1"])
+def test_sec19_only_staff_who_may_read_the_queue_read_it(login_as, module, who):
     assert login_as(who).get("/v1/problem-reports").status_code == 403
 
 
