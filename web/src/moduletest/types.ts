@@ -26,6 +26,27 @@ export interface TestQuestion {
   type: QuestionType;
   text: string;
   options: { id: string; text: string }[];
+  /** Free text: the most characters the answer may hold, from core's configuration. */
+  answer_max_chars?: number | null;
+}
+
+/** Whether the answer covers one expected point (contract: PointJudgement). */
+export interface PointJudgement {
+  text: string;
+  covered: boolean;
+  weight: number;
+}
+
+export interface Grade {
+  evaluated_by: "rule" | "ai" | "human";
+  reason?: string;
+  /** An AI grade: the passage of the source page it relied on, and that page. */
+  quote?: string;
+  source_page?: number;
+  /** The judgement per expected point; a learner gets it after submit only. */
+  points?: PointJudgement[];
+  comment?: string | null;
+  graded_by?: string;
 }
 
 export interface SourceRef {
@@ -44,7 +65,7 @@ export interface GradedAnswer {
   correct_option_ids?: string[];
   explanation?: string;
   source: SourceRef;
-  grade: { evaluated_by: "rule" | "ai" | "human"; reason?: string; comment?: string | null; graded_by?: string } | null;
+  grade: Grade | null;
   review: { state: "none" | "awaiting_human" | "requested" | "resolved"; reason?: string | null };
 }
 

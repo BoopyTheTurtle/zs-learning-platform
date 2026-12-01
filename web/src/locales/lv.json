@@ -425,8 +425,15 @@
     "hint": {
       "single": "Izvēlieties vienu atbildi.",
       "multi": "Atzīmējiet visas pareizās atbildes. Atbilde ir pareiza tikai tad, ja atzīmētas visas pareizās atbildes un neviena cita.",
-      "free_text": "Uzrakstiet atbildi ar saviem vārdiem (līdz 2000 rakstzīmēm). Pēc iesniegšanas to izvērtēs."
+      "free_text": "Uzrakstiet atbildi ar saviem vārdiem (līdz {{max}} rakstzīmēm). Pēc iesniegšanas to izvērtēs."
     },
+    "answerCount": "{{used}} no {{max}} rakstzīmēm",
+    "points": {
+      "title": "Gaidītie punkti",
+      "covered": "Minēts",
+      "missing": "Trūkst"
+    },
+    "quote": "Citāts no avota lapas ({{page}}. lpp.), uz ko balstās vērtējums",
     "yourAnswerIs": "Jūsu atbilde",
     "correctAnswerIs": "Pareizā atbilde",
     "noAnswer": "Nav atbildes",

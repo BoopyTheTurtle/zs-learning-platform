@@ -4,7 +4,7 @@ import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
 import PageViewer from "../knowledge/PageViewer";
 import "../reviews.css";
-import type { GradedAnswer, TestQuestion, TestResult } from "./types";
+import type { GradedAnswer, PointJudgement, TestQuestion, TestResult } from "./types";
 
 interface Props {
   result: TestResult;
@@ -103,6 +103,15 @@ export default function Feedback({ result, questions, versionId, kind = "module"
                   <p className="notice mt-note">
                     <span className="badge">{t("moduleTest.aiEvaluated")}</span> {answer.grade.reason}
                   </p>
+                  <Points points={answer.grade.points} />
+                  {answer.grade.quote && (
+                    <figure className="mt-quote">
+                      <figcaption className="muted small">
+                        {t("moduleTest.quote", { page: answer.grade.source_page ?? answer.source.page })}
+                      </figcaption>
+                      <blockquote>{answer.grade.quote}</blockquote>
+                    </figure>
+                  )}
                   <ReviewRequest answer={answer} />
                 </>
               )}
@@ -139,6 +148,27 @@ export default function Feedback({ result, questions, versionId, kind = "module"
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/**
+ * The correction per expected point (LRN-14): each point as covered or missing, in words and not
+ * by colour alone. Core sends the points with a result only, so this never shows before submit.
+ */
+export function Points({ points }: { points: PointJudgement[] | undefined }) {
+  const { t } = useTranslation();
+  if (!points || points.length === 0) return null;
+  return (
+    <div className="mt-points">
+      <span className="muted">{t("moduleTest.points.title")}</span>
+      <ul>
+        {points.map((point, i) => (
+          <li key={i} className={point.covered ? "covered" : "missing"}>
+            <strong>{t(point.covered ? "moduleTest.points.covered" : "moduleTest.points.missing")}:</strong> {point.text}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

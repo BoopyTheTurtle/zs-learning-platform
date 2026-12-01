@@ -92,7 +92,8 @@ class TestPatch(Strict):
 class AttemptAnswer(Strict):
     question_id: UUID
     option_ids: list[str] | None = None
-    text: str | None = Field(default=None, max_length=2000)
+    # The length limit is configuration (`Settings.answer_max_chars`); the submit route holds it.
+    text: str | None = None
 
 
 class AttemptSubmit(Strict):
