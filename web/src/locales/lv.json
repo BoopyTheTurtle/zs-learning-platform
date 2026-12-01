@@ -925,7 +925,6 @@
       "error": "Testu neizdevās ielādēt. Mēģiniet vēlreiz."
     }
   },
-<<<<<<< HEAD
   "practice": {
     "title": "Treniņš",
     "safe": "Treniņš neietekmē vērtējumu, moduļa pabeigšanu un testa mēģinājumu skaitu.",
@@ -953,7 +952,7 @@
       "forbidden": "Trenējas tikai izglītojamie.",
       "error": "Treniņu neizdevās ielādēt. Mēģiniet vēlreiz."
     }
-=======
+  },
   "lti": {
     "reopen": "Lapu neizdevās atvērt vai sesija ir beigusies. Atveriet saiti no mācību platformas vēlreiz.",
     "noPage": "Šī lapa vēl nav pieejama. Atgriezieties mācību platformā.",
@@ -961,6 +960,5 @@
     "newTabNote": "Šī lapa atveras jaunā cilnē.",
     "openTab": "Atvērt jaunā cilnē",
     "openedInTab": "Lapa ir atvērta jaunā cilnē. Šo logu var aizvērt."
->>>>>>> origin/main
   }
 }
