@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from app import drafting_jobs
+from app.deck_client import Deck, DeckForbidden
 from app.gateway_client import GatewayError, get_gateway
 from tests import courses_helpers
 from tests import test_question_drafting as base
@@ -75,6 +76,28 @@ def test_aut02_a_failed_job_carries_an_error_code_and_stores_nothing(
     assert job["status"] == "failed"
     assert job["error"] == {"code": "ai_unavailable"}
     assert job["result"] is None and job["finished_at"]
+    assert base.questions_of(instructor, module) == []
+    assert audit_entries(core_engine, "question.draft", f"module/{module['id']}") == []
+
+
+@pytest.mark.parametrize(
+    "deck, code",
+    [
+        (DeckForbidden(), "deck_not_readable"),
+        (Deck("public", []), "deck_empty"),
+    ],
+)
+def test_aut02_doc06_a_job_names_the_deck_as_the_cause_of_its_failure(
+    instructor, module, deck_source, gateway, core_engine, deck, code
+):
+    """#341: a deck knowledge refuses, or one without text, is no `ai_unavailable`."""
+    if isinstance(deck, Exception):
+        deck_source.error = deck
+    else:
+        deck_source.deck = deck
+    job = instructor.get(f"/v1/drafting-jobs/{post(instructor, module).json()['id']}").json()
+    assert (job["status"], job["error"]) == ("failed", {"code": code})
+    assert gateway.chats == []
     assert base.questions_of(instructor, module) == []
     assert audit_entries(core_engine, "question.draft", f"module/{module['id']}") == []
 

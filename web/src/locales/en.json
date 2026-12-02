@@ -980,7 +980,9 @@
       "invalid": "The request cannot be carried out.",
       "hasAttempts": "It cannot be removed: a learner has already taken this module's test.",
       "unknownDocument": "The document has no current published version. Choose another document or upload a new version.",
-      "knowledgeUnavailable": "The document service does not answer. Try again in a moment."
+      "knowledgeUnavailable": "The document service does not answer. Try again in a moment.",
+      "deckNotReadable": "The document service does not let you read the text of this module's document: it is above your clearance, not for your group, or not published. Ask a content owner.",
+      "deckEmpty": "The module's document, or the pages chosen, hold no text to draft from. Check the page range or the document."
     },
     "new": "New course",
     "pickCourse": "Choose the course that gets a module from the uploaded document, or create a new course.",

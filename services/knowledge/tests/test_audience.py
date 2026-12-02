@@ -259,6 +259,71 @@ def test_doc06_the_creator_reaches_every_read_and_a_member_the_pages(restricted,
         assert call(member(), request)[0] == 200, operation
 
 
+# --- the deck text a course owner drafts from (#341) ---
+
+DECK_READS = ("/v1/versions/{v}", "/v1/versions/{v}/chunks")
+
+
+def test_aut02_doc06_an_instructor_the_audience_admits_reads_the_deck_text_of_a_published_version(
+    restricted,
+):
+    """A course owner who did not upload the module's document drafts from it: core reads the
+    version and its chunks with the owner's token."""
+    owner_of_course = person("instr2", "instructor", groups=["grp-a"])
+    version = owner_of_course.get(f"/v1/versions/{restricted.version_id}")
+    assert version.status_code == 200, version.text
+    assert version.json()["classification"] == "public"
+    chunks = owner_of_course.get(f"/v1/versions/{restricted.version_id}/chunks")
+    assert chunks.status_code == 200, chunks.text
+    assert "Rezerves frekvenci" in " ".join(item["text"] for item in chunks.json()["items"])
+    # The original file stays with the uploader and the curators.
+    original = owner_of_course.get(f"/v1/versions/{restricted.version_id}/original")
+    assert (original.status_code, original.json()["detail"]["code"]) == (
+        403,
+        "role_not_permitted",
+    )
+
+
+def test_aut02_doc06_outside_the_audience_or_the_clearance_the_deck_text_is_missing(restricted):
+    _, internal_version = corpus.upload_and_approve(DUTY, "internal", "Dežūras kārtība")
+    cases = [
+        # Outside the audience.
+        (person("instr-out", "instructor", groups=["grp-b"]), restricted.version_id),
+        # Outside the clearance, though the audience is open to all.
+        (person("instr2", "instructor", groups=["grp-a"], clearance="public"), internal_version),
+    ]
+    for client, version_id in cases:
+        for path in DECK_READS:
+            response = client.get(path.format(v=version_id))
+            assert response.status_code == 404, (path, response.text)
+            assert response.json()["detail"]["code"] == "version_not_found"
+
+
+def test_aut02_doc06_a_version_that_is_not_published_stays_with_its_uploader_and_the_curators(
+    restricted,
+):
+    corpus.leave_in_review(restricted, restricted.version_id)
+    reader = person("instr2", "instructor", groups=["grp-a"])
+    for path in DECK_READS:
+        response = reader.get(path.format(v=restricted.version_id))
+        assert (response.status_code, response.json()["detail"]["code"]) == (
+            403,
+            "role_not_permitted",
+        ), path
+        assert (
+            corpus.as_user("instructor", sub="instr1")
+            .get(path.format(v=restricted.version_id))
+            .status_code
+            == 200
+        )
+
+
+def test_aut02_doc06_a_learner_and_the_ai_service_still_cannot_read_the_deck_text(restricted):
+    for client in (member(), person("service:ai", "instructor", "content_owner")):
+        for path in DECK_READS:
+            assert client.get(path.format(v=restricted.version_id)).status_code == 403, path
+
+
 # --- lists, search, and answers ---
 
 
