@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../auth/api";
 import SummaryPanel from "../courseadmin/SummaryPanel";
 import i18n from "../i18n";
 import ModulePage from "./ModulePage";
@@ -194,6 +195,17 @@ describe("drafting and approving a summary", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Atmest" }));
     await waitFor(() => expect(auth.post).toHaveBeenCalledWith("/v1/proposals/p-1/reject", {}));
+  });
+
+  it.each([
+    [403, "deck_not_readable", /neļauj jums lasīt šī moduļa dokumenta tekstu/],
+    [422, "deck_empty", /nav teksta, no kā sagatavot/],
+  ])("AUT-03, DOC-06: a deck core could not read names the cause (%i %s, #341)", async (status, code, words) => {
+    const user = userEvent.setup();
+    auth.post.mockRejectedValueOnce(new ApiError(status, "refused", { code, detail: "deck" }));
+    render(<SummaryPanel module={MODULE_DATA} canDecide={false} />);
+    await user.click(screen.getByRole("button", { name: "Sagatavot kopsavilkumu" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(words);
   });
 
   it("AUT-03 says when nothing passed the check", async () => {

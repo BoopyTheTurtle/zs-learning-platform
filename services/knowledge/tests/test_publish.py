@@ -302,8 +302,15 @@ def test_sec19_the_uploader_reads_their_own_version_and_no_one_elses(index_env):
     other = as_user("instructor", sub="instr2")
     for path in ("", "/chunks", "/original"):
         assert own.get(f"/v1/versions/{version_id}{path}").status_code == 200
-        assert other.get(f"/v1/versions/{version_id}{path}").status_code == 403
+    # Another instructor reads the detail and the text of a published version they reach, so a
+    # course owner drafts from it (#341); the original stays with the uploader.
+    assert other.get(f"/v1/versions/{version_id}").status_code == 200
+    assert other.get(f"/v1/versions/{version_id}/chunks").status_code == 200
+    assert other.get(f"/v1/versions/{version_id}/original").status_code == 403
     assert corpus.owner().get(f"/v1/versions/{version_id}").status_code == 200
+    withdraw(version_id)
+    for path in ("", "/chunks", "/original"):
+        assert other.get(f"/v1/versions/{version_id}{path}").status_code == 403
 
 
 def test_sec19_a_published_version_can_be_reclassified_and_a_withdrawn_one_cannot(index_env):
@@ -367,7 +374,8 @@ def test_doc07_approve_publishes_a_version_left_in_review_and_supersedes_the_old
         )
     assert statuses == ["superseded", "published"]
     assert index_env.sink.actions()[-2:] == ["version.upload", "version.supersede"]
-    assert index_env.sink.events[-2].detail["via"] == "approve"
+    lifecycle = [e for e in index_env.sink.events if e.action != "search.query"]
+    assert lifecycle[-2].detail["via"] == "approve"
 
 
 def test_doc08_revoke_is_withdraw_for_curators_only(index_env):

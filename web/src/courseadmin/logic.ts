@@ -60,6 +60,8 @@ export function jobErrorKey(code: string): string {
   if (code === "ai_unavailable") return "aiUnavailable";
   if (code === "interrupted") return "draftInterrupted";
   if (code === "unknown_document") return "unknownDocument";
+  if (code === "deck_not_readable") return "deckNotReadable";
+  if (code === "deck_empty") return "deckEmpty";
   return "generic";
 }
 
@@ -77,6 +79,8 @@ export function errorKey(error: unknown): string {
     if (error.status === 409 && code === "has_attempts") return "hasAttempts";
     if (error.status === 409 && code === "knowledge_unavailable") return "knowledgeUnavailable";
     if (error.status === 422 && code === "unknown_document") return "unknownDocument";
+    if (error.status === 403 && code === "deck_not_readable") return "deckNotReadable";
+    if (error.status === 422 && code === "deck_empty") return "deckEmpty";
     if (error.status === 403 && code === "not_course_owner") return "notOwner";
     if (error.status === 403) return "forbidden";
     if (error.status === 404) return "gone";

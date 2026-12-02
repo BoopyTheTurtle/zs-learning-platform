@@ -79,7 +79,7 @@ def _read_deck(deck_source: DeckSource, token: str, module: Row) -> Deck:
         raise DomainError(404, "deck_not_found", "the module's document version is gone") from None
     except DeckForbidden:
         raise DomainError(
-            403, "deck_not_readable", "only the uploader or a curator may read the deck text"
+            403, "deck_not_readable", "knowledge refused the caller the deck text"
         ) from None
     except KnowledgeUnavailable:
         raise _unavailable("the knowledge service did not answer") from None

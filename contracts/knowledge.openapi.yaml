@@ -341,14 +341,19 @@ paths:
         "409": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}:
     get:
-      summary: Read one version with its scan and extraction result (curators and the uploader)
+      summary: Read one version with its scan and extraction result (curators, the uploader, and instructors who reach a published version)
       description: >
-        For the optional "check the extraction" screen, which gates nothing (ADR-0016). Any
+        For the optional "check the extraction" screen, which gates nothing (ADR-0016), and
+        for core, which reads a module's deck for drafting with the caller's token. Any
         status; the answer carries the file, the scanner and the extraction result, the
-        classification, and who uploaded it. The content_owner and admin roles may call it, and so may the
-        instructor who uploaded this version, for that version only; any other instructor and
-        every service principal, including the AI principal, get 403 (ADR-0003). A version whose document is classified
-        above the caller's clearance is a 404.
+        classification, and who uploaded it. The content_owner and admin roles may call it
+        for any version, and the instructor who uploaded a version for that version. From
+        ticket #341 any other instructor may call it for a published version they reach
+        (clearance and audience, DOC-06), so a course owner drafts from a document someone
+        else uploaded; a version in any other status answers that instructor 403. Every
+        service principal, including the AI principal, gets 403 (ADR-0003). A version whose
+        document is classified above the caller's clearance, or whose audience leaves the
+        caller out, is a 404.
       security: [{bearer: []}]
       parameters:
         - {name: version_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -362,7 +367,7 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
   /v1/versions/{version_id}/chunks:
     get:
-      summary: Read the extracted text of a version, chunk by chunk (curators and the uploader)
+      summary: Read the extracted text of a version, chunk by chunk (curators, the uploader, and instructors who reach a published version)
       description: >
         The way to read the whole extracted text of a version, including one that is no longer
         published; search and answers see only published chunks (RAG-01, ADR-0003). Every

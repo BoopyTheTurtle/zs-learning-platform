@@ -27,6 +27,7 @@ from app.gateway import Gateway, GatewayError, get_gateway
 from app.identity import Principal, get_principal
 from app.outcomes import record_search
 from app.publication import audit_publication, embed_texts, supersede_current
+from app.ratelimit import limit_search
 from app.routes_documents import VersionOut, require_manager
 from app.search import Passage, search_passages
 
@@ -312,6 +313,8 @@ def build_index_router(curators: tuple[str, ...], uploaders: tuple[str, ...]) ->
         settings: Annotated[Settings, Depends(get_settings)],
         ai_switch: Annotated[AiSwitch, Depends(get_ai_switch)],
         engine: Annotated[Engine, Depends(get_engine)],
+        sink: Annotated[AuditSink, Depends(get_audit_sink)],
+        _: Annotated[None, Depends(limit_search)],
     ):
         require_ai(ai_switch)
         mode, passages = run_search(
@@ -325,6 +328,17 @@ def build_index_router(curators: tuple[str, ...], uploaders: tuple[str, ...]) ->
         )
         # The count and the normalized terms, with no user ID and no raw query (#247, ANA-03).
         record_search(engine, settings, body.query, len(passages))
+        # The audit event names the searcher, the count, and the mode; it holds no query text
+        # (SEC-09). The stored terms above hold no user, so neither record gives both.
+        emit_safely(
+            sink,
+            AuditEvent(
+                "search.query",
+                principal.sub,
+                principal.sub,
+                {"results": len(passages), "mode": mode},
+            ),
+        )
         return SearchResponse(
             query=body.query,
             mode=mode,
