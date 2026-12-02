@@ -19,6 +19,9 @@ os.environ.setdefault("KNOWLEDGE_ENV", "dev")
 os.environ.setdefault("KNOWLEDGE_RENDER_ENABLED", "false")
 # The size of the fake gateway's vectors (FakeGateway.DIMENSIONS).
 os.environ.setdefault("KNOWLEDGE_EMBEDDING_DIMENSIONS", "256")
+# Tests ask far more than 30 questions a minute as one user; the limit tests set their own.
+os.environ.setdefault("KNOWLEDGE_SEARCH_RATE_PER_MINUTE", "100000")
+os.environ.setdefault("KNOWLEDGE_ANSWER_RATE_PER_MINUTE", "100000")
 
 
 def make_token(sub: str, *roles: str, **claims) -> str:
@@ -75,6 +78,14 @@ def access_stamps():
     stamps = FakeAccessStamps()
     app.dependency_overrides[get_access_stamps] = lambda: stamps
     return stamps
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limiter():
+    from app.ratelimit import get_rate_limiter
+
+    get_rate_limiter().reset()
+    yield
 
 
 @pytest.fixture(autouse=True)
@@ -273,7 +284,9 @@ class ListSink:
         self.events.append(event)
 
     def actions(self) -> list[str]:
-        return [e.action for e in self.events]
+        """The version and answer events. Searches (`search.query`) are read from `events`: the
+        lifecycle tests search to check the index, and their count is not what they assert."""
+        return [e.action for e in self.events if e.action != "search.query"]
 
 
 @pytest.fixture
